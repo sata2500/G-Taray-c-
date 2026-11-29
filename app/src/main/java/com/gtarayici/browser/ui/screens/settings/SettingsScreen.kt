@@ -53,6 +53,7 @@ fun SettingsScreen(
     onPasswords: () -> Unit = {},
     onGuide: () -> Unit = {},
     startPage: SettingsPage? = null,
+    onOpenUrl: (String) -> Unit = {},
 ) {
     var page by rememberSaveable { mutableStateOf(startPage) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -61,7 +62,7 @@ fun SettingsScreen(
         if (query.isNotEmpty()) query = "" else page = null
     }
     val backup = rememberBackupUi()
-    val pages = settingsPages(open = { dialog = it }, onReport = onReport, onPasswords = onPasswords, onGuide = onGuide, backup = backup)
+    val pages = settingsPages(open = { dialog = it }, onReport = onReport, onPasswords = onPasswords, onGuide = onGuide, backup = backup, onOpenUrl = onOpenUrl)
 
     OverlayScaffold(
         title = page?.let { stringResource(it.title) } ?: stringResource(R.string.menu_settings),

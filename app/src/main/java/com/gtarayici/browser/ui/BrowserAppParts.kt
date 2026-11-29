@@ -140,6 +140,7 @@ internal fun OverlayPage(
             onPasswords = { controller.open(Overlay.PASSWORDS) },
             onReport = { controller.openReport() },
             onBack = { controller.closeOverlay() },
+            onOpenUrl = { url -> controller.loadUrl(url, inNewTab = true) },
         )
         Overlay.PROFILES -> ProfilesScreen(controller, onBack = { controller.closeOverlay() })
         Overlay.EXTENSIONS -> ExtensionsScreen(controller, onBack = { controller.closeOverlay() })

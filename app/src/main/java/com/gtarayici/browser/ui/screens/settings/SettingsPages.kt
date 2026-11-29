@@ -30,6 +30,8 @@ import androidx.compose.material.icons.rounded.OpenInBrowser
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Password
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
+import androidx.compose.material.icons.rounded.Update
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.PictureInPicture
 import androidx.compose.material.icons.rounded.EnhancedEncryption
 import androidx.compose.material.icons.rounded.Refresh
@@ -77,6 +79,7 @@ internal fun settingsPages(
     onPasswords: () -> Unit,
     onGuide: () -> Unit,
     backup: BackupUi,
+    onOpenUrl: (String) -> Unit = {},
 ): Map<SettingsPage, List<SettingSection>> {
     val context = LocalContext.current
     val components = context.components
@@ -87,6 +90,9 @@ internal fun settingsPages(
     val httpsOnly by settings.httpsOnly.collectAsState()
     val gpc by settings.globalPrivacyControl.collectAsState()
     val cookieBanner by settings.cookieBannerReject.collectAsState()
+    val adBlocker by components.extensions.adBlocker.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(Unit) { components.extensions.ensureAdBlocker() }
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val dnsProvider by settings.dnsProvider.collectAsState()
     val dnsCustom by settings.dnsCustomUrl.collectAsState()
     val dnsStrict by settings.dnsStrict.collectAsState()
@@ -199,6 +205,29 @@ internal fun settingsPages(
                     },
                     SettingItem.Toggle(s(R.string.settings_cookie_banner), s(R.string.settings_cookie_banner_summary), Icons.Rounded.Cookie, cookieBanner) {
                         settings.setCookieBannerReject(it); applyPrivacy()
+                    },
+                    SettingItem.Action(
+                        s(R.string.adblock_title),
+                        when {
+                            adBlocker == null -> s(R.string.adblock_checking)
+                            adBlocker?.installed != true -> s(R.string.adblock_missing)
+                            adBlocker?.enabled != true -> s(R.string.adblock_off)
+                            else -> resources.getString(R.string.adblock_on, adBlocker?.version ?: "")
+                        },
+                        Icons.Rounded.Block,
+                    ) {
+                        components.extensions.adBlockerFiltersUrl { url ->
+                            if (url != null) onOpenUrl(url) else components.extensions.ensureAdBlocker()
+                        }
+                    },
+                    SettingItem.Action(s(R.string.adblock_update), s(R.string.adblock_update_summary), Icons.Rounded.Update) {
+                        components.messenger.info(com.gtarayici.browser.ui.feedback.UiText.res(R.string.adblock_updating))
+                        components.extensions.updateAll(userInitiated = true) { updated ->
+                            components.messenger.success(
+                                if (updated > 0) com.gtarayici.browser.ui.feedback.UiText.res(R.string.adblock_updated, updated)
+                                else com.gtarayici.browser.ui.feedback.UiText.res(R.string.adblock_up_to_date),
+                            )
+                        }
                     },
                 ),
             ),

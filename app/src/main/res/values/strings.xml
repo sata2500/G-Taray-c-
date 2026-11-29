@@ -989,6 +989,16 @@
     <string name="home_greeting_evening">İyi akşamlar</string>
     <string name="home_greeting_night">İyi geceler</string>
     <string name="mini_player_resize">Boyutlandır</string>
+    <string name="adblock_title">Reklam engelleyici</string>
+    <string name="adblock_checking">Denetleniyor…</string>
+    <string name="adblock_missing">Kurulu değil; yeniden kuruluyor</string>
+    <string name="adblock_off">uBlock Origin kapalı (Eklentiler\'den açabilirsin)</string>
+    <string name="adblock_on">uBlock Origin %1$s · açık. Dokununca filtre listeleri açılır; "Şimdi güncelle" ile hepsi hemen yenilenir.</string>
+    <string name="adblock_update">Eklentileri şimdi güncelle</string>
+    <string name="adblock_update_summary">uBlock Origin ve diğer eklentilerin yeni sürümü varsa hemen kurulur (kendiliğinden de 12 saatte bir bakılır)</string>
+    <string name="adblock_updating">Eklentiler güncelleniyor…</string>
+    <string name="adblock_updated">%1$d eklenti güncellendi</string>
+    <string name="adblock_up_to_date">Eklentiler güncel</string>
 </resources>
 
 
