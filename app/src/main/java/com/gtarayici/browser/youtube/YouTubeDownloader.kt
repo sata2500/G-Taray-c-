@@ -26,8 +26,33 @@ data class YouTubeOption(
     val audioUrl: String?,
     val extension: String,
     val mimeType: String,
+    /** Görüntü yüksekliği (yalnız seste 0). */
+    val height: Int = 0,
 ) {
     val needsMerge: Boolean get() = videoUrl != null && audioUrl != null
+    val audioOnly: Boolean get() = videoUrl == null
+}
+
+/** Oynatma listesindeki bir öğe. */
+data class PlaylistItem(val url: String, val title: String, val uploader: String?, val durationSeconds: Long)
+
+/** Oynatma listesi (YouTube, YouTube Müzik, SoundCloud, Bandcamp, PeerTube…). */
+data class Playlist(val name: String, val uploader: String?, val items: List<PlaylistItem>, val complete: Boolean)
+
+/**
+ * Toplu indirmede istenen kalite. Her öğe sırası gelince bu tercihe en yakın biçimle çözülür: seçilen yükseklik yoksa
+ * altındaki en iyi, o da yoksa en düşük olan.
+ */
+enum class BatchQuality(val maxHeight: Int, val audio: Boolean) {
+    AUDIO(0, true), P360(360, false), P480(480, false), P720(720, false), P1080(1080, false), BEST(Int.MAX_VALUE, false);
+
+    fun pick(options: List<YouTubeOption>): YouTubeOption? {
+        if (audio) return options.firstOrNull { it.audioOnly && it.extension == "m4a" } ?: options.firstOrNull { it.audioOnly }
+        val videos = options.filterNot { it.audioOnly }
+        return videos.filter { it.height <= maxHeight }.maxByOrNull { it.height }
+            ?: videos.minByOrNull { it.height }
+            ?: options.firstOrNull()
+    }
 }
 
 data class YouTubeVideo(val title: String, val uploader: String, val options: List<YouTubeOption>)
@@ -53,6 +78,64 @@ class YouTubeDownloader(private val context: Context, private val components: Co
         }
     }
 
+    /**
+     * Oynatma listesini okur. [onPage] her yeni sayfada o ana kadarki listeyle çağrılır (uzun listeler parça parça gelir).
+     * En fazla [limit] öğe alınır.
+     */
+    suspend fun fetchPlaylist(url: String, private: Boolean = false, limit: Int = MAX_PLAYLIST_ITEMS, onPage: (Playlist) -> Unit = {}): Result<Playlist> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                privateRequest = private
+                check(initialized)
+                val extractor = NewPipe.getServiceByUrl(url).getPlaylistExtractor(url)
+                extractor.fetchPage()
+                val name = extractor.name.orEmpty()
+                val uploader = runCatching { extractor.uploaderName }.getOrNull()?.takeIf { it.isNotBlank() }
+                val items = mutableListOf<PlaylistItem>()
+                var page = extractor.initialPage
+                while (true) {
+                    page.items.filterIsInstance<org.schabi.newpipe.extractor.stream.StreamInfoItem>().forEach { item ->
+                        if (items.size < limit && items.none { it.url == item.url }) {
+                            items += PlaylistItem(item.url, item.name, item.uploaderName?.takeIf { it.isNotBlank() }, item.duration)
+                        }
+                    }
+                    val more = page.hasNextPage() && items.size < limit
+                    onPage(Playlist(name, uploader, items.toList(), complete = !more))
+                    if (!more) break
+                    page = extractor.getPage(page.nextPage)
+                }
+                Playlist(name, uploader, items, complete = true)
+            }
+        }
+
+    /**
+     * Listedeki öğeleri sıraya alır. Öğelerin indirme adresleri sırası gelince çözülür (yüzlerce öğe anında sıraya girer;
+     * akış adreslerinin süresi beklerken dolmaz). [folder] verilirse dosyalar İndirilenler/[folder] içine kaydedilir.
+     */
+    fun startBatch(items: List<PlaylistItem>, quality: BatchQuality, folder: String?, batch: String, private: Boolean) {
+        val jobs = items.map { item ->
+            YouTubeJob(
+                id = YouTubeDownloads.PREFIX + java.util.UUID.randomUUID(),
+                private = private,
+                pageUrl = item.url,
+                title = item.title,
+                videoUrl = null,
+                audioUrl = null,
+                extension = if (quality.audio) "m4a" else "mp4",
+                mime = if (quality.audio) "audio/mp4" else "video/mp4",
+                notificationId = 0,
+                quality = quality.name,
+                folder = folder,
+                batch = batch,
+            )
+        }
+        YouTubeDownloads.enqueue(jobs)
+        ContextCompat.startForegroundService(
+            context,
+            Intent(context, YouTubeDownloadService::class.java).setAction(YouTubeDownloadService.ACTION_ENQUEUE),
+        )
+    }
+
     /** [private]: gizli sekmeden indirilen dosya yalnızca gizli indirmelerde listelenir. */
     fun start(video: YouTubeVideo, option: YouTubeOption, pageUrl: String? = null, private: Boolean = false) {
         val intent = Intent(context, YouTubeDownloadService::class.java)
@@ -67,6 +150,22 @@ class YouTubeDownloader(private val context: Context, private val components: Co
     }
 
     companion object {
+        const val MAX_PLAYLIST_ITEMS = 500
+
+        /** Adres bir oynatma listesi mi (YouTube listesi ya da karışımı, YouTube Müzik, SoundCloud seti, Bandcamp albümü…)? */
+        fun isPlaylistPage(url: String): Boolean = runCatching {
+            if (!url.startsWith("http")) return false
+            NewPipe.getServiceByUrl(url).playlistLHFactory?.acceptUrl(url) == true
+        }.getOrDefault(false)
+
+        /** Liste kimliği taşıyan video adresinden listenin adresi ("watch?v=…&list=…" → "playlist?list=…"). */
+        fun playlistUrl(url: String): String? {
+            val list = runCatching { URI(url).rawQuery }.getOrNull().orEmpty().split('&')
+                .firstOrNull { it.startsWith("list=") }?.substringAfter('=')?.takeIf { it.isNotBlank() } ?: return null
+            val host = runCatching { URI(url).host }.getOrNull().orEmpty()
+            return if (host.contains("music.youtube.com")) "https://music.youtube.com/playlist?list=$list" else "https://www.youtube.com/playlist?list=$list"
+        }
+
         const val USER_AGENT = "Mozilla/5.0 (Android 15; Mobile; rv:140.0) Gecko/140.0 Firefox/140.0"
 
         /**
@@ -84,7 +183,7 @@ class YouTubeDownloader(private val context: Context, private val components: Co
 
         /** Video sayfasını çözümler ve indirme seçeneklerini üretir (ağ isteği yapar). */
         fun extract(pageUrl: String): YouTubeVideo {
-            val extractor = ServiceList.YouTube.getStreamExtractor(canonicalUrl(pageUrl))
+            val extractor = serviceFor(pageUrl).getStreamExtractor(canonicalUrl(pageUrl))
             extractor.fetchPage()
 
             val progressive = extractor.videoStreams
@@ -116,17 +215,22 @@ class YouTubeDownloader(private val context: Context, private val components: Co
                         audioUrl = bestM4a.content,
                         extension = "mp4",
                         mimeType = "video/mp4",
+                        height = video.height,
                     )
                 }
             }
             progressive.forEach { video ->
-                options += YouTubeOption("Video ${video.height}p", withSize("MP4 · hızlı", video), video.content, null, "mp4", "video/mp4")
+                options += YouTubeOption("Video ${video.height}p", withSize("MP4 · hızlı", video), video.content, null, "mp4", "video/mp4", video.height)
             }
             bestM4a?.let {
                 options += YouTubeOption("Yalnız ses", withSize("M4A · ${it.averageBitrate.coerceAtLeast(0)} kbps", it), null, it.content, "m4a", "audio/mp4")
             }
             bestOpus?.let {
                 options += YouTubeOption("Yalnız ses", withSize("Opus (WebM) · ${it.averageBitrate.coerceAtLeast(0)} kbps", it), null, it.content, "webm", "audio/webm")
+            }
+            // SoundCloud, Bandcamp gibi servislerde ses çoğu zaman MP3'tür.
+            audio.filter { it.format == MediaFormat.MP3 }.maxByOrNull { it.averageBitrate }?.let {
+                options += YouTubeOption("Yalnız ses", withSize("MP3 · ${it.averageBitrate.coerceAtLeast(0)} kbps", it), null, it.content, "mp3", "audio/mpeg")
             }
             check(options.isNotEmpty()) { "Bu video için indirilebilir bir biçim bulunamadı" }
             return YouTubeVideo(extractor.name, extractor.uploaderName.orEmpty(), options)
@@ -137,7 +241,7 @@ class YouTubeDownloader(private val context: Context, private val components: Co
          * ya da yeniden denenen indirmeler kaldığı yerden bu adreslerle sürer.
          */
         fun freshUrls(pageUrl: String, videoItag: Int?, audioItag: Int?): Pair<String?, String?> {
-            val extractor = ServiceList.YouTube.getStreamExtractor(canonicalUrl(pageUrl))
+            val extractor = serviceFor(pageUrl).getStreamExtractor(canonicalUrl(pageUrl))
             extractor.fetchPage()
             val videos = extractor.videoOnlyStreams + extractor.videoStreams
             val video = videoItag?.let { itag ->
@@ -185,6 +289,9 @@ class YouTubeDownloader(private val context: Context, private val components: Co
                 else -> null
             }?.takeIf { it.length in 8..16 }
         }
+
+        /** Adresin ait olduğu servis (YouTube, SoundCloud, Bandcamp, PeerTube…); tanınmazsa YouTube. */
+        private fun serviceFor(url: String) = runCatching { NewPipe.getServiceByUrl(url) }.getOrNull() ?: ServiceList.YouTube
 
         private fun canonicalUrl(url: String) = videoId(url)?.let { "https://www.youtube.com/watch?v=$it" } ?: url
     }

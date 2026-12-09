@@ -1,5 +1,6 @@
 package com.gtarayici.browser.ui.components
 
+import androidx.compose.material.icons.rounded.PlaylistPlay
 import com.gtarayici.browser.ui.feedback.UiText
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -94,7 +95,7 @@ fun FindInPageBar(onClose: () -> Unit) {
 /** YouTube videosu için biçim/kalite seçme sayfası. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun YouTubeDownloadSheet(pageUrl: String, onDismiss: () -> Unit) {
+fun YouTubeDownloadSheet(pageUrl: String, onPlaylist: (String) -> Unit = {}, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val downloader = context.components.youtube
     var video by remember { mutableStateOf<YouTubeVideo?>(null) }
@@ -119,6 +120,23 @@ fun YouTubeDownloadSheet(pageUrl: String, onDismiss: () -> Unit) {
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
             )
+            // Video bir oynatma listesinden açıldıysa: listenin tamamını indirme yolu.
+            com.gtarayici.browser.youtube.YouTubeDownloader.playlistUrl(pageUrl)?.let { list ->
+                androidx.compose.material3.Surface(
+                    onClick = { onPlaylist(list) },
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                ) {
+                    androidx.compose.foundation.layout.Row(Modifier.padding(16.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Icon(androidx.compose.material.icons.Icons.Rounded.PlaylistPlay, null)
+                        androidx.compose.foundation.layout.Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text(stringResource(R.string.pl_from_video), style = MaterialTheme.typography.labelMedium)
+                            Text(stringResource(R.string.pl_from_video_action), style = MaterialTheme.typography.titleSmall)
+                        }
+                    }
+                }
+            }
             val current = video
             when {
                 error != null -> com.gtarayici.browser.ui.designsystem.ErrorNotice(

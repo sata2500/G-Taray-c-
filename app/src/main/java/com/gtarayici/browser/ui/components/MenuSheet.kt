@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Print
+import androidx.compose.material.icons.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.EnhancedEncryption
 import androidx.compose.material.icons.rounded.LocalLibrary
 import androidx.compose.material.icons.rounded.Remove
@@ -110,6 +111,8 @@ data class MenuState(
     val isYouTubeVideo: Boolean,
     /** Sayfada oynatılan/oynatılabilir bir video var (YouTube dışındaki siteler). */
     val hasVideo: Boolean = false,
+    /** Sayfa bir oynatma listesiyse (ya da listedeki bir videoysa) listenin adresi. */
+    val playlistUrl: String? = null,
     val installableWebApp: Boolean,
     val readerActive: Boolean = false,
     val canTranslate: Boolean = false,
@@ -311,6 +314,10 @@ private fun ExtensionBadge(action: Action, controller: BrowserController) {
 
 /** Bu sayfaya ait işlemler. Videoyu indir ve çevir yalnızca işe yaradığında vardır ve hep en öndedir. */
 private fun pageItems(state: MenuState, controller: BrowserController): List<MenuItem> = buildList {
+    // Listeyi indir: oynatma listesi sayfalarında ve listeden açılan videolarda.
+    state.playlistUrl?.let { url ->
+        add(MenuItem("playlist", Icons.Rounded.PlaylistPlay, R.string.menu_tile_playlist, page = true, highlighted = true) { controller.openPlaylistDownload(url) })
+    }
     // Videoyu indir: yalnızca sayfada video varken ve en önde. YouTube'da kalite seçimi, diğer sitelerde sayfadaki dosyalar.
     if (state.isYouTubeVideo) {
         add(MenuItem("video", Icons.Rounded.OndemandVideo, R.string.menu_tile_download_video, page = true, highlighted = true) { controller.openYouTubeDownload() })

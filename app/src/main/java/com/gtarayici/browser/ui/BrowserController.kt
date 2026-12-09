@@ -55,6 +55,17 @@ class BrowserController private constructor(
     var youtubeUrl: String?
         get() = ctx.ui.youtubeUrl
         set(value) { ctx.ui.youtubeUrl = value }
+    var playlistUrl: String?
+        get() = ctx.ui.playlistUrl
+        set(value) { ctx.ui.playlistUrl = value }
+
+    /** Oynatma listesini toplu indirme penceresini açar. */
+    fun openPlaylistDownload(url: String) {
+        menuOpen = false
+        youtubeUrl = null
+        playlistUrl = url
+    }
+
     var vaultOpenId: String?
         get() = ctx.ui.vaultOpenId
         set(value) { ctx.ui.vaultOpenId = value }

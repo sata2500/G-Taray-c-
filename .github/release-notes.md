@@ -1,10 +1,13 @@
-## G-Tarayıcı 0.28.0 — Çok daha hızlı ve sağlam YouTube indirmeleri
+## G-Tarayıcı 0.29.0 — Oynatma listelerini toplu indirme
 
-- **Hızlı indirme:** Görüntü ve ses artık aynı anda, her biri birkaç bağlantıdan küçük parçalar halinde indirilir. Önceden tek bağlantı kullanılıyordu ve YouTube bu bağlantıyı yaklaşık oynatma hızına düşürüyordu; 2 saatlik bir bölüm saatler sürüyordu.
-- **Eşzamanlı indirmeler:** Aynı anda 3 video iner, fazlası "Sırada" bekler. Her indirmenin kendi bildirimi ve "İptal et" düğmesi vardır.
-- **"%98'de takılma" giderildi:** Birleştirme artık kendi yüzdesini gösterir ve sonuç doğrudan İndirilenler klasörüne yazılır; büyük videolarda ikinci bir kopya (ve dakikalarca süren bekleme) yok. Görüntü ve ses dosyada iç içe yazılır, oynatıcılarda ileri sarma daha akıcıdır.
-- **Kopmalara dayanıklı:** Bağlantı koparsa kaldığı yerden sürer, internet giderse gelmesi beklenir ("İnternet bekleniyor"), süresi dolan video adresi aynı kalitede kendiliğinden yenilenir.
-- **Gerçek "Yeniden dene":** Başarısız bir YouTube indirmesi İndirilenler'den tek dokunuşla aynı kalitede yeniden başlar.
-- İndirilenler ekranında hız, inen/toplam boyut, kalan süre ve bağlantı sayısı görünür.
-- Android 15'in arka planda indirme süresi sınırı dolarsa uygulama kapanmaz; indirme "başarısız" kaydedilir ve sonra yeniden denenebilir.
-- **Reklam yedeği:** uBlock Origin'in bir filtre güncellemesine kadar kaçırabildiği YouTube video reklamları atlanır, sayfadaki reklam kutuları gizlenir.
+- YouTube, YouTube Müzik, SoundCloud, Bandcamp ve PeerTube oynatma listelerini (albümleri, setleri, karışımları) tek seferde indirebilirsin.
+- Bir liste sayfasındayken menüde en önde **"Listeyi indir"** çıkar. Listeden açılmış bir videodayken de çıkar; "Videoyu indir" penceresinin üstünde de **"Listenin tamamını indir"** kartı vardır.
+- Liste okunurken öğeler gelmeye başlar (en fazla 500 öğe). İstemediklerinin işaretini kaldırabilir, "Tümünü seç / Hiçbiri" kullanabilirsin.
+- Biçim: **Yalnız ses** (müzik için) ya da **360p / 480p / 720p / 1080p / En iyi** video. Seçilen kalite bir videoda yoksa ona en yakın alttaki indirilir. YouTube Müzik, SoundCloud ve Bandcamp'te varsayılan yalnız sestir.
+- **Ayrı klasöre kaydet**: dosyalar İndirilenler/Liste adı klasörüne kaydedilir.
+- Yüzlerce öğe anında sıraya girer; aynı anda 3 tanesi iner. Her öğenin adresi sırası gelince alınır, böylece uzun listelerde adreslerin süresi dolmaz.
+- Açılamayan öğeler (silinmiş, gizli, bölge kısıtlı) atlanır, liste diğerleriyle sürer; İndirilenler'den yeniden denenebilir.
+- Bildirimler sade: sıradakiler tek bir özet bildirimde sayılır; liste bitince tek bir "N dosya indirildi" bildirimi gelir.
+- Gizli sekmeden başlatılan liste indirmeleri gizli indirmelerde görünür (ayar açıksa kasaya şifreli kaydedilir).
+
+Not: Spotify, Apple Music, Deezer gibi servislerin listeleri telif koruması (DRM) nedeniyle indirilemez.

@@ -276,7 +276,10 @@ internal fun BrowserSheets(controller: BrowserController, menuState: () -> MenuS
     }
     if (controller.profileSwitcherOpen) ProfileSwitcherSheet(controller)
     if (controller.installDialogOpen) InstallAppDialog(controller, installable = installable)
-    controller.youtubeUrl?.let { url -> YouTubeDownloadSheet(url) { controller.youtubeUrl = null } }
+    controller.youtubeUrl?.let { url ->
+        YouTubeDownloadSheet(url, onPlaylist = { controller.openPlaylistDownload(it) }) { controller.youtubeUrl = null }
+    }
+    controller.playlistUrl?.let { url -> com.gtarayici.browser.ui.components.PlaylistSheet(url) { controller.playlistUrl = null } }
     if (controller.translateOpen) {
         selectedTabId?.let { id -> TranslateSheet(id) { controller.translateOpen = false } }
     }

@@ -28,6 +28,8 @@ class PublicFile private constructor(
     private val channel: FileChannel,
     private val requestedName: String,
     private val local: RandomAccessFile? = null,
+    /** İndirilenler içindeki alt klasör (ör. oynatma listesinin adı); yoksa null. */
+    private val folder: String? = null,
 ) {
     val sink: DownloadSink = object : DownloadSink {
         override fun write(position: Long, buffer: ByteArray, length: Int) {
@@ -61,7 +63,8 @@ class PublicFile private constructor(
             context.contentResolver.update(target, values, null, null)
             val saved = context.contentResolver.query(target, arrayOf(MediaStore.Downloads.DISPLAY_NAME), null, null, null)
                 ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: requestedName
-            return Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).absolutePath to saved
+            val base = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).absolutePath
+            return (if (folder != null) "$base/$folder" else base) to saved
         }
         return file!!.parentFile!!.absolutePath to file.name
     }
@@ -79,10 +82,13 @@ class PublicFile private constructor(
         fun createLocal(context: Context, target: File, name: String): PublicFile =
             RandomAccessFile(target, "rw").let { PublicFile(context, null, target, null, it.channel, name, it) }
 
-        fun create(context: Context, name: String, mime: String?): PublicFile {
+        /** [folder]: İndirilenler içinde bir alt klasör (ör. "İndirilenler/Oynatma listesi adı"). */
+        fun create(context: Context, name: String, mime: String?, folder: String? = null): PublicFile {
+            val sub = folder?.let { DownloadNames.sanitize(it) }?.takeIf { it.isNotBlank() }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val values = ContentValues().apply {
                     put(MediaStore.Downloads.DISPLAY_NAME, name)
+                    sub?.let { put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/$it") }
                     mime?.substringBefore(';')?.trim()?.takeIf { it.contains('/') }?.let { put(MediaStore.Downloads.MIME_TYPE, it) }
                     put(MediaStore.Downloads.IS_PENDING, 1)
                 }
@@ -90,9 +96,10 @@ class PublicFile private constructor(
                     ?: error("İndirilenler klasöründe dosya oluşturulamadı")
                 val descriptor = context.contentResolver.openFileDescriptor(uri, "rw") ?: error("Dosya açılamadı")
                 val channel = FileOutputStream(descriptor.fileDescriptor).channel
-                return PublicFile(context, uri, null, descriptor, channel, name)
+                return PublicFile(context, uri, null, descriptor, channel, name, folder = sub)
             }
-            val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
+            val root = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
+            val dir = if (sub != null) File(root, sub).apply { mkdirs() } else root
             var target = File(dir, name)
             var n = 1
             while (target.exists()) {

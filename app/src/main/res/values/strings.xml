@@ -1012,6 +1012,25 @@
     <string name="adblock_updating">Eklentiler güncelleniyor…</string>
     <string name="adblock_updated">%1$d eklenti güncellendi</string>
     <string name="adblock_up_to_date">Eklentiler güncel</string>
+    <string name="pl_done">%1$d dosya indirildi</string>
+    <string name="pl_done_with_errors">%1$d dosya indirildi, %2$d öğe indirilemedi (İndirilenler\'den yeniden deneyebilirsin)</string>
+    <string name="pl_title">Oynatma listesini indir</string>
+    <string name="pl_loading">Liste okunuyor… %1$d öğe</string>
+    <string name="pl_items">%1$d öğe</string>
+    <string name="pl_failed">Liste okunamadı. Gizli ya da yalnızca oturum açınca görünen bir liste olabilir.</string>
+    <string name="pl_quality">Biçim</string>
+    <string name="pl_audio">Yalnız ses</string>
+    <string name="pl_best">En iyi</string>
+    <string name="pl_folder">Ayrı klasöre kaydet</string>
+    <string name="pl_folder_summary">İndirilenler/%1$s</string>
+    <string name="pl_select_all">Tümünü seç</string>
+    <string name="pl_select_none">Hiçbiri</string>
+    <string name="pl_download">%1$d öğeyi indir</string>
+    <string name="pl_started">%1$d öğe sıraya alındı; aynı anda 3 tanesi iner</string>
+    <string name="pl_limit">İlk %1$d öğe alındı</string>
+    <string name="pl_from_video">Bu video bir oynatma listesinde</string>
+    <string name="pl_from_video_action">Listenin tamamını indir</string>
+    <string name="menu_tile_playlist">Listeyi indir</string>
 </resources>
 
 

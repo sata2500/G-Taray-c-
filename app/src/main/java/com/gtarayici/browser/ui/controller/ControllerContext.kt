@@ -22,6 +22,8 @@ class BrowserUiState {
     var menuOpen by mutableStateOf(false)
     var findInPageOpen by mutableStateOf(false)
     var youtubeUrl by mutableStateOf<String?>(null)
+    /** Toplu indirilecek oynatma listesinin adresi (pencere açıkken). */
+    var playlistUrl by mutableStateOf<String?>(null)
     /** Gizli kasa açılınca doğrudan gösterilecek dosya (ör. İndirilenler'den). */
     var vaultOpenId by mutableStateOf<String?>(null)
     /** Uygulamanın görüntüleyicisinde açılacak dosyalar ve ilk gösterilecek dosya. */

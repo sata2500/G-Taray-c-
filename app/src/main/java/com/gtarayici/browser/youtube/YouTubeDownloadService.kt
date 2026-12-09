@@ -105,10 +105,27 @@ class YouTubeDownloadService : Service() {
                     if (enterForeground()) stopIfIdle() else stopSelf()
                     return START_NOT_STICKY
                 }
-                // Eski adresler büyük olasılıkla geçersiz; iş başlarken yenilenir.
-                launchJob(job.copy(notificationId = NEXT_ID.incrementAndGet()), refreshFirst = true)
+                // Eski adresler büyük olasılıkla geçersiz; iş başlarken yenilenir. Liste öğeleri baştan çözülür
+                // (YouTube dışındaki servislerde kalite numarası yoktur).
+                val again = if (job.quality != null) job.copy(videoUrl = null, audioUrl = null) else job
+                launchJob(again.copy(notificationId = NEXT_ID.incrementAndGet()), refreshFirst = job.quality == null)
                 return START_NOT_STICKY
             }
+        }
+        if (intent?.action == ACTION_ENQUEUE) {
+            val jobs = YouTubeDownloads.drain()
+            if (jobs.isEmpty()) {
+                if (enterForeground()) stopIfIdle() else stopSelf()
+                return START_NOT_STICKY
+            }
+            jobs.groupBy { it.batch }.forEach { (batch, list) -> if (batch != null) batches.getOrPut(batch) { BatchCount() }.total.addAndGet(list.size) }
+            jobs.forEach { job ->
+                val numbered = job.copy(notificationId = NEXT_ID.incrementAndGet())
+                YouTubeDownloads.saveJob(this, numbered)
+                launchJob(numbered, refreshFirst = false)
+            }
+            Diagnostics.log("oynatma listesi sıraya alındı: ${jobs.size} öğe", "video")
+            return START_NOT_STICKY
         }
         val title = intent?.getStringExtra(EXTRA_TITLE)
         if (title == null) {
@@ -212,13 +229,77 @@ class YouTubeDownloadService : Service() {
         val complete: Boolean get() = parts?.all { it.complete } == true
     }
 
+    /** Toplu indirmelerin sayacı (bitince tek bir bildirim gösterilir). */
+    private class BatchCount {
+        val total = java.util.concurrent.atomic.AtomicInteger()
+        val done = java.util.concurrent.atomic.AtomicInteger()
+        val failed = java.util.concurrent.atomic.AtomicInteger()
+    }
+
+    private val batches = ConcurrentHashMap<String, BatchCount>()
+
+    /** Toplu indirme öğesi bitti: hepsi bitince "liste indirildi" bildirimi. */
+    @SuppressLint("MissingPermission")
+    private fun batchFinished(job: YouTubeJob, success: Boolean) {
+        val name = job.batch ?: return
+        val count = batches[name] ?: return
+        if (success) count.done.incrementAndGet() else count.failed.incrementAndGet()
+        if (count.done.get() + count.failed.get() < count.total.get()) return
+        batches.remove(name)
+        val text = if (count.failed.get() == 0) {
+            getString(R.string.pl_done, count.done.get())
+        } else {
+            getString(R.string.pl_done_with_errors, count.done.get(), count.failed.get())
+        }
+        val notification = NotificationCompat.Builder(this, CHANNEL)
+            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setContentTitle(name)
+            .setContentText(text)
+            .setAutoCancel(true)
+            .setContentIntent(contentIntent())
+            .build()
+        runCatching { notifications.notify(NEXT_ID.incrementAndGet(), notification) }
+    }
+
+    /** Toplu indirme öğesinin adreslerini çözer: sayfa okunur, istenen kaliteye en yakın biçim seçilir. */
+    private suspend fun resolve(job: YouTubeJob): YouTubeJob = withContext(Dispatchers.IO) {
+        YouTubeDownloader.init { components.vpn.javaProxy(private = job.private) }
+        val video = YouTubeDownloader.extract(job.pageUrl)
+        val quality = runCatching { BatchQuality.valueOf(job.quality!!) }.getOrDefault(BatchQuality.BEST)
+        val option = quality.pick(video.options) ?: error("Bu öğe için indirilebilir bir biçim bulunamadı")
+        job.copy(
+            title = video.title.ifBlank { job.title },
+            videoUrl = option.videoUrl,
+            audioUrl = option.audioUrl,
+            extension = option.extension,
+            mime = option.mimeType,
+        )
+    }
+
     private suspend fun runJob(job: YouTubeJob, refreshFirst: Boolean) {
+        if (job.unresolved) {
+            progress(job, YouTubeLive(YouTubePhase.REFRESHING))
+            val resolved = try {
+                resolve(job)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Öğe açılamadı (ör. gizli/silinmiş video, bölge kısıtı): liste diğer öğelerle sürer.
+                val detail = HumanErrors.detail(e)
+                Diagnostics.log("liste öğesi çözülemedi: $detail", "video")
+                record(job, DownloadState.Status.FAILED)
+                done(job, success = false, message = detail)
+                return
+            }
+            YouTubeDownloads.saveJob(this, resolved)
+            return runJob(resolved, refreshFirst = false)
+        }
         val work = File(cacheDir, "yt-${job.notificationId}").apply { mkdirs() }
         val encrypt = job.private && components.settings.encryptPrivateDownloads.value
         val target = if (encrypt) {
             PublicFile.createLocal(this, components.vault.incomingFile(), job.fileName)
         } else {
-            PublicFile.create(this, job.fileName, job.mime)
+            PublicFile.create(this, job.fileName, job.mime, job.folder)
         }
         val temporary = mutableListOf<RandomAccessFile>()
         var committed = false
@@ -516,6 +597,8 @@ class YouTubeDownloadService : Service() {
         val phaseChanged = lastPhase.put(job.id, live.phase) != live.phase
         if (phaseChanged) summary()
         if (!phaseChanged && now - (lastNotified[job.id] ?: 0) < 1_500) return
+        // Sırada bekleyenler ayrı bildirim almaz (oynatma listesinde yüzlerce bildirim olurdu); özet bildirim sayıyı verir.
+        if (live.phase == YouTubePhase.QUEUED) return
         lastNotified[job.id] = now
         val percent = (live.fraction * 100).toInt()
         val text = listOfNotNull(
@@ -541,6 +624,12 @@ class YouTubeDownloadService : Service() {
     @SuppressLint("MissingPermission")
     private fun done(job: YouTubeJob, success: Boolean, message: String? = null, fileName: String = job.fileName) {
         forget(job)
+        batchFinished(job, success)
+        // Oynatma listesinde başarılı her öğe için ayrı bildirim gösterilmez; liste bitince tek bildirim gelir.
+        if (success && job.batch != null) {
+            runCatching { notifications.cancel(job.notificationId) }
+            return
+        }
         val notification = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(if (success) android.R.drawable.stat_sys_download_done else android.R.drawable.stat_notify_error)
             .setContentTitle(job.title)
@@ -556,6 +645,7 @@ class YouTubeDownloadService : Service() {
     companion object {
         const val ACTION_CANCEL = "com.gtarayici.browser.YT_CANCEL"
         const val ACTION_RETRY = "com.gtarayici.browser.YT_RETRY"
+        const val ACTION_ENQUEUE = "com.gtarayici.browser.YT_ENQUEUE"
         const val EXTRA_ID = "id"
         const val EXTRA_PRIVATE = "private"
         const val EXTRA_PAGE_URL = "page_url"
@@ -595,12 +685,22 @@ data class YouTubeJob(
     val extension: String,
     val mime: String,
     val notificationId: Int,
+    /** Toplu indirmede istenen kalite ([BatchQuality] adı); adresler henüz çözülmediyse sırası gelince çözülür. */
+    val quality: String? = null,
+    /** İndirilenler içindeki alt klasör (oynatma listesinin adı). */
+    val folder: String? = null,
+    /** Bu işin ait olduğu toplu indirme (oynatma listesinin adı). */
+    val batch: String? = null,
 ) {
     val fileName: String get() = YouTubeDownloadService.safeFileName(title) + "." + extension
+
+    /** Adresleri henüz çözülmemiş (sırası gelince çözülecek) toplu indirme öğesi. */
+    val unresolved: Boolean get() = quality != null && videoUrl == null && audioUrl == null
 
     fun toJson(): String = JSONObject()
         .put("id", id).put("private", private).put("page", pageUrl).put("title", title)
         .put("video", videoUrl ?: "").put("audio", audioUrl ?: "").put("ext", extension).put("mime", mime)
+        .put("quality", quality ?: "").put("folder", folder ?: "").put("batch", batch ?: "")
         .toString()
 
     companion object {
@@ -616,6 +716,9 @@ data class YouTubeJob(
                 extension = o.optString("ext", "mp4"),
                 mime = o.optString("mime", "video/mp4"),
                 notificationId = 0,
+                quality = o.optString("quality").ifEmpty { null },
+                folder = o.optString("folder").ifEmpty { null },
+                batch = o.optString("batch").ifEmpty { null },
             )
         }.getOrNull()
     }
@@ -625,7 +728,16 @@ data class YouTubeJob(
 object YouTubeDownloads {
     const val PREFIX = "yt-"
     private const val PREFS = "youtube_jobs"
-    private const val MAX_SAVED = 50
+    private const val MAX_SAVED = 600
+
+    /** Hizmete devredilmeyi bekleyen toplu indirme işleri (oynatma listeleri). */
+    private val queue = java.util.concurrent.ConcurrentLinkedQueue<YouTubeJob>()
+
+    internal fun enqueue(jobs: List<YouTubeJob>) {
+        queue.addAll(jobs)
+    }
+
+    internal fun drain(): List<YouTubeJob> = generateSequence { queue.poll() }.toList()
 
     private val _live = MutableStateFlow<Map<String, YouTubeLive>>(emptyMap())
 

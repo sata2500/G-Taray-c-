@@ -369,6 +369,12 @@ fun BrowserApp(
                         desktopMode = current?.desktopMode == true,
                         isYouTubeVideo = pageUrl?.let(YouTubeDownloader::isVideoPage) == true,
                         hasVideo = components.store.state.selectedTab?.mediaSessionState != null,
+                        playlistUrl = pageUrl?.let { url ->
+                            when {
+                                YouTubeDownloader.isPlaylistPage(url) && !YouTubeDownloader.isVideoPage(url) -> url
+                                else -> YouTubeDownloader.playlistUrl(url)
+                            }
+                        },
                         installableWebApp = current?.hasManifest == true && components.webAppUseCases.isInstallable(),
                         extensionActions = emptyList(),
                         readerActive = current?.readerActive == true,
