@@ -38,7 +38,8 @@ sizi koruyan, reklamsız ve hızlı bir tarama deneyimi sunmaktır.
   gösterilir; pencerede önceki / oynat-duraklat / sonraki düğmeleri. Yüklü web uygulamalarında (WebAPK) da çalışır.
 - Bildirim ve kilit ekranında YouTube için **önceki/sonraki** düğmeleri; oynatma listesinde ekran kapalıyken sonraki videoya geçiş
 - **SponsorBlock:** sponsor ve tanıtım bölümlerini otomatik atlar (video kimliği gizlilik korumalı sorgulanır)
-- **YouTube video/ses indirme:** 1080p'ye kadar MP4 (görüntü + ses cihazda birleştirilir), M4A veya Opus ses
+- **YouTube video/ses indirme:** 1080p'ye kadar MP4 (görüntü + ses cihazda birleştirilir), M4A veya Opus ses; görüntü ve ses
+  çok bağlantıyla aynı anda iner, aynı anda 3 indirme sürer, kopan bağlantı ve süresi dolan adres kendiliğinden toparlanır
 
 ### Web uygulamaları (PWA)
 - **Gerçek uygulama olarak yükleme (WebAPK):** Chrome'daki gibi, site cihazda üretilen ve cihaza özel anahtarla

@@ -27,6 +27,7 @@ class PublicFile private constructor(
     private val descriptor: ParcelFileDescriptor?,
     private val channel: FileChannel,
     private val requestedName: String,
+    private val local: RandomAccessFile? = null,
 ) {
     val sink: DownloadSink = object : DownloadSink {
         override fun write(position: Long, buffer: ByteArray, length: Int) {
@@ -38,6 +39,9 @@ class PublicFile private constructor(
 
     /** Uygulamanın kendi alanındaki geçici dosya (kasaya gidecek indirmeler); yoksa null. */
     val localFile: File? get() = file
+
+    /** Dosyanın kendisi: kendi başına yazan araçlar (ör. görüntü ve sesi birleştiren MediaMuxer) için. */
+    val fileDescriptor: java.io.FileDescriptor get() = descriptor?.fileDescriptor ?: local!!.fd
 
     /** Sırayla yazmak için (HLS). */
     fun outputStream(): OutputStream = Channels.newOutputStream(channel.position(0))
@@ -73,7 +77,7 @@ class PublicFile private constructor(
     companion object {
         /** Uygulamanın kendi alanında, diğer uygulamalara ve galeriye görünmeyen geçici dosya. */
         fun createLocal(context: Context, target: File, name: String): PublicFile =
-            PublicFile(context, null, target, null, RandomAccessFile(target, "rw").channel, name)
+            RandomAccessFile(target, "rw").let { PublicFile(context, null, target, null, it.channel, name, it) }
 
         fun create(context: Context, name: String, mime: String?): PublicFile {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -96,7 +100,7 @@ class PublicFile private constructor(
                 val ext = name.substringAfterLast('.', "").let { if (it.isEmpty() || it == name) "" else ".$it" }
                 target = File(dir, "$base (${n++})$ext")
             }
-            return PublicFile(context, null, target, null, RandomAccessFile(target, "rw").channel, target.name)
+            return RandomAccessFile(target, "rw").let { PublicFile(context, null, target, null, it.channel, target.name, it) }
         }
     }
 }

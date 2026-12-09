@@ -13,14 +13,18 @@ import mozilla.components.concept.fetch.Request
 import mozilla.components.concept.fetch.Response
 
 /**
- * Tarayıcı VPN'inin yerel SOCKS5 vekilinden geçen ağ istemcisi. VPN yalnızca gizli sekmelerdeyken gizli sekme
+ * Tarayıcı VPN'inin yerel SOCKS5 vekilinden (ya da vekil yoksa doğrudan) geçen ağ istemcisi. YouTube indirmeleri de
+ * bunu kullanır. VPN yalnızca gizli sekmelerdeyken gizli sekme
  * indirmeleri bununla yapılır (motorun kendi bağlantısı o sırada VPN'siz). Alan adı çözümlemesi de vekilde yapılır
  * (DNS sızmaz). Site çerezleri motorda kaldığından yalnızca indirmeyle birlikte gelen çerez başlığı gönderilir.
  */
-class ProxiedClient(private val port: Int) : Client() {
+class ProxiedClient(private val proxy: () -> Proxy?) : Client() {
+    constructor(port: Int) : this({ Proxy(Proxy.Type.SOCKS, InetSocketAddress.createUnresolved("127.0.0.1", port)) })
+
     override fun fetch(request: Request): Response {
-        val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress.createUnresolved("127.0.0.1", port))
-        val connection = URL(request.url).openConnection(proxy) as HttpURLConnection
+        val url = URL(request.url)
+        // Vekil yoksa (VPN kapalı) doğrudan bağlanılır.
+        val connection = (proxy()?.let { url.openConnection(it) } ?: url.openConnection()) as HttpURLConnection
         connection.requestMethod = request.method.name
         connection.instanceFollowRedirects = request.redirect == Request.Redirect.FOLLOW
         request.connectTimeout?.let { (value, unit) -> connection.connectTimeout = unit.toMillis(value).toInt() }

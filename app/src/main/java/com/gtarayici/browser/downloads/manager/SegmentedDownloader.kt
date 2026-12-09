@@ -114,6 +114,17 @@ class SegmentedDownloader(
         single: Boolean,
     ) {
         var attempt = 0
+        // İlerleme kaydedildikçe deneme sayacı sıfırlanır: saatlerce süren bir indirmede ara ara kopan bağlantı
+        // (ör. Wi-Fi ↔ mobil veri geçişi) toplam deneme hakkını tüketmez.
+        var progressMark = part.done.get()
+        fun countFailure(): Int {
+            val now = part.done.get()
+            if (now > progressMark) {
+                progressMark = now
+                attempt = 0
+            }
+            return ++attempt
+        }
         while (true) {
             coroutineContext.ensureActive()
             val from = part.segment.start + part.done.get()
@@ -144,12 +155,12 @@ class SegmentedDownloader(
             } catch (e: HttpStatusException) {
                 // 4xx kalıcıdır (izin yok, bulunamadı); yeniden denemek işe yaramaz. 429 ve 5xx denenir.
                 if (e.status in 400..499 && e.status != 429 && e.status != 408) throw e
-                if (++attempt > retries) throw e
+                if (countFailure() > retries) throw e
                 delay(backoff(attempt))
             } catch (e: RangeNotHonoredException) {
                 throw e
             } catch (e: IOException) {
-                if (++attempt > retries) throw e
+                if (countFailure() > retries) throw e
                 delay(backoff(attempt))
             }
         }

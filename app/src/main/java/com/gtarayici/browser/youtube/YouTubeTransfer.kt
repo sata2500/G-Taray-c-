@@ -1,0 +1,86 @@
+package com.gtarayici.browser.youtube
+
+import java.net.URI
+
+/** İndirmenin içinde bulunduğu aşama (İndirilenler ekranı ve bildirim bunu gösterir). */
+enum class YouTubePhase { QUEUED, DOWNLOADING, WAITING_NETWORK, REFRESHING, MERGING, SAVING }
+
+/** Süren bir YouTube indirmesinin anlık durumu. */
+data class YouTubeLive(
+    val phase: YouTubePhase,
+    /** 0..1 */
+    val fraction: Float = 0f,
+    val doneBytes: Long = 0,
+    val totalBytes: Long = 0,
+    /** Bayt/sn */
+    val speed: Long = 0,
+    val remainingMs: Long? = null,
+    val connections: Int = 0,
+)
+
+/** YouTube akış adreslerinden okunan bilgiler ve ilerleme hesapları (Android'e bağlı değil; birim testleri var). */
+object YouTubeTransfer {
+    /** Bir istekte indirilen en büyük parça: YouTube uzun istekleri bir süre sonra yavaşlatır, kısa istekler hızlı kalır. */
+    const val PIECE_BYTES = 4L * 1024 * 1024
+
+    /** Görüntü ve ses için aynı anda açılan bağlantı sayısı. */
+    const val VIDEO_CONNECTIONS = 6
+    const val AUDIO_CONNECTIONS = 2
+
+    /** Aynı anda süren en fazla indirme; fazlası sırada bekler. */
+    const val MAX_PARALLEL_JOBS = 3
+
+    /** Birleştirilecek indirmelerde indirme bu orana kadar ilerletilir, kalan birleştirme ve kaydetmeye aittir. */
+    private const val DOWNLOAD_SHARE_MERGED = 0.94f
+    private const val DOWNLOAD_SHARE_SINGLE = 0.99f
+
+    private fun query(url: String): Map<String, String> = runCatching {
+        URI(url).rawQuery.orEmpty().split('&').filter { it.isNotEmpty() }
+            .associate { it.substringBefore('=') to it.substringAfter('=', "") }
+    }.getOrDefault(emptyMap())
+
+    /** Akışın biçim numarası (itag): süresi dolan adres yenilenince aynı kalite bununla bulunur. */
+    fun itagOf(url: String?): Int? = url?.let { query(it)["itag"]?.toIntOrNull() }
+
+    /** Akışın bayt cinsinden boyutu (clen); yoksa null (sunucuya sorulur). */
+    fun lengthOf(url: String?): Long? = url?.let { query(it)["clen"]?.toLongOrNull()?.takeIf { len -> len > 0 } }
+
+    /** Toplam ilerleme: indirilen bayt oranı, ardından birleştirme ([mergeFraction], yalnızca birleştirilen indirmelerde). */
+    fun overall(done: Long, total: Long, merged: Boolean, mergeFraction: Float = 0f): Float {
+        val share = if (merged) DOWNLOAD_SHARE_MERGED else DOWNLOAD_SHARE_SINGLE
+        val download = if (total > 0) (done.toDouble() / total).toFloat().coerceIn(0f, 1f) else 0f
+        return (download * share + if (merged) mergeFraction.coerceIn(0f, 1f) * (1f - share - 0.01f) else 0f).coerceIn(0f, 1f)
+    }
+
+    /** Hız ölçer: son birkaç saniyenin ağırlıklı ortalaması (anlık dalgalanmalar kalan süreyi zıplatmasın). */
+    class SpeedMeter(private val smoothing: Double = 0.3) {
+        private var lastBytes = -1L
+        private var lastAt = 0L
+        private var rate = 0.0
+
+        /** [bytes] şimdiye kadar indirilen toplam, [now] ms. Güncel hızı (bayt/sn) döndürür. */
+        fun update(bytes: Long, now: Long): Long {
+            if (lastBytes < 0 || bytes < lastBytes) {
+                lastBytes = bytes
+                lastAt = now
+                return rate.toLong()
+            }
+            val elapsed = now - lastAt
+            if (elapsed < 250) return rate.toLong()
+            val instant = (bytes - lastBytes) * 1000.0 / elapsed
+            rate = if (rate == 0.0) instant else rate + smoothing * (instant - rate)
+            lastBytes = bytes
+            lastAt = now
+            return rate.toLong()
+        }
+
+        fun reset() {
+            lastBytes = -1
+            rate = 0.0
+        }
+    }
+
+    /** Kalan süre (ms); hız bilinmiyorsa null. */
+    fun remainingMs(done: Long, total: Long, speed: Long): Long? =
+        if (speed > 0 && total > done) (total - done) * 1000 / speed else null
+}

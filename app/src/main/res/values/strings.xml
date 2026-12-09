@@ -196,6 +196,19 @@
     <string name="yt_waiting">Sırada</string>
     <string name="yt_downloading">İndiriliyor</string>
     <string name="yt_merging">Görüntü ve ses birleştiriliyor</string>
+    <string name="yt_waiting_network">İnternet bekleniyor</string>
+    <string name="yt_refreshing">Video adresi yenileniyor</string>
+    <string name="yt_saving">Kaydediliyor</string>
+    <string name="yt_not_allowed">Android şu an arka planda indirmeye izin vermiyor. Uygulamayı açıp İndirilenler\'den yeniden deneyin.</string>
+    <string name="yt_time_limit">Android\'in günlük arka planda indirme süresi doldu. İndirilenler\'den yeniden deneyin.</string>
+    <plurals name="yt_summary_running">
+        <item quantity="one">%d video indiriliyor</item>
+        <item quantity="other">%d video indiriliyor</item>
+    </plurals>
+    <plurals name="yt_summary_queued">
+        <item quantity="one">%d video sırada</item>
+        <item quantity="other">%d video sırada</item>
+    </plurals>
     <string name="yt_done">%1$s indirildi</string>
 
     <!-- PWA -->

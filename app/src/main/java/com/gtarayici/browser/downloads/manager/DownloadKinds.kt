@@ -136,4 +136,18 @@ object SegmentPlanner {
             Segment(i, start, end)
         }
     }
+
+    /**
+     * [total] baytı [pieceBytes] boyutunda ardışık parçalara böler. YouTube gibi her isteği bir süre sonra yavaşlatan
+     * sunucularda kısa istekler hızlı kalır; bağlantılar bitirdikleri parçanın yerine sıradakini alır.
+     */
+    fun bySize(total: Long, pieceBytes: Long): List<Segment> {
+        if (total <= 0) return listOf(Segment(0, 0, -1))
+        val piece = pieceBytes.coerceAtLeast(MIN_SEGMENT_BYTES)
+        val count = ((total + piece - 1) / piece).toInt()
+        return (0 until count).map { i ->
+            val start = i * piece
+            Segment(i, start, minOf(total, start + piece) - 1)
+        }
+    }
 }

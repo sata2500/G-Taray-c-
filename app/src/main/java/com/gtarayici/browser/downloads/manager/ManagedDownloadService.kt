@@ -42,12 +42,20 @@ class ManagedDownloadService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        ServiceCompat.startForeground(
-            this,
-            FOREGROUND_ID,
-            progress(emptyList()),
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
-        )
+        val started = runCatching {
+            ServiceCompat.startForeground(
+                this,
+                FOREGROUND_ID,
+                progress(emptyList()),
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
+            )
+        }
+        if (started.isFailure) {
+            // Android ön plana geçmeye izin vermedi (ör. günlük süre doldu): indirmeler uygulama açıkken sürer.
+            com.gtarayici.browser.diagnostics.Diagnostics.log("indirme hizmeti başlatılamadı: ${started.exceptionOrNull()?.javaClass?.simpleName}", "indirme")
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (watcher == null) {
             val queue = components.downloadQueue
             // Zaten bitmiş olanlar yeniden duyurulmaz.
@@ -67,6 +75,20 @@ class ManagedDownloadService : Service() {
             }
         }
         return START_NOT_STICKY
+    }
+
+    /**
+     * Android 15+: veri aktarımı hizmetlerinin günlük süresi (6 saat) doldu; birkaç saniye içinde durulmazsa uygulama
+     * kapatılır. Süren indirmeler duraklatılır, parçaları korunur ve İndirilenler'den kaldığı yerden sürdürülebilir.
+     */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        com.gtarayici.browser.diagnostics.Diagnostics.log("Android indirme süresi sınırı doldu; indirmeler duraklatıldı", "indirme")
+        val queue = components.downloadQueue
+        queue.tasks.value.filter { it.status == TaskStatus.RUNNING || it.status == TaskStatus.QUEUED }.forEach { queue.pause(it.id) }
+        watcher?.cancel()
+        watcher = null
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        stopSelf()
     }
 
     override fun onDestroy() {

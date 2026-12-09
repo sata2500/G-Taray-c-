@@ -4,6 +4,7 @@
  * 1) Arka planda oynatma: sayfaya her zaman "görünür" olduğunu söyler; böylece uygulama arka plana
  *    alındığında veya ekran kapandığında YouTube videoyu durdurmaz.
  * 2) SponsorBlock: topluluk tarafından işaretlenmiş sponsor bölümlerini otomatik atlar.
+ * 3) Reklam yedeği: uBlock Origin'in kaçırdığı video reklamlarını atlar, reklam kutularını gizler.
  *    Gizlilik için video kimliğinin yalnızca SHA-256 önekinin ilk 4 karakteri sunucuya gönderilir.
  */
 (function () {
@@ -55,6 +56,64 @@
     );
     if (button && /devam|continue|yes|evet/i.test(button.textContent || "")) button.click();
   }, 3000);
+
+  // --- Reklam yedeği ----------------------------------------------------------------------
+  // uBlock Origin, YouTube reklam yöntemini değiştirdiğinde filtre güncellemesi gelene kadar birkaç gün geride
+  // kalabiliyor. O arada reklam oynarsa (oynatıcıda "ad-showing") video sessize alınıp sonuna atlanır, "Reklamı atla"
+  // düğmesine basılır; sayfadaki reklam kutuları gizlenir. uBlock reklamı zaten engellediğinde bu hiç devreye girmez.
+  const AD_BOXES = [
+    "ytm-promoted-sparkles-web-renderer",
+    "ytm-promoted-sparkles-text-search-renderer",
+    "ytm-promoted-video-renderer",
+    "ytm-companion-ad-renderer",
+    "ytm-companion-slot",
+    "ad-slot-renderer",
+    "ytd-ad-slot-renderer",
+    "ytd-in-feed-ad-layout-renderer",
+    "ytd-promoted-sparkles-web-renderer",
+    "ytd-display-ad-renderer",
+    "ytd-banner-promo-renderer",
+    "ytd-statement-banner-renderer",
+    "#player-ads",
+    "#masthead-ad",
+    ".ytp-ad-overlay-container",
+    ".ytp-featured-product",
+  ];
+  function hideAdBoxes() {
+    try {
+      const style = document.createElement("style");
+      style.textContent = AD_BOXES.join(",") + "{display:none!important}";
+      (document.head || document.documentElement).appendChild(style);
+    } catch (e) {}
+  }
+  if (document.documentElement) hideAdBoxes();
+  else document.addEventListener("DOMContentLoaded", hideAdBoxes, { once: true });
+
+  let mutedByUs = false;
+  setInterval(() => {
+    const playerNode = document.querySelector(".html5-video-player");
+    const video = playerNode && playerNode.querySelector("video");
+    if (!playerNode || !video) return;
+    if (!playerNode.classList.contains("ad-showing")) {
+      // Reklam bitti: yalnızca bizim kapattığımız ses geri açılır.
+      if (mutedByUs) {
+        video.muted = false;
+        mutedByUs = false;
+      }
+      return;
+    }
+    const skip = playerNode.querySelector(
+      ".ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-skip-ad-button, button[class*='skip-button']"
+    );
+    if (skip) skip.click();
+    if (!video.muted) {
+      video.muted = true;
+      mutedByUs = true;
+    }
+    if (isFinite(video.duration) && video.duration > 0 && video.currentTime < video.duration - 0.2) {
+      video.currentTime = video.duration - 0.1;
+    }
+  }, 500);
 
   // --- 2) SponsorBlock ---------------------------------------------------------------------
   if (window.top !== window) return; // Yalnızca ana çerçevede.

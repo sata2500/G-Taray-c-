@@ -74,7 +74,7 @@ fun DownloadsScreen(
     val downloads by components.store.observe { state ->
         state.downloads.values.filter { it.private == private }.sortedByDescending { it.createdTime }
     }
-    val youtubeProgress by com.gtarayici.browser.youtube.YouTubeDownloads.progress.collectAsState()
+    val youtubeLive by com.gtarayici.browser.youtube.YouTubeDownloads.live.collectAsState()
     var removing by remember { mutableStateOf<DownloadState?>(null) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val queue = components.downloadQueue
@@ -192,8 +192,9 @@ fun DownloadsScreen(
                                 val task = tasks.firstOrNull { it.id == download.id }
                                 val live = task?.takeIf { it.status == com.gtarayici.browser.downloads.manager.TaskStatus.RUNNING }
                                 val failure = task?.error?.takeIf { download.status == DownloadState.Status.FAILED }
+                                val yt = youtubeLive[download.id]?.takeIf { download.status == DownloadState.Status.DOWNLOADING }
                                 Text(
-                                    listOfNotNull(
+                                    if (yt != null) youtubeStatusText(yt, download.url) else listOfNotNull(
                                         downloadStatusText(download, live?.remainingMs ?: remaining),
                                         live?.speed?.takeIf { it > 0 }?.let {
                                             stringResource(R.string.dm_speed, android.text.format.Formatter.formatShortFileSize(context, it))
@@ -208,7 +209,9 @@ fun DownloadsScreen(
                                 }
                                 if (download.status == DownloadState.Status.DOWNLOADING) {
                                     // Parça sayısıyla ilerleyen akışlar (HLS) ve YouTube indirmeleri kendi ilerlemesini verir.
-                                    val progress = live?.progress ?: youtubeProgress[download.id] ?: download.progress?.let { it / 100f }
+                                    val progress = live?.progress
+                                        ?: yt?.takeIf { it.phase != com.gtarayici.browser.youtube.YouTubePhase.QUEUED && it.phase != com.gtarayici.browser.youtube.YouTubePhase.REFRESHING }?.fraction
+                                        ?: download.progress?.let { it / 100f }
                                     if (progress != null) {
                                         LinearProgressIndicator(
                                             progress = { progress },
@@ -226,7 +229,12 @@ fun DownloadsScreen(
                                 val youtube = com.gtarayici.browser.youtube.YouTubeDownloads.owns(download.id)
                                 when {
                                     youtube && download.status == DownloadState.Status.FAILED -> IconButton(onClick = {
-                                        components.messenger.info(UiText.res(R.string.downloads_youtube_retry))
+                                        // Aynı kalitede, güncel adreslerle yeniden başlar; eski (kaydı olmayan) indirmelerde sayfa açılmalı.
+                                        if (com.gtarayici.browser.youtube.YouTubeDownloads.canRetry(context, download.id)) {
+                                            com.gtarayici.browser.youtube.YouTubeDownloads.retry(context, download.id)
+                                        } else {
+                                            components.messenger.info(UiText.res(R.string.downloads_youtube_retry))
+                                        }
                                     }) { Icon(Icons.Rounded.Refresh, stringResource(R.string.dm_retry)) }
                                     owned && download.status == DownloadState.Status.DOWNLOADING -> IconButton(onClick = { queue.pause(download.id) }) {
                                         Icon(Icons.Rounded.Pause, stringResource(R.string.dm_pause))
@@ -319,6 +327,24 @@ private fun downloadStatusText(download: DownloadState, remainingMs: Long? = nul
     return listOfNotNull(status, size, left, UrlInput.host(download.url).ifBlank { null }).joinToString(" · ")
 }
 
+/** Süren YouTube indirmesi: "İndiriliyor · 120 MB / 700 MB · 2,1 MB/sn · yaklaşık 4 dk kaldı · 8 bağlantı". */
+@Composable
+private fun youtubeStatusText(live: com.gtarayici.browser.youtube.YouTubeLive, url: String): String {
+    val context = LocalContext.current
+    val phase = live.phase
+    val downloading = phase == com.gtarayici.browser.youtube.YouTubePhase.DOWNLOADING
+    return listOfNotNull(
+        stringResource(com.gtarayici.browser.youtube.YouTubeDownloadService.phaseText(phase)),
+        live.totalBytes.takeIf { it > 0 && downloading }?.let {
+            stringResource(R.string.progress_bytes, Formatter.formatShortFileSize(context, live.doneBytes), Formatter.formatShortFileSize(context, it))
+        },
+        "%${(live.fraction * 100).toInt()}".takeIf { phase == com.gtarayici.browser.youtube.YouTubePhase.MERGING },
+        live.speed.takeIf { it > 0 && downloading }?.let { stringResource(R.string.dm_speed, Formatter.formatShortFileSize(context, it)) },
+        live.remainingMs?.takeIf { downloading }?.let { com.gtarayici.browser.ui.feedback.ProgressEstimator.remainingText(it).resolve(context) },
+        live.connections.takeIf { it > 1 && downloading }?.let { pluralStringResource(R.plurals.dm_connections, it, it) },
+        UrlInput.host(url).ifBlank { null }.takeIf { !downloading },
+    ).joinToString(" · ")
+}
 
 /** Dosya türünün simgesi. */
 private fun typeIcon(name: String, mime: String?): androidx.compose.ui.graphics.vector.ImageVector {

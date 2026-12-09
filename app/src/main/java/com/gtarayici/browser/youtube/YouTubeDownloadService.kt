@@ -5,45 +5,83 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.content.ContentValues
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
-import android.os.Environment
 import android.os.IBinder
-import android.provider.MediaStore
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.content.edit
 import com.gtarayici.browser.MainActivity
 import com.gtarayici.browser.R
 import com.gtarayici.browser.components
+import com.gtarayici.browser.diagnostics.Diagnostics
+import com.gtarayici.browser.downloads.manager.DownloadSink
+import com.gtarayici.browser.downloads.manager.ProxiedClient
+import com.gtarayici.browser.downloads.manager.PublicFile
+import com.gtarayici.browser.downloads.manager.RequestContext
+import com.gtarayici.browser.downloads.manager.Segment
+import com.gtarayici.browser.downloads.manager.SegmentPlanner
+import com.gtarayici.browser.downloads.manager.SegmentProgress
+import com.gtarayici.browser.downloads.manager.SegmentedDownloader
+import com.gtarayici.browser.ui.feedback.ErrorArea
+import com.gtarayici.browser.ui.feedback.HumanErrors
+import com.gtarayici.browser.ui.feedback.ProgressEstimator
 import java.io.File
-import java.io.InputStream
-import java.net.HttpURLConnection
-import java.net.URL
+import java.io.IOException
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import mozilla.components.browser.state.action.DownloadAction
-import kotlinx.coroutines.flow.update
 import mozilla.components.browser.state.state.content.DownloadState
+import org.json.JSONObject
 
 /**
- * YouTube indirmelerini bildirimle arka planda yürütür. Yüksek çözünürlükte görüntü ve ses ayrı
- * indirilir, ardından cihaz üzerinde (yeniden kodlama yapmadan) tek bir MP4 dosyasında birleştirilir.
+ * YouTube indirmelerini bildirimle arka planda yürütür.
+ *
+ * - Aynı anda [YouTubeTransfer.MAX_PARALLEL_JOBS] indirme sürer, fazlası sırada bekler; her birinin kendi bildirimi vardır.
+ * - Görüntü ve ses aynı anda, her biri birkaç bağlantıdan kısa parçalar halinde indirilir (YouTube tek ve uzun bir
+ *   bağlantıyı yaklaşık oynatma hızına kadar yavaşlatır).
+ * - Kopan bağlantı kaldığı bayttan sürer; internet giderse gelmesi beklenir; süresi dolan akış adresi yenilenir.
+ * - Görüntü ve ses (yeniden kodlamadan) doğrudan İndirilenler'deki dosyaya birleştirilir; birleştirme yüzde gösterir ve
+ *   ikinci bir kopya oluşmaz.
  */
 class YouTubeDownloadService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val queue = Mutex()
-    private val running = AtomicInteger(0)
+    private val slots = Semaphore(YouTubeTransfer.MAX_PARALLEL_JOBS)
     private val notifications by lazy { NotificationManagerCompat.from(this) }
+
+    /** Süren ve sırada bekleyen işler. */
+    private val active = ConcurrentHashMap<String, kotlinx.coroutines.Job>()
+
+    /** Android'in arka plan indirme süresi (Android 15+: günde 6 saat) doldu; işler "başarısız" kaydedilir. */
+    @Volatile private var timedOut = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -53,18 +91,32 @@ class YouTubeDownloadService : Service() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
-    /** Süren (ve sırada bekleyen) işler: İndirilenler ekranından iptal için. */
-    private val active = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Job>()
-
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_CANCEL) {
-            intent.getStringExtra(EXTRA_ID)?.let { id -> active[id]?.cancel() }
-            if (active.isEmpty()) stopSelf()
+        when (intent?.action) {
+            ACTION_CANCEL -> {
+                intent.getStringExtra(EXTRA_ID)?.let { id -> active[id]?.cancel() }
+                stopIfIdle()
+                return START_NOT_STICKY
+            }
+            ACTION_RETRY -> {
+                val job = intent.getStringExtra(EXTRA_ID)?.let { YouTubeDownloads.savedJob(this, it) }
+                if (job == null || active.containsKey(job.id)) {
+                    // startForegroundService ile başlatıldık: kısa da olsa ön plana geçilmeli.
+                    if (enterForeground()) stopIfIdle() else stopSelf()
+                    return START_NOT_STICKY
+                }
+                // Eski adresler büyük olasılıkla geçersiz; iş başlarken yenilenir.
+                launchJob(job.copy(notificationId = NEXT_ID.incrementAndGet()), refreshFirst = true)
+                return START_NOT_STICKY
+            }
+        }
+        val title = intent?.getStringExtra(EXTRA_TITLE)
+        if (title == null) {
+            if (enterForeground()) stopIfIdle() else stopSelf()
             return START_NOT_STICKY
         }
-        val title = intent?.getStringExtra(EXTRA_TITLE) ?: return START_NOT_STICKY
-        val job = Job(
-            id = YouTubeDownloads.PREFIX + java.util.UUID.randomUUID(),
+        val job = YouTubeJob(
+            id = YouTubeDownloads.PREFIX + UUID.randomUUID(),
             private = intent.getBooleanExtra(EXTRA_PRIVATE, false),
             pageUrl = intent.getStringExtra(EXTRA_PAGE_URL) ?: "https://www.youtube.com/",
             title = title,
@@ -74,34 +126,77 @@ class YouTubeDownloadService : Service() {
             mime = intent.getStringExtra(EXTRA_MIME) ?: "video/mp4",
             notificationId = NEXT_ID.incrementAndGet(),
         )
-        val foreground = progressNotification(job, getString(R.string.yt_waiting), 0)
-        ServiceCompat.startForeground(
-            this,
-            FOREGROUND_ID,
-            foreground,
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
-        )
-        running.incrementAndGet()
+        YouTubeDownloads.saveJob(this, job)
+        launchJob(job, refreshFirst = false)
+        return START_NOT_STICKY
+    }
+
+    private fun launchJob(job: YouTubeJob, refreshFirst: Boolean) {
+        if (!enterForeground()) {
+            // Android arka planda başlatmaya izin vermedi (ör. günlük süre doldu): kullanıcı daha sonra yeniden deneyebilir.
+            scope.launch {
+                record(job, DownloadState.Status.FAILED)
+                done(job, success = false, message = getString(R.string.yt_not_allowed))
+                withContext(Dispatchers.Main) { stopIfIdle() }
+            }
+            return
+        }
+        YouTubeDownloads.setLive(job.id, YouTubeLive(YouTubePhase.QUEUED))
         // İndirilenler ekranında hemen görünür; ilerleme orada da izlenir.
         scope.launch { record(job, DownloadState.Status.DOWNLOADING) }
-        active[job.id] = scope.launch {
+        progress(job, YouTubeLive(YouTubePhase.QUEUED))
+        // Önce kaydedilir, sonra başlatılır: çok çabuk biten bir iş kendini listeden silmeden önce listeye girmiş olsun.
+        val worker = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             try {
-                queue.withLock { runJob(job) }
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main) {
-                    components.store.dispatch(DownloadAction.RemoveDownloadAction(job.id))
+                slots.withPermit { runJob(job, refreshFirst) }
+            } catch (e: CancellationException) {
+                withContext(NonCancellable) {
+                    if (timedOut) {
+                        record(job, DownloadState.Status.FAILED)
+                        done(job, success = false, message = getString(R.string.yt_time_limit))
+                    } else {
+                        withContext(Dispatchers.Main) { components.store.dispatch(DownloadAction.RemoveDownloadAction(job.id)) }
+                        YouTubeDownloads.forgetJob(this@YouTubeDownloadService, job.id)
+                        forget(job)
+                        runCatching { notifications.cancel(job.notificationId) }
+                    }
                 }
-                runCatching { notifications.cancel(job.notificationId) }
             } finally {
                 active.remove(job.id)
-                YouTubeDownloads.progress.update { it - job.id }
-                if (running.decrementAndGet() == 0) {
-                    ServiceCompat.stopForeground(this@YouTubeDownloadService, ServiceCompat.STOP_FOREGROUND_REMOVE)
-                    stopSelf()
+                YouTubeDownloads.setLive(job.id, null)
+                withContext(NonCancellable + Dispatchers.Main) {
+                    summary()
+                    stopIfIdle()
                 }
             }
         }
-        return START_NOT_STICKY
+        active[job.id] = worker
+        worker.start()
+        summary()
+    }
+
+    private fun enterForeground(): Boolean = runCatching {
+        ServiceCompat.startForeground(
+            this,
+            FOREGROUND_ID,
+            summaryNotification(),
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
+        )
+    }.onFailure { Diagnostics.log("indirme hizmeti başlatılamadı: ${it.javaClass.simpleName}", "video") }.isSuccess
+
+    private fun stopIfIdle() {
+        if (active.isNotEmpty()) return
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    /** Android 15+: veri aktarımı hizmetinin günlük süresi doldu. Birkaç saniye içinde durmazsak uygulama kapatılır. */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        Diagnostics.log("Android indirme süresi sınırı doldu; YouTube indirmeleri durduruldu", "video")
+        timedOut = true
+        active.values.forEach { it.cancel() }
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        stopSelf()
     }
 
     override fun onDestroy() {
@@ -109,139 +204,223 @@ class YouTubeDownloadService : Service() {
         super.onDestroy()
     }
 
-    private data class Job(
-        val id: String,
-        val private: Boolean,
-        val pageUrl: String,
-        val title: String,
-        val videoUrl: String?,
-        val audioUrl: String?,
-        val extension: String,
-        val mime: String,
-        val notificationId: Int,
-    ) {
-        val fileName: String get() = safeFileName(title) + "." + extension
+    /** Bir akışın (görüntü ya da ses) indirme durumu; parçalar kopmalarda ve adres yenilemede korunur. */
+    private class Stream(@Volatile var url: String, val sink: DownloadSink, val connections: Int) {
+        @Volatile var total = -1L
+        @Volatile var parts: List<SegmentProgress>? = null
+        val done: Long get() = parts?.sumOf { it.done.get() } ?: 0
+        val complete: Boolean get() = parts?.all { it.complete } == true
     }
 
-    private suspend fun runJob(job: Job) {
+    private suspend fun runJob(job: YouTubeJob, refreshFirst: Boolean) {
         val work = File(cacheDir, "yt-${job.notificationId}").apply { mkdirs() }
+        val encrypt = job.private && components.settings.encryptPrivateDownloads.value
+        val target = if (encrypt) {
+            PublicFile.createLocal(this, components.vault.incomingFile(), job.fileName)
+        } else {
+            PublicFile.create(this, job.fileName, job.mime)
+        }
+        val temporary = mutableListOf<RandomAccessFile>()
+        var committed = false
         try {
-            val output: File = when {
-                job.videoUrl != null && job.audioUrl != null -> {
-                    val video = File(work, "video.mp4")
-                    val audio = File(work, "audio.m4a")
-                    download(job, job.videoUrl, video, 0, 85)
-                    download(job, job.audioUrl, audio, 85, 97)
-                    update(job, getString(R.string.yt_merging), 98)
-                    File(work, "out.mp4").also { mux(video, audio, it) }
-                }
-                else -> File(work, "out.${job.extension}").also {
-                    download(job, job.videoUrl ?: job.audioUrl ?: error("Adres yok"), it, 0, 99)
-                }
+            var urls = job.videoUrl to job.audioUrl
+            if (refreshFirst) {
+                progress(job, YouTubeLive(YouTubePhase.REFRESHING))
+                urls = refreshUrls(job)
             }
-            val size = output.length()
-            val (directory, savedName) = publish(output, job)
+            val merge = urls.first != null && urls.second != null
+            val videoFile = File(work, "video.mp4")
+            val audioFile = File(work, "audio.m4a")
+            val streams = if (merge) {
+                val video = RandomAccessFile(videoFile, "rw").also { temporary += it }
+                val audio = RandomAccessFile(audioFile, "rw").also { temporary += it }
+                listOf(
+                    Stream(urls.first!!, sinkOf(video), YouTubeTransfer.VIDEO_CONNECTIONS),
+                    Stream(urls.second!!, sinkOf(audio), YouTubeTransfer.AUDIO_CONNECTIONS),
+                )
+            } else {
+                // Tek dosya (yalnız ses ya da sesli video) doğrudan İndirilenler'e yazılır.
+                listOf(Stream(urls.first ?: urls.second ?: error("Adres yok"), target.sink, YouTubeTransfer.VIDEO_CONNECTIONS))
+            }
+
+            download(job, streams, merge)
+            val total = streams.sumOf { it.total.coerceAtLeast(0) }
+
+            if (merge) {
+                temporary.forEach { runCatching { it.close() } }
+                temporary.clear()
+                progress(job, YouTubeLive(YouTubePhase.MERGING, YouTubeTransfer.overall(total, total, true), total, total))
+                com.gtarayici.browser.media.TrackMuxer.mux(
+                    videoFile,
+                    audioFile,
+                    target.fileDescriptor,
+                    onProgress = { fraction ->
+                        progress(job, YouTubeLive(YouTubePhase.MERGING, YouTubeTransfer.overall(total, total, true, fraction), total, total))
+                    },
+                    isActive = { active[job.id]?.isActive != false },
+                )
+                // Ara dosyalar hemen silinir (büyük videolarda telefonda yer kalsın).
+                videoFile.delete()
+                audioFile.delete()
+            }
+            progress(job, YouTubeLive(YouTubePhase.SAVING, 0.99f, total, total))
+            var (directory, savedName) = target.commit()
+            committed = true
+            val size = target.localFile?.length()?.takeIf { it > 0 } ?: total
+            if (encrypt) {
+                val item = components.vault.import(target.localFile!!, job.fileName, job.mime)
+                directory = com.gtarayici.browser.vault.Vault.DOWNLOAD_PREFIX + item.id
+                savedName = item.name
+            }
             record(job, DownloadState.Status.COMPLETED, savedName, size, directory)
-            done(job, success = true)
-        } catch (e: kotlinx.coroutines.CancellationException) {
+            YouTubeDownloads.forgetJob(this, job.id)
+            done(job, success = true, fileName = savedName)
+        } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            val detail = com.gtarayici.browser.ui.feedback.HumanErrors.detail(e)
-            com.gtarayici.browser.diagnostics.Diagnostics.log("indirme başarısız: $detail", "video")
+            val detail = HumanErrors.detail(e)
+            Diagnostics.log("indirme başarısız: $detail", "video")
             record(job, DownloadState.Status.FAILED)
             done(job, success = false, message = detail)
         } finally {
-            estimators.remove(job.notificationId)
+            temporary.forEach { runCatching { it.close() } }
+            if (!committed) target.discard()
             work.deleteRecursively()
         }
     }
 
-    /** Parça parça (Range) indirir; YouTube tek parça büyük isteklerde hızı düşürebilir. */
-    private suspend fun download(job: Job, url: String, target: File, fromPercent: Int, toPercent: Int) =
-        withContext(Dispatchers.IO) {
-            val proxy = components.vpn.javaProxy(private = job.private)
-            var downloaded = 0L
-            var total = -1L
-            target.outputStream().buffered().use { out ->
-                while (total < 0 || downloaded < total) {
-                    val end = downloaded + CHUNK - 1
-                    val connection = URL(url).openConnection(proxy) as HttpURLConnection
-                    connection.connectTimeout = 20_000
-                    connection.readTimeout = 30_000
-                    connection.setRequestProperty("User-Agent", YouTubeDownloader.USER_AGENT)
-                    connection.setRequestProperty("Range", "bytes=$downloaded-$end")
-                    val code = connection.responseCode
-                    if (code !in 200..299) error("HTTP $code")
-                    if (total < 0) {
-                        total = connection.getHeaderField("Content-Range")?.substringAfter('/')?.toLongOrNull()
-                            ?: connection.contentLengthLong.takeIf { it > 0 } ?: Long.MAX_VALUE
-                    }
-                    var read = 0L
-                    connection.inputStream.use { input ->
-                        read = copy(input, out) { bytes ->
-                            val percent = fromPercent + (downloaded + bytes).toDouble() * (toPercent - fromPercent) / total.coerceAtLeast(1)
-                            val estimator = estimators.getOrPut(job.notificationId) { com.gtarayici.browser.ui.feedback.ProgressEstimator() }
-                            val remaining = estimator.update((percent * 100).toLong(), 100_00L)
-                            update(job, getString(R.string.yt_downloading), percent.toInt(), remaining)
-                        }
-                    }
-                    connection.disconnect()
-                    if (read == 0L) break
-                    downloaded += read
-                    if (code == 200) break // Sunucu Range desteklemiyorsa tüm dosya tek seferde geldi.
-                }
+    private fun sinkOf(file: RandomAccessFile): DownloadSink {
+        val channel = file.channel
+        return object : DownloadSink {
+            override fun write(position: Long, buffer: ByteArray, length: Int) {
+                val data = ByteBuffer.wrap(buffer, 0, length)
+                var at = position
+                while (data.hasRemaining()) at += channel.write(data, at)
             }
         }
-
-    private var lastUpdate = 0L
-    private val estimators = java.util.concurrent.ConcurrentHashMap<Int, com.gtarayici.browser.ui.feedback.ProgressEstimator>()
-
-    private fun copy(input: InputStream, out: java.io.OutputStream, onProgress: (Long) -> Unit): Long {
-        val buffer = ByteArray(64 * 1024)
-        var count = 0L
-        while (true) {
-            val n = input.read(buffer)
-            if (n < 0) break
-            out.write(buffer, 0, n)
-            count += n
-            val now = System.currentTimeMillis()
-            if (now - lastUpdate > 700) {
-                lastUpdate = now
-                onProgress(count)
-            }
-        }
-        return count
     }
 
-    private fun mux(videoFile: File, audioFile: File, output: File) =
-        com.gtarayici.browser.media.TrackMuxer.mux(videoFile, audioFile, output)
-
-    /** Dosyayı İndirilenler klasörüne yazar; klasörü ve gerçek dosya adını döndürür (aynı ad varsa sistem "(1)" ekler). */
-    private suspend fun publish(file: File, job: Job): Pair<String, String> {
-        // Gizli sekmeden indirildiyse ve ayar açıksa gizli kasaya şifreli kaydedilir.
-        if (job.private && components.settings.encryptPrivateDownloads.value) {
-            val item = components.vault.import(file, job.fileName, job.mime)
-            return com.gtarayici.browser.vault.Vault.DOWNLOAD_PREFIX + item.id to item.name
-        }
-        val publicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val values = ContentValues().apply {
-                put(MediaStore.Downloads.DISPLAY_NAME, job.fileName)
-                put(MediaStore.Downloads.MIME_TYPE, job.mime)
-                put(MediaStore.Downloads.IS_PENDING, 1)
+    /**
+     * Akışları eşzamanlı indirir. Bağlantı koparsa kaldığı yerden sürer, internet yoksa gelmesi beklenir, adresin süresi
+     * dolduysa (403) aynı kalitenin yeni adresi alınır. Parçaların ilerlemesi bu denemeler boyunca korunur.
+     */
+    private suspend fun download(job: YouTubeJob, streams: List<Stream>, merge: Boolean) = coroutineScope {
+        val client = ProxiedClient { components.vpn.javaProxy(private = job.private) }
+        val downloader = SegmentedDownloader(client, retries = 6)
+        val context = RequestContext(userAgent = YouTubeDownloader.USER_AGENT, private = job.private)
+        val meter = YouTubeTransfer.SpeedMeter()
+        var phase = YouTubePhase.DOWNLOADING
+        val ticker = launch {
+            while (isActive) {
+                val done = streams.sumOf { it.done }
+                val total = streams.sumOf { it.total.coerceAtLeast(0) }
+                val downloading = phase == YouTubePhase.DOWNLOADING
+                val speed = if (downloading) meter.update(done, System.currentTimeMillis()) else 0
+                progress(
+                    job,
+                    YouTubeLive(
+                        phase = phase,
+                        fraction = YouTubeTransfer.overall(done, total, merge),
+                        doneBytes = done,
+                        totalBytes = total,
+                        speed = speed,
+                        remainingMs = YouTubeTransfer.remainingMs(done, total, speed),
+                        connections = if (downloading) streams.filterNot { it.complete }.sumOf { it.connections } else 0,
+                    ),
+                )
+                delay(1_000)
             }
-            val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error("Dosya oluşturulamadı")
-            contentResolver.openOutputStream(uri)!!.use { out -> file.inputStream().use { it.copyTo(out) } }
-            values.clear()
-            values.put(MediaStore.Downloads.IS_PENDING, 0)
-            contentResolver.update(uri, values, null, null)
-            val savedName = contentResolver.query(uri, arrayOf(MediaStore.Downloads.DISPLAY_NAME), null, null, null)
-                ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: job.fileName
-            return publicDir.absolutePath to savedName
         }
-        val dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: filesDir
-        file.copyTo(File(dir, job.fileName), overwrite = true)
-        return dir.absolutePath to job.fileName
+        var refreshes = 0
+        // Adres yenilendiği halde yine 403 gelirse istemci kimliği yerine tarayıcı kimliğiyle denenir.
+        var browserIdentity = false
+        var waits = 0
+        suspend fun pause(e: Exception) {
+            // İnternet yoksa gelmesi beklenir; varsa kısa bir aradan sonra yeniden denenir (toplam ~20 tur).
+            if (waits++ >= 20) throw e
+            phase = YouTubePhase.WAITING_NETWORK
+            meter.reset()
+            Diagnostics.log("indirme bekliyor: ${HumanErrors.detail(e)}", "video")
+            waitForNetwork(maxMs = 30 * 60_000L)
+            delay(if (e is SegmentedDownloader.HttpStatusException) 20_000 else 3_000)
+            phase = YouTubePhase.DOWNLOADING
+        }
+        try {
+            while (true) {
+                ensureActive()
+                try {
+                    // Ayrı kapsam: bir akışın hatası yalnızca bu turu bitirir; dış kapsam (yenileme, bekleme) sürer.
+                    coroutineScope {
+                        streams.filterNot { it.complete }.map { stream ->
+                            async { downloadStream(downloader, context, stream, browserIdentity) }
+                        }.awaitAll()
+                    }
+                    break
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: SegmentedDownloader.HttpStatusException) {
+                    when {
+                        // 403/410: akış adresinin süresi doldu; aynı kalitenin yeni adresiyle kaldığı yerden sürer.
+                        e.status == 403 || e.status == 410 -> {
+                            if (refreshes++ >= 3) throw e
+                            if (refreshes >= 2) browserIdentity = true
+                            phase = YouTubePhase.REFRESHING
+                            Diagnostics.log("akış adresi yenileniyor (HTTP ${e.status})", "video")
+                            val fresh = refreshUrls(job)
+                            if (merge) {
+                                streams[0].url = fresh.first ?: throw e
+                                streams[1].url = fresh.second ?: throw e
+                            } else {
+                                streams[0].url = fresh.first ?: fresh.second ?: throw e
+                            }
+                            phase = YouTubePhase.DOWNLOADING
+                        }
+                        e.status == 429 || e.status >= 500 -> pause(e)
+                        else -> throw e
+                    }
+                } catch (e: IOException) {
+                    pause(e)
+                }
+            }
+        } finally {
+            ticker.cancel()
+        }
+    }
+
+    private suspend fun downloadStream(downloader: SegmentedDownloader, context: RequestContext, stream: Stream, browserIdentity: Boolean) {
+        fun identity(url: String) = if (browserIdentity) YouTubeDownloader.USER_AGENT else YouTubeDownloader.userAgentFor(url)
+        if (stream.parts == null) {
+            // YouTube adresleri boyutu (clen) taşır; yoksa sunucuya sorulur.
+            val known = YouTubeTransfer.lengthOf(stream.url)
+            val probe = if (known == null) downloader.probe(stream.url, context.copy(userAgent = identity(stream.url))) else null
+            val total = known ?: probe!!.total
+            stream.total = total
+            stream.parts = if (total > 0 && (probe == null || probe.rangesSupported)) {
+                SegmentPlanner.bySize(total, YouTubeTransfer.PIECE_BYTES).map(::SegmentProgress)
+            } else {
+                // Boyutu bilinmiyorsa uç -1: sunucu ne gönderirse tek bağlantıyla alınır.
+                listOf(SegmentProgress(Segment(0, 0, if (total > 0) total - 1 else -1)))
+            }
+        }
+        // Adres yenilenince istemci değişebilir; kimlik her seferinde adrese göre seçilir.
+        val ctx = context.copy(userAgent = identity(stream.url))
+        downloader.download(stream.url, ctx, stream.parts!!, stream.sink, parallel = stream.connections, onBytes = {})
+    }
+
+    /** Aynı kalitenin güncel akış adresleri (yalnız ses indirmesinde görüntü adresi yoktur, ve tersi). */
+    private suspend fun refreshUrls(job: YouTubeJob): Pair<String?, String?> = withContext(Dispatchers.IO) {
+        YouTubeDownloader.init { components.vpn.javaProxy(private = job.private) }
+        YouTubeDownloader.freshUrls(job.pageUrl, YouTubeTransfer.itagOf(job.videoUrl), YouTubeTransfer.itagOf(job.audioUrl))
+    }
+
+    private suspend fun waitForNetwork(maxMs: Long) {
+        val connectivity = getSystemService(ConnectivityManager::class.java)
+        val until = System.currentTimeMillis() + maxMs
+        while (System.currentTimeMillis() < until) {
+            val caps = connectivity.activeNetwork?.let { connectivity.getNetworkCapabilities(it) }
+            if (caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true) return
+            delay(3_000)
+        }
     }
 
     /**
@@ -249,12 +428,12 @@ class YouTubeDownloadService : Service() {
      * dosyayı yeniden indirmesin diye kayıt önce "başarısız" eklenir, hemen ardından gerçek durumuyla güncellenir.
      */
     private suspend fun record(
-        job: Job,
+        job: YouTubeJob,
         status: DownloadState.Status,
         fileName: String = job.fileName,
         size: Long? = null,
         directory: String? = null,
-    ) = withContext(Dispatchers.Main + kotlinx.coroutines.NonCancellable) {
+    ) = withContext(Dispatchers.Main + NonCancellable) {
         val store = components.store
         val existing = store.state.downloads[job.id]
         val state = (existing ?: DownloadState(
@@ -285,32 +464,88 @@ class YouTubeDownloadService : Service() {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    private fun progressNotification(job: Job, text: String, percent: Int) =
-        NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle(job.title)
-            .setContentText(text)
-            .setProgress(100, percent, percent == 0)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setContentIntent(contentIntent())
-            .build()
+    private fun cancelIntent(job: YouTubeJob): PendingIntent = PendingIntent.getService(
+        this,
+        job.notificationId,
+        Intent(this, YouTubeDownloadService::class.java).setAction(ACTION_CANCEL).putExtra(EXTRA_ID, job.id),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
 
-    @SuppressLint("MissingPermission")
-    private fun update(job: Job, text: String, percent: Int, remainingMs: Long? = null) {
-        YouTubeDownloads.progress.update { it + (job.id to (percent / 100f).coerceIn(0f, 1f)) }
-        // "İndiriliyor · %45 · yaklaşık 2 dk kaldı"
-        val parts = listOfNotNull(text, "%$percent", remainingMs?.let { com.gtarayici.browser.ui.feedback.ProgressEstimator.remainingText(it).resolve(this) })
-        runCatching { notifications.notify(FOREGROUND_ID, progressNotification(job, parts.joinToString(" · "), percent)) }
+    /** Hizmetin kalıcı bildirimi: kaç indirmenin sürdüğü ve beklediği (her indirmenin kendi bildirimi ayrıca vardır). */
+    private fun summaryNotification() = NotificationCompat.Builder(this, CHANNEL)
+        .setSmallIcon(android.R.drawable.stat_sys_download)
+        .setContentTitle(getString(R.string.yt_channel_name))
+        .setContentText(summaryText())
+        .setGroup(GROUP)
+        .setGroupSummary(true)
+        .setOngoing(true)
+        .setOnlyAlertOnce(true)
+        .setContentIntent(contentIntent())
+        .build()
+
+    private fun summaryText(): String {
+        val live = YouTubeDownloads.live.value
+        val queued = active.keys.count { live[it]?.phase == YouTubePhase.QUEUED }
+        val running = (active.size - queued).coerceAtLeast(0)
+        return listOfNotNull(
+            resources.getQuantityString(R.plurals.yt_summary_running, running, running).takeIf { running > 0 },
+            resources.getQuantityString(R.plurals.yt_summary_queued, queued, queued).takeIf { queued > 0 },
+        ).joinToString(" · ").ifEmpty { getString(R.string.yt_waiting) }
     }
 
     @SuppressLint("MissingPermission")
-    private fun done(job: Job, success: Boolean, message: String? = null) {
+    private fun summary() {
+        if (active.isEmpty()) return
+        runCatching { notifications.notify(FOREGROUND_ID, summaryNotification()) }
+    }
+
+    private val lastPhase = ConcurrentHashMap<String, YouTubePhase>()
+    private val lastNotified = ConcurrentHashMap<String, Long>()
+
+    private fun forget(job: YouTubeJob) {
+        lastPhase.remove(job.id)
+        lastNotified.remove(job.id)
+    }
+
+    /** İlerlemeyi İndirilenler ekranına ve indirmenin kendi bildirimine yansıtır (bildirim en sık 1,5 sn'de bir). */
+    @SuppressLint("MissingPermission")
+    private fun progress(job: YouTubeJob, live: YouTubeLive) {
+        if (active[job.id]?.isCancelled == true) return
+        YouTubeDownloads.setLive(job.id, live)
+        val now = System.currentTimeMillis()
+        val phaseChanged = lastPhase.put(job.id, live.phase) != live.phase
+        if (phaseChanged) summary()
+        if (!phaseChanged && now - (lastNotified[job.id] ?: 0) < 1_500) return
+        lastNotified[job.id] = now
+        val percent = (live.fraction * 100).toInt()
+        val text = listOfNotNull(
+            getString(phaseText(live.phase)),
+            "%$percent".takeIf { live.phase != YouTubePhase.QUEUED },
+            live.speed.takeIf { it > 0 }?.let { getString(R.string.dm_speed, android.text.format.Formatter.formatShortFileSize(this, it)) },
+            live.remainingMs?.let { ProgressEstimator.remainingText(it).resolve(this) },
+        ).joinToString(" · ")
+        val notification = NotificationCompat.Builder(this, CHANNEL)
+            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setContentTitle(job.title)
+            .setContentText(text)
+            .setProgress(100, percent, live.phase == YouTubePhase.QUEUED || live.phase == YouTubePhase.REFRESHING)
+            .setGroup(GROUP)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(contentIntent())
+            .addAction(0, getString(R.string.dm_cancel), cancelIntent(job))
+            .build()
+        runCatching { notifications.notify(job.notificationId, notification) }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun done(job: YouTubeJob, success: Boolean, message: String? = null, fileName: String = job.fileName) {
+        forget(job)
         val notification = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(if (success) android.R.drawable.stat_sys_download_done else android.R.drawable.stat_notify_error)
             .setContentTitle(job.title)
             .setContentText(
-                if (success) getString(R.string.yt_done, job.fileName) else com.gtarayici.browser.ui.feedback.HumanErrors.message(com.gtarayici.browser.ui.feedback.ErrorArea.VideoDownload, message).resolve(this),
+                if (success) getString(R.string.yt_done, fileName) else HumanErrors.message(ErrorArea.VideoDownload, message).resolve(this),
             )
             .setAutoCancel(true)
             .setContentIntent(contentIntent())
@@ -320,6 +555,7 @@ class YouTubeDownloadService : Service() {
 
     companion object {
         const val ACTION_CANCEL = "com.gtarayici.browser.YT_CANCEL"
+        const val ACTION_RETRY = "com.gtarayici.browser.YT_RETRY"
         const val EXTRA_ID = "id"
         const val EXTRA_PRIVATE = "private"
         const val EXTRA_PAGE_URL = "page_url"
@@ -329,30 +565,118 @@ class YouTubeDownloadService : Service() {
         const val EXTRA_EXTENSION = "extension"
         const val EXTRA_MIME = "mime"
         private const val CHANNEL = "youtube_downloads"
+        private const val GROUP = "youtube_downloads"
         private const val FOREGROUND_ID = 7300
-        private const val CHUNK = 8L * 1024 * 1024
         private val NEXT_ID = AtomicInteger(7300)
+
+        @androidx.annotation.StringRes
+        fun phaseText(phase: YouTubePhase): Int = when (phase) {
+            YouTubePhase.QUEUED -> R.string.yt_waiting
+            YouTubePhase.DOWNLOADING -> R.string.yt_downloading
+            YouTubePhase.WAITING_NETWORK -> R.string.yt_waiting_network
+            YouTubePhase.REFRESHING -> R.string.yt_refreshing
+            YouTubePhase.MERGING -> R.string.yt_merging
+            YouTubePhase.SAVING -> R.string.yt_saving
+        }
 
         fun safeFileName(title: String): String =
             title.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), " ").replace(Regex("\\s+"), " ").trim().take(120).ifBlank { "video" }
     }
 }
 
-/** YouTube indirmelerinin ilerlemesi (İndirilenler ekranı bunu gösterir) ve iptali. */
+/** Bir YouTube indirmesinin yeniden başlatılabilmesi için gereken her şey (yeniden denemede adresler yenilenir). */
+data class YouTubeJob(
+    val id: String,
+    val private: Boolean,
+    val pageUrl: String,
+    val title: String,
+    val videoUrl: String?,
+    val audioUrl: String?,
+    val extension: String,
+    val mime: String,
+    val notificationId: Int,
+) {
+    val fileName: String get() = YouTubeDownloadService.safeFileName(title) + "." + extension
+
+    fun toJson(): String = JSONObject()
+        .put("id", id).put("private", private).put("page", pageUrl).put("title", title)
+        .put("video", videoUrl ?: "").put("audio", audioUrl ?: "").put("ext", extension).put("mime", mime)
+        .toString()
+
+    companion object {
+        fun fromJson(text: String): YouTubeJob? = runCatching {
+            val o = JSONObject(text)
+            YouTubeJob(
+                id = o.getString("id"),
+                private = o.optBoolean("private"),
+                pageUrl = o.getString("page"),
+                title = o.getString("title"),
+                videoUrl = o.optString("video").ifEmpty { null },
+                audioUrl = o.optString("audio").ifEmpty { null },
+                extension = o.optString("ext", "mp4"),
+                mime = o.optString("mime", "video/mp4"),
+                notificationId = 0,
+            )
+        }.getOrNull()
+    }
+}
+
+/** YouTube indirmelerinin anlık durumu (İndirilenler ekranı bunu gösterir), iptali ve yeniden denenmesi. */
 object YouTubeDownloads {
     const val PREFIX = "yt-"
+    private const val PREFS = "youtube_jobs"
+    private const val MAX_SAVED = 50
 
-    /** İndirme kimliği → ilerleme (0..1). */
-    val progress = kotlinx.coroutines.flow.MutableStateFlow<Map<String, Float>>(emptyMap())
+    private val _live = MutableStateFlow<Map<String, YouTubeLive>>(emptyMap())
+
+    /** İndirme kimliği → anlık durum. */
+    val live: StateFlow<Map<String, YouTubeLive>> = _live.asStateFlow()
+
+    internal fun setLive(id: String, state: YouTubeLive?) {
+        _live.update { if (state == null) it - id else it + (id to state) }
+    }
 
     fun owns(id: String): Boolean = id.startsWith(PREFIX)
 
-    fun cancel(context: android.content.Context, id: String) {
+    /** Yeniden denenebilir mi (iş bilgisi kayıtlı mı). */
+    fun canRetry(context: Context, id: String): Boolean = savedJob(context, id) != null
+
+    fun cancel(context: Context, id: String) {
         runCatching {
             context.startService(
                 Intent(context, YouTubeDownloadService::class.java).setAction(YouTubeDownloadService.ACTION_CANCEL)
                     .putExtra(YouTubeDownloadService.EXTRA_ID, id),
             )
         }
+    }
+
+    /** Başarısız indirmeyi aynı kalitede, güncel adreslerle yeniden başlatır. */
+    fun retry(context: Context, id: String) {
+        runCatching {
+            androidx.core.content.ContextCompat.startForegroundService(
+                context,
+                Intent(context, YouTubeDownloadService::class.java).setAction(YouTubeDownloadService.ACTION_RETRY)
+                    .putExtra(YouTubeDownloadService.EXTRA_ID, id),
+            )
+        }
+    }
+
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    internal fun saveJob(context: Context, job: YouTubeJob) {
+        val prefs = prefs(context)
+        val old = prefs.all.keys.filter { it != job.id }
+        prefs.edit {
+            putString(job.id, job.toJson())
+            // Liste sınırsız büyümesin: fazlası silinir.
+            old.take((old.size + 1 - MAX_SAVED).coerceAtLeast(0)).forEach { remove(it) }
+        }
+    }
+
+    internal fun savedJob(context: Context, id: String): YouTubeJob? =
+        prefs(context).getString(id, null)?.let(YouTubeJob::fromJson)
+
+    internal fun forgetJob(context: Context, id: String) {
+        prefs(context).edit { remove(id) }
     }
 }

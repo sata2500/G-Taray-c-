@@ -1,11 +1,10 @@
-## G-Tarayıcı 0.27.0 — Daha sağlam reklam engelleme
+## G-Tarayıcı 0.28.0 — Çok daha hızlı ve sağlam YouTube indirmeleri
 
-- uBlock Origin 1.77.4'e yükseltildi (uygulamayla gelen sürüm). Telefonunuzdaki sürüm daha eskiyse açılışta kendiliğinden yükseltilir; ayarlarınız ve filtre listeleriniz korunur.
-- Her açılışta reklam engelleyicinin sağlığı denetlenir: kaldırılmışsa yeniden kurulur, siz kapatmadığınız hâlde kapalıysa açılır, gizli sekmelerde izni yoksa verilir. Web uygulamaları da tarayıcıyla aynı engelleyiciyi kullanır.
-- Eklenti güncellemeleri artık günde bir yerine 12 saatte bir denetlenir.
-- Ayarlar → Gizlilik ve güvenlik'e iki yeni satır:
-  - "Reklam engelleyici": sürümü ve durumu gösterir; dokununca uBlock Origin'in filtre listeleri açılır, "Şimdi güncelle" ile tüm listeler hemen yenilenir.
-  - "Eklentileri şimdi güncelle": yeni sürüm varsa hemen kurar.
-- Reklam engelleyicinin durumu tanılama kaydına yazılır.
-
-Not: YouTube ve YouTube Müzik reklam yöntemlerini sık değiştirir; uBlock Origin'in filtreleri buna genellikle birkaç gün içinde yetişir. Reklam görürseniz filtre listelerini "Şimdi güncelle" ile yenilemek çoğu zaman yeter.
+- **Hızlı indirme:** Görüntü ve ses artık aynı anda, her biri birkaç bağlantıdan küçük parçalar halinde indirilir. Önceden tek bağlantı kullanılıyordu ve YouTube bu bağlantıyı yaklaşık oynatma hızına düşürüyordu; 2 saatlik bir bölüm saatler sürüyordu.
+- **Eşzamanlı indirmeler:** Aynı anda 3 video iner, fazlası "Sırada" bekler. Her indirmenin kendi bildirimi ve "İptal et" düğmesi vardır.
+- **"%98'de takılma" giderildi:** Birleştirme artık kendi yüzdesini gösterir ve sonuç doğrudan İndirilenler klasörüne yazılır; büyük videolarda ikinci bir kopya (ve dakikalarca süren bekleme) yok. Görüntü ve ses dosyada iç içe yazılır, oynatıcılarda ileri sarma daha akıcıdır.
+- **Kopmalara dayanıklı:** Bağlantı koparsa kaldığı yerden sürer, internet giderse gelmesi beklenir ("İnternet bekleniyor"), süresi dolan video adresi aynı kalitede kendiliğinden yenilenir.
+- **Gerçek "Yeniden dene":** Başarısız bir YouTube indirmesi İndirilenler'den tek dokunuşla aynı kalitede yeniden başlar.
+- İndirilenler ekranında hız, inen/toplam boyut, kalan süre ve bağlantı sayısı görünür.
+- Android 15'in arka planda indirme süresi sınırı dolarsa uygulama kapanmaz; indirme "başarısız" kaydedilir ve sonra yeniden denenebilir.
+- **Reklam yedeği:** uBlock Origin'in bir filtre güncellemesine kadar kaçırabildiği YouTube video reklamları atlanır, sayfadaki reklam kutuları gizlenir.

@@ -6,40 +6,77 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import java.io.File
+import java.io.FileDescriptor
 import java.nio.ByteBuffer
+import kotlinx.coroutines.CancellationException
 
-/** Ayrı indirilen görüntü ve ses izlerini yeniden kodlamadan tek bir MP4'te birleştirir. */
+/**
+ * Ayrı indirilen görüntü ve ses izlerini yeniden kodlamadan tek bir MP4'te birleştirir.
+ *
+ * Örnekler zaman sırasına göre iç içe yazılır (önce tüm görüntü, sonra tüm ses değil): oynatıcılar dosyada ileri geri
+ * atlamadan okur, birleştirme de ilerleme yüzdesi verebilir. Çıktı doğrudan İndirilenler'deki dosyaya
+ * ([FileDescriptor]) yazılabilir; böylece büyük videolarda ikinci bir kopya oluşmaz.
+ */
 object TrackMuxer {
+    fun mux(videoFile: File, audioFile: File, output: File, onProgress: (Float) -> Unit = {}, isActive: () -> Boolean = { true }) =
+        run(MediaMuxer(output.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4), videoFile, audioFile, onProgress, isActive)
+
+    fun mux(videoFile: File, audioFile: File, output: FileDescriptor, onProgress: (Float) -> Unit = {}, isActive: () -> Boolean = { true }) =
+        run(MediaMuxer(output, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4), videoFile, audioFile, onProgress, isActive)
+
+    private class Track(val extractor: MediaExtractor, var output: Int = -1, var duration: Long = 0, var done: Boolean = false)
+
     @SuppressLint("WrongConstant")
-    fun mux(videoFile: File, audioFile: File, output: File) {
-        val muxer = MediaMuxer(output.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
-        val extractors = mutableListOf<Pair<MediaExtractor, Int>>()
+    private fun run(muxer: MediaMuxer, videoFile: File, audioFile: File, onProgress: (Float) -> Unit, isActive: () -> Boolean) {
+        val tracks = mutableListOf<Track>()
         try {
+            var bufferSize = 4 * 1024 * 1024
             listOf(videoFile to "video/", audioFile to "audio/").forEach { (file, prefix) ->
-                val extractor = MediaExtractor().apply { setDataSource(file.absolutePath) }
-                extractors += extractor to -1
-                val track = (0 until extractor.trackCount).first {
-                    extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME).orEmpty().startsWith(prefix)
+                val track = Track(MediaExtractor()).also { tracks += it }
+                track.extractor.setDataSource(file.absolutePath)
+                val index = (0 until track.extractor.trackCount).firstOrNull {
+                    track.extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME).orEmpty().startsWith(prefix)
+                } ?: error("Dosyada ${prefix.trimEnd('/')} izi yok")
+                track.extractor.selectTrack(index)
+                val format = track.extractor.getTrackFormat(index)
+                if (format.containsKey(MediaFormat.KEY_DURATION)) track.duration = format.getLong(MediaFormat.KEY_DURATION)
+                if (format.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) {
+                    bufferSize = maxOf(bufferSize, format.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE))
                 }
-                extractor.selectTrack(track)
-                extractors[extractors.lastIndex] = extractor to muxer.addTrack(extractor.getTrackFormat(track))
+                track.output = muxer.addTrack(format)
             }
             muxer.start()
-            val buffer = ByteBuffer.allocate(4 * 1024 * 1024)
+            val total = tracks.maxOf { it.duration }.coerceAtLeast(1)
+            val buffer = ByteBuffer.allocate(bufferSize)
             val info = MediaCodec.BufferInfo()
-            extractors.forEach { (extractor, outTrack) ->
-                while (true) {
-                    val size = extractor.readSampleData(buffer, 0)
-                    if (size < 0) break
-                    val flags = if (extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
-                    info.set(0, size, extractor.sampleTime, flags)
-                    muxer.writeSampleData(outTrack, buffer, info)
-                    extractor.advance()
+            var reported = -1
+            var samples = 0
+            while (true) {
+                // Sıradaki örnek, zamanı en erken olan izden alınır.
+                val next = tracks.filterNot { it.done }.minByOrNull { it.extractor.sampleTime } ?: break
+                val time = next.extractor.sampleTime
+                val size = if (time < 0) -1 else next.extractor.readSampleData(buffer, 0)
+                if (size < 0) {
+                    next.done = true
+                    continue
+                }
+                val flags = if (next.extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
+                info.set(0, size, time, flags)
+                muxer.writeSampleData(next.output, buffer, info)
+                next.extractor.advance()
+                if (++samples % 200 == 0) {
+                    if (!isActive()) throw CancellationException("Birleştirme durduruldu")
+                    val percent = (time * 100 / total).toInt().coerceIn(0, 100)
+                    if (percent != reported) {
+                        reported = percent
+                        onProgress(percent / 100f)
+                    }
                 }
             }
             muxer.stop()
+            onProgress(1f)
         } finally {
-            extractors.forEach { runCatching { it.first.release() } }
+            tracks.forEach { runCatching { it.extractor.release() } }
             runCatching { muxer.release() }
         }
     }

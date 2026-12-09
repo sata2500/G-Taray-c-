@@ -13,6 +13,7 @@ import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.localization.ContentCountry
 import org.schabi.newpipe.extractor.localization.Localization
+import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.Stream
 import java.util.Locale
@@ -68,6 +69,14 @@ class YouTubeDownloader(private val context: Context, private val components: Co
     companion object {
         const val USER_AGENT = "Mozilla/5.0 (Android 15; Mobile; rv:140.0) Gecko/140.0 Firefox/140.0"
 
+        /**
+         * Akışın isteneceği tarayıcı kimliği. NewPipe'ın visionOS istemcisinden gelen adresler o istemcinin kimliğiyle
+         * istenmeli (NewPipe uygulaması da böyle yapar); kimlik uyuşmazsa YouTube bağlantıyı yavaşlatabilir ya da reddedebilir.
+         */
+        fun userAgentFor(url: String): String = runCatching {
+            if (YoutubeParsingHelper.isVisionOsStreamingUrl(url)) YoutubeParsingHelper.getVisionOsUserAgent(Localization("tr", "TR")) else null
+        }.getOrNull() ?: USER_AGENT
+
         /** NewPipe'ı başlatır. [proxy] null dönerse sistemin varsayılan ağ ayarı kullanılır. */
         fun init(proxy: () -> Proxy?) {
             NewPipe.init(HttpDownloader(proxy), Localization("tr", "TR"), ContentCountry("TR"))
@@ -121,6 +130,23 @@ class YouTubeDownloader(private val context: Context, private val components: Co
             }
             check(options.isNotEmpty()) { "Bu video için indirilebilir bir biçim bulunamadı" }
             return YouTubeVideo(extractor.name, extractor.uploaderName.orEmpty(), options)
+        }
+
+        /**
+         * Aynı kalitenin (itag) güncel akış adreslerini alır. YouTube adresleri birkaç saat sonra geçersizleşir; uzun süren
+         * ya da yeniden denenen indirmeler kaldığı yerden bu adreslerle sürer.
+         */
+        fun freshUrls(pageUrl: String, videoItag: Int?, audioItag: Int?): Pair<String?, String?> {
+            val extractor = ServiceList.YouTube.getStreamExtractor(canonicalUrl(pageUrl))
+            extractor.fetchPage()
+            val videos = extractor.videoOnlyStreams + extractor.videoStreams
+            val video = videoItag?.let { itag ->
+                videos.firstOrNull { it.itag == itag && it.isUrl }?.content ?: error("Bu kalite artık sunulmuyor")
+            }
+            val audio = audioItag?.let { itag ->
+                extractor.audioStreams.firstOrNull { it.itag == itag && it.isUrl }?.content ?: error("Bu ses biçimi artık sunulmuyor")
+            }
+            return video to audio
         }
 
         /** Seçeneğin yanına yaklaşık dosya boyutu eklenir (bilinmiyorsa eklenmez); büyük indirmeler önceden görünsün. */
