@@ -19,6 +19,14 @@ class DownloadNamesTest {
     }
 
     @Test
+    fun bidiControlsAreRemoved() {
+        // "resim<U+202E>gpj.exe" ekranda "resimexe.jpg" gibi görünür; denetim karakteri atılınca gerçek uzantı belli olur.
+        assertEquals("resimgpj.exe", DownloadNames.sanitize("resim\u202Egpj.exe"))
+        assertEquals("ab.pdf", DownloadNames.sanitize("a\u2066b\u200F.pdf"))
+        assertEquals("a_b.txt", DownloadNames.sanitize("a\u007Fb.txt"))
+    }
+
+    @Test
     fun contentDispositionNames() {
         assertEquals("rapor 2026.pdf", DownloadNames.fromContentDisposition("attachment; filename=\"rapor 2026.pdf\""))
         assertEquals("İstanbul.mp4", DownloadNames.fromContentDisposition("attachment; filename=x.mp4; filename*=UTF-8''%C4%B0stanbul.mp4"))

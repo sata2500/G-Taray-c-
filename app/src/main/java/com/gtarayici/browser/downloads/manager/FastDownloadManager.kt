@@ -3,6 +3,7 @@ package com.gtarayici.browser.downloads.manager
 import android.Manifest
 import android.os.Build
 import mozilla.components.browser.state.state.content.DownloadState
+import mozilla.components.browser.state.selector.findTabOrCustomTab
 import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.feature.downloads.manager.DownloadManager
 import mozilla.components.feature.downloads.manager.onDownloadStopped
@@ -33,6 +34,7 @@ class FastDownloadManager(
                     referer = download.referrerUrl,
                     private = download.private,
                     cookie = cookie,
+                    contextId = download.sessionId?.let { store.state.findTabOrCustomTab(it) }?.contextId,
                 ),
                 response = download.response,
                 id = download.id,

@@ -682,7 +682,7 @@
     </plurals>
     <string name="backup_section">Yedekleme ve taşıma</string>
     <string name="backup_create">Yedek oluştur</string>
-    <string name="backup_create_summary">Yer imleri, ayarlar, profiller, VPN sunucuları ve (şifreli yedekte) parolalar tek dosyaya</string>
+    <string name="backup_create_summary">Yer imleri, ayarlar, profiller ve (şifreli yedekte) VPN sunucuları ile parolalar tek dosyaya</string>
     <string name="backup_restore">Yedekten geri yükle</string>
     <string name="backup_restore_summary">Var olanlar silinmez; yedekte olup burada olmayanlar eklenir</string>
     <string name="backup_restore_action">Geri yükle</string>
@@ -690,7 +690,7 @@
     <string name="backup_import_html_summary">Chrome, Firefox, Samsung ya da Edge\'den dışa aktarılan HTML dosyası</string>
     <string name="backup_export_html">Yer imlerini dışa aktar</string>
     <string name="backup_export_html_summary">Diğer tarayıcıların açabildiği HTML dosyası</string>
-    <string name="backup_contents">Yedeğe yer imleri, ayarlar, profiller ve VPN sunucuları girer. Çerezler ve oturumlar taşınamaz.</string>
+    <string name="backup_contents">Yedeğe yer imleri, ayarlar ve profiller girer; VPN sunucuları ve parolalar yalnızca şifreli yedeğe girer. Çerezler ve oturumlar taşınamaz.</string>
     <string name="backup_include_history">Geçmişi de ekle</string>
     <string name="backup_password">Yedek parolası</string>
     <string name="backup_password_hint">İsteğe bağlı. Parola verirseniz yedek şifrelenir ve kayıtlı parolalarınız da yedeğe girer.</string>

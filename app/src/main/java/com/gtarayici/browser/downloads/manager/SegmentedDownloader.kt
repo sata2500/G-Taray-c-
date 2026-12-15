@@ -31,7 +31,16 @@ data class RequestContext(
     val private: Boolean = false,
     /** Mozilla indiricisinin verdiği çerez başlığı (motor çerezleri zaten ekler; yalnızca boşsa kullanılır). */
     val cookie: String? = null,
-)
+    /**
+     * İndirmenin başladığı profilin kapsayıcısı. Varsayılan dışındaki bir profilde motorun (varsayılan profilin)
+     * çerezleri eklenmez; yalnızca o profilden gelen [cookie] başlığı gönderilir. Böylece profiller birbirine sızmaz.
+     */
+    val contextId: String? = null,
+) {
+    /** Motorun kendi çerezleri isteğe eklensin mi? */
+    val cookiePolicy: Request.CookiePolicy
+        get() = if (contextId != null && !private) Request.CookiePolicy.OMIT else Request.CookiePolicy.INCLUDE
+}
 
 /** Sunucunun dosya hakkında söyledikleri. */
 data class Probe(
@@ -212,7 +221,7 @@ class SegmentedDownloader(
             connectTimeout = 20L to TimeUnit.SECONDS,
             readTimeout = 30L to TimeUnit.SECONDS,
             redirect = Request.Redirect.FOLLOW,
-            cookiePolicy = Request.CookiePolicy.INCLUDE,
+            cookiePolicy = context.cookiePolicy,
             private = context.private,
         )
         return client.fetch(request)
