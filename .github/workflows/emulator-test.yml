@@ -145,7 +145,7 @@ jobs:
               echo "- $(basename "$f" .xml): ${tests:-0} test, ${fails:-0} başarısız"
             done
             [ "$found" = 1 ] || echo "Sonuç dosyası yok (testler başlamadan durmuş olabilir)."
-          } >> "$GITHUB_STEP_SUMMARY"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
           mkdir -p test-results/device-tests
           cp -r app/build/reports/androidTests/connected/. test-results/device-tests/ 2>/dev/null || true
 
