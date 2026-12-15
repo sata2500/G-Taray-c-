@@ -67,6 +67,13 @@ class GTarayiciApplication : Application() {
         reloadFailedPagesOnVpnConnect()
         components.mediaSessionFeature.start()
         components.historyRecorder.start()
+        // target="_blank", window.open ve giriş pencereleri yeni sekmede açılır.
+        com.gtarayici.browser.tabs.WindowRequests(components.store, components.tabsUseCases, components.applicationScope) {
+            startActivity(
+                android.content.Intent(this, MainActivity::class.java)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
+            )
+        }.start()
         com.gtarayici.browser.diagnostics.startDiagnosticsWatchers(components)
         com.gtarayici.browser.diagnostics.HealthWatchers.start(this, components.store, components.applicationScope)
         com.gtarayici.browser.ui.feedback.startNetworkMonitor(
