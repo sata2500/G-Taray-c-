@@ -63,10 +63,13 @@ adb logcat -v time > "$OUT/logcat-full.txt" 2>/dev/null &
 LOGCAT_PID=$!
 
 # 1. Kurulum (-g: çalışma zamanı izinleri, ör. bildirim izni, önceden verilir; izin penceresi testi bölmesin)
-if adb install -r -g "$APK" > "$OUT/install.txt" 2>&1; then
+# Önbellekteki sanal telefonda önceki bir çalıştırmadan kalan (başka bir deneme anahtarıyla imzalı) uygulama olabilir;
+# o zaman güncelleme imza uyuşmazlığıyla reddedilir. Her çalıştırma temiz kurulumla (ve ilk açılış rehberiyle) başlar.
+adb uninstall "$PKG" >/dev/null 2>&1 || true
+if adb install -g "$APK" > "$OUT/install.txt" 2>&1; then
   row "✅" "Kurulum" "$(basename "$APK")"
 else
-  row "❌" "Kurulum" "$(tail -1 "$OUT/install.txt")"
+  row "❌" "Kurulum" "$(grep -m1 -E 'Failure|Error|error' "$OUT/install.txt" || tail -n 3 "$OUT/install.txt" | tr '\n' ' ')"
 fi
 
 # 2. Soğuk açılış süresi
