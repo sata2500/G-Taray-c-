@@ -38,6 +38,10 @@ Worker sayfası → **Settings** → **Variables and Secrets** → **Add**:
 
 ## 4. Kötüye kullanıma karşı sınır (önerilir)
 
+`npx wrangler deploy` ile yayınlarsanız `wrangler.toml` içindeki yerleşik hız sınırı (aynı bağlantıdan dakikada
+2 bildirim) kendiliğinden gelir. Hiçbir sınır kurulmamışsa aracı bellek içinde basit bir sınır uygular, ama bu tam
+koruma değildir; aşağıdaki saatlik sınırı da kurmanız önerilir:
+
 1. Sol menü → **Storage & Databases** → **KV** → **Create a namespace** → ad: `gtarayici-rate`.
 2. Worker → **Settings** → **Bindings** → **Add** → **KV namespace** → Variable name: `RATE`, namespace:
    `gtarayici-rate` → **Deploy**.

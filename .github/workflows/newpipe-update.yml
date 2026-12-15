@@ -1,8 +1,11 @@
 # YouTube sık sık değişir; YouTube indirmesini çalışır tutan NewPipe Extractor da buna göre güncellenir.
 # Bu iş akışı her gece yeni NewPipe Extractor sürümüne bakar. Yeni sürüm varsa kütüphaneyi yükseltir ve tüm
 # testleri (gerçek YouTube videolarıyla indirme testi dahil) çalıştırır:
-#   - Testler geçerse sürüm numarasını yükseltip main'e gönderir ve "Sürüm yayınla" iş akışını başlatır;
-#     telefonlar güncellemeyi uygulama içinden alır.
+#   - Testler geçerse sürüm numarasını yükseltir ve bir çekme isteği (PR) açar. PR'ı birleştirdiğinizde (telefondan
+#     da olur) "Sürüm yayınla" çalışır ve telefonlar güncellemeyi uygulama içinden alır. Böylece dışarıdan gelen
+#     yeni kütüphane kodu, sizin onayınız olmadan kullanıcılara gitmez.
+#   - Eski davranışı (onaysız, doğrudan yayın) isterseniz depo değişkeni NEWPIPE_AUTO_RELEASE=true yapın
+#     (Settings → Secrets and variables → Actions → Variables).
 #   - Geçmezse hiçbir şey yayınlamaz, bir hata kaydı (issue) açar.
 name: NewPipe güncellemesi
 
@@ -19,6 +22,7 @@ permissions:
   contents: write
   issues: write
   actions: write
+  pull-requests: write
 
 jobs:
   update:
@@ -37,6 +41,11 @@ jobs:
             | python3 -c 'import sys,json; print(json.load(sys.stdin).get("latestOk",""))' || true)"
           if [ -z "$latest" ]; then
             latest="$(git ls-remote --tags https://github.com/TeamNewPipe/NewPipeExtractor | grep -o 'refs/tags/v[0-9.]*$' | sed 's#refs/tags/##' | sort -V | tail -1)"
+          fi
+          # Dışarıdan gelen sürüm adı komutlara ve dosyalara yazılıyor: yalnızca düz bir sürüm numarasını kabul et.
+          if [ -n "$latest" ] && ! printf '%s' "$latest" | grep -Eq '^v?[0-9]+(\.[0-9]+){1,3}$'; then
+            echo "Beklenmeyen sürüm adı yok sayıldı: $latest" >> "$GITHUB_STEP_SUMMARY"
+            latest=""
           fi
           echo "current=$current" >> "$GITHUB_OUTPUT"
           echo "latest=$latest" >> "$GITHUB_OUTPUT"
@@ -75,11 +84,13 @@ jobs:
           sed -i "s/^newpipe-extractor = \".*\"/newpipe-extractor = \"$LATEST\"/" gradle/libs.versions.toml
           ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
 
-      - name: Sürümü yükselt ve yayınla
+      - name: Sürümü yükselt ve PR aç
         if: steps.check.outputs.update == 'true' && steps.test.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           LATEST: ${{ steps.check.outputs.latest }}
+          AUTO_RELEASE: ${{ vars.NEWPIPE_AUTO_RELEASE }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           python3 - <<'PY'
           import os, re
@@ -104,10 +115,32 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add gradle/libs.versions.toml app/build.gradle.kts .github/release-notes.md
           git commit -m "deps: NewPipe Extractor $LATEST (otomatik, testler geçti) — $VERSION"
-          git push origin HEAD:main
-          # GITHUB_TOKEN ile yapılan gönderim başka iş akışlarını tetiklemez; sürüm yayınlama elle başlatılır.
-          gh workflow run release.yml --ref main
-          echo "$VERSION yayınlanıyor (NewPipe Extractor $LATEST)." >> "$GITHUB_STEP_SUMMARY"
+          if [ "$AUTO_RELEASE" = "true" ]; then
+            git push origin HEAD:main
+            # GITHUB_TOKEN ile yapılan gönderim başka iş akışlarını tetiklemez; sürüm yayınlama elle başlatılır.
+            gh workflow run release.yml --ref main
+            echo "$VERSION yayınlanıyor (NewPipe Extractor $LATEST)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          branch="otomatik/newpipe-$LATEST"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+            echo "$branch zaten var; yeni PR açılmadı." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git push origin "HEAD:refs/heads/$branch"
+          body="$(printf '%s\n\n%s\n\n%s' \
+            "NewPipe Extractor $LATEST sürümüne yükseltme; birim testleri ve gerçek YouTube indirme testi geçti." \
+            "Birleştirdiğinizde G-Tarayıcı $VERSION yayınlanır ve telefonlar güncellemeyi uygulama içinden alır." \
+            "İş akışı: $RUN_URL")"
+          if gh pr create --base main --head "$branch" --title "NewPipe Extractor $LATEST — $VERSION" --body "$body"; then
+            echo "PR açıldı: NewPipe Extractor $LATEST → $VERSION (birleştirince yayınlanır)." >> "$GITHUB_STEP_SUMMARY"
+          else
+            # Depo ayarı iş akışlarının PR açmasına izin vermiyorsa, dal hazır; bir hata kaydıyla haber ver.
+            gh issue create --title "NewPipe Extractor $LATEST güncellemesi hazır" --body "$(printf '%s\n\n%s' \
+              "Testler geçti ve değişiklik $branch dalında hazır, ama iş akışı PR açamadı." \
+              "PR açmak için: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...$branch")"
+            echo "PR açılamadı; dal hazır: $branch" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Test geçmedi — hata kaydı aç
         if: steps.check.outputs.update == 'true' && steps.test.outcome != 'success'
