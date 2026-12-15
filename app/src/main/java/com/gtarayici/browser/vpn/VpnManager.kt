@@ -104,17 +104,34 @@ class VpnManager(private val context: Context, private val scope: CoroutineScope
 
     @Volatile private var process: Process? = null
 
-    /** Uygulama açılışında, kullanıcı VPN'i açık bıraktıysa yeniden bağlanır. */
-    fun restore() {
-        val server = activeServerId?.let { id -> servers.value.firstOrNull { it.id == id } }
-        if (enabled && server != null) {
-            // Açılışta ağ henüz hazır olmayabilir: bağlanamazsa birkaç kez daha denenir.
-            connect(server, retries = RESTORE_RETRIES)
-        } else {
-            // Önceki oturumdan kalmış olabilecek vekil ayarını temizle.
-            prefs.edit { putBoolean(KEY_ENABLED, false) }
-            clearProxy()
+    /**
+     * Şu an bağlanılan ya da bağlı olunan sunucu. Genel ayardan ([activeServerId]) farklı olabilir: profilin kendi VPN
+     * kuralı varsa o profilin sunucusudur. null: VPN bu oturumda kapalı.
+     */
+    @Volatile private var targetServerId: String? = null
+
+    /**
+     * Etkin profilin VPN kuralını uygular ve kullanılan yolu döndürür (sunucu kimliği ya da VPN yoksa null). Genel
+     * ayar değiştirilmez: profilden çıkınca bir sonraki profil kendi kuralını ya da genel ayarı uygular. Uygulama
+     * açılışında da bu çağrılır; [retries] açılışta ağ henüz hazır değilse yeniden denemek içindir.
+     */
+    fun applyForProfile(mode: ProfileVpnMode, retries: Int = 0): String? {
+        val target: VpnServer? = when (mode) {
+            ProfileVpnMode.Global -> activeServerId?.let { id -> servers.value.firstOrNull { it.id == id } }?.takeIf { enabled }
+            ProfileVpnMode.Off -> null
+            is ProfileVpnMode.Server -> servers.value.firstOrNull { it.id == mode.serverId }
         }
+        if (target == null) {
+            // Genel ayar açık ama sunucusu silinmişse genel ayar da kapatılır (eski restore() davranışı).
+            if (mode == ProfileVpnMode.Global && enabled) prefs.edit { putBoolean(KEY_ENABLED, false) }
+            // Önceki oturumdan ya da önceki profilden kalmış vekil ayarı da temizlenir.
+            stopSession()
+            return null
+        }
+        val healthy = _status.value is VpnStatus.Connected || _status.value == VpnStatus.Connecting
+        if (targetServerId == target.id && healthy) return target.id
+        connect(target, retries, persist = false)
+        return target.id
     }
 
     /**
@@ -210,34 +227,46 @@ class VpnManager(private val context: Context, private val scope: CoroutineScope
     }.getOrDefault(emptyMap())
 
     fun removeServer(server: VpnServer) {
-        if (activeServerId == server.id) disconnect()
+        if (activeServerId == server.id) disconnect() else if (targetServerId == server.id) stopSession()
         _servers.value = _servers.value.filterNot { it.id == server.id }
         saveServers()
         if (server.id in _lastTests.value) _lastTests.value = _lastTests.value - server.id
     }
 
-    fun connect(server: VpnServer, retries: Int = 0) {
+    /**
+     * Sunucuya bağlanır. [persist] true ise (kullanıcı VPN ekranından bağlandıysa) genel ayar olarak da kaydedilir;
+     * profil kuralı uygulanırken false'tur.
+     */
+    fun connect(server: VpnServer, retries: Int = 0, persist: Boolean = true) {
         stopProcess()
-        activeServerId = server.id
-        prefs.edit { putBoolean(KEY_ENABLED, true) }
+        targetServerId = server.id
+        if (persist) {
+            activeServerId = server.id
+            prefs.edit { putBoolean(KEY_ENABLED, true) }
+        }
+        // Bağlantı kurulana kadar trafik ölü porta gider: önceki profilin yolundan ya da doğrudan çıkmaz.
+        applyProxy(DEAD_PORT)
         _status.value = VpnStatus.Connecting
         _log.value = emptyList()
         scope.launch {
             val result = withContext(Dispatchers.IO) { runCatching { startProcess(server) } }
             result.onSuccess { port ->
+                // Bu arada başka bir profile geçildiyse ya da VPN kapatıldıysa bu bağlantı artık kullanılmaz.
+                if (targetServerId != server.id) return@onSuccess
                 applyProxy(port)
                 _status.value = VpnStatus.Connected(server, port)
                 // Bağlanınca çıkış ülkesi ve gecikme kendiliğinden ölçülür; kullanıcı ayrıca test etmek zorunda kalmaz.
                 test().onSuccess { rememberTest(server.id, it) }
             }.onFailure { error ->
                 logger.warn("VPN başlatılamadı", error)
-                if (retries > 0 && enabled && activeServerId == server.id) {
+                if (retries > 0 && targetServerId == server.id) {
                     com.gtarayici.browser.diagnostics.Diagnostics.log("bağlanamadı, yeniden deneniyor: ${error.message}", "vpn")
                     applyProxy(DEAD_PORT)
                     kotlinx.coroutines.delay(RETRY_DELAY_MS * (RESTORE_RETRIES - retries + 1))
-                    if (enabled && activeServerId == server.id && _status.value == VpnStatus.Connecting) connect(server, retries - 1)
+                    if (targetServerId == server.id && _status.value == VpnStatus.Connecting) connect(server, retries - 1, persist = false)
                     return@onFailure
                 }
+                if (targetServerId != server.id) return@onFailure
                 // Kapalı başarısızlık: vekil ayarı ölü bir porta yönlendirilir, trafik sızmaz.
                 applyProxy(DEAD_PORT)
                 _status.value = VpnStatus.Error(com.gtarayici.browser.ui.feedback.HumanErrors.detail(error))
@@ -247,6 +276,12 @@ class VpnManager(private val context: Context, private val scope: CoroutineScope
 
     fun disconnect() {
         prefs.edit { putBoolean(KEY_ENABLED, false) }
+        stopSession()
+    }
+
+    /** Bağlantıyı bu oturum için kapatır; genel ayara dokunmaz. */
+    private fun stopSession() {
+        targetServerId = null
         stopProcess()
         clearProxy()
         _status.value = VpnStatus.Off
@@ -259,7 +294,7 @@ class VpnManager(private val context: Context, private val scope: CoroutineScope
     fun javaProxy(private: Boolean = true): Proxy {
         // VPN yalnızca gizli sekmelerdeyse normal sekmeden başlatılan işler (ör. YouTube indirmesi) doğrudan bağlanır.
         if (_privateOnly.value && !private) return Proxy.NO_PROXY
-        val connected = status.value as? VpnStatus.Connected ?: return if (enabled) blackhole() else Proxy.NO_PROXY
+        val connected = status.value as? VpnStatus.Connected ?: return if (targetServerId != null) blackhole() else Proxy.NO_PROXY
         return Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", connected.port))
     }
 

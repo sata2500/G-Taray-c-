@@ -61,7 +61,7 @@ class GTarayiciApplication : Application() {
         ).start(this)
         components.applicationScope.launch { components.settings.theme.collect { components.applyColorScheme() } }
         initExtensions()
-        components.vpn.restore()
+        components.profileVpn.start(components.profiles.active)
         components.vpnNotifier.start()
         com.gtarayici.browser.media.BackgroundPlayback(this, components.store, components.settings, components.applicationScope).start()
         reloadFailedPagesOnVpnConnect()
