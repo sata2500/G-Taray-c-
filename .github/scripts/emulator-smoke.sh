@@ -29,12 +29,30 @@ row() { # durum, adım, ayrıntı
   echo "[$1] $2 — $3"
 }
 shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; }
-dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml 2>/dev/null; }
+# Ekranın arayüz dökümü. uiautomator, ekran o an hareket ediyorsa ("idle" olmadıysa) boş dönebilir: birkaç kez dener.
+dump() {
+  local xml
+  for _ in 1 2 3 4; do
+    adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    xml="$(adb shell cat /sdcard/ui.xml 2>/dev/null)"
+    case "$xml" in *"<hierarchy"*) printf '%s' "$xml"; return 0 ;; esac
+    sleep 2
+  done
+  return 1
+}
+# Ekranda görünen yazılar (tanı için günlüğe yazılır; ekran görüntüleri indirilemese de ne olduğu görülsün).
+visible_text() { dump | tr '>' '\n' | sed -nE 's/.*text="([^"]+)".*/\1/p' | head -25 | tr '\n' '|'; echo; }
 alive() { [ -n "$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')" ]; }
 # Ekrandaki "metin"in ortasına dokunur (uiautomator dökümündeki bounds="[x1,y1][x2,y2]" değerinden).
 tap_text() {
-  local b
-  b="$(dump | tr '>' '\n' | grep -F "text=\"$1\"" | head -1 | sed -nE 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/p')"
+  local b=""
+  # Arayüz yavaş açılabilir: düğme görünene kadar ~30 sn bekler.
+  for _ in $(seq 1 10); do
+    b="$(dump | tr '>' '\n' | grep -F "text=\"$1\"" | head -1 | sed -nE 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/p')"
+    [ -n "$b" ] && break
+    sleep 3
+  done
   [ -z "$b" ] && return 1
   set -- $b
   adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
@@ -64,6 +82,7 @@ if tap_text "Başla"; then
   row "✅" "İlk açılış rehberi" "\"Başla\" ile geçildi"
 else
   row "⚠️" "İlk açılış rehberi" "\"Başla\" düğmesi görünmedi (rehber açılmamış olabilir)"
+  echo "Ekrandaki yazılar: $(visible_text)"
 fi
 shot 02-ana-sayfa
 if alive; then row "✅" "Ana ekran" "Uygulama çalışıyor"; else row "❌" "Ana ekran" "Uygulama kapandı"; fi
@@ -77,7 +96,10 @@ for _ in $(seq 1 30); do
 done
 sleep 3
 shot 03-sayfa
-if [ "$LOADED" = 1 ]; then row "✅" "Sayfa açma" "$URL yüklendi"; else row "❌" "Sayfa açma" "$URL 60 sn içinde ekranda görünmedi"; fi
+if [ "$LOADED" = 1 ]; then row "✅" "Sayfa açma" "$URL yüklendi"; else
+  row "❌" "Sayfa açma" "$URL 60 sn içinde ekranda görünmedi"
+  echo "Ekrandaki yazılar: $(visible_text)"
+fi
 
 # 5. Arka plana alıp geri dönme
 adb shell input keyevent KEYCODE_HOME
