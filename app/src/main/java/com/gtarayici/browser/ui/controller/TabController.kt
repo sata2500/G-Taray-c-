@@ -3,12 +3,19 @@ package com.gtarayici.browser.ui.controller
 import com.gtarayici.browser.search.UrlInput
 import com.gtarayici.browser.ui.Overlay
 import mozilla.components.browser.state.action.UndoAction
+import mozilla.components.concept.engine.EngineSession
 
 /** Sekme işlemleri: açma, seçme, kapatma, geri getirme. */
 interface TabActions {
     /** Adres çubuğuna yazılanı açar: adresse gider, değilse arar. */
     fun submit(input: String)
     fun loadUrl(url: String, inNewTab: Boolean = false, private: Boolean? = null)
+
+    /**
+     * Başka bir uygulamadan gelen adresi yeni sekmede açar. Motor bunu "dış kaynak" olarak işaretler: sayfa,
+     * kullanıcının kendisi yazmış gibi ayrıcalık kazanmaz (Firefox'un dış bağlantılar için yaptığı gibi).
+     */
+    fun loadExternalUrl(url: String, private: Boolean? = null)
     fun newTab(private: Boolean)
 
     /** Gruba yeni boş sekme ekler ve adres girişini açar. */
@@ -53,6 +60,18 @@ class TabController(private val ctx: ControllerContext) : TabActions {
         } else {
             components.sessionUseCases.loadUrl(url, tab.id)
         }
+        ctx.ui.closeOverlay()
+    }
+
+    override fun loadExternalUrl(url: String, private: Boolean?) {
+        val tab = ctx.selectedTab
+        components.tabsUseCases.addTab(
+            url,
+            selectTab = true,
+            flags = EngineSession.LoadUrlFlags.external(),
+            private = private ?: tab?.content?.private ?: ctx.ui.privateMode,
+            contextId = ctx.profile.contextId,
+        )
         ctx.ui.closeOverlay()
     }
 

@@ -20,6 +20,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.gtarayici.browser.search.ExternalUrls
 import com.gtarayici.browser.ui.BrowserApp
 import com.gtarayici.browser.ui.BrowserController
 import com.gtarayici.browser.ui.Overlay
@@ -462,8 +463,11 @@ class MainActivity : AppCompatActivity() {
         intent ?: return
         when (intent.action) {
             Intent.ACTION_VIEW -> {
-                val url = intent.dataString ?: return
-                controller.loadUrl(url, inNewTab = true, private = false)
+                // Yalnızca web adresleri: açık bir niyetle (explicit intent) gelen file://, about:, javascript:,
+                // resource: gibi adresler başka bir uygulamanın tarayıcıya yerel dosya ya da ayar sayfası
+                // açtırmasına yol açardı.
+                val url = intent.dataString?.takeIf { ExternalUrls.isAllowed(it) } ?: return
+                controller.loadExternalUrl(url, private = false)
             }
             ACTION_OPEN_DOWNLOADS -> controller.open(Overlay.DOWNLOADS)
             ACTION_OPEN_VPN -> controller.open(Overlay.VPN)
@@ -476,12 +480,11 @@ class MainActivity : AppCompatActivity() {
             }
             Intent.ACTION_SEND -> {
                 val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim() ?: return
-                val url = if (URLStringUtils.isURLLike(text)) {
-                    URLStringUtils.toNormalizedURL(text)
-                } else {
-                    components.settings.searchEngine.value.searchUrl(text)
-                }
-                controller.loadUrl(url, inNewTab = true)
+                val normalized = if (URLStringUtils.isURLLike(text)) URLStringUtils.toNormalizedURL(text) else null
+                // Paylaşılan metin web adresi değilse (ör. file:// ya da about:config) aranır, açılmaz.
+                val url = normalized?.takeIf { ExternalUrls.isAllowed(it) }
+                    ?: components.settings.searchEngine.value.searchUrl(text)
+                controller.loadExternalUrl(url)
             }
         }
     }
