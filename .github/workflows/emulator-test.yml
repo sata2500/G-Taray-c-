@@ -1,5 +1,6 @@
 # Uygulamayı GitHub'ın sunucusunda derler, sanal bir Android telefonda (öykünücü) kurup açar ve temel duman testini
-# yapar: ilk açılış, sayfa açma, arka plana alma, döndürme, çökme denetimi. Sonuç tablosu çalıştırmanın Summary
+# yapar: ilk açılış, sayfa açma, arka plana alma, döndürme, çökme denetimi. Ardından app/src/androidTest altındaki
+# cihaz üstü testleri aynı sanal telefonda çalıştırır. Sonuç tablosu çalıştırmanın Summary
 # sayfasında; ekran görüntüleri ve logcat küçük bir eserde (1 gün saklanır).
 #
 # Elle çalıştırma (telefondan da olur): github.com'da depo → Actions → "Emülatör testi" → Run workflow.
@@ -112,7 +113,43 @@ jobs:
           disable-animations: true
           script: bash .github/scripts/emulator-smoke.sh "$APK_PATH" test-results
 
-      # Eser kotası dolmasın: yalnızca ekran görüntüleri ve süzülmüş logcat, 1 gün saklanır.
+      # app/src/androidTest altındaki testler (veritabanı göçleri, profil ayrımı, anahtar deposu şifrelemesi) aynı
+      # sanal telefonda, temiz açılışla çalışır. Duman testi başarısız olsa da çalıştırılır.
+      - name: Cihaz üstü testler
+        id: device-tests
+        if: (success() || failure()) && steps.apk.outcome == 'success'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.API_LEVEL }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disk-size: 6000M
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest
+
+      - name: Cihaz üstü test özeti
+        if: always() && steps.device-tests.outcome != 'skipped'
+        run: |
+          {
+            echo "### Cihaz üstü testler"
+            found=0
+            for f in app/build/outputs/androidTest-results/connected/debug/*.xml app/build/outputs/androidTest-results/connected/debug/*/*.xml; do
+              [ -f "$f" ] || continue
+              found=1
+              tests=$(grep -o 'tests="[0-9]*"' "$f" | head -1 | tr -dc 0-9)
+              fails=$(grep -o 'failures="[0-9]*"' "$f" | head -1 | tr -dc 0-9)
+              echo "- $(basename "$f" .xml): ${tests:-0} test, ${fails:-0} başarısız"
+            done
+            [ "$found" = 1 ] || echo "Sonuç dosyası yok (testler başlamadan durmuş olabilir)."
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          mkdir -p test-results/device-tests
+          cp -r app/build/reports/androidTests/connected/. test-results/device-tests/ 2>/dev/null || true
+
+      # Eser kotası dolmasın: yalnızca ekran görüntüleri, süzülmüş logcat ve test raporu, 1 gün saklanır.
       - name: Ekran görüntüleri ve logcat
         if: always()
         uses: actions/upload-artifact@v7

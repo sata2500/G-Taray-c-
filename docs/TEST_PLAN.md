@@ -12,6 +12,11 @@ rehberini geçer, bir sayfa açar, arka plana alıp geri döner, ekranı döndü
 çalıştırmanın **Summary** sayfasındadır; ekran görüntüleri ve süzülmüş `logcat` 1 gün saklanan küçük bir eserdedir.
 Uygulama kodunu değiştiren her çekme isteğinde (PR) de kendiliğinden çalışır. Betik: `.github/scripts/emulator-smoke.sh`.
 
+Aynı çalıştırmada cihaz üstü testler (`app/src/androidTest`) de sanal telefonda çalışır: veritabanı göçleri
+(1. sürümden yükseltilen kullanıcının geçmişi/yer imleri korunuyor mu), profiller arası veri ayrımı ve anahtar deposu
+şifrelemesi (parolalar, VPN listesi). Özet Summary sayfasında, ayrıntılı rapor `emulator-test` eserinin
+`device-tests/` klasöründe. Yerelde: telefon bağlıyken `./gradlew :app:connectedDebugAndroidTest`.
+
 Bu test medya, VPN, WebAPK, biyometri gibi gerçek cihaz isteyen bölümlerin yerini tutmaz; aşağıdaki liste yine geçerlidir.
 
 ## Hazırlık

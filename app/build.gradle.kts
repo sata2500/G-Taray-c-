@@ -22,6 +22,8 @@ android {
         targetSdk = 37
         versionCode = 54
         versionName = "0.29.1"
+        // Cihaz üstü testler (app/src/androidTest): GitHub'daki sanal telefonda "Emülatör testi" iş akışıyla çalışır.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Uygulama içi güncellemelerin alındığı GitHub deposu (sürümler GitHub Releases'ta yayınlanır).
         buildConfigField("String", "UPDATE_REPO", "\"sata2500/G-Taray-c-\"")
         // Anonim sorun bildirimi aracısının adresi (tools/report-relay). GitHub'da "GT_REPORT_RELAY_URL" depo
@@ -101,6 +103,9 @@ android {
             isUniversalApk = false
         }
     }
+
+    // Veritabanı göç testleri, şema geçmişini (app/schemas) test APK'sının içinden okur.
+    sourceSets.getByName("androidTest").assets.srcDir("$projectDir/schemas")
 
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -184,6 +189,10 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.json)
+
+    androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.room.testing)
 }
 
 // GeckoView, glean-native kütüphanesini kendi içinde barındırır; çakışmada GeckoView seçilir.
