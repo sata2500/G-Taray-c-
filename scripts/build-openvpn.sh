@@ -23,13 +23,31 @@ TC="$NDK/toolchains/llvm/prebuilt/linux-x86_64"
 export PATH="$TC/bin:$PATH"
 mkdir -p "$WORK/src"
 
-fetch() { # dosya url
-  [ -f "$WORK/src/$1" ] || curl -sSLo "$WORK/src/$1" "$2"
+# Her kaynak önce Debian arşivinden, olmazsa projenin kendi sitesinden indirilir. curl -f ile hata sayfası
+# (ör. 404) dosya diye kaydedilmez; inen dosyanın gerçekten gzip olduğu denetlenir.
+fetch() { # dosya url...
+  local out="$WORK/src/$1" url
+  shift
+  if [ -f "$out" ] && gzip -t "$out" 2>/dev/null; then return 0; fi
+  for url in "$@"; do
+    rm -f "$out"
+    if curl -fsSL --retry 3 --retry-delay 5 -o "$out" "$url" && gzip -t "$out" 2>/dev/null; then
+      return 0
+    fi
+    echo "İndirilemedi ya da bozuk: $url" >&2
+  done
+  rm -f "$out"
+  echo "Kaynak indirilemedi: $(basename "$out")" >&2
+  return 1
 }
-fetch openvpn.tgz "$DEBIAN/o/openvpn/openvpn_${OPENVPN}.orig.tar.gz"
-fetch openssl.tgz "$DEBIAN/o/openssl/openssl_${OPENSSL}.orig.tar.gz"
-fetch lzo.tgz "$DEBIAN/l/lzo2/lzo2_${LZO}.orig.tar.gz"
-fetch lz4.tgz "$DEBIAN/l/lz4/lz4_${LZ4}.orig.tar.gz"
+fetch openvpn.tgz "$DEBIAN/o/openvpn/openvpn_${OPENVPN}.orig.tar.gz" \
+  "https://swupdate.openvpn.org/community/releases/openvpn-${OPENVPN}.tar.gz"
+fetch openssl.tgz "$DEBIAN/o/openssl/openssl_${OPENSSL}.orig.tar.gz" \
+  "https://github.com/openssl/openssl/releases/download/openssl-${OPENSSL}/openssl-${OPENSSL}.tar.gz"
+fetch lzo.tgz "$DEBIAN/l/lzo2/lzo2_${LZO}.orig.tar.gz" \
+  "https://www.oberhumer.com/opensource/lzo/download/lzo-${LZO}.tar.gz"
+fetch lz4.tgz "$DEBIAN/l/lz4/lz4_${LZ4}.orig.tar.gz" \
+  "https://github.com/lz4/lz4/releases/download/v${LZ4}/lz4-${LZ4}.tar.gz"
 
 build_abi() { # abi clang-triple openssl-target goos goarch goarm
   local abi=$1 triple=$2 ossl_target=$3 goos=$4 goarch=$5 goarm=${6:-}

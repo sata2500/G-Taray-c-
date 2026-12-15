@@ -1,13 +1,15 @@
-## G-Tarayıcı 0.29.0 — Oynatma listelerini toplu indirme
+## G-Tarayıcı 0.29.1 — Hata ve güvenlik düzeltmeleri
 
-- YouTube, YouTube Müzik, SoundCloud, Bandcamp ve PeerTube oynatma listelerini (albümleri, setleri, karışımları) tek seferde indirebilirsin.
-- Bir liste sayfasındayken menüde en önde **"Listeyi indir"** çıkar. Listeden açılmış bir videodayken de çıkar; "Videoyu indir" penceresinin üstünde de **"Listenin tamamını indir"** kartı vardır.
-- Liste okunurken öğeler gelmeye başlar (en fazla 500 öğe). İstemediklerinin işaretini kaldırabilir, "Tümünü seç / Hiçbiri" kullanabilirsin.
-- Biçim: **Yalnız ses** (müzik için) ya da **360p / 480p / 720p / 1080p / En iyi** video. Seçilen kalite bir videoda yoksa ona en yakın alttaki indirilir. YouTube Müzik, SoundCloud ve Bandcamp'te varsayılan yalnız sestir.
-- **Ayrı klasöre kaydet**: dosyalar İndirilenler/Liste adı klasörüne kaydedilir.
-- Yüzlerce öğe anında sıraya girer; aynı anda 3 tanesi iner. Her öğenin adresi sırası gelince alınır, böylece uzun listelerde adreslerin süresi dolmaz.
-- Açılamayan öğeler (silinmiş, gizli, bölge kısıtlı) atlanır, liste diğerleriyle sürer; İndirilenler'den yeniden denenebilir.
-- Bildirimler sade: sıradakiler tek bir özet bildirimde sayılır; liste bitince tek bir "N dosya indirildi" bildirimi gelir.
-- Gizli sekmeden başlatılan liste indirmeleri gizli indirmelerde görünür (ayar açıksa kasaya şifreli kaydedilir).
-
-Not: Spotify, Apple Music, Deezer gibi servislerin listeleri telif koruması (DRM) nedeniyle indirilemez.
+- Sitelerin açtığı yeni pencereler (giriş pencereleri, "yeni sekmede aç") artık yeni bir sekmede açılıyor.
+- Başka uygulamalardan gelen bağlantılar yalnızca web adresiyse (http/https) açılıyor.
+- Duraklatılan indirmeler gerçekten duruyor ve kaldığı yerden sürüyor.
+- Kasa: dizin dosyası bozulursa yedeğinden açılıyor; dosya kaybına yol açabilen durumlar giderildi.
+- VPN bildirim hizmeti bazı durumlarda uygulamanın kapanmasına yol açmıyor.
+- Uygulama kilidi: hatalı denemeler uygulama kapansa da sayılıyor, bekleme süresi her turda artıyor. Kilit artık yalnızca güçlü biyometriyle (ör. parmak izi) açılıyor; bazı yüz tanıma yöntemleri çalışmayabilir.
+- Parolasız yedeklere VPN sunucu bilgileri yazılmıyor; VPN sunucu listesi cihazda şifreli saklanıyor.
+- Gizli sekmeden başlatılan YouTube indirmeleri kalıcı listeye kaydedilmiyor.
+- Ayrı profillerdeki sekmelerden yapılan indirmeler ana profilin çerezlerini göndermiyor.
+- Ekran görüntüsü engeli gizli sekmelerde, kasada ve parolalarda tutarlı çalışıyor.
+- Dosya adlarındaki görünmez ve yazı yönünü değiştiren karakterler temizleniyor.
+- Yeni oluşturulan profil hemen seçilebiliyor.
+- İlk açılışta beklenmedik "uBlock Origin eklensin mi?" penceresinin çıkması düzeltildi.
