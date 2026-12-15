@@ -43,9 +43,11 @@ class BackupManager(private val context: Context, private val components: Compon
             .put("settings", settingsJson(components.settings.exportAll()))
             .put("profiles", JSONArray(db.profiles().list().filter { it.id != com.gtarayici.browser.data.DEFAULT_PROFILE_ID }.map(::profileJson)))
             .put("bookmarks", JSONArray(db.bookmarks().everything().map(::bookmarkJson)))
-            .put("vpn", JSONArray(components.vpn.servers.value.map(::vpnJson)))
         if (options.history) content.put("history", JSONArray(db.history().everything().map(::historyJson)))
         if (!options.password.isNullOrEmpty()) {
+            // VPN bağlantıları (bağlantı adresi, kullanıcı adı, parola) giriş bilgisidir: parolasız yedeğe düz metin
+            // olarak yazılmaz, yalnızca şifreli yedeğe girer (kayıtlı parolalar gibi).
+            content.put("vpn", JSONArray(components.vpn.servers.value.map(::vpnJson)))
             content.put("logins", JSONArray(components.passwords.exportAll().map { (row, plain) -> loginJson(row, plain.username, plain.password) }))
         }
         val text = BackupCodec.encode(content, options.password)

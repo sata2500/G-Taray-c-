@@ -110,7 +110,7 @@ fun PageDownloadsSheet(
         // Boyutlar sunucuya sorulur (görseller hariç, en fazla 40 öğe, aynı anda 4 istek).
         val downloader = SegmentedDownloader(components.downloadQueue.clientFor(tab?.content?.private == true), retries = 0)
         val gate = Semaphore(4)
-        val ctx = RequestContext(referer = pageUrl, private = tab?.content?.private == true)
+        val ctx = RequestContext(referer = pageUrl, private = tab?.content?.private == true, contextId = tab?.contextId)
         withContext(Dispatchers.IO) {
             scan?.resources.orEmpty().filter { it.kind != MediaKind.IMAGE && it.kind != MediaKind.STREAM }.take(40).map { resource ->
                 async {
@@ -210,7 +210,7 @@ fun PageDownloadsSheet(
                         Button(
                             enabled = chosen.isNotEmpty(),
                             onClick = {
-                                val ctx = RequestContext(referer = pageUrl, private = tab?.content?.private == true)
+                                val ctx = RequestContext(referer = pageUrl, private = tab?.content?.private == true, contextId = tab?.contextId)
                                 chosen.forEach { resource ->
                                     components.downloadQueue.enqueue(
                                         NewDownload(

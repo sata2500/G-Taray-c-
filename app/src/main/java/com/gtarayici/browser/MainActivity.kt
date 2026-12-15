@@ -32,7 +32,6 @@ import mozilla.components.feature.contextmenu.ContextMenuCandidate
 import mozilla.components.feature.contextmenu.ContextMenuFeature
 import mozilla.components.feature.downloads.DownloadsFeature
 import mozilla.components.feature.prompts.PromptFeature
-import mozilla.components.feature.privatemode.feature.SecureWindowFeature
 import mozilla.components.feature.readerview.ReaderViewFeature
 import mozilla.components.feature.session.FullScreenFeature
 import mozilla.components.feature.session.SessionFeature
@@ -156,21 +155,29 @@ class MainActivity : AppCompatActivity() {
                 .collect { miniPlayer.setOverlayOpen(it != Overlay.NONE) }
         }
         com.gtarayici.browser.media.BackgroundPlayGuard(this, components).start()
-        // Gizli sekmede ekran görüntüsü engeli: ayar değişince uygulamayı yeniden başlatmadan uygulanır.
+        // Ekran görüntüsü ve "son uygulamalar" önizlemesi engeli (FLAG_SECURE):
+        // - Gizli kasa ve kayıtlı parolalar ekranı her zaman korunur.
+        // - Gizli sekmeler, ayar açıksa korunur (ayar değişince uygulamayı yeniden başlatmadan uygulanır).
         lifecycleScope.launch {
-            var secure: SecureWindowFeature? = null
-            components.settings.securePrivateTabs.collect { enabled ->
-                if (enabled && secure == null) {
-                    secure = SecureWindowFeature(window, components.store).also { lifecycle.addObserver(it) }
-                } else if (!enabled) {
-                    secure?.let {
-                        lifecycle.removeObserver(it)
-                        it.stop()
+            val privateSelected = components.store.flow()
+                .map { state -> state.selectedTab?.content?.private == true }
+                .distinctUntilChanged()
+            val sensitiveOverlay = androidx.compose.runtime.snapshotFlow { controller.overlay }
+                .map { it == Overlay.VAULT || it == Overlay.PASSWORDS }
+                .distinctUntilChanged()
+            kotlinx.coroutines.flow.combine(
+                components.settings.securePrivateTabs,
+                privateSelected,
+                sensitiveOverlay,
+            ) { securePrivate, isPrivate, sensitive -> sensitive || (securePrivate && isPrivate) }
+                .distinctUntilChanged()
+                .collect { secure ->
+                    if (secure) {
+                        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                    } else {
+                        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
                     }
-                    secure = null
-                    window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
                 }
-            }
         }
 
         setContent {
@@ -488,14 +495,17 @@ class MainActivity : AppCompatActivity() {
 
     private fun requestNotificationPermissionOnce() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-        val prefs = getSharedPreferences("gtarayici_state", MODE_PRIVATE)
-        if (prefs.getBoolean("asked_notifications", false)) return
-        prefs.edit { putBoolean("asked_notifications", true) }
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
-        ) {
-            registerNotificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
+        ) return
+        // İlk açılışta sorulur. Kullanıcı "İzin verme" dediyse ama Android yeniden sormaya izin veriyorsa, sonraki bir
+        // açılışta bir kez daha sorulur (indirme ve VPN bildirimleri bu izne bağlı). Toplam en çok 2 kez.
+        val prefs = getSharedPreferences("gtarayici_state", MODE_PRIVATE)
+        val asked = prefs.getInt("asked_notifications_count", if (prefs.getBoolean("asked_notifications", false)) 1 else 0)
+        if (asked >= 2) return
+        if (asked == 1 && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) return
+        prefs.edit { putInt("asked_notifications_count", asked + 1) }
+        registerNotificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
     private val registerNotificationLauncher =

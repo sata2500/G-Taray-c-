@@ -240,6 +240,8 @@ class HlsDownloader(private val client: Client) {
             try {
                 return block()
             } catch (e: IOException) {
+                // 403/404 gibi kalıcı hatalar yeniden denemekle düzelmez; boşuna beklemeden hemen bildirilir.
+                if (e is SegmentedDownloader.HttpStatusException && e.status in 400..499 && e.status != 408 && e.status != 429) throw e
                 if (++attempt > 4) throw e
                 kotlinx.coroutines.delay(400L * attempt)
             }
@@ -275,7 +277,7 @@ class HlsDownloader(private val client: Client) {
                 headers = headers,
                 connectTimeout = 20L to TimeUnit.SECONDS,
                 readTimeout = 30L to TimeUnit.SECONDS,
-                cookiePolicy = Request.CookiePolicy.INCLUDE,
+                cookiePolicy = context.cookiePolicy,
                 private = context.private,
             ),
         )

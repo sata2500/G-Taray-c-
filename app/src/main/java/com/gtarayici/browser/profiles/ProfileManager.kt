@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -46,8 +47,13 @@ class ProfileManager(
         }
     }
 
+    /** Oluşturulmuş ama veritabanına henüz yazılmamış profiller: hemen seçilebilsinler diye listeye eklenir. */
+    private val pending = MutableStateFlow<Map<String, Profile>>(emptyMap())
+
     val profiles: StateFlow<List<Profile>> =
-        database.profiles().all().stateIn(scope, SharingStarted.Eagerly, initial)
+        combine(database.profiles().all(), pending) { stored, waiting ->
+            stored + waiting.values.filter { p -> stored.none { it.id == p.id } }
+        }.stateIn(scope, SharingStarted.Eagerly, initial)
 
     private val activeId = MutableStateFlow(prefs.getString(KEY_ACTIVE, DEFAULT_PROFILE_ID) ?: DEFAULT_PROFILE_ID)
 
@@ -75,7 +81,15 @@ class ProfileManager(
             contextId = "gtarayici-profile-$id",
             locked = locked,
         )
-        scope.launch(Dispatchers.IO) { database.profiles().upsert(profile) }
+        // Yeni profil hemen etkin yapılabilir: veritabanı yazması bitene kadar listede "bekleyen" olarak durur.
+        pending.update { it + (id to profile) }
+        scope.launch(Dispatchers.IO) {
+            try {
+                database.profiles().upsert(profile)
+            } finally {
+                pending.update { it - id }
+            }
+        }
         return profile
     }
 

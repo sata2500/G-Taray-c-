@@ -102,21 +102,25 @@ class VpnCore(private val context: Context, private val scope: CoroutineScope) {
         val info = context.packageManager.getPackageArchiveInfo(file.path, PackageManager.GET_SIGNING_CERTIFICATES)
             ?: error(context.getString(R.string.vpn_core_invalid))
         check(info.packageName == PACKAGE) { context.getString(R.string.vpn_core_invalid) }
-        check(Apks.certificateDigests(info).any { it in trustedDigests() }) { context.getString(R.string.update_signature) }
+        check(Apks.currentSignerDigests(info).any { it in trustedDigests() }) { context.getString(R.string.update_signature) }
     }
 
     /** Kurulu bileşen güvenilir anahtarla imzalı ve yeterince yeniyse yerel kütüphane klasörü. */
     private fun trustedCoreLibraryDir(): String? = runCatching {
         val info = context.packageManager.getPackageInfo(PACKAGE, PackageManager.GET_SIGNING_CERTIFICATES)
         if (info.longVersionCode < REQUIRED_VERSION) return null
-        if (Apks.certificateDigests(info).none { it in trustedDigests() }) return null
+        if (Apks.currentSignerDigests(info).none { it in trustedDigests() }) return null
         info.applicationInfo?.nativeLibraryDir
     }.getOrNull()
 
-    /** Kalıcı sürüm anahtarı ve bu uygulamayı imzalayan anahtar(lar) (geliştirme derlemeleri için). */
+    /**
+     * Kalıcı sürüm anahtarı ve bu uygulamayı şu an imzalayan anahtar (geliştirme derlemeleri için). Döndürme
+     * zincirindeki eski deneme anahtarı bilerek dahil değil: o anahtarla imzalanmış bir bileşenin yerel kodu
+     * uygulamanın içinde çalışacağı için güvenilmemeli.
+     */
     private fun trustedDigests(): Set<String> {
         val own = runCatching {
-            Apks.certificateDigests(context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES))
+            Apks.currentSignerDigests(context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES))
         }.getOrDefault(emptySet())
         return own + RELEASE_CERT_SHA256
     }

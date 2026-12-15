@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mozilla.components.browser.state.action.DownloadAction
 import mozilla.components.browser.state.state.content.DownloadState
+import mozilla.components.browser.state.selector.findTabOrCustomTab
 import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.concept.fetch.Client
 import mozilla.components.concept.fetch.Response
@@ -476,7 +477,12 @@ class DownloadQueue(
                 url = state.url,
                 suggestedName = state.fileName,
                 mime = state.contentType,
-                context = RequestContext(userAgent = state.userAgent, referer = state.referrerUrl, private = state.private),
+                context = RequestContext(
+                    userAgent = state.userAgent,
+                    referer = state.referrerUrl,
+                    private = state.private,
+                    contextId = state.sessionId?.let { store.state.findTabOrCustomTab(it) }?.contextId,
+                ),
                 id = state.id,
             ),
         )

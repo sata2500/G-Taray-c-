@@ -5,10 +5,9 @@ import com.gtarayici.browser.ui.feedback.UiText
 import android.app.KeyguardManager
 import android.content.Context
 import android.os.Build
-import android.os.SystemClock
 import android.util.Base64
 import androidx.biometric.BiometricManager
-import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
+import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
 import androidx.compose.runtime.getValue
@@ -47,8 +46,9 @@ class AppLock(context: Context) {
     var hasPassword by mutableStateOf(prefs.contains(KEY_HASH))
         private set
 
-    private var failedAttempts = 0
-    private var lockedOutUntil = 0L
+    // Hatalı deneme sayısı ve bekleme süresi diske yazılır: uygulamayı kapatıp açmak sayacı sıfırlamaz.
+    private var failedAttempts = prefs.getInt(KEY_FAILED, 0)
+    private var lockoutRound = prefs.getInt(KEY_ROUND, 0)
 
     fun isUnlocked(key: String): Boolean = unlocked[key] == true
 
@@ -60,7 +60,7 @@ class AppLock(context: Context) {
     }
 
     fun hasBiometrics(context: Context): Boolean =
-        BiometricManager.from(context).canAuthenticate(BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS
+        BiometricManager.from(context).canAuthenticate(BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
 
     /** Herhangi bir kilit yöntemi kullanılabilir mi (parola, biyometri veya ekran kilidi)? */
     fun canLock(context: Context): Boolean = hasPassword || hasBiometrics(context) || deviceSecure(context)
@@ -87,21 +87,44 @@ class AppLock(context: Context) {
         return MessageDigest.isEqual(hash(password, salt), expected)
     }
 
-    /** Kalan bekleme süresi (sn). Art arda 5 hatalı denemeden sonra 30 sn beklenir. */
-    fun lockoutSeconds(): Int = ((lockedOutUntil - SystemClock.elapsedRealtime()) / 1000).toInt().coerceAtLeast(0)
+    /**
+     * Kalan bekleme süresi (sn). Art arda 5 hatalı denemeden sonra 30 sn beklenir; her yeni 5 hatada süre ikiye
+     * katlanır (en çok 1 saat). Saat geri alınırsa bekleme yeniden başlar (kısalmaz).
+     */
+    fun lockoutSeconds(): Int {
+        val until = prefs.getLong(KEY_UNTIL, 0L)
+        if (until == 0L) return 0
+        val now = System.currentTimeMillis()
+        val started = prefs.getLong(KEY_STARTED, 0L)
+        if (now < started) {
+            // Saat geri alınmış: beklemeyi şimdiden yeniden başlat.
+            val length = until - started
+            prefs.edit { putLong(KEY_STARTED, now).putLong(KEY_UNTIL, now + length) }
+            return (length / 1000).toInt()
+        }
+        return ((until - now) / 1000).toInt().coerceAtLeast(0)
+    }
 
     fun unlockWithPassword(key: String, password: String): Boolean {
         if (lockoutSeconds() > 0) return false
         return if (verifyPassword(password)) {
             failedAttempts = 0
+            lockoutRound = 0
+            prefs.edit { remove(KEY_FAILED).remove(KEY_ROUND).remove(KEY_UNTIL).remove(KEY_STARTED) }
             unlocked[key] = true
             true
         } else {
             failedAttempts++
             if (failedAttempts >= MAX_ATTEMPTS) {
                 failedAttempts = 0
-                lockedOutUntil = SystemClock.elapsedRealtime() + LOCKOUT_MS
+                val length = (LOCKOUT_MS shl lockoutRound.coerceAtMost(7)).coerceAtMost(MAX_LOCKOUT_MS)
+                lockoutRound++
+                val now = System.currentTimeMillis()
+                prefs.edit(commit = true) {
+                    putInt(KEY_ROUND, lockoutRound).putLong(KEY_STARTED, now).putLong(KEY_UNTIL, now + length)
+                }
             }
+            prefs.edit(commit = true) { putInt(KEY_FAILED, failedAttempts) }
             false
         }
     }
@@ -142,11 +165,11 @@ class AppLock(context: Context) {
             .setSubtitle(activity.getString(R.string.lock_subtitle))
         when {
             hasPassword -> builder
-                .setAllowedAuthenticators(BIOMETRIC_WEAK)
+                .setAllowedAuthenticators(BIOMETRIC_STRONG)
                 .setNegativeButtonText(activity.getString(R.string.lock_use_password))
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> builder.setAllowedAuthenticators(BIOMETRIC_WEAK or DEVICE_CREDENTIAL)
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> builder.setAllowedAuthenticators(BIOMETRIC_STRONG or DEVICE_CREDENTIAL)
             biometrics -> builder
-                .setAllowedAuthenticators(BIOMETRIC_WEAK)
+                .setAllowedAuthenticators(BIOMETRIC_STRONG)
                 .setNegativeButtonText(activity.getString(R.string.action_cancel))
             else -> @Suppress("DEPRECATION") builder.setDeviceCredentialAllowed(true)
         }
@@ -173,6 +196,11 @@ class AppLock(context: Context) {
         private const val ITERATIONS = 210_000
         private const val MAX_ATTEMPTS = 5
         private const val LOCKOUT_MS = 30_000L
+        private const val MAX_LOCKOUT_MS = 60 * 60_000L
+        private const val KEY_FAILED = "failed_attempts"
+        private const val KEY_ROUND = "lockout_round"
+        private const val KEY_UNTIL = "lockout_until"
+        private const val KEY_STARTED = "lockout_started"
         const val MIN_PASSWORD_LENGTH = 4
 
         fun profileKey(id: String) = "profile:$id"
