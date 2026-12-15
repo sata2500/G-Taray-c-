@@ -21,6 +21,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.VpnKey
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.gtarayici.browser.vpn.ProfileVpnMode
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Fingerprint
@@ -147,9 +154,11 @@ fun ProfilesScreen(controller: BrowserController, onBack: () -> Unit) {
     if (creating) {
         ProfileEditor(
             initial = null,
-            onSave = { name, color, locked ->
+            initialVpn = ProfileVpnMode.Global,
+            onSave = { name, color, locked, vpnMode ->
                 creating = false
                 val created = components.profiles.create(name, color, locked)
+                components.profileVpn.set(created.id, vpnMode)
                 controller.switchProfile(created)
             },
             onDelete = null,
@@ -159,9 +168,11 @@ fun ProfilesScreen(controller: BrowserController, onBack: () -> Unit) {
     editing?.let { profile ->
         ProfileEditor(
             initial = profile,
-            onSave = { name, color, locked ->
+            initialVpn = components.profileVpn.modeFor(profile.id),
+            onSave = { name, color, locked, vpnMode ->
                 editing = null
                 components.profiles.update(profile.copy(name = name.ifBlank { profile.name }, colorIndex = color, locked = locked))
+                components.profileVpn.set(profile.id, vpnMode)
             },
             onDelete = if (profile.id != DEFAULT_PROFILE_ID) {
                 {
@@ -179,20 +190,22 @@ fun ProfilesScreen(controller: BrowserController, onBack: () -> Unit) {
 @Composable
 private fun ProfileEditor(
     initial: Profile?,
-    onSave: (String, Int, Boolean) -> Unit,
+    initialVpn: ProfileVpnMode,
+    onSave: (String, Int, Boolean, ProfileVpnMode) -> Unit,
     onDelete: (() -> Unit)?,
     onDismiss: () -> Unit,
 ) {
     var name by remember { mutableStateOf(initial?.name.orEmpty()) }
     var color by remember { mutableIntStateOf(initial?.colorIndex ?: (1 until PROFILE_COLORS.size).random()) }
     var locked by remember { mutableStateOf(initial?.locked ?: false) }
+    var vpnMode by remember { mutableStateOf(initialVpn) }
     var confirmDelete by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (initial == null) R.string.profile_add else R.string.profile_edit)) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -230,6 +243,7 @@ private fun ProfileEditor(
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 }
+                ProfileVpnPicker(vpnMode) { vpnMode = it }
                 if (onDelete != null) {
                     TextButton(onClick = { confirmDelete = true }) {
                         Text(stringResource(R.string.profile_delete), color = MaterialTheme.colorScheme.error)
@@ -237,7 +251,7 @@ private fun ProfileEditor(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(name, color, locked) }) { Text(stringResource(R.string.profile_save)) } },
+        confirmButton = { TextButton(onClick = { onSave(name, color, locked, vpnMode) }) { Text(stringResource(R.string.profile_save)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 
@@ -251,6 +265,59 @@ private fun ProfileEditor(
                 }
             },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.action_cancel)) } },
+        )
+    }
+}
+
+/** Profil düzenleyicide VPN kuralı seçimi: genel ayarı izle, kapalı ya da kayıtlı sunuculardan biri. */
+@Composable
+private fun ProfileVpnPicker(mode: ProfileVpnMode, onChange: (ProfileVpnMode) -> Unit) {
+    val servers by LocalContext.current.components.vpn.servers.collectAsState()
+    var open by remember { mutableStateOf(false) }
+    val label = when (mode) {
+        ProfileVpnMode.Global -> stringResource(R.string.profile_vpn_global)
+        ProfileVpnMode.Off -> stringResource(R.string.profile_vpn_off)
+        is ProfileVpnMode.Server -> servers.firstOrNull { it.id == mode.serverId }
+            ?.let { stringResource(R.string.profile_vpn_server, it.name) }
+            ?: stringResource(R.string.profile_vpn_global)
+    }
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Box {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { open = true }
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.VpnKey, null)
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text(stringResource(R.string.profile_vpn), style = MaterialTheme.typography.bodyLarge)
+                    Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                }
+                Icon(Icons.Filled.ArrowDropDown, null)
+            }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.profile_vpn_global)) },
+                    onClick = { open = false; onChange(ProfileVpnMode.Global) },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.profile_vpn_off)) },
+                    onClick = { open = false; onChange(ProfileVpnMode.Off) },
+                )
+                servers.forEach { server ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.profile_vpn_server, server.name)) },
+                        onClick = { open = false; onChange(ProfileVpnMode.Server(server.id)) },
+                    )
+                }
+            }
+        }
+        Text(
+            stringResource(if (servers.isEmpty()) R.string.profile_vpn_no_servers else R.string.profile_vpn_summary),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

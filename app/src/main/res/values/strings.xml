@@ -110,6 +110,12 @@
     <string name="profile_name">Profil adı</string>
     <string name="profile_lock">Biyometrik kilit</string>
     <string name="profile_lock_summary">Bu profile geçerken ve uygulamaya her dönüşte parmak izi, yüz veya ekran kilidi istenir</string>
+    <string name="profile_vpn">VPN</string>
+    <string name="profile_vpn_global">Genel VPN ayarını izle</string>
+    <string name="profile_vpn_off">Bu profilde VPN kapalı</string>
+    <string name="profile_vpn_server">%1$s üzerinden bağlan</string>
+    <string name="profile_vpn_summary">Bu profile geçince bu bağlantı kullanılır. Diğer profillerin açık sekmeleri yeni bağlantıyı kullanmasın diye duraklatılır, o profile dönünce yeniden yüklenir.</string>
+    <string name="profile_vpn_no_servers">Belirli bir sunucu seçmek için önce Ayarlar → VPN\'den sunucu ekleyin</string>
     <string name="profile_delete">Profili sil</string>
     <string name="profile_delete_confirm">"%1$s" profili; sekmeleri, geçmişi, yer imleri, çerezleri ve site verileriyle birlikte kalıcı olarak silinecek.</string>
     <string name="profile_active">Etkin</string>

@@ -44,11 +44,28 @@ dump() {
 # Ekranda görünen yazılar (tanı için günlüğe yazılır; ekran görüntüleri indirilemese de ne olduğu görülsün).
 visible_text() { dump | tr '>' '\n' | sed -nE 's/.*text="([^"]+)".*/\1/p' | head -25 | tr '\n' '|'; echo; }
 alive() { [ -n "$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')" ]; }
+# Öykünücü yavaşken başka bir sistem uygulaması (ör. "Pixel Launcher isn't responding") yanıt vermiyor penceresi
+# açabiliyor ve ekranı kapatıp testi yanıltıyor. Pencere bizim uygulamamız için değilse "Wait" ile kapatılır; bizim
+# uygulamamızın ANR'si kapatılmaz, 7. adımda logcat'ten yakalanır.
+dismiss_system_anr() {
+  local xml b
+  xml="$(dump)" || return 0
+  # Kesme işareti dökümde &apos; olarak yazılabilir.
+  case "$xml" in *"t responding"*|*"yanıt vermiyor"*) ;; *) return 0 ;; esac
+  case "$xml" in *"G-Tarayıcı"*|*"G-Tarayici"*) return 0 ;; esac
+  b="$(printf '%s' "$xml" | tr '>' '\n' | grep -E 'text="(Wait|Bekle)"' | head -1 | sed -nE 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/p')"
+  [ -z "$b" ] && return 0
+  set -- $b
+  adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+  echo "Sistem uygulamasının yanıt vermiyor penceresi kapatıldı."
+  sleep 2
+}
 # Ekrandaki "metin"in ortasına dokunur (uiautomator dökümündeki bounds="[x1,y1][x2,y2]" değerinden).
 tap_text() {
   local b=""
   # Arayüz yavaş açılabilir: düğme görünene kadar ~30 sn bekler.
   for _ in $(seq 1 10); do
+    dismiss_system_anr
     b="$(dump | tr '>' '\n' | grep -F "text=\"$1\"" | head -1 | sed -nE 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/p')"
     [ -n "$b" ] && break
     sleep 3
@@ -95,6 +112,7 @@ adb shell am start -a android.intent.action.VIEW -d "$URL" -n "$PKG/$ACTIVITY" >
 LOADED=0
 for _ in $(seq 1 30); do
   sleep 2
+  dismiss_system_anr
   if dump | grep -qiF "$HOST"; then LOADED=1; break; fi
 done
 sleep 3

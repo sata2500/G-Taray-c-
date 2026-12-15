@@ -241,6 +241,8 @@ class Components(private val context: Context) {
 
     val vpnCore by lazy { com.gtarayici.browser.vpn.VpnCore(context, applicationScope) }
     val vpn by lazy { VpnManager(context, applicationScope, vpnCore) }
+    /** Her profilin kendi VPN kuralı (genel ayarı izle, kapalı ya da belirli bir sunucu). */
+    val profileVpn by lazy { com.gtarayici.browser.vpn.ProfileVpn(context, vpn, store, applicationScope) }
     val webApkInstaller by lazy { com.gtarayici.browser.webapk.WebApkInstaller(context, this) }
     val youtube by lazy { YouTubeDownloader(context, this) }
     /** Çok bağlantılı indirme yöneticisi (sayfa taraması, indirme bağlantıları). */
