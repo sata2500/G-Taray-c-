@@ -6,7 +6,14 @@ compatibility_date = "2025-01-01"
 [vars]
 REPO = "sata2500/G-Taray-c-"
 
-# Kötüye kullanıma karşı sınır (isteğe bağlı ama önerilir). `npx wrangler kv namespace create RATE`
+# Kötüye kullanıma karşı yerleşik hız sınırı: aynı bağlantıdan dakikada 2 bildirim. Ek kurulum gerekmez.
+# (namespace_id, Cloudflare hesabınızda bu sınır için seçilmiş bir sayıdır; başka bir şeyle çakışmıyorsa değiştirmeyin.)
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "1001"
+simple = { limit = 2, period = 60 }
+
+# Ek saatlik sınır (isteğe bağlı). `npx wrangler kv namespace create RATE`
 # komutunun verdiği kimliği aşağıya yazıp satırların başındaki # işaretlerini kaldırın.
 # [[kv_namespaces]]
 # binding = "RATE"
