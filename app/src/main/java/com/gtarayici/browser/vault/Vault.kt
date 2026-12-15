@@ -119,16 +119,28 @@ class Vault(private val context: Context) {
         if (loaded) return@withContext
         lock.withLock {
             if (loaded) return@withLock
-            _items.value = runCatching { readIndex() }.onFailure {
-                Diagnostics.log("kasa dizini okunamadı: ${it.javaClass.simpleName}", "kasa")
-            }.getOrDefault(emptyList())
-            loaded = true
+            // Dizin okunamazsa (ör. anahtar o an açılamadı) kasayı "yüklendi" saymıyoruz: aksi halde ilk yazma işlemi
+            // boş listeyi diske yazıp bütün dosyaların kaydını silerdi. Bir sonraki çağrıda yeniden denenir.
+            val read = runCatching { readIndex(File(dir, INDEX)) }
+                .recoverCatching { first ->
+                    Diagnostics.log("kasa dizini okunamadı: ${first.javaClass.simpleName}, yedek deneniyor", "kasa")
+                    readIndex(File(dir, INDEX_BACKUP))
+                }
+            read.onSuccess {
+                _items.value = it
+                loaded = true
+            }.onFailure {
+                Diagnostics.log("kasa dizini ve yedeği okunamadı: ${it.javaClass.simpleName}", "kasa")
+            }
         }
     }
 
-    private fun readIndex(): List<VaultItem> {
-        val file = File(dir, INDEX)
-        if (!file.exists()) return emptyList()
+    private fun readIndex(file: File): List<VaultItem> {
+        if (!file.exists()) {
+            // Ana dizin yoksa ama yedeği varsa, yarıda kalmış bir yazma olabilir: boş liste dönmek yerine yedeğe düş.
+            if (file.name == INDEX && File(dir, INDEX_BACKUP).exists()) error("dizin eksik, yedek var")
+            return emptyList()
+        }
         val sealed = file.readBytes()
         val json = Cipher.getInstance("AES/GCM/NoPadding").run {
             init(Cipher.DECRYPT_MODE, master(), GCMParameterSpec(128, sealed.copyOfRange(0, 12)))
@@ -153,6 +165,8 @@ class Vault(private val context: Context) {
     }
 
     private fun writeIndex(items: List<VaultItem>) {
+        // Dizin okunamadıysa yazma: elimizdeki liste eksik olabilir ve diskteki kayıtları silebilir.
+        check(loaded) { "Kasa dizini okunamadı; değişiklik kaydedilmedi" }
         val array = JSONArray()
         items.forEach {
             array.put(
@@ -164,9 +178,18 @@ class Vault(private val context: Context) {
         }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, master()) }
         val sealed = cipher.iv + cipher.doFinal(array.toString().toByteArray())
+        val target = File(dir, INDEX)
         val tmp = File(dir, "$INDEX.tmp")
-        tmp.writeBytes(sealed)
-        tmp.renameTo(File(dir, INDEX))
+        java.io.FileOutputStream(tmp).use { out ->
+            out.write(sealed)
+            out.fd.sync()
+        }
+        // Eski dizinin bir kopyasını yedek olarak tut: yeni dosya bozulursa kayıtlar yedekten geri gelir.
+        if (target.exists()) target.copyTo(File(dir, INDEX_BACKUP), overwrite = true)
+        if (!tmp.renameTo(target)) {
+            target.delete()
+            check(tmp.renameTo(target)) { "kasa dizini kaydedilemedi" }
+        }
         _items.value = items
     }
 
@@ -177,6 +200,9 @@ class Vault(private val context: Context) {
 
     /** [source] dosyasını şifreleyip kasaya ekler ve şifresiz dosyayı siler. */
     suspend fun import(source: File, name: String, mime: String?): VaultItem = withContext(Dispatchers.IO) {
+        load()
+        // Kasa açılamıyorsa kaynak dosyayı silmeyelim; kullanıcı dosyasını kaybetmesin.
+        check(loaded) { "Kasa şu an açılamıyor; dosya eklenmedi" }
         try {
             source.inputStream().use { importStream(it, name, mime) }
         } finally {
@@ -187,6 +213,7 @@ class Vault(private val context: Context) {
     /** Bir akışı (ör. telefondan seçilen dosya) şifreleyip kasaya ekler. */
     suspend fun importStream(input: InputStream, name: String, mime: String?): VaultItem = withContext(Dispatchers.IO) {
         load()
+        check(loaded) { "Kasa şu an açılamıyor; dosya eklenmedi" }
         val id = UUID.randomUUID().toString()
         val target = File(dir, id + DATA)
         val size = target.outputStream().buffered(256 * 1024).use { VaultFormat.encrypt(input, it, master()) }
@@ -194,7 +221,13 @@ class Vault(private val context: Context) {
             ?: android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(DownloadNames.extension("x/$name"))
         var item = VaultItem(id, DownloadNames.sanitize(name).ifBlank { "dosya" }, type, size, System.currentTimeMillis(), DownloadNames.kind("x/$name", type))
         item = runCatching { describe(item) }.getOrDefault(item)
-        lock.withLock { writeIndex(_items.value + item) }
+        try {
+            lock.withLock { writeIndex(_items.value + item) }
+        } catch (e: Exception) {
+            target.delete()
+            File(dir, id + THUMB_SUFFIX).delete()
+            throw e
+        }
         item
     }
 
@@ -308,6 +341,7 @@ class Vault(private val context: Context) {
     // --- Düzenleme ----------------------------------------------------------------------
 
     suspend fun rename(id: String, name: String) = withContext(Dispatchers.IO) {
+        load()
         lock.withLock {
             val clean = DownloadNames.sanitize(name).ifBlank { return@withLock }
             writeIndex(_items.value.map { if (it.id == id) it.copy(name = clean) else it })
@@ -315,11 +349,13 @@ class Vault(private val context: Context) {
     }
 
     suspend fun delete(id: String) = withContext(Dispatchers.IO) {
+        load()
         lock.withLock {
+            // Önce kaydı sil, sonra dosyayı: dizin yazılamazsa dosya yerinde kalır, kayıt kaybolmaz.
+            writeIndex(_items.value.filterNot { it.id == id })
             File(dir, id + DATA).delete()
             File(dir, id + THUMB_SUFFIX).delete()
             thumbnails.remove(id)
-            writeIndex(_items.value.filterNot { it.id == id })
         }
     }
 
@@ -357,6 +393,7 @@ class Vault(private val context: Context) {
         private const val KEYSTORE_ALIAS = "gtarayici_vault"
         private const val KEY_MASTER = "master"
         private const val INDEX = "index.gtv"
+        private const val INDEX_BACKUP = "index.gtv.bak"
         private const val DATA = ".gtv"
         private const val THUMB_SUFFIX = ".thumb.gtv"
         private const val THUMB = 320

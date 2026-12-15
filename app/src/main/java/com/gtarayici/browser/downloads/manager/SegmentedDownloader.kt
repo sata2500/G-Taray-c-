@@ -13,6 +13,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.coroutineContext
+import kotlinx.coroutines.isActive
 import mozilla.components.concept.fetch.Client
 import mozilla.components.concept.fetch.MutableHeaders
 import mozilla.components.concept.fetch.Request
@@ -154,7 +155,8 @@ class SegmentedDownloader(
                         response.status == 200 -> if (single) part.done.set(0) else throw RangeNotHonoredException()
                         else -> throw HttpStatusException(response.status)
                     }
-                    response.body.useStream { input -> copy(input, part, sink, onBytes) }
+                    val work = coroutineContext
+                    response.body.useStream { input -> copy(input, part, sink, onBytes) { work.isActive } }
                 }
                 if (!knownEnd || part.complete) return
                 // Bağlantı erken kapandı: kaldığı yerden devam.
@@ -175,11 +177,24 @@ class SegmentedDownloader(
         }
     }
 
-    private fun copy(input: InputStream, part: SegmentProgress, sink: DownloadSink, onBytes: (Long) -> Unit) {
+    /**
+     * Engelleyen (blocking) kopyalama döngüsü. Her okumadan önce işin iptal edilip edilmediğine bakar:
+     * duraklatılan iş hemen durmazsa, hemen ardından "Sürdür"e basılınca yeni iş aynı parçaya yazmaya başlar ve
+     * iki iş aynı ilerleme sayacını ilerleterek dosyayı bozar.
+     */
+    private fun copy(
+        input: InputStream,
+        part: SegmentProgress,
+        sink: DownloadSink,
+        onBytes: (Long) -> Unit,
+        isActive: () -> Boolean,
+    ) {
         val buffer = ByteArray(BUFFER)
         val end = part.segment.end
         while (true) {
+            if (!isActive()) throw CancellationException("İndirme durduruldu")
             var read = input.read(buffer)
+            if (!isActive()) throw CancellationException("İndirme durduruldu")
             if (read < 0) return
             if (end >= 0) {
                 val remaining = part.segment.length - part.done.get()

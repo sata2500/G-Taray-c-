@@ -132,17 +132,24 @@ class VpnKeepAliveService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val notification = applicationContext.components.vpnNotifier.current
-        if (notification == null) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
+        val current = applicationContext.components.vpnNotifier.current
+        // startForegroundService ile başlatılan bir hizmet, kapanacak olsa bile önce startForeground çağırmalı;
+        // yoksa sistem uygulamayı "ForegroundServiceDidNotStartInTimeException" ile kapatır. Bildirim o an yoksa
+        // geçici bir bildirimle ön plana alıp hemen kapatıyoruz.
+        val notification = current ?: NotificationCompat.Builder(this, VpnNotifier.CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_vpn)
+            .setContentTitle(getString(R.string.app_name))
+            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setSilent(true)
+            .build()
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
-        runCatching { ServiceCompat.startForeground(this, VpnNotifier.ID, notification, type) }
-            .onFailure {
-                Diagnostics.log("arka plan hizmeti ön plana alınamadı: ${it.javaClass.simpleName}", "vpn")
-                stopSelf()
-            }
+        val started = runCatching { ServiceCompat.startForeground(this, VpnNotifier.ID, notification, type) }
+            .onFailure { Diagnostics.log("arka plan hizmeti ön plana alınamadı: ${it.javaClass.simpleName}", "vpn") }
+            .isSuccess
+        if (current == null || !started) {
+            if (started) ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        }
         return START_NOT_STICKY
     }
 }

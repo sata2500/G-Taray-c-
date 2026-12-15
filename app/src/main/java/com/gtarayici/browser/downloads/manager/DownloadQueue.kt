@@ -129,8 +129,8 @@ class DownloadQueue(
 
     fun pause(id: String) {
         val runtime = runtimes[id] ?: return
+        // İş burada boşa çıkarılmaz: sürdürülünce yeni iş, eskisinin tamamen bitmesini bekler (start).
         runtime.job?.cancel()
-        runtime.job = null
         edit(id) { it.copy(status = TaskStatus.PAUSED, speed = 0) }
         report(id)
         schedule()
@@ -184,8 +184,12 @@ class DownloadQueue(
         val runtime = runtimes[id] ?: return
         // Aynı iş iki kez başlatılırsa iki iş parçacığı aynı dosyaya yazar ve dosya bozulur.
         if (runtime.job?.isActive == true) return
+        // Duraklatılan önceki iş iptal edildi ama son okumasını henüz bitirmemiş olabilir; aynı parçalara iki iş
+        // yazmasın diye önce o beklenir.
+        val previous = runtime.job
         edit(id) { it.copy(status = TaskStatus.RUNNING, error = null) }
         runtime.job = scope.launch(Dispatchers.IO) {
+            previous?.join()
             val meter = launch { measure(id, runtime) }
             try {
                 run(id, runtime)
