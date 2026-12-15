@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# Arayüz ekran görüntüleri: sanal telefonda uygulamanın ana ekranlarını açar ve görüntülerini alır.
+# Görüntüler hem eserde (artifact) durur hem de çalıştırma günlüğüne küçültülmüş JPEG (base64) olarak yazılır;
+# böylece eser indirilemeyen yerlerden de görülebilir.
+#
+# Kullanım: ui-shots.sh <apk yolu> <çıktı klasörü>
+set -uo pipefail
+
+APK="$1"
+OUT="$2"
+PKG="com.gtarayici.browser.debug"
+ACTIVITY="com.gtarayici.browser.MainActivity"
+mkdir -p "$OUT"
+
+shot() { sleep "${2:-2}"; adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; echo "Görüntü: $1"; }
+dump() {
+  local xml
+  for _ in 1 2 3 4; do
+    adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    xml="$(adb shell cat /sdcard/ui.xml 2>/dev/null)"
+    case "$xml" in *"<hierarchy"*) printf '%s' "$xml"; return 0 ;; esac
+    sleep 2
+  done
+  return 1
+}
+# Metne ya da erişilebilirlik açıklamasına (content-desc) göre öğenin sınırlarını verir: "x1 y1 x2 y2"
+bounds() {
+  local b=""
+  for _ in $(seq 1 6); do
+    b="$(dump | tr '>' '\n' | grep -E "(text|content-desc)=\"$1\"" | head -1 \
+      | sed -nE 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/p')"
+    [ -n "$b" ] && break
+    sleep 2
+  done
+  [ -n "$b" ] && echo "$b"
+}
+tap() {
+  local b; b="$(bounds "$1")" || { echo "Bulunamadı: $1"; return 1; }
+  set -- $b
+  adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+}
+back() { adb shell input keyevent KEYCODE_BACK; sleep 2; }
+
+adb uninstall "$PKG" >/dev/null 2>&1 || true
+adb install -g "$APK" >/dev/null 2>&1 || { echo "Kurulum başarısız"; exit 1; }
+adb shell cmd uimode night no >/dev/null 2>&1
+adb shell am start -W -n "$PKG/$ACTIVITY" >/dev/null 2>&1
+sleep 12
+shot 01-tanitim 0
+tap "Başla" || true
+sleep 6
+shot 02-ana-sayfa
+tap "Ara veya adres gir" && shot 03-arama 3
+back
+# Sayfa
+adb shell am start -a android.intent.action.VIEW -d "https://tr.m.wikipedia.org/wiki/İstanbul" -n "$PKG/$ACTIVITY" >/dev/null 2>&1
+sleep 20
+shot 04-sayfa 0
+tap "Menü" && shot 05-menu 3
+tap "Daha fazla" && shot 06-menu-tam 3
+back
+# Sekmeler: sayaç, menü düğmesinin hemen solundadır.
+if b="$(bounds "Menü")"; then
+  set -- $b
+  w=$(( $3 - $1 ))
+  adb shell input tap $(( $1 - w / 2 )) $(( ($2 + $4) / 2 ))
+  shot 07-sekmeler 3
+  back
+fi
+tap "Menü" && tap "Ayarlar" && shot 08-ayarlar 3
+back
+# Koyu tema
+adb shell cmd uimode night yes >/dev/null 2>&1
+sleep 4
+shot 09-sayfa-koyu 3
+tap "Menü" && shot 10-menu-koyu 3
+back
+adb shell cmd uimode night no >/dev/null 2>&1
+
+# Günlüğe küçük JPEG olarak yaz (eser indirilemeyen yerler için).
+for f in "$OUT"/*.png; do
+  [ -s "$f" ] || continue
+  name="$(basename "$f" .png)"
+  if command -v convert >/dev/null 2>&1; then
+    convert "$f" -resize 540x -quality 78 "$OUT/$name.jpg"
+    src="$OUT/$name.jpg"
+  else
+    src="$f"
+  fi
+  echo "==GORUNTU $name=="
+  base64 -w 0 "$src"; echo
+  echo "==BITTI $name=="
+done
