@@ -1,0 +1,127 @@
+# Uygulamayı GitHub'ın sunucusunda derler, sanal bir Android telefonda (öykünücü) kurup açar ve temel duman testini
+# yapar: ilk açılış, sayfa açma, arka plana alma, döndürme, çökme denetimi. Sonuç tablosu çalıştırmanın Summary
+# sayfasında; ekran görüntüleri ve logcat küçük bir eserde (1 gün saklanır).
+#
+# Elle çalıştırma (telefondan da olur): github.com'da depo → Actions → "Emülatör testi" → Run workflow.
+# İsterseniz açılacak sayfanın adresini (https://...) girebilirsiniz.
+name: Emülatör testi
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Açılacak sayfa (https://...)"
+        required: false
+        default: "https://example.com"
+  pull_request:
+    paths:
+      - app/**
+      - webapk-shell/**
+      - gradle/**
+      - "*.gradle.kts"
+      - gradle.properties
+      - .github/workflows/emulator-test.yml
+      - .github/scripts/emulator-smoke.sh
+
+concurrency:
+  group: emulator-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      BUILD_TOOLS: 37.0.0
+      API_LEVEL: 34
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Android SDK bileşenleri
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;$BUILD_TOOLS" >/dev/null
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Hata ayıklama sürümünü derle
+        run: ./gradlew --no-daemon :app:assembleDebug
+
+      - name: APK'yı bul
+        id: apk
+        run: |
+          apk="$(ls app/build/outputs/apk/debug/*x86_64*debug.apk | head -1)"
+          test -n "$apk"
+          echo "path=$apk" >> "$GITHUB_OUTPUT"
+          echo "APK: $apk ($(du -h "$apk" | cut -f1))"
+
+      # Öykünücü donanım hızlandırması (KVM) olmadan çok yavaş çalışır.
+      - name: KVM'i aç
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # Sanal telefonun hazır kopyası önbellekte tutulur (eser kotasına sayılmaz); sonraki çalıştırmalar hızlı açılır.
+      - name: Sanal telefon önbelleği
+        uses: actions/cache@v6
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-${{ env.API_LEVEL }}-google_apis-x86_64-v1
+
+      - name: Sanal telefonu hazırla (ilk kez)
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.API_LEVEL }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disk-size: 6000M
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Sanal telefon hazır."
+
+      - name: Sanal telefonda test et
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          TEST_URL: ${{ github.event.inputs.url }}
+          APK_PATH: ${{ steps.apk.outputs.path }}
+        with:
+          api-level: ${{ env.API_LEVEL }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disk-size: 6000M
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash .github/scripts/emulator-smoke.sh "$APK_PATH" test-results
+
+      # Eser kotası dolmasın: yalnızca ekran görüntüleri ve süzülmüş logcat, 1 gün saklanır.
+      - name: Ekran görüntüleri ve logcat
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: emulator-test
+          path: test-results/
+          retention-days: 1
+          if-no-files-found: ignore
+
+      - name: Birim testleri
+        if: (success() || failure()) && steps.apk.outcome == 'success'
+        run: ./gradlew --no-daemon :app:testDebugUnitTest
