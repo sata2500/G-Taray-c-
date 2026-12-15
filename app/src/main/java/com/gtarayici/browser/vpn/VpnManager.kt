@@ -60,6 +60,9 @@ data class VpnTestResult(val ip: String?, val country: String?, val latencyMs: L
 class VpnManager(private val context: Context, private val scope: CoroutineScope, private val core: VpnCore) {
     private val logger = Logger("VpnManager")
     private val prefs = context.getSharedPreferences("gtarayici_vpn", Context.MODE_PRIVATE)
+
+    /** VPN bağlantıları giriş bilgisi içerir; diskte anahtar deposundaki anahtarla şifreli tutulur. */
+    private val serverCipher by lazy { com.gtarayici.browser.passwords.KeystoreLoginCipher() }
     private val workDir = File(context.filesDir, "vpn").apply { mkdirs() }
 
     private val _servers = MutableStateFlow(loadServers())
@@ -425,7 +428,20 @@ class VpnManager(private val context: Context, private val scope: CoroutineScope
     private fun splitInput(input: String): List<String> = splitVpnInput(input)
 
     private fun loadServers(): List<VpnServer> = runCatching {
-        val array = JSONArray(prefs.getString(KEY_SERVERS, "[]"))
+        val sealed = prefs.getString(KEY_SERVERS_SEALED, null)
+        val text = if (sealed != null) {
+            serverCipher.decrypt(sealed)
+        } else {
+            // Eski sürümlerden kalan şifresiz liste: okunur ve hemen şifreli biçime taşınır.
+            val plain = prefs.getString(KEY_SERVERS, null)
+            if (plain != null) {
+                runCatching { serverCipher.encrypt(plain) }.onSuccess { sealedNow ->
+                    prefs.edit { putString(KEY_SERVERS_SEALED, sealedNow).remove(KEY_SERVERS) }
+                }
+            }
+            plain ?: "[]"
+        }
+        val array = JSONArray(text)
         (0 until array.length()).map { i ->
             val o = array.getJSONObject(i)
             VpnServer(
@@ -447,11 +463,23 @@ class VpnManager(private val context: Context, private val scope: CoroutineScope
                     .put("username", it.username).put("password", it.password),
             )
         }
-        prefs.edit { putString(KEY_SERVERS, array.toString()) }
+        val text = array.toString()
+        val sealed = runCatching { serverCipher.encrypt(text) }
+            .onFailure { com.gtarayici.browser.diagnostics.Diagnostics.log("VPN listesi şifrelenemedi: ${it.javaClass.simpleName}", "vpn") }
+            .getOrNull()
+        prefs.edit {
+            if (sealed != null) {
+                putString(KEY_SERVERS_SEALED, sealed)
+                remove(KEY_SERVERS)
+            } else {
+                putString(KEY_SERVERS, text)
+            }
+        }
     }
 
     companion object {
         private const val KEY_SERVERS = "servers"
+        private const val KEY_SERVERS_SEALED = "servers_sealed"
         private const val RESTORE_RETRIES = 2
         private const val RETRY_DELAY_MS = 2_000L
         private const val KEY_ACTIVE = "active"

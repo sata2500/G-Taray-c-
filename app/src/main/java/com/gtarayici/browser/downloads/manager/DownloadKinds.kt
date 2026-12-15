@@ -104,7 +104,13 @@ object DownloadNames {
 
     /** Dosya sistemlerinde sorun çıkaran karakterleri ayıklar, uzunluğu sınırlar. */
     fun sanitize(name: String): String {
-        val clean = name.replace(Regex("""[\\/:*?"<>|\u0000-\u001F]"""), "_").trim().trim('.', ' ')
+        // Yön denetim karakterleri (ör. U+202E) "resim‮gpj.exe" gibi adların gerçek uzantıyı gizlemesine yol açar;
+        // görünmez biçim karakterleriyle birlikte tamamen atılır.
+        val clean = name
+            .replace(Regex("""[\u061C\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]"""), "")
+            .replace(Regex("""[\\/:*?"<>|\u0000-\u001F\u007F]"""), "_")
+            .trim()
+            .trim('.', ' ')
         if (clean.length <= 120) return clean
         val ext = clean.substringAfterLast('.', "").takeIf { it.length in 1..5 }
         return if (ext != null) clean.take(120 - ext.length - 1) + "." + ext else clean.take(120)

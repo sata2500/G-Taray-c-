@@ -107,6 +107,14 @@ internal object Apks {
         return certs.orEmpty().map { sha256(it.toByteArray()) }.toSet()
     }
 
+    /**
+     * Paketi şu an imzalayan sertifikaların özetleri (döndürme geçmişindeki eski anahtarlar hariç). Güven kararları
+     * için bunu kullanın: eski bir deneme anahtarı zincirde kaldığı için o anahtarla imzalanmış bir paket güvenilir
+     * sayılmamalı.
+     */
+    fun currentSignerDigests(info: PackageInfo): Set<String> =
+        info.signingInfo?.apkContentsSigners.orEmpty().map { sha256(it.toByteArray()) }.toSet()
+
     fun sha256(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02X".format(it) }
 

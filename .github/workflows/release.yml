@@ -8,6 +8,8 @@ name: Sürüm yayınla
 
 on:
   push:
+    # Yalnızca main dalındaki sürüm değişikliği yayınlar; başka dallardaki denemeler yayın başlatmaz.
+    branches: [main]
     paths:
       - app/build.gradle.kts
   workflow_dispatch:
@@ -28,6 +30,12 @@ jobs:
       BUILD_TOOLS: 37.0.0
     steps:
       - uses: actions/checkout@v7
+
+      - name: Yalnızca main dalından yayınla
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "Sürümler yalnızca main dalından yayınlanır (bu çalışma: $GITHUB_REF)." >> "$GITHUB_STEP_SUMMARY"
+          exit 1
 
       - name: Sürümü ve anahtarı denetle
         id: check

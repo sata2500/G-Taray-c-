@@ -775,20 +775,35 @@ object YouTubeDownloads {
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    /** Gizli sekmeden başlatılan işler diske yazılmaz; yalnızca uygulama açıkken (yeniden deneme için) bellekte durur. */
+    private val privateJobs = java.util.concurrent.ConcurrentHashMap<String, String>()
+
     internal fun saveJob(context: Context, job: YouTubeJob) {
+        if (job.private) {
+            privateJobs[job.id] = job.toJson()
+            return
+        }
         val prefs = prefs(context)
-        val old = prefs.all.keys.filter { it != job.id }
+        val saved = JSONObject(job.toJson()).put("saved", System.currentTimeMillis()).toString()
+        val others = prefs.all.filterKeys { it != job.id }
+        // Eski sürümlerin diske yazdığı gizli işler silinir; liste sınırsız büyümesin diye en eskiler atılır.
+        val leftovers = others.filterValues { (it as? String)?.let(::isPrivateJson) == true }.keys
+        val oldest = (others.keys - leftovers)
+            .sortedBy { key -> (others[key] as? String)?.let { runCatching { JSONObject(it).optLong("saved") }.getOrNull() } ?: 0L }
+        val overflow = oldest.take((oldest.size + 1 - MAX_SAVED).coerceAtLeast(0))
         prefs.edit {
-            putString(job.id, job.toJson())
-            // Liste sınırsız büyümesin: fazlası silinir.
-            old.take((old.size + 1 - MAX_SAVED).coerceAtLeast(0)).forEach { remove(it) }
+            putString(job.id, saved)
+            (leftovers + overflow).forEach { remove(it) }
         }
     }
 
+    private fun isPrivateJson(text: String): Boolean = runCatching { JSONObject(text).optBoolean("private") }.getOrDefault(false)
+
     internal fun savedJob(context: Context, id: String): YouTubeJob? =
-        prefs(context).getString(id, null)?.let(YouTubeJob::fromJson)
+        (privateJobs[id] ?: prefs(context).getString(id, null))?.let(YouTubeJob::fromJson)
 
     internal fun forgetJob(context: Context, id: String) {
+        privateJobs.remove(id)
         prefs(context).edit { remove(id) }
     }
 }
