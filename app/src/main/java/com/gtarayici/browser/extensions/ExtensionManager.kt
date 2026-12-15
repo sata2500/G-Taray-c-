@@ -6,6 +6,7 @@ import androidx.core.content.edit
 import com.gtarayici.browser.settings.AppSettings
 import java.io.File
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,6 +53,13 @@ class ExtensionManager(
 
     /** Kullanıcıya sormadan onaylanacak (uygulamayla birlikte gelen) eklentiler. */
     private val autoApprove = mutableSetOf<String>()
+
+    /**
+     * Gömülü uBlock Origin kurulumu sürüyor mu? Yavaş telefonlarda kurulum, açılıştaki sağlık denetiminden
+     * ([ensureAdBlocker], 4 sn sonra) uzun sürebiliyor; o zaman ikinci bir kurulum başlıyor, ilk izin istemi
+     * otomatik onaylanınca ikincisi kullanıcıya "uBlock Origin eklensin mi?" diye görünüyordu.
+     */
+    private val ublockInstalling = AtomicBoolean(false)
 
     fun isAutoApproved(id: String): Boolean = id in autoApprove
 
@@ -261,28 +269,38 @@ class ExtensionManager(
     /** uBlock Origin ilk açılışta, internet gerektirmeden pakette gelen imzalı dosyadan kurulur. */
     private fun installBundledUBlockOnce() {
         if (prefs.getBoolean(KEY_UBLOCK_INSTALLED, false)) return
+        if (!ublockInstalling.compareAndSet(false, true)) return
         scope.launch {
-            val file = withContext(Dispatchers.IO) {
-                File(context.cacheDir, "ublock_origin.xpi").also { target ->
-                    context.assets.open("extensions/ublock_origin.xpi").use { input ->
-                        target.outputStream().use { input.copyTo(it) }
+            val file = try {
+                withContext(Dispatchers.IO) {
+                    File(context.cacheDir, "ublock_origin.xpi").also { target ->
+                        context.assets.open("extensions/ublock_origin.xpi").use { input ->
+                            target.outputStream().use { input.copyTo(it) }
+                        }
                     }
                 }
+            } catch (e: Exception) {
+                ublockInstalling.set(false)
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                logger.warn("Gömülü uBlock Origin dosyası hazırlanamadı", e)
+                return@launch
             }
             autoApprove += UBLOCK_ID
             install(file.toURI().toString()) { result ->
                 result.onSuccess { extension ->
                     prefs.edit { putBoolean(KEY_UBLOCK_INSTALLED, true) }
+                    ublockInstalling.set(false)
                     // Reklam engelleme gizli sekmelerde de çalışsın.
                     setAllowedInPrivate(extension, true)
                 }.onFailure {
                     logger.warn("Gömülü uBlock Origin kurulamadı, AMO'dan deneniyor", it)
                     autoApprove += UBLOCK_ID
                     install(UBLOCK_AMO_URL) { retry ->
+                        ublockInstalling.set(false)
                         retry.onSuccess { ext ->
                             prefs.edit { putBoolean(KEY_UBLOCK_INSTALLED, true) }
                             setAllowedInPrivate(ext, true)
-                        }
+                        }.onFailure { autoApprove -= UBLOCK_ID }
                     }
                 }
                 file.delete()
