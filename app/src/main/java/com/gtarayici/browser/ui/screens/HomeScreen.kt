@@ -257,10 +257,10 @@ private fun Header(private: Boolean, onScanQr: () -> Unit) {
     }
 }
 
-/** Bugünün tarihi, cihaz dilinde: "16 Aralık Çarşamba". */
+/** Bugünün tarihi Türkçe: "16 Aralık Çarşamba" (uygulamanın metinleri Türkçe; cihaz dili başka olsa da). */
 @Composable
 private fun today(): String = remember {
-    java.text.SimpleDateFormat("d MMMM EEEE", java.util.Locale.getDefault()).format(java.util.Date())
+    java.text.SimpleDateFormat("d MMMM EEEE", java.util.Locale.forLanguageTag("tr")).format(java.util.Date())
 }
 
 /** Sakin koruma çipi: dokununca gizlilik ayarları açılır. */

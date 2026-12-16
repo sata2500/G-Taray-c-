@@ -38,7 +38,7 @@ fun glassColors(level: GlassLevel = GlassLevel.OverPage): GlassColors {
     val alpha = when (level) {
         GlassLevel.OverPage -> if (dark) 0.84f else 0.80f
         GlassLevel.OverBackdrop -> if (dark) 0.42f else 0.55f
-        GlassLevel.Dense -> if (dark) 0.92f else 0.90f
+        GlassLevel.Dense -> if (dark) 0.95f else 0.96f
     }
     val base = if (level == GlassLevel.OverBackdrop) scheme.surfaceContainerLowest else scheme.surfaceContainerHigh
     return GlassColors(
