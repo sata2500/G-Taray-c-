@@ -31,6 +31,11 @@ android {
         val relay = (System.getenv("GT_REPORT_RELAY_URL") ?: providers.gradleProperty("gtReportRelayUrl").orNull ?: "")
             .trim().trimEnd('/').filter { it.isLetterOrDigit() || it in ":/.-_" }
         buildConfigField("String", "REPORT_RELAY_URL", "\"$relay\"")
+        // Cihazlar arası eşitleme sunucusunun önerilen adresi (tools/sync-server). GitHub'da "GT_SYNC_URL" depo
+        // değişkeninden gelir; tanımlı değilse kullanıcı adresi kurulumda kendisi yazar.
+        val sync = (System.getenv("GT_SYNC_URL") ?: providers.gradleProperty("gtSyncUrl").orNull ?: "")
+            .trim().trimEnd('/').filter { it.isLetterOrDigit() || it in ":/.-_" }
+        buildConfigField("String", "SYNC_SERVER_URL", "\"$sync\"")
     }
 
     // Kalıcı imza anahtarı keystore.properties (repoya girmez) veya ortam değişkenlerinden okunur.

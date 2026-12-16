@@ -79,6 +79,7 @@ internal fun settingsPages(
     onPasswords: () -> Unit,
     onGuide: () -> Unit,
     backup: BackupUi,
+    sync: SyncUi,
     onOpenUrl: (String) -> Unit = {},
 ): Map<SettingsPage, List<SettingSection>> {
     val context = LocalContext.current
@@ -161,6 +162,7 @@ internal fun settingsPages(
                     },
                 ),
             ),
+            SettingSection(s(R.string.sync_section), sync.items),
             SettingSection(s(R.string.backup_section), backup.items),
         ),
         SettingsPage.APPEARANCE to listOf(

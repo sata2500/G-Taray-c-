@@ -129,6 +129,22 @@ class PasswordStore(
         true
     }
 
+    /**
+     * Eşitlemeden gelen kayıt: [existing] aynı hesabın bu cihazdaki kaydıdır (yoksa yeni eklenir). Kullanım sayıları
+     * cihaza özeldir ve korunur. Yazılan satırı döner.
+     */
+    suspend fun syncUpsert(existing: LoginRow?, template: LoginRow, username: String, password: String): LoginRow = io {
+        val row = template.copy(
+            guid = existing?.guid ?: UUID.randomUUID().toString(),
+            username = cipher.encrypt(username),
+            password = cipher.encrypt(password),
+            timesUsed = existing?.timesUsed ?: 0,
+            timeLastUsed = existing?.timeLastUsed ?: template.timeLastUsed,
+        )
+        dao.upsert(row)
+        row
+    }
+
     suspend fun touch(guid: String) = io {
         val row = dao.get(guid) ?: return@io
         dao.upsert(row.copy(timesUsed = row.timesUsed + 1, timeLastUsed = clock()))

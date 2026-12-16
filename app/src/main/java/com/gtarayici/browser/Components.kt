@@ -266,6 +266,17 @@ class Components(private val context: Context) {
         )
     }
 
+    val sync by lazy {
+        com.gtarayici.browser.sync.SyncManager(
+            context,
+            database,
+            passwords,
+            com.gtarayici.browser.passwords.KeystoreLoginCipher(),
+            applicationScope,
+            proxy = { vpn.javaProxy(private = false) },
+        )
+    }
+
     val updater by lazy { com.gtarayici.browser.update.Updater(context, settings, applicationScope) }
 
     /** Ayar ekranındaki değişiklikleri çalışan motora anında uygular. */

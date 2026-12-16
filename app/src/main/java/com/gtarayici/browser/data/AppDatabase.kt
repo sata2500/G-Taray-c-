@@ -107,6 +107,9 @@ interface BookmarkDao {
     @Query("SELECT * FROM bookmarks WHERE profileId = :profileId ORDER BY createdAt DESC")
     fun all(profileId: String): Flow<List<Bookmark>>
 
+    @Query("SELECT * FROM bookmarks WHERE profileId = :profileId AND url = :url")
+    suspend fun find(profileId: String, url: String): Bookmark?
+
     @Query("SELECT EXISTS(SELECT 1 FROM bookmarks WHERE profileId = :profileId AND url = :url)")
     fun isBookmarked(profileId: String, url: String): Flow<Boolean>
 
