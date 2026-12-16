@@ -355,9 +355,10 @@ class DesktopAddonInstaller(
         /** AMO'nun çevrilebilir alanları dizgi ya da {"tr": "...", "en-US": "..."} biçiminde gelir. */
         internal fun translated(obj: JSONObject, key: String): String? {
             return when (val value = obj.opt(key)) {
-                is String -> value.takeIf { it.isNotBlank() }
-                is JSONObject -> (listOf("tr", "en-US", "en") + value.keys().asSequence().toList())
-                    .firstNotNullOfOrNull { value.optString(it).takeIf { s -> s.isNotBlank() } }
+                is String -> value.takeIf { it.isNotBlank() && it != "null" }
+                // AMO çevirisi olmayan dili null olarak verir ("_default" ise yalnızca dil kodudur).
+                is JSONObject -> (listOf("tr", "en-US", "en") + value.keys().asSequence().filterNot { it.startsWith("_") })
+                    .firstNotNullOfOrNull { lang -> (value.opt(lang) as? String)?.takeIf { it.isNotBlank() } }
                 else -> null
             }
         }
