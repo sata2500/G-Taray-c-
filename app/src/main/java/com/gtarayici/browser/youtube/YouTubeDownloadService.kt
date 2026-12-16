@@ -299,7 +299,8 @@ class YouTubeDownloadService : Service() {
         val target = if (encrypt) {
             PublicFile.createLocal(this, components.vault.incomingFile(), job.fileName)
         } else {
-            PublicFile.create(this, job.fileName, job.mime, job.folder)
+            // Kategoriler açıksa İndirilenler/G-Tarayıcı/Videolar (ya da Müzik), oynatma listesi onun altında.
+            PublicFile.create(this, job.fileName, job.mime, job.folder, base = components.downloadPrefs.folderFor(job.fileName, job.mime))
         }
         val temporary = mutableListOf<RandomAccessFile>()
         var committed = false
