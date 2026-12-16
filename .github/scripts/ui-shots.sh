@@ -100,6 +100,28 @@ tap "Sekmeler: [0-9]+" && shot 12-sekmeler-koyu 3
 back
 adb shell cmd uimode night no >/dev/null 2>&1
 
+# İndirme yöneticisi: küçük bir PDF (biter) ve büyük bir dosya (sürer) indirilir; kategoriler, duraklatma ve ayarlar.
+adb shell am start -a android.intent.action.VIEW -d "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf" -n "$PKG/$ACTIVITY" >/dev/null 2>&1
+sleep 8
+shot 13-indirme-istegi 0
+tap "İndir" || true
+adb shell am start -a android.intent.action.VIEW -d "https://proof.ovh.net/files/100Mb.dat" -n "$PKG/$ACTIVITY" >/dev/null 2>&1
+sleep 8
+tap "İndir" || true
+sleep 4
+adb shell am start -a com.gtarayici.browser.OPEN_DOWNLOADS -n "$PKG/$ACTIVITY" >/dev/null 2>&1
+shot 14-indirilenler 4
+tap "Tümünü duraklat" && shot 15-duraklatildi 3
+tap "Belgeler · [0-9]+" && shot 16-kategori-belgeler 2
+tap "Tümü · [0-9]+" || true
+tap "İndirme ayarları" && shot 17-indirme-ayarlari 3
+back
+adb shell cmd uimode night yes >/dev/null 2>&1
+sleep 3
+shot 18-indirilenler-koyu 2
+tap "Tümünü sürdür" || true
+adb shell cmd uimode night no >/dev/null 2>&1
+
 # Günlüğe küçük JPEG olarak yaz (eser indirilemeyen yerler için).
 for f in "$OUT"/*.png; do
   [ -s "$f" ] || continue

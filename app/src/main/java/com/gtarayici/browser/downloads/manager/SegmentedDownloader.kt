@@ -49,12 +49,58 @@ data class Probe(
     val mime: String?,
     val fileName: String?,
     val finalUrl: String,
-)
+    /** Dosyanın sürüm işareti (ETag) ve değişme tarihi: yarım indirme sürdürülürken dosyanın değişmediği bunlarla anlaşılır. */
+    val etag: String? = null,
+    val lastModified: String? = null,
+) {
+    /**
+     * Daha önce yoklanan dosyayla aynı dosya mı? Boyut farklıysa veya iki tarafta da bulunan ETag/tarih değiştiyse
+     * dosya sunucuda değişmiştir; eski parçaların üstüne yazmak bozuk dosya verir.
+     */
+    fun sameFileAs(total: Long, etag: String?, lastModified: String?): Boolean {
+        if (total > 0 && this.total > 0 && total != this.total) return false
+        if (etag != null && this.etag != null && weak(etag) != weak(this.etag)) return false
+        if (etag == null && lastModified != null && this.lastModified != null && lastModified != this.lastModified) return false
+        return true
+    }
 
-/** Parçaların ilerlemesi; duraklatıp sürdürmek için saklanır. */
-class SegmentProgress(val segment: Segment) {
+    private fun weak(tag: String) = tag.removePrefix("W/").trim()
+}
+
+/**
+ * Parçaların ilerlemesi; duraklatıp sürdürmek için saklanır. Parçanın sonu, yavaş kalan bir parçanın kalanı boşa
+ * çıkan bir bağlantıyla paylaşılırken ([trySplit]) öne çekilebilir; bu yüzden yazma ve bölme aynı kilitle yapılır.
+ */
+class SegmentProgress(initial: Segment) {
+    val index: Int = initial.index
+    val start: Long = initial.start
+    private val endRef = AtomicLong(initial.end)
     val done = AtomicLong(0)
-    val complete: Boolean get() = segment.end >= 0 && done.get() >= segment.length
+
+    /** Bölme ile yazmanın çakışmaması için. */
+    internal val lock = Any()
+
+    val end: Long get() = endRef.get()
+    val segment: Segment get() = Segment(index, start, end)
+    val complete: Boolean get() = end >= 0 && done.get() >= end - start + 1
+
+    /** Kalan bayt; boyut bilinmiyorsa -1. */
+    val remaining: Long get() = if (end < 0) -1 else (end - start + 1 - done.get()).coerceAtLeast(0)
+
+    /**
+     * Kalan kısmı ikiye böler: bu parça ilk yarıda biter, ikinci yarı yeni parça olarak döner (IDM'nin "dinamik
+     * bölme"si). Kalan [minBytes]'tan azsa bölünmez.
+     */
+    fun trySplit(newIndex: Int, minBytes: Long): SegmentProgress? = synchronized(lock) {
+        val end = endRef.get()
+        if (end < 0) return null
+        val position = start + done.get()
+        val left = end - position + 1
+        if (left < minBytes) return null
+        val middle = position + left / 2
+        endRef.set(middle - 1)
+        SegmentProgress(Segment(newIndex, middle, end))
+    }
 }
 
 /**
@@ -84,6 +130,8 @@ class SegmentedDownloader(
                 mime = headers["Content-Type"],
                 fileName = DownloadNames.fromContentDisposition(headers["Content-Disposition"]),
                 finalUrl = it.url.ifBlank { url },
+                etag = headers["ETag"],
+                lastModified = headers["Last-Modified"],
             )
         }
     }
@@ -91,6 +139,10 @@ class SegmentedDownloader(
     /**
      * [parts] parçalarını eşzamanlı indirir. [onBytes] her yazılan bayt miktarını bildirir.
      * Durdurulursa (iptal) parçaların ilerlemesi [parts] içinde kalır ve aynı listeyle sürdürülebilir.
+     *
+     * [dynamic] açıksa (sunucu parçalı indirmeyi destekliyorsa) sırada parça kalmayınca boşa çıkan bağlantı, en çok
+     * kalanı olan parçanın kalanını ikiye böler ve ikinci yarıyı alır; yeni parça [onNewPart] ile bildirilir (sürdürmek
+     * için saklanmalı). Böylece dosyanın sonu tek bir yavaş bağlantıyı beklemez.
      */
     suspend fun download(
         url: String,
@@ -99,16 +151,34 @@ class SegmentedDownloader(
         sink: DownloadSink,
         /** Aynı anda açık bağlantı sayısı; parçalar bundan fazlaysa biten bağlantı sıradaki parçayı alır. */
         parallel: Int = parts.size,
+        dynamic: Boolean = false,
+        onNewPart: (SegmentProgress) -> Unit = {},
         onBytes: (Long) -> Unit,
     ) = coroutineScope {
-        val gate = kotlinx.coroutines.sync.Semaphore(parallel.coerceIn(1, parts.size.coerceAtLeast(1)))
-        parts.filterNot { it.complete }.map { part ->
+        val all = java.util.concurrent.CopyOnWriteArrayList(parts)
+        val pending = java.util.concurrent.ConcurrentLinkedQueue(parts.filterNot { it.complete })
+        val canSplit = dynamic && parts.size > 0 && parts.all { it.end >= 0 }
+        val nextIndex = java.util.concurrent.atomic.AtomicInteger((parts.maxOfOrNull { it.index } ?: 0) + 1)
+        val single = parts.size == 1 && !canSplit
+        val workers = if (canSplit) parallel.coerceAtLeast(1) else parallel.coerceIn(1, pending.size.coerceAtLeast(1))
+        /** Bağlantı başına sıradaki iş: önce bekleyen parça, yoksa en yavaş parçanın kalanından pay. */
+        fun next(): SegmentProgress? {
+            pending.poll()?.let { return it }
+            if (!canSplit) return null
+            synchronized(all) {
+                val victim = all.filterNot { it.complete }.maxByOrNull { it.remaining } ?: return null
+                val piece = victim.trySplit(nextIndex.getAndIncrement(), MIN_SPLIT_BYTES) ?: return null
+                all += piece
+                onNewPart(piece)
+                return piece
+            }
+        }
+        (0 until workers).map {
             async(Dispatchers.IO) {
-                gate.acquire()
-                try {
-                    downloadPart(url, context, part, sink, onBytes, single = parts.size == 1)
-                } finally {
-                    gate.release()
+                while (true) {
+                    coroutineContext.ensureActive()
+                    val part = next() ?: break
+                    downloadPart(url, context, part, sink, onBytes, single = single)
                 }
             }
         }.awaitAll()
@@ -137,13 +207,14 @@ class SegmentedDownloader(
         }
         while (true) {
             coroutineContext.ensureActive()
-            val from = part.segment.start + part.done.get()
-            val knownEnd = part.segment.end >= 0
-            if (knownEnd && from > part.segment.end) return
+            val from = part.start + part.done.get()
+            val end = part.end
+            val knownEnd = end >= 0
+            if (knownEnd && from > end) return
             try {
                 // Tek parçalı ve boyutu bilinmeyen indirmede baştan başlanır (sunucu aralığı desteklemiyor olabilir).
                 val range = when {
-                    knownEnd -> "bytes=$from-${part.segment.end}"
+                    knownEnd -> "bytes=$from-$end"
                     from > 0 -> "bytes=$from-"
                     else -> null
                 }
@@ -190,20 +261,26 @@ class SegmentedDownloader(
         isActive: () -> Boolean,
     ) {
         val buffer = ByteArray(BUFFER)
-        val end = part.segment.end
         while (true) {
             if (!isActive()) throw CancellationException("İndirme durduruldu")
-            var read = input.read(buffer)
+            val read = input.read(buffer)
             if (!isActive()) throw CancellationException("İndirme durduruldu")
             if (read < 0) return
-            if (end >= 0) {
-                val remaining = part.segment.length - part.done.get()
-                if (remaining <= 0) return
-                if (read > remaining) read = remaining.toInt()
+            // Parçanın sonu bu sırada başka bir bağlantıyla paylaşılmış olabilir: sınır kilit altında okunur ve
+            // sınırın ötesi yazılmaz (o baytlar artık diğer bağlantının işi).
+            val written = synchronized(part.lock) {
+                var length = read
+                val end = part.end
+                if (end >= 0) {
+                    val remaining = end - part.start + 1 - part.done.get()
+                    if (remaining <= 0) return
+                    if (length > remaining) length = remaining.toInt()
+                }
+                sink.write(part.start + part.done.get(), buffer, length)
+                part.done.addAndGet(length.toLong())
+                length
             }
-            sink.write(part.segment.start + part.done.get(), buffer, read)
-            part.done.addAndGet(read.toLong())
-            onBytes(read.toLong())
+            onBytes(written.toLong())
         }
     }
 
@@ -234,5 +311,7 @@ class SegmentedDownloader(
 
     private companion object {
         const val BUFFER = 64 * 1024
+        /** Kalanı bundan küçük parçalar bölünmez (yeni bağlantının kurulması kazandırdığından pahalıya gelir). */
+        const val MIN_SPLIT_BYTES = 1L * 1024 * 1024
     }
 }

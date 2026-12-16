@@ -362,7 +362,8 @@ class Vault(private val context: Context) {
     /** Dosyanın şifresini çözüp telefonun İndirilenler klasörüne kaydeder; kaydedilen adı döndürür. */
     suspend fun export(id: String): String = withContext(Dispatchers.IO) {
         val item = item(id) ?: error("Dosya bulunamadı")
-        val file = PublicFile.create(context, item.name, item.mime)
+        val base = com.gtarayici.browser.downloads.manager.DownloadPrefs(context).folderFor(item.name, item.mime)
+        val file = PublicFile.create(context, item.name, item.mime, base = base)
         try {
             val out = file.outputStream()
             reader(id).use { reader -> reader.stream().use { it.copyTo(out, 256 * 1024) } }

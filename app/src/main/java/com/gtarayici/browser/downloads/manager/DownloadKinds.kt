@@ -59,6 +59,15 @@ object DownloadNames {
         }
     }
 
+    /**
+     * Dosya adından (adres değil) tür: kayıtlı indirmelerin kategorisi için. Ad "?" veya "#" içerebildiğinden
+     * adres gibi çözümlenmez; yalnızca son noktadan sonrası uzantı sayılır.
+     */
+    fun kindOfName(name: String?, mime: String? = null): MediaKind {
+        val ext = name.orEmpty().substringAfterLast('.', "").lowercase(Locale.ROOT).takeIf { it.isNotEmpty() && it.length <= 8 && it != name?.lowercase(Locale.ROOT) }
+        return kind("https://x/a" + (ext?.let { ".$it" } ?: ""), mime)
+    }
+
     /** Sunucunun Content-Disposition başlığındaki dosya adı (RFC 6266, filename* öncelikli). */
     fun fromContentDisposition(header: String?): String? {
         if (header.isNullOrBlank()) return null

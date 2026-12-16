@@ -42,6 +42,10 @@ class ManagedDownloadService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Bildirimdeki "Tümünü duraklat": parçalar korunur, İndirilenler'den sürdürülür.
+        if (intent?.action == ACTION_PAUSE_ALL) {
+            components.downloadQueue.pauseAll()
+        }
         val started = runCatching {
             ServiceCompat.startForeground(
                 this,
@@ -122,7 +126,19 @@ class ManagedDownloadService : Service() {
         .setOngoing(true)
         .setOnlyAlertOnce(true)
         .setContentIntent(openDownloads())
+        .apply {
+            if (active.isNotEmpty()) {
+                addAction(0, getString(R.string.dlx_pause_all), pauseAll())
+            }
+        }
         .build()
+
+    private fun pauseAll(): PendingIntent = PendingIntent.getService(
+        this,
+        1,
+        Intent(this, ManagedDownloadService::class.java).setAction(ACTION_PAUSE_ALL),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
 
     /** "%45 · 3,2 MB/sn · yaklaşık 2 dk kaldı" */
     private fun summary(active: List<DownloadTask>): String {
@@ -162,6 +178,7 @@ class ManagedDownloadService : Service() {
     }
 
     private companion object {
+        const val ACTION_PAUSE_ALL = "com.gtarayici.browser.downloads.PAUSE_ALL"
         const val CHANNEL = "managed_downloads"
         const val FOREGROUND_ID = 7311
     }
