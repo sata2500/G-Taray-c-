@@ -288,7 +288,7 @@ class DesktopAddonInstaller(
     fun watchAmoPages() {
         val offered = mutableSetOf<String>()
         scope.launch {
-            store.flow().map { AmoLink.addonPageSlug(it.selectedTab?.content?.url) }.distinctUntilChanged().collect { slug ->
+            store.flow().map { runCatching { AmoLink.addonPageSlug(it.selectedTab?.content?.url) }.getOrNull() }.distinctUntilChanged().collect { slug ->
                 if (slug == null || !offered.add(slug)) return@collect
                 val addon = runCatching { lookup(slug) }.getOrNull() ?: return@collect
                 val android = addon.optJSONObject("current_version")?.optJSONObject("compatibility")?.has("android") == true

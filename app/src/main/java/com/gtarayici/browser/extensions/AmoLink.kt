@@ -30,7 +30,7 @@ object AmoLink {
     const val ALL_EXTENSIONS_URL = "https://addons.mozilla.org/tr/firefox/extensions/"
 
     private val SLUG = Regex("^[A-Za-z0-9][A-Za-z0-9._\\-]*$")
-    private val GUID = Regex("^(\\{[0-9A-Fa-f\\-]{36}}|[A-Za-z0-9._+\\-]+@[A-Za-z0-9._\\-]+)$")
+    private val GUID = Regex("^(\\{[0-9A-Fa-f\\-]{36}\\}|[A-Za-z0-9._+\\-]+@[A-Za-z0-9._\\-]+)$")
 
     /** Yazılanı çözer; boşsa ya da tanınmayan bir site adresiyse null. */
     fun parse(input: String): AmoRef? {
