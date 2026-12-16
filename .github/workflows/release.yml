@@ -100,6 +100,8 @@ jobs:
         env:
           # Anonim sorun bildirimi aracısı (tools/report-relay); tanımlı değilse seçenek uygulamada görünmez.
           GT_REPORT_RELAY_URL: ${{ vars.GT_REPORT_RELAY_URL }}
+          # Eşitleme sunucusunun önerilen adresi (tools/sync-server); tanımlı değilse kurulumda elle yazılır.
+          GT_SYNC_URL: ${{ vars.GT_SYNC_URL }}
         run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleRelease :vpn-core:assembleRelease
 
       - name: İmzala

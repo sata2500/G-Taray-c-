@@ -231,6 +231,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (::controller.isInitialized) controller.resumePendingWebApkInstall()
+        components.sync.syncSoon()
     }
 
     override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {

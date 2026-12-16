@@ -1,10 +1,7 @@
-## G-Tarayıcı 0.31.0 — Yeni arayüz: Ada + Cam
+## G-Tarayıcı 0.32.0 — Cihazlar arası eşitleme
 
-- Adres çubuğu artık ekranın altında yüzen, buzlu cam görünümlü bir ada. Sol başta geri düğmesi, ortada adres, sağda sekmeler ve menü var.
-- Sayfayı aşağı kaydırınca çubuk küçük bir hap halini alır ve site adını gösterir; dokununca yeniden açılır.
-- Güvenli sayfalarda kilit yerine sitenin simgesi görünür; güvensiz bağlantıda uyarı simgesi çıkar.
-- Ana sayfa yenilendi: Türkçe tarih ve selamlama, cam kutucuklarda sık ziyaret edilenler ve yer imleri, köşede QR okuyucu.
-- Menü cam bir sayfa oldu; İleri, Yenile, Kaydet ve Paylaş üst sırada yuvarlak düğmeler.
-- Sekmeler ekranı cam kartlar ve normal / gizli sekmeler için yeni bir anahtarla geldi.
-- Çeviri teklifi, sayfa zaten Türkçeyse artık çıkmıyor; dil adları Türkçe yazılıyor.
-- Açık ve koyu temada, Android 12 ve üstünde duvar kâğıdı renkleriyle uyumlu.
+- Yeni: **Ayarlar → Genel → Cihazlar arası eşitleme.** Yer imleri, kayıtlı parolalar ve profiller telefonlarınız arasında kendiliğinden eşitlenir. Geçmiş isteğe bağlıdır (varsayılan kapalı).
+- Her şey telefonda şifrelenir; eşitleme sunucusu yalnızca okunamayan kayıtlar görür. Sunucu kendi Cloudflare hesabınızda, ücretsiz planda çalışır.
+- İlk cihazda "Yeni eşitleme başlat" deyin; ekrana gelen QR kodu öteki cihazda "Bu cihazı bağla" ile okutun.
+- Eşitleme anahtarını göstermek için parola kilidi sorulur. Anahtarı güvenli bir yere not edin.
+- Kurulum rehberi: depodaki `tools/sync-server/README.md`.

@@ -62,7 +62,8 @@ fun SettingsScreen(
         if (query.isNotEmpty()) query = "" else page = null
     }
     val backup = rememberBackupUi()
-    val pages = settingsPages(open = { dialog = it }, onReport = onReport, onPasswords = onPasswords, onGuide = onGuide, backup = backup, onOpenUrl = onOpenUrl)
+    val sync = rememberSyncUi()
+    val pages = settingsPages(open = { dialog = it }, onReport = onReport, onPasswords = onPasswords, onGuide = onGuide, backup = backup, sync = sync, onOpenUrl = onOpenUrl)
 
     OverlayScaffold(
         title = page?.let { stringResource(it.title) } ?: stringResource(R.string.menu_settings),
@@ -92,4 +93,5 @@ fun SettingsScreen(
 
     SettingsDialogs(dialog, onDismiss = { dialog = null }, open = { dialog = it }, onClearData = onClearData)
     backup.dialogs()
+    sync.dialogs()
 }
