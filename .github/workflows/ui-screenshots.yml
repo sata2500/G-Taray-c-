@@ -5,6 +5,11 @@ name: Arayüz görüntüleri
 
 on:
   workflow_dispatch:
+    inputs:
+      senaryo:
+        description: "arayuz: ana ekranlar · eklenti: masaüstü eklentisi kurulumu"
+        required: false
+        default: arayuz
   push:
     branches:
       - "arayuz/**"
@@ -89,6 +94,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           APK_PATH: ${{ steps.apk.outputs.path }}
+          SENARYO: ${{ github.event.inputs.senaryo || 'arayuz' }}
         with:
           api-level: ${{ env.API_LEVEL }}
           target: google_apis
@@ -99,7 +105,7 @@ jobs:
           force-avd-creation: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: bash .github/scripts/ui-shots.sh "$APK_PATH" ui-shots
+          script: if [ "$SENARYO" = eklenti ]; then bash .github/scripts/addon-shots.sh "$APK_PATH" ui-shots; else bash .github/scripts/ui-shots.sh "$APK_PATH" ui-shots; fi
 
       - name: Görüntüler
         if: always()

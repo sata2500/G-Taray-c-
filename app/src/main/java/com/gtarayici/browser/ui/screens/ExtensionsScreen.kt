@@ -17,6 +17,19 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Public
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import com.gtarayici.browser.extensions.AddonCompatibility
+import com.gtarayici.browser.extensions.AmoLink
+import com.gtarayici.browser.extensions.DesktopAddonInstaller
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -67,6 +80,14 @@ fun ExtensionsScreen(controller: BrowserController, onBack: () -> Unit) {
     val components = LocalContext.current.components
     val extensions by components.extensions.installed.collectAsState()
     LaunchedEffect(Unit) { components.extensions.refresh() }
+    var askLink by remember { mutableStateOf(false) }
+    val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { components.desktopAddons.startFromFile(it) }
+    }
+    if (askLink) AddonLinkDialog(onDismiss = { askLink = false }) { text ->
+        askLink = false
+        components.desktopAddons.start(text)
+    }
 
     OverlayScaffold(title = stringResource(R.string.extensions_title), onBack = onBack) { modifier ->
         LazyColumn(modifier) {
@@ -76,6 +97,28 @@ fun ExtensionsScreen(controller: BrowserController, onBack: () -> Unit) {
                     headline = { Text(stringResource(R.string.extensions_get_more)) },
                     supporting = { Text(stringResource(R.string.extensions_get_more_summary)) },
                     modifier = Modifier.clickable { controller.loadUrl(ExtensionManager.AMO_ANDROID_URL, inNewTab = true) },
+                )
+                // Masaüstü eklentileri: sitede Android için kurma düğmesi çıkmaz; menüdeki "Eklentiyi kur" ya da
+                // aşağıdaki iki yol onları da kurar (bkz. DesktopAddonInstaller).
+                ListRow(
+                    leading = { Icon(Icons.Filled.Public, null, tint = MaterialTheme.colorScheme.primary) },
+                    headline = { Text(stringResource(R.string.extensions_all)) },
+                    supporting = { Text(stringResource(R.string.extensions_all_summary)) },
+                    modifier = Modifier.clickable { controller.loadUrl(AmoLink.ALL_EXTENSIONS_URL, inNewTab = true) },
+                )
+                ListRow(
+                    leading = { Icon(Icons.Filled.Link, null, tint = MaterialTheme.colorScheme.primary) },
+                    headline = { Text(stringResource(R.string.extensions_from_link)) },
+                    supporting = { Text(stringResource(R.string.extensions_from_link_summary)) },
+                    modifier = Modifier.clickable { askLink = true },
+                )
+                ListRow(
+                    leading = { Icon(Icons.Filled.FolderOpen, null, tint = MaterialTheme.colorScheme.primary) },
+                    headline = { Text(stringResource(R.string.extensions_from_file)) },
+                    supporting = { Text(stringResource(R.string.extensions_from_file_summary)) },
+                    modifier = Modifier.clickable {
+                        pickFile.launch(arrayOf("application/x-xpinstall", "application/zip", "application/octet-stream"))
+                    },
                 )
                 HorizontalDivider()
             }
@@ -296,4 +339,110 @@ fun ExtensionActionIcon(loadIcon: (suspend (Int) -> android.graphics.Bitmap?)?) 
     LaunchedEffect(loadIcon) { bitmap = runCatching { loadIcon?.invoke(64)?.asImageBitmap() }.getOrNull() }
     val current = bitmap
     if (current != null) Image(current, null, modifier = Modifier.size(24.dp)) else Icon(Icons.Filled.Extension, null)
+}
+
+/** Eklentinin bağlantısını ya da adını sorar. */
+@Composable
+private fun AddonLinkDialog(onDismiss: () -> Unit, onFind: (String) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.extensions_from_link)) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                singleLine = true,
+                placeholder = { Text(stringResource(R.string.addon_link_hint)) },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = { if (text.isNotBlank()) onFind(text) }),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = { TextButton(onClick = { onFind(text) }, enabled = text.isNotBlank()) { Text(stringResource(R.string.addon_link_find)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+/**
+ * Masaüstü eklentisi kurulumunun pencereleri: indirilirken bekleme, kurmadan önce Android'de neyin çalışmayacağı,
+ * hata. Kullanıcı "Kur" deyince motorun her zamanki izin penceresi ([ExtensionPrompts]) gelir.
+ */
+@Composable
+fun DesktopAddonDialog() {
+    val installer = LocalContext.current.components.desktopAddons
+    val state by installer.state.collectAsState()
+    when (val current = state) {
+        DesktopAddonInstaller.State.Idle -> Unit
+        is DesktopAddonInstaller.State.Working -> AlertDialog(
+            onDismissRequest = {},
+            text = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(24.dp))
+                    Text(current.text.resolve(LocalContext.current), modifier = Modifier.padding(start = 16.dp))
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { installer.dismiss() }) { Text(stringResource(R.string.action_cancel)) } },
+        )
+        is DesktopAddonInstaller.State.Failed -> AlertDialog(
+            onDismissRequest = { installer.dismiss() },
+            text = { Text(current.text.resolve(LocalContext.current)) },
+            confirmButton = { TextButton(onClick = { installer.dismiss() }) { Text(stringResource(R.string.action_ok)) } },
+        )
+        is DesktopAddonInstaller.State.Review -> {
+            val addon = current.addon
+            val report = addon.report
+            val required = report.limits.filterNot { it.optional }
+            AlertDialog(
+                onDismissRequest = { installer.dismiss() },
+                title = { Text(listOfNotNull(addon.name, addon.version?.let { "v$it" }).joinToString(" ")) },
+                text = {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        Text(
+                            stringResource(
+                                when (report.verdict) {
+                                    AddonCompatibility.Verdict.MADE_FOR_ANDROID -> R.string.addon_verdict_android
+                                    AddonCompatibility.Verdict.LIKELY_WORKS -> R.string.addon_verdict_likely
+                                    AddonCompatibility.Verdict.PARTIAL -> R.string.addon_verdict_partial
+                                    AddonCompatibility.Verdict.MAIN_UI_MISSING -> R.string.addon_verdict_main_ui
+                                },
+                            ),
+                        )
+                        val shown = if (report.verdict == AddonCompatibility.Verdict.PARTIAL ||
+                            report.verdict == AddonCompatibility.Verdict.MAIN_UI_MISSING
+                        ) report.limits else emptyList()
+                        shown.forEach { limit ->
+                            Text(
+                                "• " + stringResource(limit.feature.label) +
+                                    if (limit.optional) " " + stringResource(R.string.addon_optional) else "",
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
+                        if (shown.isNotEmpty()) {
+                            Text(
+                                stringResource(R.string.addon_limits_note),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 8.dp),
+                            )
+                        }
+                        Text(
+                            stringResource(R.string.addon_source, addon.source),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { installer.confirm() }) {
+                        Text(stringResource(if (required.isEmpty()) R.string.addon_install else R.string.addon_install_anyway))
+                    }
+                },
+                dismissButton = { TextButton(onClick = { installer.dismiss() }) { Text(stringResource(R.string.action_cancel)) } },
+            )
+        }
+    }
 }

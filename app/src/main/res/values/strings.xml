@@ -138,7 +138,7 @@
     <string name="menu_extensions">Eklentiler</string>
     <string name="extensions_title">Eklentiler</string>
     <string name="extensions_get_more">Daha fazla eklenti bul</string>
-    <string name="extensions_get_more_summary">Firefox Eklentileri sitesinden yüzlerce eklenti kurabilirsiniz</string>
+    <string name="extensions_get_more_summary">Android için hazırlanmış eklentiler</string>
     <string name="extensions_empty">Kurulu eklenti yok</string>
     <string name="extension_settings">Eklenti ayarları</string>
     <string name="extension_private">Gizli sekmelerde çalıştır</string>
@@ -1040,6 +1040,52 @@
     <string name="pl_from_video">Bu video bir oynatma listesinde</string>
     <string name="pl_from_video_action">Listenin tamamını indir</string>
     <string name="menu_tile_playlist">Listeyi indir</string>
+
+    <!-- Masaüstü eklentileri (Firefox Eklentileri sitesindeki her eklenti) -->
+    <string name="extensions_all">Tüm Firefox eklentileri</string>
+    <string name="extensions_all_summary">Masaüstü eklentileri dahil. Sitede kurma düğmesi yoksa menüden “Eklentiyi kur”a dokunun</string>
+    <string name="extensions_from_link">Bağlantı ya da adla kur</string>
+    <string name="extensions_from_link_summary">Eklentinin sayfa bağlantısını ya da adını yazın</string>
+    <string name="extensions_from_file">Dosyadan kur (.xpi)</string>
+    <string name="extensions_from_file_summary">Telefonunuzdaki imzalı eklenti dosyası</string>
+    <string name="addon_link_hint">Ör. onetab ya da addons.mozilla.org bağlantısı</string>
+    <string name="addon_link_find">Bul</string>
+    <string name="menu_tile_install_addon">Eklentiyi kur</string>
+    <string name="addon_working">Eklenti indiriliyor ve inceleniyor…</string>
+    <string name="addon_installing">Kuruluyor…</string>
+    <string name="addon_source_file">telefondaki dosya</string>
+    <string name="addon_source">Kaynak: %1$s</string>
+    <string name="addon_install">Kur</string>
+    <string name="addon_install_anyway">Yine de kur</string>
+    <string name="addon_verdict_android">Bu eklenti Android için de hazırlanmış.</string>
+    <string name="addon_verdict_likely">Masaüstü için hazırlanmış ama Android’de olmayan bir özellik kullanmıyor. Büyük ihtimalle sorunsuz çalışır.</string>
+    <string name="addon_verdict_partial">Kurulabilir, ama Android’de şu bölümleri çalışmaz:</string>
+    <string name="addon_verdict_main_ui">Kurulabilir, ama asıl ekranı Android’de açılamıyor; pek işe yaramayabilir. Çalışmayanlar:</string>
+    <string name="addon_limits_note">Bunlar Firefox’un Android sürümünde de yok; uygulama tarafından eklenemez.</string>
+    <string name="addon_optional">(yalnızca isteğe bağlı bir seçenek)</string>
+    <string name="addon_limit_menus">Sağ tık (basılı tutma) menüsüne eklediği seçenekler</string>
+    <string name="addon_limit_sidebar">Kenar çubuğu paneli</string>
+    <string name="addon_limit_shortcuts">Klavye kısayolları</string>
+    <string name="addon_limit_bookmarks">Yer imlerini okuma ve düzenleme</string>
+    <string name="addon_limit_history">Geçmişi okuma ve silme</string>
+    <string name="addon_limit_sessions">Kapatılan sekmeleri geri getirme</string>
+    <string name="addon_limit_windows">Pencere açma ve pencereleri yönetme</string>
+    <string name="addon_limit_tab_groups">Sekme grupları</string>
+    <string name="addon_limit_native">Bilgisayardaki bir programla konuşma</string>
+    <string name="addon_limit_devtools">Geliştirici araçları paneli</string>
+    <string name="addon_limit_new_tab">Yeni sekme ya da ana sayfayı değiştirme</string>
+    <string name="addon_limit_search_settings">Arama motorunu ya da ana sayfa ayarını değiştirme</string>
+    <string name="addon_limit_omnibox">Adres çubuğu anahtar kelimesi</string>
+    <string name="addon_limit_theme">Tarayıcının temasını değiştirme</string>
+    <string name="addon_offer">%1$s masaüstü için hazırlanmış; sitede kurma düğmesi çıkmaz ama G-Tarayıcı’ya kurabilirsiniz</string>
+    <string name="addon_offer_action">Kur</string>
+    <string name="addon_error_not_addon_link">Bu bir eklenti bağlantısı değil. Eklentinin addons.mozilla.org sayfasını, adını ya da bir .xpi bağlantısını yazın.</string>
+    <string name="addon_error_not_found">Bu adla bir eklenti bulunamadı.</string>
+    <string name="addon_error_not_extension">Bu bir eklenti değil (tema, sözlük ya da dil paketi olabilir). Yalnızca eklentiler kurulabilir.</string>
+    <string name="addon_error_network">Eklentiye ulaşılamadı. İnternet bağlantınızı denetleyip yeniden deneyin.</string>
+    <string name="addon_error_file">Dosya bir Firefox eklentisi değil ya da bozuk.</string>
+    <string name="addon_error_too_big">Dosya çok büyük (80 MB üstü).</string>
+    <string name="addon_error_unsigned">Bu eklenti Mozilla tarafından imzalanmamış. Güvenlik için yalnızca imzalı eklentiler kurulabilir.</string>
+    <string name="addon_error_blocked">Mozilla bu eklentiyi zararlı ya da sorunlu bulduğu için engellemiş.</string>
+    <string name="addon_error_incompatible">Eklenti bu Firefox sürümüyle uyumlu değil (çok eski ya da çok yeni bir sürüm istiyor).</string>
 </resources>
-
-

@@ -129,7 +129,8 @@ jobs:
           force-avd-creation: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest
+          # Masaüstü eklentisi testinin özeti (EklentiTesti) çalıştırma günlüğüne de yazılır.
+          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest; status=$?; adb logcat -d -s EklentiTesti:I | tail -n 40; exit $status
 
       - name: Cihaz üstü test özeti
         if: always() && steps.device-tests.outcome != 'skipped'

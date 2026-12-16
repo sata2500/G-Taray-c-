@@ -229,6 +229,11 @@ class Components(private val context: Context) {
 
     val extensions by lazy { ExtensionManager(context, engine, store, settings, applicationScope, dataSaver.active, vpn.privateProxyPort) }
 
+    /** Masaüstü için yapılmış eklentiler dahil, Firefox Eklentileri sitesindeki her eklentiyi ya da .xpi dosyasını kurar. */
+    val desktopAddons by lazy {
+        com.gtarayici.browser.extensions.DesktopAddonInstaller(context, client, extensions, store, messenger, applicationScope)
+    }
+
     val mediaSessionFeature by lazy { MediaSessionFeature(context, MediaSessionService::class.java, store) }
 
     // PWA (ana ekrana yüklenen web uygulamaları)

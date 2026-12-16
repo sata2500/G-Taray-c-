@@ -156,6 +156,8 @@ class GTarayiciApplication : Application() {
             )
             components.extensions.onHelperReady = { components.resourceScanner.attach(it) }
             components.extensions.start()
+            // Firefox Eklentileri sitesinde Android'e işaretlenmemiş bir eklentinin sayfası açılınca "Kur" önerilir.
+            components.desktopAddons.watchAmoPages()
         } catch (e: UnsupportedOperationException) {
             Logger.error("Eklenti desteği başlatılamadı", e)
         }
