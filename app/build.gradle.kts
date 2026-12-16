@@ -20,8 +20,8 @@ android {
         // Android 9+: sürümler yalnızca APK İmza Şeması v3 (anahtar döndürme) ile imzalanır.
         minSdk = 28
         targetSdk = 37
-        versionCode = 58
-        versionName = "0.32.1"
+        versionCode = 59
+        versionName = "0.33.0"
         // Cihaz üstü testler (app/src/androidTest): GitHub'daki sanal telefonda "Emülatör testi" iş akışıyla çalışır.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Uygulama içi güncellemelerin alındığı GitHub deposu (sürümler GitHub Releases'ta yayınlanır).
