@@ -69,8 +69,8 @@ import org.json.JSONObject
  * - Görüntü ve ses aynı anda, her biri birkaç bağlantıdan kısa parçalar halinde indirilir (YouTube tek ve uzun bir
  *   bağlantıyı yaklaşık oynatma hızına kadar yavaşlatır).
  * - Kopan bağlantı kaldığı bayttan sürer; internet giderse gelmesi beklenir; süresi dolan akış adresi yenilenir.
- * - Görüntü ve ses (yeniden kodlamadan) doğrudan İndirilenler'deki dosyaya birleştirilir; birleştirme yüzde gösterir ve
- *   ikinci bir kopya oluşmaz.
+ * - Görüntü ve ses (yeniden kodlamadan) önce uygulamanın kendi alanında birleştirilir, sonra büyük parçalarla
+ *   İndirilenler'e kopyalanır (bkz. [merge]); birleştirme ve kaydetme kendi yüzdesini gösterir.
  */
 class YouTubeDownloadService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -331,21 +331,10 @@ class YouTubeDownloadService : Service() {
             if (merge) {
                 temporary.forEach { runCatching { it.close() } }
                 temporary.clear()
-                progress(job, YouTubeLive(YouTubePhase.MERGING, YouTubeTransfer.overall(total, total, true), total, total))
-                com.gtarayici.browser.media.TrackMuxer.mux(
-                    videoFile,
-                    audioFile,
-                    target.fileDescriptor,
-                    onProgress = { fraction ->
-                        progress(job, YouTubeLive(YouTubePhase.MERGING, YouTubeTransfer.overall(total, total, true, fraction), total, total))
-                    },
-                    isActive = { active[job.id]?.isActive != false },
-                )
-                // Ara dosyalar hemen silinir (büyük videolarda telefonda yer kalsın).
-                videoFile.delete()
-                audioFile.delete()
+                merge(job, target, work, videoFile, audioFile, total)
+            } else {
+                progress(job, YouTubeLive(YouTubePhase.SAVING, 0.99f, total, total))
             }
-            progress(job, YouTubeLive(YouTubePhase.SAVING, 0.99f, total, total))
             var (directory, savedName) = target.commit()
             committed = true
             val size = target.localFile?.length()?.takeIf { it > 0 } ?: total
@@ -369,6 +358,46 @@ class YouTubeDownloadService : Service() {
             if (!committed) target.discard()
             work.deleteRecursively()
         }
+    }
+
+    /**
+     * Görüntü ve sesi (yeniden kodlamadan) tek dosyada birleştirir.
+     *
+     * İndirilenler, Android 10'dan beri sistemin dosya hizmeti (FUSE) üzerinden yazılır; birleştirici ise her görüntü
+     * karesini ve ses parçasını ayrı ayrı yazar. Yarım GB'lık bir bölümde bu yüz binlerce küçük yazma demek ve dakikalar
+     * sürer. Bu yüzden önce uygulamanın kendi alanında (doğrudan diske) birleştirilir, sonra dosya büyük parçalarla
+     * İndirilenler'e kopyalanır. Kendi alanında yer yetmezse eskisi gibi doğrudan İndirilenler'e yazılır.
+     */
+    private fun merge(job: YouTubeJob, target: PublicFile, work: File, videoFile: File, audioFile: File, total: Long) {
+        val isActive = { active[job.id]?.isActive != false }
+        fun step(phase: YouTubePhase, fraction: Float) {
+            val overall = if (phase == YouTubePhase.MERGING) YouTubeTransfer.overall(total, total, true, fraction) else 0.99f
+            progress(job, YouTubeLive(phase, overall, total, total, stepFraction = fraction))
+        }
+        val inputs = videoFile.length() + audioFile.length()
+        val local = target.isMediaStore && YouTubeTransfer.canMergeLocally(inputs, work.usableSpace)
+        step(YouTubePhase.MERGING, 0f)
+        val started = System.currentTimeMillis()
+        if (!local) {
+            // Kasaya gidecek dosya ve Android 9'daki dosya zaten doğrudan diskte; ya da kendi alanında yer yok.
+            if (target.isMediaStore) Diagnostics.log("birleştirme için yer az; doğrudan İndirilenler'e yazılıyor", "video")
+            com.gtarayici.browser.media.TrackMuxer.mux(videoFile, audioFile, target.fileDescriptor, { step(YouTubePhase.MERGING, it) }, isActive)
+            videoFile.delete()
+            audioFile.delete()
+            Diagnostics.log("birleştirme ${System.currentTimeMillis() - started} ms (doğrudan)", "video")
+            step(YouTubePhase.SAVING, 1f)
+            return
+        }
+        val merged = File(work, "merged.mp4")
+        com.gtarayici.browser.media.TrackMuxer.mux(videoFile, audioFile, merged, { step(YouTubePhase.MERGING, it) }, isActive)
+        val muxedAt = System.currentTimeMillis()
+        // Ara dosyalar hemen silinir: kopyalama sırasında telefonda yalnızca iki kopya (birleşen ve hedef) bulunsun.
+        videoFile.delete()
+        audioFile.delete()
+        step(YouTubePhase.SAVING, 0f)
+        target.copyFrom(merged, { step(YouTubePhase.SAVING, it) }, isActive)
+        merged.delete()
+        Diagnostics.log("birleştirme ${muxedAt - started} ms, İndirilenler'e kopyalama ${System.currentTimeMillis() - muxedAt} ms", "video")
     }
 
     private fun sinkOf(file: RandomAccessFile): DownloadSink {
@@ -601,7 +630,7 @@ class YouTubeDownloadService : Service() {
         // Sırada bekleyenler ayrı bildirim almaz (oynatma listesinde yüzlerce bildirim olurdu); özet bildirim sayıyı verir.
         if (live.phase == YouTubePhase.QUEUED) return
         lastNotified[job.id] = now
-        val percent = (live.fraction * 100).toInt()
+        val percent = (live.shownFraction * 100).toInt()
         val text = listOfNotNull(
             getString(phaseText(live.phase)),
             "%$percent".takeIf { live.phase != YouTubePhase.QUEUED },

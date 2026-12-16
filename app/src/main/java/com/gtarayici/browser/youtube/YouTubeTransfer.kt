@@ -16,7 +16,15 @@ data class YouTubeLive(
     val speed: Long = 0,
     val remainingMs: Long? = null,
     val connections: Int = 0,
-)
+    /**
+     * Birleştirme ve kaydetme gibi ayrı adımların kendi ilerlemesi (0..1); yoksa null. Bu adımlarda çubuk ve yüzde bunu
+     * gösterir, böylece indirme bittikten sonra çubuk sondaki birkaç yüzdede takılı görünmez.
+     */
+    val stepFraction: Float? = null,
+) {
+    /** Ekranda ve bildirimde gösterilecek oran: ayrı bir adım sürüyorsa onun ilerlemesi, yoksa genel ilerleme. */
+    val shownFraction: Float get() = (stepFraction ?: fraction).coerceIn(0f, 1f)
+}
 
 /** YouTube akış adreslerinden okunan bilgiler ve ilerleme hesapları (Android'e bağlı değil; birim testleri var). */
 object YouTubeTransfer {
@@ -50,6 +58,19 @@ object YouTubeTransfer {
         val share = if (merged) DOWNLOAD_SHARE_MERGED else DOWNLOAD_SHARE_SINGLE
         val download = if (total > 0) (done.toDouble() / total).toFloat().coerceIn(0f, 1f) else 0f
         return (download * share + if (merged) mergeFraction.coerceIn(0f, 1f) * (1f - share - 0.01f) else 0f).coerceIn(0f, 1f)
+    }
+
+    /** Uygulamanın kendi alanında birleştirmek için girdilerin üstüne ayrılan en az boş yer. */
+    const val MERGE_SPARE_BYTES = 64L * 1024 * 1024
+
+    /**
+     * Görüntü ve ses uygulamanın kendi alanında birleştirilebilir mi? Birleşen dosya yaklaşık girdilerin toplamı kadar
+     * tutar; biraz pay bırakılır. Yer yetmezse doğrudan İndirilenler'deki dosyaya (yavaş ama ek yer istemeden) yazılır.
+     */
+    fun canMergeLocally(inputBytes: Long, freeBytes: Long): Boolean {
+        if (inputBytes <= 0 || freeBytes <= 0) return false
+        val spare = maxOf(MERGE_SPARE_BYTES, inputBytes / 50)
+        return freeBytes - inputBytes >= spare
     }
 
     /** Hız ölçer: son birkaç saniyenin ağırlıklı ortalaması (anlık dalgalanmalar kalan süreyi zıplatmasın). */

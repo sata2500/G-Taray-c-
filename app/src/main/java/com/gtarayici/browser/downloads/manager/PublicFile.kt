@@ -48,6 +48,21 @@ class PublicFile private constructor(
     /** Dosyanın oluşturulurken istenen adı. */
     val displayName: String get() = requestedName
 
+    /**
+     * Dosya İndirilenler'de MediaStore kaydı (Android 10+) mı? Bu kayda yazmalar sistemin dosya hizmetinden (FUSE)
+     * geçer; çok sayıda küçük yazma burada çok yavaşlar. Değilse dosya doğrudan diskte durur.
+     */
+    val isMediaStore: Boolean get() = uri != null
+
+    /**
+     * [source] dosyasının içeriğini bu dosyaya büyük parçalarla yazar (önceki içerik silinir). Uygulamanın kendi alanında
+     * hazırlanan dosyayı İndirilenler'e taşımak için.
+     */
+    fun copyFrom(source: File, onProgress: (Float) -> Unit = {}, isActive: () -> Boolean = { true }): Long {
+        channel.truncate(0)
+        return FileCopy.copy(source, channel, onProgress, isActive)
+    }
+
     /** Dosyanın kendisi: kendi başına yazan araçlar (ör. görüntü ve sesi birleştiren MediaMuxer) için. */
     val fileDescriptor: java.io.FileDescriptor get() = descriptor?.fileDescriptor ?: local!!.fd
 

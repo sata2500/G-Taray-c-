@@ -261,7 +261,7 @@ fun DownloadsScreen(
                                 if (download.status == DownloadState.Status.DOWNLOADING) {
                                     // Parça sayısıyla ilerleyen akışlar (HLS) ve YouTube indirmeleri kendi ilerlemesini verir.
                                     val progress = live?.progress
-                                        ?: yt?.takeIf { it.phase != com.gtarayici.browser.youtube.YouTubePhase.QUEUED && it.phase != com.gtarayici.browser.youtube.YouTubePhase.REFRESHING }?.fraction
+                                        ?: yt?.takeIf { it.phase != com.gtarayici.browser.youtube.YouTubePhase.QUEUED && it.phase != com.gtarayici.browser.youtube.YouTubePhase.REFRESHING }?.shownFraction
                                         ?: download.progress?.let { it / 100f }
                                     if (progress != null) {
                                         LinearProgressIndicator(
@@ -393,7 +393,8 @@ private fun youtubeStatusText(live: com.gtarayici.browser.youtube.YouTubeLive, u
         live.totalBytes.takeIf { it > 0 && downloading }?.let {
             stringResource(R.string.progress_bytes, Formatter.formatShortFileSize(context, live.doneBytes), Formatter.formatShortFileSize(context, it))
         },
-        "%${(live.fraction * 100).toInt()}".takeIf { phase == com.gtarayici.browser.youtube.YouTubePhase.MERGING },
+        // Birleştirme ve İndirilenler'e kopyalama kendi yüzdesini gösterir.
+        live.stepFraction?.let { "%${(it * 100).toInt()}" },
         live.speed.takeIf { it > 0 && downloading }?.let { stringResource(R.string.dm_speed, Formatter.formatShortFileSize(context, it)) },
         live.remainingMs?.takeIf { downloading }?.let { com.gtarayici.browser.ui.feedback.ProgressEstimator.remainingText(it).resolve(context) },
         live.connections.takeIf { it > 1 && downloading }?.let { pluralStringResource(R.plurals.dm_connections, it, it) },

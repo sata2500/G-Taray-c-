@@ -52,6 +52,32 @@ class YouTubeTransferTest {
     }
 
     @Test
+    fun mergeAndSaveStepsShowTheirOwnProgress() {
+        // Birleştirmenin yarısında çubuk %94'te değil, adımın kendi yüzdesinde durur.
+        val merging = YouTubeLive(YouTubePhase.MERGING, YouTubeTransfer.overall(100, 100, true, 0.5f), stepFraction = 0.5f)
+        assertEquals(0.5f, merging.shownFraction, 0.001f)
+        val saving = YouTubeLive(YouTubePhase.SAVING, 0.99f, stepFraction = 0.25f)
+        assertEquals(0.25f, saving.shownFraction, 0.001f)
+        // İndirme sırasında genel ilerleme gösterilir.
+        assertEquals(0.4f, YouTubeLive(YouTubePhase.DOWNLOADING, 0.4f).shownFraction, 0.001f)
+    }
+
+    @Test
+    fun mergesLocallyOnlyWhenThereIsRoom() {
+        val gb = 1024L * 1024 * 1024
+        val episode = 527L * 1024 * 1024
+        assertTrue(YouTubeTransfer.canMergeLocally(episode, 5 * gb))
+        // Girdiler kadar yer var ama pay yok: doğrudan İndirilenler'e yazılır.
+        assertTrue(!YouTubeTransfer.canMergeLocally(episode, episode + 10L * 1024 * 1024))
+        // Çok büyük dosyada pay da büyür (%2).
+        assertTrue(!YouTubeTransfer.canMergeLocally(10 * gb, 10 * gb + YouTubeTransfer.MERGE_SPARE_BYTES + 1))
+        assertTrue(YouTubeTransfer.canMergeLocally(10 * gb, 10 * gb + 10 * gb / 50))
+        // Boyut ya da boş yer bilinmiyorsa eski yol.
+        assertTrue(!YouTubeTransfer.canMergeLocally(0, 5 * gb))
+        assertTrue(!YouTubeTransfer.canMergeLocally(episode, 0))
+    }
+
+    @Test
     fun speedMeterSmoothsAndEstimatesRemainingTime() {
         val meter = YouTubeTransfer.SpeedMeter()
         assertEquals(0L, meter.update(0, 0))
