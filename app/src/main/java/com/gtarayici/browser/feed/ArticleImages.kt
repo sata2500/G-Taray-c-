@@ -2,6 +2,8 @@ package com.gtarayici.browser.feed
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
@@ -58,9 +60,9 @@ class ArticleImages(context: Context, private val client: Client) {
         val todo = items.asSequence().filter { it.image == null && !known.containsKey(it.link) && !it.link.startsWith(GOOGLE_NEWS) }.take(limit).toList()
         if (todo.isEmpty()) return emptyMap()
         val found = withContext(Dispatchers.IO) {
-            kotlinx.coroutines.coroutineScope {
+            coroutineScope {
                 todo.map { item ->
-                    kotlinx.coroutines.async { gate.withPermit { item.link to lookup(item.link) } }
+                    async { gate.withPermit { item.link to lookup(item.link) } }
                 }.map { it.await() }
             }
         }
