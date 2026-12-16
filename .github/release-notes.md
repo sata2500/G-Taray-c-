@@ -1,10 +1,17 @@
-## G-Tarayıcı 0.31.0 — Yeni arayüz: Ada + Cam
+## G-Tarayıcı 0.32.0 — Eşitleme, eklentiler, indirme yöneticisi ve haber akışı
 
-- Adres çubuğu artık ekranın altında yüzen, buzlu cam görünümlü bir ada. Sol başta geri düğmesi, ortada adres, sağda sekmeler ve menü var.
-- Sayfayı aşağı kaydırınca çubuk küçük bir hap halini alır ve site adını gösterir; dokununca yeniden açılır.
-- Güvenli sayfalarda kilit yerine sitenin simgesi görünür; güvensiz bağlantıda uyarı simgesi çıkar.
-- Ana sayfa yenilendi: Türkçe tarih ve selamlama, cam kutucuklarda sık ziyaret edilenler ve yer imleri, köşede QR okuyucu.
-- Menü cam bir sayfa oldu; İleri, Yenile, Kaydet ve Paylaş üst sırada yuvarlak düğmeler.
-- Sekmeler ekranı cam kartlar ve normal / gizli sekmeler için yeni bir anahtarla geldi.
-- Çeviri teklifi, sayfa zaten Türkçeyse artık çıkmıyor; dil adları Türkçe yazılıyor.
-- Açık ve koyu temada, Android 12 ve üstünde duvar kâğıdı renkleriyle uyumlu.
+**Cihazlar arası eşitleme**
+- Yeni: Ayarlar → Genel → Cihazlar arası eşitleme. Yer imleri, kayıtlı parolalar ve profiller telefonlarınız arasında kendiliğinden eşitlenir. Geçmiş isteğe bağlıdır (varsayılan kapalı).
+- Her şey telefonda şifrelenir; eşitleme sunucusu kendi Cloudflare hesabınızda çalışır ve yalnızca okunamayan kayıtlar görür. İkinci cihazı QR kodla bağlarsınız. Kurulum rehberi: `tools/sync-server/README.md`.
+
+**Bütün Firefox eklentileri**
+- Masaüstü eklentileri de kurulabiliyor: eklentinin sayfasında menüden "Eklentiyi kur", ya da Eklentiler ekranında "Tüm Firefox eklentileri", "Bağlantı ya da adla kur" ve "Dosyadan kur (.xpi)".
+- Kurmadan önce eklentinin Android'de çalışmayacak bölümleri gösterilir.
+
+**İndirme yöneticisi**
+- İndirmeler İndirilenler/G-Tarayıcı içinde Videolar, Müzik, Belgeler, Resimler, Arşivler, Uygulamalar ve Diğer klasörlerine ayrılır.
+- Duraklatılan ya da yarıda kalan indirme, uygulama kapanıp açılsa da kaldığı yerden sürer; bağlantı kopunca bekler ve kendiliğinden devam eder.
+- Hızlı indirmede boşalan bağlantı en büyük parçayı paylaşır. Yalnızca Wi-Fi ve bağlantı sayısı ayarları eklendi.
+
+**Ana sayfada haber akışı**
+- İsteğe bağlı (varsayılan kapalı): Senin için, Gündem, Dünya, Ekonomi, Teknoloji, Bilim ve Spor konularında Türk ve uluslararası haber kaynaklarından akış. Gizli sekmede gösterilmez.

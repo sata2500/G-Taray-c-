@@ -1,0 +1,68 @@
+# Eşitleme sunucusu (tools/sync-server): her değişiklikte denetimleri çalıştırır.
+# Elle çalıştırınca (Actions → "Eşitleme sunucusunu yayınla" → Run workflow) ayrıca Cloudflare'e yayınlar.
+# Yayın için depoda CLOUDFLARE_API_TOKEN ve CLOUDFLARE_ACCOUNT_ID gizli değerleri gerekir (bkz. tools/sync-server/README.md).
+name: Eşitleme sunucusunu yayınla
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - tools/sync-server/**
+      - .github/workflows/sync-server.yml
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Sunucu denetimleri
+        working-directory: tools/sync-server
+        run: node --no-warnings test.mjs
+
+  deploy:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Gizli değerleri denetle
+        id: keys
+        env:
+          HAS_KEYS: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: |
+          if [ "$HAS_KEYS" != "true" ]; then
+            echo "CLOUDFLARE_API_TOKEN ve CLOUDFLARE_ACCOUNT_ID tanımlı değil; yayın atlandı. Kurulum: tools/sync-server/README.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "ok=$HAS_KEYS" >> "$GITHUB_OUTPUT"
+      - name: Veritabanını bul ya da oluştur, sunucuyu yayınla
+        if: steps.keys.outputs.ok == 'true'
+        working-directory: tools/sync-server
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          npm install --no-save --silent wrangler@4
+          W=./node_modules/.bin/wrangler
+          id=$($W d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const d=JSON.parse(s).find(x=>x.name==="gtarayici-sync");process.stdout.write(d?d.uuid:"")})')
+          if [ -z "$id" ]; then
+            $W d1 create gtarayici-sync >/dev/null
+            id=$($W d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const d=JSON.parse(s).find(x=>x.name==="gtarayici-sync");process.stdout.write(d?d.uuid:"")})')
+          fi
+          [ -n "$id" ] || { echo "Veritabanı oluşturulamadı" >&2; exit 1; }
+          sed -i "s/BURAYA_D1_KIMLIGI/$id/" wrangler.toml
+          $W deploy 2>&1 | tee deploy.log
+          url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1 || true)
+          {
+            echo "### Eşitleme sunucusu yayında"
+            [ -n "$url" ] && echo "Adres: $url (uygulamada Ayarlar → Genel → Cihazlar arası eşitleme)"
+          } >> "$GITHUB_STEP_SUMMARY"

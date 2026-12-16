@@ -1,0 +1,14 @@
+# Cloudflare Workers yapılandırması. Kurulum için README.md'ye bakın; GitHub Actions'taki
+# "Eşitleme sunucusunu yayınla" iş akışı bu dosyayı kullanır ve veritabanı kimliğini kendisi doldurur.
+name = "gtarayici-sync"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+# Bu sunucuda açılabilecek en fazla eşitleme hesabı (her "Yeni eşitleme başlat" bir hesap açar).
+MAX_ACCOUNTS = "3"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "gtarayici-sync"
+database_id = "BURAYA_D1_KIMLIGI"

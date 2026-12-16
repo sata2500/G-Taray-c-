@@ -67,6 +67,7 @@ class GTarayiciApplication : Application() {
         reloadFailedPagesOnVpnConnect()
         components.mediaSessionFeature.start()
         components.historyRecorder.start()
+        components.sync.start()
         // target="_blank", window.open ve giriş pencereleri yeni sekmede açılır.
         com.gtarayici.browser.tabs.WindowRequests(components.store, components.tabsUseCases, components.applicationScope) {
             startActivity(

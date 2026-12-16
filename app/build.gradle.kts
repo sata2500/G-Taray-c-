@@ -20,8 +20,8 @@ android {
         // Android 9+: sürümler yalnızca APK İmza Şeması v3 (anahtar döndürme) ile imzalanır.
         minSdk = 28
         targetSdk = 37
-        versionCode = 56
-        versionName = "0.31.0"
+        versionCode = 57
+        versionName = "0.32.0"
         // Cihaz üstü testler (app/src/androidTest): GitHub'daki sanal telefonda "Emülatör testi" iş akışıyla çalışır.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Uygulama içi güncellemelerin alındığı GitHub deposu (sürümler GitHub Releases'ta yayınlanır).
@@ -31,6 +31,11 @@ android {
         val relay = (System.getenv("GT_REPORT_RELAY_URL") ?: providers.gradleProperty("gtReportRelayUrl").orNull ?: "")
             .trim().trimEnd('/').filter { it.isLetterOrDigit() || it in ":/.-_" }
         buildConfigField("String", "REPORT_RELAY_URL", "\"$relay\"")
+        // Cihazlar arası eşitleme sunucusunun önerilen adresi (tools/sync-server). GitHub'da "GT_SYNC_URL" depo
+        // değişkeninden gelir; tanımlı değilse kullanıcı adresi kurulumda kendisi yazar.
+        val sync = (System.getenv("GT_SYNC_URL") ?: providers.gradleProperty("gtSyncUrl").orNull ?: "")
+            .trim().trimEnd('/').filter { it.isLetterOrDigit() || it in ":/.-_" }
+        buildConfigField("String", "SYNC_SERVER_URL", "\"$sync\"")
     }
 
     // Kalıcı imza anahtarı keystore.properties (repoya girmez) veya ortam değişkenlerinden okunur.
