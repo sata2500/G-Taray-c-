@@ -59,6 +59,15 @@ import com.gtarayici.browser.ui.designsystem.EmptyState
 import com.gtarayici.browser.ui.designsystem.OverlayScaffold
 import com.gtarayici.browser.ui.components.observe
 import mozilla.components.browser.state.state.content.DownloadState
+import com.gtarayici.browser.downloads.manager.DownloadCategories
+import com.gtarayici.browser.downloads.manager.DownloadCategory
+import com.gtarayici.browser.downloads.manager.TaskStatus
+import com.gtarayici.browser.downloads.manager.WaitReason
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.rounded.Settings
 
 /** İndirilenler. [private]: gizli sekmelerdeyken yalnızca gizli sekmelerde indirilenler gösterilir (ve tersi). */
 @Composable
@@ -79,6 +88,9 @@ fun DownloadsScreen(
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val queue = components.downloadQueue
     val tasks by queue.tasks.collectAsState()
+    var filter by remember { mutableStateOf<DownloadCategory?>(null) }
+    var showSettings by remember { mutableStateOf(false) }
+    if (showSettings) DownloadSettingsSheet(onDismiss = { showSettings = false })
     removing?.let { download ->
         AlertDialog(
             onDismissRequest = { removing = null },
@@ -112,10 +124,24 @@ fun DownloadsScreen(
         title = stringResource(if (private) R.string.downloads_private_title else R.string.menu_downloads),
         onBack = onBack,
         actions = {
+            // Tümünü duraklat / sürdür: yalnızca bu ekrandaki (gizli ya da normal) yöneticinin indirmeleri.
+            val mine = tasks.filter { it.private == private }
+            if (mine.any { it.status == TaskStatus.RUNNING || it.status == TaskStatus.QUEUED || it.status == TaskStatus.WAITING }) {
+                IconButton(onClick = { mine.filter { it.status != TaskStatus.PAUSED }.forEach { queue.pause(it.id) } }) {
+                    Icon(Icons.Rounded.Pause, stringResource(R.string.dlx_pause_all))
+                }
+            } else if (mine.any { it.status == TaskStatus.PAUSED }) {
+                IconButton(onClick = { mine.filter { it.status == TaskStatus.PAUSED }.forEach { queue.resume(it.id) } }) {
+                    Icon(Icons.Rounded.PlayArrow, stringResource(R.string.dlx_resume_all))
+                }
+            }
             if (private) {
                 IconButton(onClick = { onOpenVault(null) }) {
                     Icon(Icons.Rounded.EnhancedEncryption, stringResource(R.string.vault_title))
                 }
+            }
+            IconButton(onClick = { showSettings = true }) {
+                Icon(Icons.Rounded.Settings, stringResource(R.string.dlx_settings))
             }
         },
     ) { modifier ->
@@ -129,10 +155,23 @@ fun DownloadsScreen(
                 )
             }
         } else {
-            // Sürenler üstte, bitenler altta.
-            val active = downloads.filter { it.status.isActive() }
-            val finished = downloads.filterNot { it.status.isActive() }
+            // Kategori süzgeci; sürenler üstte, bitenler altta.
+            val shown = downloads.filter { filter == null || it.category() == filter }
+            val active = shown.filter { it.status.isActive() }
+            val finished = shown.filterNot { it.status.isActive() }
             LazyColumn(modifier) {
+                item {
+                    CategoryChips(downloads, filter) { filter = it }
+                }
+                if (shown.isEmpty()) {
+                    item {
+                        Text(
+                            stringResource(R.string.dlx_category_empty),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
+                        )
+                    }
+                }
                 if (private) {
                     item { EncryptRow(encrypt) { components.settings.setEncryptPrivateDownloads(it) } }
                     item {
@@ -154,6 +193,8 @@ fun DownloadsScreen(
                 }
                 items(section, key = { it.id }) { download ->
                     val done = download.status == DownloadState.Status.COMPLETED
+                    val managed = tasks.firstOrNull { it.id == download.id }
+                    val waiting = managed?.takeIf { it.status == TaskStatus.WAITING }?.waitingFor
                     // Kalan süre: indirme boyunca aynı tahminci kullanılır (bayt sayısı değiştikçe güncellenir).
                     val estimator = remember(download.id) { com.gtarayici.browser.ui.feedback.ProgressEstimator() }
                     val remaining = remember(download.currentBytesCopied, download.status) {
@@ -195,7 +236,7 @@ fun DownloadsScreen(
                                 val yt = youtubeLive[download.id]?.takeIf { download.status == DownloadState.Status.DOWNLOADING }
                                 Text(
                                     if (yt != null) youtubeStatusText(yt, download.url) else listOfNotNull(
-                                        downloadStatusText(download, live?.remainingMs ?: remaining),
+                                        downloadStatusText(download, live?.remainingMs ?: remaining, waiting),
                                         live?.speed?.takeIf { it > 0 }?.let {
                                             stringResource(R.string.dm_speed, android.text.format.Formatter.formatShortFileSize(context, it))
                                         },
@@ -206,6 +247,16 @@ fun DownloadsScreen(
                                 // Neden indirilemediği ve ne yapılabileceği.
                                 failure?.let {
                                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, maxLines = 3)
+                                }
+                                if (download.status == DownloadState.Status.PAUSED) {
+                                    // Duraklatılan veya bağlantı bekleyen indirme: ne kadarının indiği görünsün.
+                                    (task?.progress ?: download.progress?.let { it / 100f })?.let { paused ->
+                                        LinearProgressIndicator(
+                                            progress = { paused },
+                                            color = MaterialTheme.colorScheme.outline,
+                                            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                                        )
+                                    }
                                 }
                                 if (download.status == DownloadState.Status.DOWNLOADING) {
                                     // Parça sayısıyla ilerleyen akışlar (HLS) ve YouTube indirmeleri kendi ilerlemesini verir.
@@ -236,7 +287,7 @@ fun DownloadsScreen(
                                             components.messenger.info(UiText.res(R.string.downloads_youtube_retry))
                                         }
                                     }) { Icon(Icons.Rounded.Refresh, stringResource(R.string.dm_retry)) }
-                                    owned && download.status == DownloadState.Status.DOWNLOADING -> IconButton(onClick = { queue.pause(download.id) }) {
+                                    owned && (download.status == DownloadState.Status.DOWNLOADING || waiting != null) -> IconButton(onClick = { queue.pause(download.id) }) {
                                         Icon(Icons.Rounded.Pause, stringResource(R.string.dm_pause))
                                     }
                                     owned && download.status == DownloadState.Status.PAUSED -> IconButton(onClick = { queue.resume(download.id) }) {
@@ -304,12 +355,12 @@ fun DownloadsScreen(
 }
 
 @Composable
-private fun downloadStatusText(download: DownloadState, remainingMs: Long? = null): String {
+private fun downloadStatusText(download: DownloadState, remainingMs: Long? = null, waiting: WaitReason? = null): String {
     val context = LocalContext.current
     val total = download.contentLength
     val size = when {
         total == null -> null
-        download.status == DownloadState.Status.DOWNLOADING -> stringResource(
+        download.status == DownloadState.Status.DOWNLOADING || download.status == DownloadState.Status.PAUSED -> stringResource(
             R.string.progress_bytes,
             Formatter.formatShortFileSize(context, download.currentBytesCopied),
             Formatter.formatShortFileSize(context, total),
@@ -317,7 +368,11 @@ private fun downloadStatusText(download: DownloadState, remainingMs: Long? = nul
         else -> Formatter.formatShortFileSize(context, total)
     }
     val left = remainingMs?.let { com.gtarayici.browser.ui.feedback.ProgressEstimator.remainingText(it).resolve(context) }
-    val status = when (download.status) {
+    val status = when {
+        waiting == WaitReason.WIFI -> stringResource(R.string.dlx_waiting_wifi)
+        waiting == WaitReason.NETWORK -> stringResource(R.string.dlx_waiting_network)
+        else -> null
+    } ?: when (download.status) {
         DownloadState.Status.COMPLETED -> stringResource(R.string.download_completed)
         DownloadState.Status.FAILED -> stringResource(R.string.download_failed)
         DownloadState.Status.CANCELLED -> stringResource(R.string.download_cancelled)
@@ -376,6 +431,42 @@ private fun EncryptRow(on: Boolean, onChange: (Boolean) -> Unit) {
         trailing = { androidx.compose.material3.Switch(checked = on, onCheckedChange = onChange) },
         modifier = Modifier.clickable { onChange(!on) },
     )
+}
+
+/** İndirmenin kategorisi: kaydedildiği G-Tarayıcı klasöründen, yoksa adından ve türünden. */
+private fun DownloadState.category(): DownloadCategory =
+    DownloadCategories.fromDirectory(directoryPath) ?: DownloadCategories.of(fileName, contentType)
+
+/** "Tümü · 12  Videolar · 3  Müzik · 2 …": yalnızca içinde indirme olan kategoriler gösterilir. */
+@Composable
+private fun CategoryChips(downloads: List<DownloadState>, selected: DownloadCategory?, onSelect: (DownloadCategory?) -> Unit) {
+    val counts = downloads.groupingBy { it.category() }.eachCount()
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FilterChip(selected = selected == null, onClick = { onSelect(null) }, label = { Text("${stringResource(R.string.dlx_all)} · ${downloads.size}") })
+        DownloadCategory.entries.forEach { category ->
+            val count = counts[category] ?: 0
+            if (count > 0 || selected == category) {
+                FilterChip(
+                    selected = selected == category,
+                    onClick = { onSelect(if (selected == category) null else category) },
+                    label = { Text("${stringResource(category.label())} · $count") },
+                )
+            }
+        }
+    }
+}
+
+internal fun DownloadCategory.label(): Int = when (this) {
+    DownloadCategory.VIDEO -> R.string.dlx_cat_video
+    DownloadCategory.MUSIC -> R.string.dlx_cat_music
+    DownloadCategory.DOCUMENT -> R.string.dlx_cat_document
+    DownloadCategory.IMAGE -> R.string.dlx_cat_image
+    DownloadCategory.ARCHIVE -> R.string.dlx_cat_archive
+    DownloadCategory.APP -> R.string.dlx_cat_app
+    DownloadCategory.OTHER -> R.string.dlx_cat_other
 }
 
 /** Süren (henüz bitmemiş) indirme mi? */

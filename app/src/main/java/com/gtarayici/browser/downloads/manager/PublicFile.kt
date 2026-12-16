@@ -42,6 +42,12 @@ class PublicFile private constructor(
     /** Uygulamanın kendi alanındaki geçici dosya (kasaya gidecek indirmeler); yoksa null. */
     val localFile: File? get() = file
 
+    /** İndirilenler içindeki klasör (ör. "G-Tarayıcı/Videolar"); kökteyse null. Yarım indirmeyi yeniden açmak için saklanır. */
+    val relativeFolder: String? get() = folder
+
+    /** Dosyanın oluşturulurken istenen adı. */
+    val displayName: String get() = requestedName
+
     /** Dosyanın kendisi: kendi başına yazan araçlar (ör. görüntü ve sesi birleştiren MediaMuxer) için. */
     val fileDescriptor: java.io.FileDescriptor get() = descriptor?.fileDescriptor ?: local!!.fd
 
@@ -82,9 +88,15 @@ class PublicFile private constructor(
         fun createLocal(context: Context, target: File, name: String): PublicFile =
             RandomAccessFile(target, "rw").let { PublicFile(context, null, target, null, it.channel, name, it) }
 
-        /** [folder]: İndirilenler içinde bir alt klasör (ör. "İndirilenler/Oynatma listesi adı"). */
-        fun create(context: Context, name: String, mime: String?, folder: String? = null): PublicFile {
-            val sub = folder?.let { DownloadNames.sanitize(it) }?.takeIf { it.isNotBlank() }
+        /**
+         * [folder]: İndirilenler içinde bir alt klasör (ör. "İndirilenler/Oynatma listesi adı").
+         * [base]: alt klasörün de içinde bulunacağı ana klasör yolu (ör. "G-Tarayıcı/Videolar"); her parçası ayrı temizlenir.
+         */
+        fun create(context: Context, name: String, mime: String?, folder: String? = null, base: String? = null): PublicFile {
+            val sub = listOfNotNull(
+                base?.split('/')?.map { DownloadNames.sanitize(it) }?.filter { it.isNotBlank() }?.joinToString("/")?.takeIf { it.isNotBlank() },
+                folder?.let { DownloadNames.sanitize(it) }?.takeIf { it.isNotBlank() },
+            ).joinToString("/").takeIf { it.isNotBlank() }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val values = ContentValues().apply {
                     put(MediaStore.Downloads.DISPLAY_NAME, name)
@@ -107,7 +119,22 @@ class PublicFile private constructor(
                 val ext = name.substringAfterLast('.', "").let { if (it.isEmpty() || it == name) "" else ".$it" }
                 target = File(dir, "$base (${n++})$ext")
             }
-            return RandomAccessFile(target, "rw").let { PublicFile(context, null, target, null, it.channel, target.name, it) }
+            return RandomAccessFile(target, "rw").let { PublicFile(context, null, target, null, it.channel, target.name, it, folder = sub) }
         }
+
+        /**
+         * Yarım kalmış indirmenin dosyasını, uygulama yeniden açıldığında kaldığı yerden yazmak için yeniden açar
+         * (içeriği silinmez). Dosya artık yoksa (ör. sistem bekleyen kaydı sildiyse) null.
+         */
+        fun reopen(context: Context, uri: Uri?, path: String?, name: String, folder: String?): PublicFile? = runCatching {
+            if (uri != null) {
+                val descriptor = context.contentResolver.openFileDescriptor(uri, "rw") ?: return@runCatching null
+                val channel = FileOutputStream(descriptor.fileDescriptor).channel
+                PublicFile(context, uri, null, descriptor, channel, name, folder = folder)
+            } else {
+                val target = path?.let(::File)?.takeIf { it.exists() } ?: return@runCatching null
+                RandomAccessFile(target, "rw").let { PublicFile(context, null, target, null, it.channel, target.name, it, folder = folder) }
+            }
+        }.getOrNull()
     }
 }

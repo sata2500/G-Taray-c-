@@ -268,8 +268,18 @@ class Components(private val context: Context) {
             encryptPrivate = { settings.encryptPrivateDownloads.value },
             // VPN yalnızca gizli sekmelerdeyse gizli sekme indirmeleri VPN'den, diğerleri doğrudan gider.
             privateProxy = { vpn.privateProxyPort.value },
+            prefs = downloadPrefs,
+            journal = com.gtarayici.browser.downloads.manager.DownloadJournal(java.io.File(context.filesDir, "downloads/resume.json")),
+            network = downloadNetwork.state,
+            connections = { downloadPrefs.connections.value },
         )
     }
+
+    /** İndirme yöneticisi ayarları (kategoriler, yalnızca Wi-Fi, bağlantı sayısı). */
+    val downloadPrefs by lazy { com.gtarayici.browser.downloads.manager.DownloadPrefs(context) }
+
+    /** İndirmelerin bağlantı izleyicisi. */
+    val downloadNetwork by lazy { com.gtarayici.browser.downloads.manager.DownloadNetwork(context).also { it.start() } }
 
     val updater by lazy { com.gtarayici.browser.update.Updater(context, settings, applicationScope) }
 

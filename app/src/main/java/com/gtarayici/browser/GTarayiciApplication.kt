@@ -87,9 +87,11 @@ class GTarayiciApplication : Application() {
         // Açılışı geciktirmemek için acil olmayan işler ilk ekran çizildikten sonra (ana iş parçacığı boşken) yapılır.
         Looper.myQueue().addIdleHandler {
             components.downloadsUseCases.restoreDownloads()
-            // Önceki oturumda yarım kalan indirmeler "başarısız" olarak gösterilir; "Yeniden dene" ile sürdürülür.
+            // Önceki oturumda yarım kalan indirmeler kayıttan geri yüklenip kaldığı yerden sürer; kaydı olmayanlar
+            // (ör. parçalı indirmeyi desteklemeyen sunucular) "başarısız" gösterilir ve "Yeniden dene" ile baştan alınır.
             components.applicationScope.launch {
                 kotlinx.coroutines.delay(1_500)
+                kotlinx.coroutines.withContext(Dispatchers.IO) { components.downloadQueue.restore() }
                 components.downloadQueue.markInterrupted()
             }
             // Normal sekmelerde indirilen kitaplar kitaplığa kendiliğinden eklenir.

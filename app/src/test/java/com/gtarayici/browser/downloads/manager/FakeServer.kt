@@ -16,6 +16,8 @@ class FakeServer(
     /** İlk N yanıtın gövdesi bu kadar bayttan sonra koparılır (yeniden deneme testi). */
     private val cutAfter: Int = -1,
     private val cutCount: Int = 0,
+    /** Her okumada bu kadar beklenir (yavaş bağlantı; dinamik bölme testi). */
+    private val readDelayMs: Long = 0,
 ) : Client() {
     val requests = AtomicInteger()
     val rangeHeaders = java.util.Collections.synchronizedList(mutableListOf<String?>())
@@ -43,6 +45,16 @@ class FakeServer(
     }
 
     private fun body(bytes: ByteArray): InputStream {
+        if (readDelayMs > 0) {
+            val inner = ByteArrayInputStream(bytes)
+            return object : InputStream() {
+                override fun read(): Int = inner.read()
+                override fun read(b: ByteArray, off: Int, len: Int): Int {
+                    Thread.sleep(readDelayMs)
+                    return inner.read(b, off, len.coerceAtMost(16 * 1024))
+                }
+            }
+        }
         if (cutAfter < 0 || cuts.getAndDecrement() <= 0) return ByteArrayInputStream(bytes)
         // Bağlantı yarı yolda kopar.
         return object : InputStream() {

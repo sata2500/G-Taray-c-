@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- İndirme yöneticisi: kategoriler, bekleme durumları ve ayarlar -->
+    <string name="dlx_all">Tümü</string>
+    <string name="dlx_cat_video">Videolar</string>
+    <string name="dlx_cat_music">Müzik</string>
+    <string name="dlx_cat_document">Belgeler</string>
+    <string name="dlx_cat_image">Resimler</string>
+    <string name="dlx_cat_archive">Arşivler</string>
+    <string name="dlx_cat_app">Uygulamalar</string>
+    <string name="dlx_cat_other">Diğer</string>
+    <string name="dlx_waiting_network">Bağlantı bekleniyor</string>
+    <string name="dlx_waiting_wifi">Wi-Fi bekleniyor</string>
+    <string name="dlx_pause_all">Tümünü duraklat</string>
+    <string name="dlx_resume_all">Tümünü sürdür</string>
+    <string name="dlx_settings">İndirme ayarları</string>
+    <string name="dlx_categorize">Kategorilere ayır</string>
+    <string name="dlx_categorize_summary">Dosyalar İndirilenler/G-Tarayıcı içinde Videolar, Müzik, Belgeler gibi klasörlere kaydedilir</string>
+    <string name="dlx_wifi_only">Yalnızca Wi-Fi</string>
+    <string name="dlx_wifi_only_summary">Mobil veride indirmeler bekler, Wi-Fi gelince kendiliğinden sürer</string>
+    <string name="dlx_auto_resume">Kendiliğinden sürdür</string>
+    <string name="dlx_auto_resume_summary">Bağlantı kopunca veya uygulama kapanınca indirme kaldığı yerden sürer</string>
+    <string name="dlx_connections">Bağlantı sayısı</string>
+    <string name="dlx_connections_summary">Bir dosya aynı anda bu kadar parçadan indirilir. Parçası biten bağlantı, en yavaş parçanın kalanını paylaşır.</string>
+    <string name="dlx_folder_info">Kayıt yeri: %1$s</string>
+    <string name="dlx_folder_root">İndirilenler</string>
+    <string name="dlx_category_empty">Bu kategoride indirme yok</string>
+</resources>
