@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cookie
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Shield
@@ -68,7 +69,17 @@ fun SiteInfoSheet(tabId: String, onDismiss: () -> Unit) {
     val current = tab ?: return
     val url = current.content.url
     val host = UrlInput.host(url)
-    val secure = current.content.securityInfo is SecurityInfo.Secure
+    // Üç durum: güvenli, güvenli değil ve bilinmiyor. Sayfa hiç yüklenmediyse (adres bir indirmeye çıktıysa ya
+    // da yükleme sürüyorsa) Gecko güvenlik bilgisi vermez; https adresini o zaman "güvenli değil" diye
+    // göstermek yanlış alarm olur. Okuma görünümünde asıl sayfanın adresine bakılır.
+    val secure: Boolean? = when {
+        current.readerState.active && current.readerState.activeUrl != null ->
+            current.readerState.activeUrl!!.startsWith("https://")
+        current.content.securityInfo is SecurityInfo.Secure -> true
+        current.content.securityInfo is SecurityInfo.Insecure -> false
+        url.startsWith("http://") -> false
+        else -> null
+    }
     val protection = current.trackingProtection
     val blocked = protection.blockedTrackers.size
     val exception = protection.ignoredOnTrackingProtection
@@ -106,11 +117,27 @@ fun SiteInfoSheet(tabId: String, onDismiss: () -> Unit) {
             // Durum kartları: bağlantı ve izleyici koruması yan yana.
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
                 StatusCard(
-                    icon = if (secure) Icons.Filled.Lock else Icons.Filled.Warning,
-                    title = stringResource(if (secure) R.string.site_secure_short else R.string.site_insecure_short),
-                    detail = stringResource(if (secure) R.string.site_secure_summary else R.string.site_insecure_summary),
-                    good = secure,
-                    bad = !secure,
+                    icon = when (secure) {
+                        true -> Icons.Filled.Lock
+                        false -> Icons.Filled.Warning
+                        null -> Icons.Filled.Info
+                    },
+                    title = stringResource(
+                        when (secure) {
+                            true -> R.string.site_secure_short
+                            false -> R.string.site_insecure_short
+                            null -> R.string.site_unknown_short
+                        },
+                    ),
+                    detail = stringResource(
+                        when (secure) {
+                            true -> R.string.site_secure_summary
+                            false -> R.string.site_insecure_summary
+                            null -> R.string.site_unknown_summary
+                        },
+                    ),
+                    good = secure == true,
+                    bad = secure == false,
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                 )
                 StatusCard(

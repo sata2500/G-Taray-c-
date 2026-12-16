@@ -8,7 +8,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -32,6 +35,18 @@ data class FeedState(
     val failed: Boolean = false,
 )
 
+/** Haber görsellerinin nasıl gösterileceği. */
+enum class FeedImageMode {
+    /** Büyük görselli kartlar (Discover benzeri). */
+    FULL,
+
+    /** Veri tasarrufu açık: küçük görseller, sayfadan görsel arama sınırlı. */
+    SAVER,
+
+    /** Görsel yok (kullanıcı kapattı ya da veri tasarrufunda resimler engelli). */
+    OFF,
+}
+
 /**
  * Ana sayfa haber akışı. Kapalıyken hiçbir istek yapılmaz. Açıkken yalnızca ana sayfa görünürken ve seçili konunun
  * kaynakları için istek yapılır; bir kaynak en çok [TTL_MS] süresinde bir okunur. Çerez gönderilmez.
@@ -41,8 +56,20 @@ class FeedRepository(
     private val context: Context,
     private val client: Client,
     private val scope: CoroutineScope,
+    private val articles: ArticleImages,
+    private val images: FeedImages,
+    saverActive: StateFlow<Boolean>,
+    blockImages: StateFlow<Boolean>,
 ) {
     val prefs = FeedPrefs(context)
+
+    /**
+     * Görsel kipi. Veri tasarrufu (mobil veride varsayılan olarak açık) görselleri kapatmaz, küçültür; görseller
+     * yalnızca kullanıcı akış ayarlarından ya da veri tasarrufundaki "resimleri yükleme" ayarından kapatırsa gizlenir.
+     */
+    val imageMode: StateFlow<FeedImageMode> = combine(prefs.images, saverActive, blockImages) { on, saver, block ->
+        imageModeOf(on, saver, block)
+    }.stateIn(scope, SharingStarted.Eagerly, imageModeOf(prefs.images.value, saverActive.value, blockImages.value))
 
     private val _state = MutableStateFlow(FeedState())
     val state: StateFlow<FeedState> = _state.asStateFlow()
@@ -68,21 +95,45 @@ class FeedRepository(
         job = scope.launch {
             val topic = _state.value.topic
             loadCacheOnce()
+            articles.load()
             show(topic)
             val sources = FeedCatalog.sourcesFor(topic, prefs.hidden.value, prefs.google.value, prefs.clicks.value.keys)
             val now = System.currentTimeMillis()
             val stale = sources.filter { force || (cache[it.id]?.fetchedAt ?: 0L) < now - TTL_MS }
-            if (stale.isEmpty()) return@launch
-            _state.update { it.copy(loading = true) }
-            val results = withContext(Dispatchers.IO) {
-                val gate = Semaphore(PARALLEL)
-                stale.map { source -> async { gate.withPermit { source to fetch(source) } } }.awaitAll()
+            if (stale.isNotEmpty()) {
+                _state.update { it.copy(loading = true) }
+                try {
+                    val results = withContext(Dispatchers.IO) {
+                        val gate = Semaphore(PARALLEL)
+                        stale.map { source -> async { gate.withPermit { source to fetch(source) } } }.awaitAll()
+                    }
+                    results.forEach { (source, items) -> if (items != null) cache[source.id] = Cached(now, items) }
+                    val anyOk = sources.any { cache[it.id] != null }
+                    show(topic, loading = false, failed = !anyOk)
+                    withContext(Dispatchers.IO) { saveCache() }
+                } finally {
+                    // Konu değiştirilip iş iptal edilirse yükleniyor göstergesi takılı kalmasın.
+                    if (_state.value.loading) _state.update { it.copy(loading = false) }
+                }
             }
-            results.forEach { (source, items) -> if (items != null) cache[source.id] = Cached(now, items) }
-            val anyOk = sources.any { cache[it.id] != null }
-            show(topic, loading = false, failed = !anyOk)
-            withContext(Dispatchers.IO) { saveCache() }
+            findImages(topic)
         }
+    }
+
+    /**
+     * RSS'inde görsel olmayan, ekrandaki haberlerin görselini sayfalarından arar. Bulunanlar sıra değiştirmeden
+     * kartlara eklenir. Veri tasarrufunda yalnızca baştaki birkaç habere bakılır.
+     */
+    private suspend fun findImages(topic: FeedTopic) {
+        val limit = when (imageMode.value) {
+            FeedImageMode.FULL -> LOOKUPS_FULL
+            FeedImageMode.SAVER -> LOOKUPS_SAVER
+            FeedImageMode.OFF -> 0
+        }
+        if (limit == 0) return
+        val shown = _state.value.items
+        if (shown.none { it.image == null && !articles.isKnown(it.link) }) return
+        if (articles.resolve(shown, limit).isNotEmpty()) show(topic)
     }
 
     /** Kullanıcı bir haberi açtı: o kaynağın "Senin için" ağırlığı artar. */
@@ -106,6 +157,12 @@ class FeedRepository(
         refresh()
     }
 
+    fun setImages(on: Boolean) {
+        prefs.setImages(on)
+        show(_state.value.topic)
+        if (on) refresh()
+    }
+
     fun setHidden(id: String, hidden: Boolean) {
         prefs.setHidden(id, hidden)
         refresh()
@@ -115,7 +172,11 @@ class FeedRepository(
     fun clearData() {
         prefs.clearClicks()
         cache.clear()
-        scope.launch(Dispatchers.IO) { cacheFile.delete() }
+        scope.launch(Dispatchers.IO) {
+            cacheFile.delete()
+            articles.clear()
+            images.clear()
+        }
         _state.update { it.copy(items = emptyList()) }
         refresh(force = true)
     }
@@ -124,7 +185,9 @@ class FeedRepository(
         if (_state.value.topic != topic) return
         val sources = FeedCatalog.sourcesFor(topic, prefs.hidden.value, prefs.google.value, prefs.clicks.value.keys)
         val items = sources.flatMap { cache[it.id]?.items.orEmpty() }
+        // Sayfadan bulunan görseller sıralamadan sonra eklenir: görsel gelince kartların yeri değişmez.
         val ranked = FeedRanker.rank(items, prefs.clicks.value, personal = topic == FeedTopic.FOR_YOU)
+            .map { item -> if (item.image == null) articles.knownImage(item.link)?.let { item.copy(image = it) } ?: item else item }
         _state.update {
             it.copy(
                 items = ranked,
@@ -225,6 +288,15 @@ class FeedRepository(
 
     companion object {
         const val TTL_MS = 30 * 60_000L
+        private const val LOOKUPS_FULL = 30
+        private const val LOOKUPS_SAVER = 8
+
+        fun imageModeOf(enabled: Boolean, saver: Boolean, blockImages: Boolean): FeedImageMode = when {
+            !enabled -> FeedImageMode.OFF
+            saver && blockImages -> FeedImageMode.OFF
+            saver -> FeedImageMode.SAVER
+            else -> FeedImageMode.FULL
+        }
         private const val PARALLEL = 4
         private const val MAX_BYTES = 2_000_000
     }
@@ -239,6 +311,9 @@ class FeedPrefs(context: Context) {
 
     private val _promptDismissed = MutableStateFlow(prefs.getBoolean(KEY_PROMPT, false))
     val promptDismissed: StateFlow<Boolean> = _promptDismissed.asStateFlow()
+
+    private val _images = MutableStateFlow(prefs.getBoolean(KEY_IMAGES, true))
+    val images: StateFlow<Boolean> = _images.asStateFlow()
 
     private val _google = MutableStateFlow(prefs.getBoolean(KEY_GOOGLE, false))
     val google: StateFlow<Boolean> = _google.asStateFlow()
@@ -258,6 +333,11 @@ class FeedPrefs(context: Context) {
     fun dismissPrompt() {
         prefs.edit().putBoolean(KEY_PROMPT, true).apply()
         _promptDismissed.value = true
+    }
+
+    fun setImages(on: Boolean) {
+        prefs.edit().putBoolean(KEY_IMAGES, on).apply()
+        _images.value = on
     }
 
     fun setGoogle(on: Boolean) {
@@ -292,6 +372,7 @@ class FeedPrefs(context: Context) {
         const val KEY_ENABLED = "enabled"
         const val KEY_PROMPT = "prompt_dismissed"
         const val KEY_GOOGLE = "google_news"
+        const val KEY_IMAGES = "images"
         const val KEY_HIDDEN = "hidden_sources"
         const val KEY_CLICKS = "source_clicks"
     }

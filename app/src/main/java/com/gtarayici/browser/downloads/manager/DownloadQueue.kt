@@ -162,7 +162,12 @@ class DownloadQueue(
     fun enqueue(request: NewDownload): String {
         // Aynı indirme ikinci kez bildirilirse (ör. etkinlik yeniden oluşturulunca) süren iş bozulmasın.
         if (runtimes[request.id]?.job?.isActive == true) return request.id
-        val name = DownloadNames.finalName(request.suggestedName, request.url, request.mime, request.kind)
+        val name = DownloadNames.finalName(
+            DownloadNames.preferReadable(request.suggestedName, null, request.url),
+            request.url,
+            request.mime,
+            request.kind,
+        )
         val encrypt = request.context.private && vault != null && encryptPrivate()
         runtimes[request.id] = Runtime(request, encrypt).also { it.name = name }
         _tasks.update { list ->
@@ -413,9 +418,10 @@ class DownloadQueue(
                 }
                 Diagnostics.log("adresten indiriliyor (${probe.mime ?: "tür bilinmiyor"})", "indirme")
                 if (runtime.file == null) {
-                    // Sunucunun önerdiği ad yalnızca sayfadan ad gelmediyse kullanılır.
+                    // Sunucunun önerdiği ad yalnızca sayfadan anlamlı bir ad gelmediyse kullanılır (GitHub sürüm
+                    // dosyalarında Gecko'nun önerdiği ad depolama anahtarı olan bir UUID olabiliyor).
                     val name = DownloadNames.finalName(
-                        request.suggestedName ?: probe.fileName,
+                        DownloadNames.preferReadable(request.suggestedName, probe.fileName, probe.finalUrl),
                         probe.finalUrl,
                         probe.mime ?: request.mime,
                         request.kind,

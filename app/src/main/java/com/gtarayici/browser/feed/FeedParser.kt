@@ -69,6 +69,14 @@ object FeedParser {
         return String(bytes, charset)
     }
 
+    /** HTML sayfasının baytlarını <meta charset> ile (yoksa UTF-8) metne çevirir. */
+    internal fun decodeHtml(bytes: ByteArray): String {
+        val head = String(bytes, 0, minOf(bytes.size, 4096), Charsets.ISO_8859_1)
+        val name = HTML_CHARSET.find(head)?.groupValues?.get(1)
+        val charset = name?.let { runCatching { Charset.forName(it) }.getOrNull() } ?: Charsets.UTF_8
+        return String(bytes, charset)
+    }
+
     private class Handler(val sourceId: String, val now: Long) : DefaultHandler() {
         val items = mutableListOf<FeedItem>()
         private var item: Draft? = null
@@ -142,6 +150,10 @@ object FeedParser {
                 "description", "summary" -> if (draft.summary.isEmpty()) draft.summary = value
                 "encoded", "content" -> if (draft.content.isEmpty() && uri != NS_MEDIA) draft.content = value
                 "pubDate", "date", "published", "updated", "issued" -> if (draft.date == null) draft.date = parseDate(value)
+                // Bazı Türkçe akışlar görseli öznitelik yerine metin olarak verir: <image>https://…</image>,
+                // <image><url>https://…</url></image>, <ipimage>, <thumbnail> gibi.
+                in TEXT_IMAGE_TAGS -> if (draft.image == null && uri != NS_ITUNES && isHttp(value)) draft.image = value
+                "url" -> if (draft.image == null && isHttp(value) && looksLikeImage(value)) draft.image = value
             }
             text.setLength(0)
         }
@@ -157,7 +169,7 @@ object FeedParser {
                 title = title,
                 link = link,
                 summary = Html.toText(body).take(SUMMARY_CHARS).trimEnd(),
-                image = image?.let(Html::decodeEntities)?.takeIf { it.startsWith("https://") || it.startsWith("http://") },
+                image = image?.let { absoluteUrl(Html.decodeEntities(it.trim()), link) },
                 published = draft.date?.takeIf { it <= now + 60 * 60_000L } ?: (now - UNDATED_AGE_MS),
             )
         }
@@ -167,6 +179,23 @@ object FeedParser {
 
     private fun nameOf(localName: String?, qName: String?): String =
         localName?.takeIf { it.isNotEmpty() } ?: qName.orEmpty().substringAfter(':')
+
+    private fun isHttp(value: String): Boolean = value.startsWith("https://") || value.startsWith("http://") || value.startsWith("//")
+
+    /**
+     * Görsel adresini tam adrese çevirir: "//cdn…" https olur, "/resim.jpg" haberin adresine göre çözülür.
+     * http(s) dışındaki adresler (data:, javascript:) atılır.
+     */
+    internal fun absoluteUrl(url: String, base: String): String? {
+        val value = url.replace(" ", "%20")
+        val resolved = when {
+            value.startsWith("https://") || value.startsWith("http://") -> value
+            value.startsWith("//") -> "https:$value"
+            value.isEmpty() || value.contains(':') && !value.startsWith("/") -> return null
+            else -> runCatching { java.net.URI(base).resolve(value).toString() }.getOrNull()
+        }
+        return resolved?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+    }
 
     private fun looksLikeImage(url: String): Boolean =
         url.substringBefore('?').lowercase().let { u -> IMAGE_EXT.any { u.endsWith(it) } }
@@ -200,9 +229,11 @@ object FeedParser {
     )
 
     private const val UNDATED_AGE_MS = 12 * 60 * 60_000L
+    private val TEXT_IMAGE_TAGS = setOf("image", "img", "thumbnail", "thumb", "picture", "ipimage", "featuredImage", "featured_image", "resim")
     private val IMAGE_EXT = listOf(".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif")
     private val XML_DECL = Regex("^\\uFEFF?\\s*<\\?xml[^>]*\\?>")
     private val DOCTYPE = Regex("<!DOCTYPE(?:[^\\[>]|\\[[^\\]]*\\])*>", RegexOption.IGNORE_CASE)
+    private val HTML_CHARSET = Regex("""(?i)<meta[^>]+charset\s*=\s*["']?([A-Za-z0-9._-]+)""")
     private val ENCODING = Regex("""encoding\s*=\s*["']([A-Za-z0-9._-]+)["']""")
 }
 
@@ -211,7 +242,8 @@ internal object Html {
     private val TAG = Regex("<[^>]*>")
     private val BLOCK = Regex("(?i)<(br|/p|/div|/li)[^>]*>")
     private val SCRIPT = Regex("(?is)<(script|style)[^>]*>.*?</\\1>")
-    private val IMG = Regex("""(?i)<img[^>]+src\s*=\s*["']([^"']+)["']""")
+    private val IMG_TAG = Regex("""(?i)<img\b[^>]*>""")
+    private val ATTR = Regex("""(?i)\b([a-z-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
     private val ENTITY = Regex("&(#x[0-9a-fA-F]+|#[0-9]+|[a-zA-Z]+);")
     private val NAMED = mapOf(
         "amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'", "nbsp" to " ",
@@ -226,10 +258,24 @@ internal object Html {
         return decodeEntities(stripped).replace(Regex("\\s+"), " ").trim()
     }
 
+    /**
+     * Metindeki ilk gerçek görsel. Tembel yüklenen görsellerde asıl adres data-src gibi özniteliklerdedir; src ise
+     * çoğu zaman data: yer tutucusudur. 1×1 izleme pikselleri atlanır.
+     */
     fun firstImage(html: String): String? {
         if (html.isEmpty()) return null
         val once = if (!html.contains('<') && html.contains("&lt;")) decodeEntities(html) else html
-        return IMG.find(once)?.groupValues?.get(1)
+        for (tag in IMG_TAG.findAll(once)) {
+            val attrs = ATTR.findAll(tag.value).associate { it.groupValues[1].lowercase() to it.groupValues[2].ifEmpty { it.groupValues[3] } }
+            if (attrs["width"] == "1" || attrs["height"] == "1") continue
+            val candidates = listOfNotNull(
+                attrs["data-src"], attrs["data-original"], attrs["data-lazy-src"], attrs["src"],
+                attrs["srcset"]?.substringBefore(',')?.trim()?.substringBefore(' '),
+                attrs["data-srcset"]?.substringBefore(',')?.trim()?.substringBefore(' '),
+            )
+            candidates.firstOrNull { it.isNotBlank() && !it.startsWith("data:") }?.let { return it }
+        }
+        return null
     }
 
     fun decodeEntities(text: String): String = text.replace(ENTITY) { match ->
