@@ -161,8 +161,19 @@ class Components(private val context: Context) {
     val icons by lazy { BrowserIcons(context, client) }
 
     /** Ana sayfadaki isteğe bağlı haber akışı (varsayılan kapalı; kapalıyken istek yapmaz). */
-    val feed by lazy { com.gtarayici.browser.feed.FeedRepository(context, client, applicationScope) }
-    val feedImages by lazy { com.gtarayici.browser.feed.FeedImages(client) }
+    val feed by lazy {
+        com.gtarayici.browser.feed.FeedRepository(
+            context,
+            client,
+            applicationScope,
+            articles = articleImages,
+            images = feedImages,
+            saverActive = dataSaver.active,
+            blockImages = settings.dataSaverBlockImages,
+        )
+    }
+    val feedImages by lazy { com.gtarayici.browser.feed.FeedImages(context, client) }
+    val articleImages by lazy { com.gtarayici.browser.feed.ArticleImages(context, client) }
 
     val notificationsDelegate by lazy { NotificationsDelegate(NotificationManagerCompat.from(context)) }
 
@@ -180,6 +191,8 @@ class Components(private val context: Context) {
     val store by lazy {
         BrowserStore(
             middleware = listOf(
+                // İndirme penceresi anlamsız (UUID) bir ad göstermesin; Mozilla'nın indirme katmanından önce gelir.
+                com.gtarayici.browser.downloads.manager.DownloadNameMiddleware(),
                 DownloadMiddleware(
                     applicationContext = context,
                     downloadServiceClass = DownloadService::class.java,

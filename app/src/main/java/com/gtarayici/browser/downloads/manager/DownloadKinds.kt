@@ -92,6 +92,43 @@ object DownloadNames {
     }
 
     /**
+     * İmzalı indirme adreslerinin (GitHub sürüm dosyaları, S3, Azure) sorgusunda sunucunun vereceği ad yazılıdır:
+     * `response-content-disposition=attachment; filename=uygulama.apk` veya Azure'da `rscd=...`. Yoksa null.
+     */
+    fun fromSignedUrl(url: String): String? {
+        val query = runCatching { URI(url.replace(" ", "%20")).rawQuery }.getOrNull() ?: return null
+        for (pair in query.split('&')) {
+            val key = pair.substringBefore('=').lowercase(Locale.ROOT)
+            if (key != "response-content-disposition" && key != "rscd") continue
+            val value = runCatching { URLDecoder.decode(pair.substringAfter('=', ""), "UTF-8") }.getOrNull() ?: continue
+            fromContentDisposition(value)?.let { return it }
+        }
+        return null
+    }
+
+    /**
+     * Ad gerçek bir dosya adı mı, yoksa sunucunun depolama anahtarı mı ("6f1c…-…-…uuid", uzun onaltılık dizi)?
+     * Böyle adlar kullanıcıya bir şey söylemez; daha iyisi bulunursa onunla değiştirilir.
+     */
+    fun looksGenerated(name: String?): Boolean {
+        if (name.isNullOrBlank()) return true
+        val base = name.substringBeforeLast('.').takeIf { '.' in name && name.substringAfterLast('.').length in 1..5 } ?: name
+        return GENERATED_UUID.matches(base) || GENERATED_HEX.matches(base)
+    }
+
+    /**
+     * Gecko'nun ya da sayfanın önerdiği ad bir depolama anahtarıysa sırasıyla sunucunun Content-Disposition adı
+     * ve imzalı adresteki ad denenir. Hiçbiri yoksa önerilen ad olduğu gibi kalır.
+     */
+    fun preferReadable(suggested: String?, server: String?, url: String): String? {
+        if (!looksGenerated(suggested)) return suggested
+        return server?.takeUnless { looksGenerated(it) } ?: fromSignedUrl(url) ?: suggested ?: server
+    }
+
+    private val GENERATED_UUID = Regex("""[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}""")
+    private val GENERATED_HEX = Regex("""[0-9a-fA-F]{24,}""")
+
+    /**
      * İndirilecek dosyanın son adı: önerilen ad (sayfa başlığı, sunucu) yoksa adresten alınır; uzantısı yoksa
      * içerik türünden eklenir.
      */

@@ -21,6 +21,8 @@
     <string name="feed_empty">Bu konuda gösterilecek haber yok.</string>
     <string name="feed_open_new_tab">Yeni sekmede aç</string>
     <string name="feed_hide_source">%1$s kaynağını gizle</string>
+    <string name="feed_share">Paylaş</string>
+    <string name="feed_more">Haber seçenekleri</string>
     <string name="feed_time_now">Az önce</string>
     <string name="feed_time_min">%1$d dk önce</string>
     <string name="feed_time_hour">%1$d sa önce</string>
@@ -28,12 +30,14 @@
     <string name="feed_settings_title">Haber akışı</string>
     <string name="feed_enable">Ana sayfada haber akışı</string>
     <string name="feed_enable_summary">Kapalıyken hiçbir haber sitesine bağlanılmaz.</string>
+    <string name="feed_images">Haber görselleri</string>
+    <string name="feed_images_summary">Kartlarda haber fotoğrafı gösterir. Veri tasarrufu açıkken küçük resim kullanılır; tasarrufta görselleri engelleme açıksa hiç indirilmez.</string>
     <string name="feed_google">Google Haberler</string>
     <string name="feed_google_summary">Google\'ın Türkçe manşetlerini de ekler. Açınca bu istekler Google\'a gider.</string>
     <string name="feed_sources">Kaynaklar</string>
     <string name="feed_clear">Okuma geçmişini sıfırla</string>
     <string name="feed_clear_summary">\"Senin için\" sıralamasını sıfırlar ve kayıtlı haberleri siler.</string>
-    <string name="feed_privacy_note">Haberler kaynakların RSS beslemelerinden gelir. Hangi haberleri açtığın kimseye gönderilmez; sıralama telefonda yapılır. Gizli sekmede akış gösterilmez.</string>
+    <string name="feed_privacy_note">Haberler kaynakların RSS beslemelerinden gelir. Görseli beslemede olmayan haberler için haber sayfasının yalnızca baş kısmı çerezsiz okunur. Hangi haberleri açtığın kimseye gönderilmez; sıralama telefonda yapılır. Gizli sekmede akış gösterilmez.</string>
     <string name="settings_feed">Ana sayfada haber akışı</string>
     <string name="settings_feed_summary">İsteğe bağlı; Türkçe haber kaynaklarından</string>
 </resources>

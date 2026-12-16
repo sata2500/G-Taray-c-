@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
@@ -225,6 +226,22 @@ fun HomeScreen(
                         NewsFeedSection(onOpen = onOpen, onOpenInNewTab = onOpenInNewTab)
                     }
                     Spacer(Modifier.height(Spacing.xl + bottomInset))
+                }
+                // Yüzen adres çubuğunun arkası yumuşakça koyulaşır: kaydırılan haber kartları çubuğun altında
+                // yazıyla iç içe görünmez.
+                if (bottomInset > 0.dp) {
+                    val fade = MaterialTheme.colorScheme.surface
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(bottomInset + Spacing.xl)
+                            .background(
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    listOf(fade.copy(alpha = 0f), fade.copy(alpha = 0.72f), fade.copy(alpha = 0.92f)),
+                                ),
+                            ),
+                    )
                 }
             }
         }

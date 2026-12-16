@@ -1054,6 +1054,8 @@
     <string name="print_failed">Yazdırma başlatılamadı</string>
     <string name="site_secure_short">Güvenli</string>
     <string name="site_insecure_short">Güvenli değil</string>
+    <string name="site_unknown_short">Denetlenmedi</string>
+    <string name="site_unknown_summary">Sayfa açılmadığı için bağlantı bilgisi yok</string>
     <string name="site_protection_short">İzleyici koruması</string>
     <string name="site_protection_off_short">Koruma kapalı</string>
     <string name="site_clear_short">Verileri temizle</string>
