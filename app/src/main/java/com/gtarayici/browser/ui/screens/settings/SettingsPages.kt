@@ -5,6 +5,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Code
@@ -117,6 +118,7 @@ internal fun settingsPages(
     val searchSuggest by settings.searchSuggestions.collectAsState()
     val vpnKeepAlive by settings.vpnKeepAlive.collectAsState()
     val darkSites by settings.darkSites.collectAsState()
+    val feedOn by components.feed.prefs.enabled.collectAsState()
     val customSites by components.siteSettings.sites.collectAsState()
     val dataSaverMode by settings.dataSaver.collectAsState()
     val dataSaverActive by components.dataSaver.active.collectAsState()
@@ -172,6 +174,9 @@ internal fun settingsPages(
                         settings.setDarkSites(it)
                     },
                     SettingItem.Action(s(R.string.settings_text_zoom), "%$textZoom", Icons.Rounded.TextFields) { open(SettingsDialog.TEXT_ZOOM) },
+                    SettingItem.Toggle(s(R.string.settings_feed), s(R.string.settings_feed_summary), Icons.Rounded.Newspaper, feedOn) {
+                        components.feed.setEnabled(it)
+                    },
                     SettingItem.Action(
                         s(R.string.settings_site_prefs),
                         if (customSites.isEmpty()) s(R.string.settings_site_prefs_none)
