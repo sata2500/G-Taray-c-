@@ -1,5 +1,16 @@
 package com.gtarayici.browser.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import com.gtarayici.browser.ui.designsystem.GlassLevel
+import com.gtarayici.browser.ui.designsystem.glass
+import com.gtarayici.browser.ui.designsystem.glassColors
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -110,6 +121,7 @@ fun TabsScreen(
     OverlayScaffold(
         title = stringResource(R.string.action_tabs),
         onBack = onBack,
+        backdrop = true,
         actions = {
             val chosen = picked
             if (chosen != null) {
@@ -155,28 +167,18 @@ fun TabsScreen(
         },
     ) { modifier ->
         Column(modifier) {
-            PrimaryTabRow(selectedTabIndex = if (showPrivate) 1 else 0) {
-                Tab(
-                    selected = !showPrivate,
-                    onClick = { showPrivate = false },
-                    text = { Text("${stringResource(R.string.tabs_normal)} (${tabs.count { !it.content.private }})") },
-                )
-                Tab(
-                    selected = showPrivate,
-                    onClick = { showPrivate = true },
-                    text = {
-                        if (privateLocked) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Filled.Lock, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(stringResource(R.string.tabs_private))
-                            }
-                        } else {
-                            Text("${stringResource(R.string.tabs_private)} (${tabs.count { it.content.private }})")
-                        }
-                    },
-                )
-            }
+            // Normal / gizli sekmeler: cam zemin üstünde iki bölümlü seçici.
+            SegmentedSwitch(
+                showPrivate = showPrivate,
+                normalLabel = "${stringResource(R.string.tabs_normal)} (${tabs.count { !it.content.private }})",
+                privateLabel = if (privateLocked) {
+                    stringResource(R.string.tabs_private)
+                } else {
+                    "${stringResource(R.string.tabs_private)} (${tabs.count { it.content.private }})"
+                },
+                privateLocked = privateLocked,
+                onSelect = { showPrivate = it },
+            )
             if (searching && !locked) FilterField(query) { query = it }
             if (locked) {
                 LockedPrivateTabs(onUnlockPrivate)
@@ -309,6 +311,48 @@ fun TabsScreen(
             },
             onDismiss = { editGroup = null },
         )
+    }
+}
+
+/** Normal ve gizli sekmeler arasında geçiş: cam hap içinde iki bölüm, seçili olan dolu. */
+@Composable
+private fun SegmentedSwitch(
+    showPrivate: Boolean,
+    normalLabel: String,
+    privateLabel: String,
+    privateLocked: Boolean,
+    onSelect: (Boolean) -> Unit,
+) {
+    val glass = glassColors(GlassLevel.OverBackdrop)
+    Row(
+        Modifier
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .fillMaxWidth()
+            .height(48.dp)
+            .glass(CircleShape, glass)
+            .padding(4.dp)
+            .selectableGroup(),
+    ) {
+        listOf(false to normalLabel, true to privateLabel).forEach { (private, label) ->
+            val selected = showPrivate == private
+            Row(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(CircleShape)
+                    .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                    .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(private) }),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                if (private && privateLocked) {
+                    Icon(Icons.Filled.Lock, null, tint = tint, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(label, style = MaterialTheme.typography.labelLarge, color = tint, maxLines = 1)
+            }
+        }
     }
 }
 

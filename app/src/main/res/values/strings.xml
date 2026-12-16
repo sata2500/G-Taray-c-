@@ -361,6 +361,9 @@
     <string name="menu_tile_private_tab">Gizli sekme</string>
     <string name="toolbar_paste_and_go">Yapıştır ve git</string>
     <string name="toolbar_close_tab">Bu sekmeyi kapat</string>
+    <string name="toolbar_show">Adres çubuğunu göster</string>
+    <string name="menu_secure">Güvenli</string>
+    <string name="menu_save_short">Kaydet</string>
     <string name="site_info">Site bilgisi</string>
     <string name="toolbar_clipboard_empty">Panoda metin yok</string>
     <string name="site_secure">Bağlantı güvenli</string>

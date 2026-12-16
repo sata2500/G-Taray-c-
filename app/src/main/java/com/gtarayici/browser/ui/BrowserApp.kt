@@ -14,6 +14,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.gtarayici.browser.ui.navigation.OverlayHost
@@ -134,7 +135,11 @@ fun BrowserApp(
                 readerable = it.readerState.readerable,
                 readerActive = it.readerState.active,
                 readerUrl = it.readerState.activeUrl,
-                offerTranslate = it.translationsState.isOfferTranslate,
+                // Uygulama Türkçe: Türkçe bir sayfa için çeviri önerilmez (cihaz dili başka olsa da).
+                offerTranslate = it.translationsState.isOfferTranslate &&
+                    !com.gtarayici.browser.translate.Translation.isAppLanguage(
+                        it.translationsState.translationEngineState?.detectedLanguages?.documentLangTag,
+                    ),
                 crashed = it.engineState.crashed,
                 translated = it.translationsState.isTranslated,
             )
@@ -264,6 +269,8 @@ fun BrowserApp(
                             current?.readerable == true -> ReaderIndicator.AVAILABLE
                             else -> ReaderIndicator.NONE
                         },
+                        canGoBack = current?.canGoBack == true,
+                        pageUrl = pageUrl.orEmpty(),
                     ),
                     onReaderClick = { controller.toggleReader(current?.readerActive == true) },
                     actions = ToolbarActions(
@@ -273,6 +280,7 @@ fun BrowserApp(
                         onCopyUrl = { controller.copyLink() },
                         onPasteAndGo = { controller.pasteAndGo() },
                         onSiteInfo = { controller.siteInfoOpen = true },
+                        onBack = { controller.goBack() },
                     ),
                     onUrlClick = { controller.open(Overlay.SEARCH) },
                     onReloadOrStop = { controller.reloadOrStop() },
@@ -295,9 +303,11 @@ fun BrowserApp(
                     AndroidView(factory = { engineView }, modifier = Modifier.keepSizeDuringPip(pictureInPicture))
                     // Açılışta sekmeler geri yüklenirken (eklentiler/VPN beklenirken) ana sayfa bir anlığına görünmesin.
                     if (showHome && !pictureInPicture && tabsRestored) {
-                        Box(Modifier.padding(bottom = if (floatingBars) with(LocalDensity.current) { toolbarHeight.toDp() } else 0.dp)) {
+                        // Yüzen cam çubuk ana sayfanın üstünde durur: duvar kâğıdı çubuğun arkasına kadar uzanır.
+                        Box {
                             HomeScreen(
                                 private = private,
+                                bottomInset = if (floatingBars) with(LocalDensity.current) { toolbarHeight.toDp() } else 0.dp,
                                 frequent = frequent,
                                 bookmarks = bookmarks.map { HomeSite(it.url, it.title.ifBlank { UrlInput.host(it.url) }) },
                                 onSearchClick = { controller.open(Overlay.SEARCH) },
@@ -320,6 +330,24 @@ fun BrowserApp(
                         )
                     }
                     if (!pictureInPicture) TabSwipeLayer(tabSwipe)
+                    if (floatingBars && !pictureInPicture && pageUrl != null) {
+                        // Çubuk kaydırılıp gizlenince yerinde küçük bir alan adı hapı kalır; dokununca çubuk geri gelir.
+                        val collapsed by remember(dynamic) {
+                            derivedStateOf { dynamic.heightPx > 0 && dynamic.offset >= dynamic.heightPx * 0.85f }
+                        }
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = collapsed,
+                            enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.9f),
+                            exit = androidx.compose.animation.fadeOut(),
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                        ) {
+                            com.gtarayici.browser.ui.components.CollapsedToolbar(
+                                displayUrl = UrlInput.displayUrl(pageUrl),
+                                secure = current?.secure,
+                                onClick = { dynamic.show() },
+                            )
+                        }
+                    }
                     if (floatingBars && !pictureInPicture) {
                         Column(
                             Modifier

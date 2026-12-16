@@ -67,9 +67,26 @@ object Translation {
     /** Çeviri hedefi: sayfanın bildirdiği kullanıcı dili, yoksa uygulama dili. */
     fun defaultTarget(preferred: String?): String = preferred ?: Locale.getDefault().language
 
-    fun displayName(code: String, languages: List<Language>?): String =
-        languages?.firstOrNull { it.code == code }?.localizedDisplayName
-            ?: Locale.forLanguageTag(code).getDisplayLanguage(Locale.getDefault()).replaceFirstChar { it.titlecase() }
+    /** Arayüzün dili. Uygulamanın metinleri yalnızca Türkçedir; dil adları da Türkçe gösterilir. */
+    private val appLocale: Locale = Locale.forLanguageTag("tr")
+
+    /** Sayfanın dili uygulamanın diliyse (Türkçe) çeviri önermeye gerek yoktur. */
+    fun isAppLanguage(tag: String?): Boolean =
+        tag != null && Locale.forLanguageTag(tag).language == appLocale.language
+
+    /**
+     * Dilin Türkçe adı ("Turkish" değil "Türkçe"). Çeviri motorunun verdiği ad motorun kendi dilinde (İngilizce)
+     * olabildiği için önce Java'nın Türkçe dil adı denenir.
+     */
+    fun displayName(code: String, languages: List<Language>?): String {
+        val locale = Locale.forLanguageTag(code)
+        val name = locale.getDisplayLanguage(appLocale)
+        return if (name.isNotBlank() && name != locale.language) {
+            name.replaceFirstChar { it.titlecase(appLocale) }
+        } else {
+            languages?.firstOrNull { it.code == code }?.localizedDisplayName ?: code
+        }
+    }
 }
 
 /** Sayfa başka bir dildeyse adres çubuğunun üstünde beliren öneri çubuğu. */

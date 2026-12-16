@@ -50,6 +50,8 @@ fun Tile(
     icon: ImageVector? = null,
     leading: (@Composable () -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    /** Simge kutusunun rengi (ana sayfada cam). */
+    container: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     onClick: () -> Unit,
 ) {
     Column(
@@ -62,7 +64,7 @@ fun Tile(
     ) {
         Surface(
             shape = AppShape.md,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            color = container,
             modifier = Modifier.size(Size.tile),
         ) {
             Box(contentAlignment = Alignment.Center) {

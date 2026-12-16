@@ -1,5 +1,6 @@
 package com.gtarayici.browser.ui.designsystem
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,6 +50,27 @@ fun OverlayScaffold(
     onBack: () -> Unit,
     actions: @Composable RowScope.() -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
+    /** true: sayfa ana sayfadaki yumuşak renkli duvar kâğıdının üstünde, cam görünümünde durur. */
+    backdrop: Boolean = false,
+    content: @Composable (Modifier) -> Unit,
+) {
+    if (backdrop) {
+        GlassBackdrop(Modifier.fillMaxSize()) {
+            OverlayScaffoldContent(title, onBack, actions, floatingActionButton, Color.Transparent, content)
+        }
+    } else {
+        OverlayScaffoldContent(title, onBack, actions, floatingActionButton, MaterialTheme.colorScheme.surface, content)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun OverlayScaffoldContent(
+    title: String,
+    onBack: () -> Unit,
+    actions: @Composable RowScope.() -> Unit,
+    floatingActionButton: @Composable () -> Unit,
+    background: Color,
     content: @Composable (Modifier) -> Unit,
 ) {
     Scaffold(
@@ -61,12 +83,13 @@ fun OverlayScaffold(
                     }
                 },
                 actions = actions,
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = background),
                 windowInsets = WindowInsets(0),
             )
         },
         floatingActionButton = floatingActionButton,
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = background,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         contentWindowInsets = WindowInsets(0),
     ) { padding ->
         // Yatay ekranda ve tablette satırlar ekran boyunca uzamasın: içerik en fazla [Size.maxContentWidth] genişlikte,

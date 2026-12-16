@@ -53,28 +53,32 @@ sleep 6
 shot 02-ana-sayfa
 tap "Ara veya adres gir" && shot 03-arama 3
 back
-# Sayfa
-adb shell am start -a android.intent.action.VIEW -d "https://tr.m.wikipedia.org/wiki/İstanbul" -n "$PKG/$ACTIVITY" >/dev/null 2>&1
-sleep 20
+# Sayfa: menü düğmesi görünene kadar bekle, ardından sayfanın çizilmesi için biraz daha.
+adb shell am start -a android.intent.action.VIEW -d "https://tr.m.wikipedia.org/wiki/%C4%B0stanbul" -n "$PKG/$ACTIVITY" >/dev/null 2>&1
+bounds "Menü" >/dev/null || true
+sleep 30
 shot 04-sayfa 0
-tap "Menü" && shot 05-menu 3
-tap "Daha fazla" && shot 06-menu-tam 3
+# Sayfayı aşağı kaydır: adres çubuğu küçük hapa dönüşür.
+adb shell input swipe 540 1700 540 700 400
+shot 05-kaydirinca 3
+# Yukarı kaydırınca çubuk geri gelir.
+adb shell input swipe 540 900 540 1500 300
+sleep 2
+tap "Menü" && shot 06-menu 3
+tap "Daha fazla" && shot 07-menu-tam 3
 back
-# Sekmeler: sayaç, menü düğmesinin hemen solundadır.
-if b="$(bounds "Menü")"; then
-  set -- $b
-  w=$(( $3 - $1 ))
-  adb shell input tap $(( $1 - w / 2 )) $(( ($2 + $4) / 2 ))
-  shot 07-sekmeler 3
-  back
-fi
-tap "Menü" && tap "Ayarlar" && shot 08-ayarlar 3
+# Sekmeler: sayaç düğmesinin açıklaması "Sekmeler: N".
+tap "Sekmeler: [0-9]+" && shot 08-sekmeler 3
+back
+tap "Menü" && tap "Ayarlar" && shot 09-ayarlar 3
 back
 # Koyu tema
 adb shell cmd uimode night yes >/dev/null 2>&1
 sleep 4
-shot 09-sayfa-koyu 3
-tap "Menü" && shot 10-menu-koyu 3
+shot 10-sayfa-koyu 3
+tap "Menü" && shot 11-menu-koyu 3
+back
+tap "Sekmeler: [0-9]+" && shot 12-sekmeler-koyu 3
 back
 adb shell cmd uimode night no >/dev/null 2>&1
 
