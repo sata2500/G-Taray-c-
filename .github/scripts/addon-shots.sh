@@ -57,9 +57,12 @@ tap() {
 }
 back() { adb shell input keyevent KEYCODE_BACK; sleep 2; }
 
-# Yanıt vermeyen uygulama pencereleri görüntüleri kapatmasın; başlatıcı bu deneyde gereksiz.
+# Yanıt vermeyen uygulama pencereleri görüntüleri kapatmasın. (Başlatıcı kapatılmaz: yeni sanal telefonda açılış "Pixel is starting…" ekranında takılıyor.)
+# Telefon tam açılsın ("Pixel is starting…" ekranı geçsin); yoksa ilk görüntüler boş çıkıyor.
+for _ in $(seq 1 60); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done
+for _ in $(seq 1 40); do dump | grep -q "is starting" || break; sleep 3; done
+adb shell input keyevent 82 >/dev/null 2>&1 || true
 adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
-adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher >/dev/null 2>&1 || true
 adb uninstall "$PKG" >/dev/null 2>&1 || true
 adb install -g "$APK" >/dev/null 2>&1 || { echo "Kurulum başarısız"; exit 1; }
 adb shell cmd uimode night no >/dev/null 2>&1
