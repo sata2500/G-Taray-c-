@@ -145,6 +145,8 @@ sleep 1
 CRASH="$(grep -A25 -E "FATAL EXCEPTION|ANR in $PKG|Process: $PKG" "$OUT/logcat-full.txt" | grep -B2 -A25 "$PKG" | head -60)"
 if [ -n "$CRASH" ]; then
   row "❌" "Çökme / ANR" "logcat'te bulundu (aşağıda)"
+  # Kayıt iş günlüğünde de görünsün (özet ve eser her yerden okunamıyor).
+  printf '%s\n' "$CRASH"
 else
   row "✅" "Çökme / ANR" "Yok"
 fi
