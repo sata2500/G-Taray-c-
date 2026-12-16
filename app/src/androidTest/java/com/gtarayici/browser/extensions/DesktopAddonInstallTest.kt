@@ -34,7 +34,7 @@ class DesktopAddonInstallTest {
     private val components = ApplicationProvider.getApplicationContext<Context>().components
 
     @Test
-    fun masaustuEklentileriKurulur() = runBlocking {
+    fun masaustuEklentileriKurulur() = runBlocking<Unit> {
         // Kimlik → beklenen değerlendirme. Hepsi AMO'da yalnızca "Firefox" (masaüstü) uyumlu.
         val cases = linkedMapOf(
             "onetab" to AddonCompatibility.Verdict.PARTIAL,
