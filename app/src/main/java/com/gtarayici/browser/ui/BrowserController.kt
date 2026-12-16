@@ -59,6 +59,12 @@ class BrowserController private constructor(
         get() = ctx.ui.playlistUrl
         set(value) { ctx.ui.playlistUrl = value }
 
+    /** Açık sayfadaki (ya da yazılan) eklentiyi kurmaya başlar; masaüstü eklentileri dahil. */
+    fun installAddon(input: String) {
+        menuOpen = false
+        components.desktopAddons.start(input)
+    }
+
     /** Oynatma listesini toplu indirme penceresini açar. */
     fun openPlaylistDownload(url: String) {
         menuOpen = false

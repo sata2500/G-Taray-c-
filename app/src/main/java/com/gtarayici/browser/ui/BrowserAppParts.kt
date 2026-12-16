@@ -302,6 +302,7 @@ internal fun BrowserSheets(controller: BrowserController, menuState: () -> MenuS
     ReaderControlsSheet(controller.readerControls)
     UpdateDialog()
     ExtensionPrompts()
+    com.gtarayici.browser.ui.screens.DesktopAddonDialog()
     ExtensionPopupSheet()
 }
 

@@ -373,6 +373,12 @@ private fun pageItems(state: MenuState, controller: BrowserController): List<Men
             controller.pageDownloadsOpen = true
         })
     }
+    // Firefox Eklentileri sitesinde bir eklentinin sayfası: masaüstü eklentisi olsa da kurulabilir.
+    if (com.gtarayici.browser.extensions.AmoLink.addonPageSlug(state.url) != null) {
+        add(MenuItem("amo_install", Icons.Rounded.Extension, R.string.menu_tile_install_addon, page = true, highlighted = true) {
+            controller.installAddon(state.url)
+        })
+    }
     if (state.canTranslate) add(MenuItem("translate", Icons.Rounded.Translate, R.string.menu_tile_translate, page = true, highlighted = true) { controller.openTranslate() })
     if (state.readerActive) add(MenuItem("reader", Icons.Rounded.TextFields, R.string.menu_tile_reader_settings, page = true, highlighted = true) { controller.openReaderSettings() })
     add(MenuItem("find", Icons.Rounded.FindInPage, R.string.menu_tile_find, page = true) { controller.openFindInPage() })
