@@ -46,4 +46,11 @@ class AddonCompatibilityTest {
         assertEquals("a//b", manifest.getString("name"))
         assertEquals("a@b", AddonCompatibility.id(manifest))
     }
+
+    @Test fun kapsayiciSekmeEklentisi() {
+        val manifest = JSONObject("""{"name":"MAC","permissions":["contextualIdentities","cookies"],"browser_action":{}}""")
+        val report = AddonCompatibility.analyze(manifest, emptySet(), amoAndroid = false)
+        assertEquals(Verdict.PARTIAL, report.verdict)
+        assertTrue(Limit(Feature.CONTAINERS, optional = false) in report.limits)
+    }
 }

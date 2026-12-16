@@ -30,6 +30,7 @@ object AddonCompatibility {
         SEARCH_SETTINGS(R.string.addon_limit_search_settings),
         OMNIBOX(R.string.addon_limit_omnibox),
         THEME(R.string.addon_limit_theme),
+        CONTAINERS(R.string.addon_limit_containers),
     }
 
     /** [optional]: eklenti bunu yalnızca isterseniz açılan bir seçenek için kullanıyor. */
@@ -61,6 +62,7 @@ object AddonCompatibility {
         "tabGroups" to Feature.TAB_GROUPS,
         "nativeMessaging" to Feature.NATIVE_APP,
         "theme" to Feature.THEME,
+        "contextualIdentities" to Feature.CONTAINERS,
     )
 
     private val KEYS = mapOf(
@@ -85,6 +87,7 @@ object AddonCompatibility {
         "omnibox" to Feature.OMNIBOX,
         "devtools" to Feature.DEVTOOLS,
         "theme" to Feature.THEME,
+        "contextualIdentities" to Feature.CONTAINERS,
     )
 
     /** `browser.bookmarks…` / `chrome.windows…` gibi çağrılar. (`window.history` ile karışmasın diye önek şart.) */
