@@ -104,12 +104,15 @@ adb shell cmd uimode night no >/dev/null 2>&1
 adb shell am start -a android.intent.action.VIEW -d "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf" -n "$PKG/$ACTIVITY" >/dev/null 2>&1
 sleep 8
 shot 13-indirme-istegi 0
-tap "İndir" || true
+tap "(İndir|Download)" || true
 adb shell am start -a android.intent.action.VIEW -d "https://proof.ovh.net/files/100Mb.dat" -n "$PKG/$ACTIVITY" >/dev/null 2>&1
 sleep 8
-tap "İndir" || true
+tap "(İndir|Download)" || true
 sleep 4
 adb shell am start -a com.gtarayici.browser.OPEN_DOWNLOADS -n "$PKG/$ACTIVITY" >/dev/null 2>&1
+sleep 3
+# Onay penceresi geç açılabilir (öykünücü dili İngilizce olduğunda düğme "Download").
+tap "(İndir|Download)" || true
 shot 14-indirilenler 4
 tap "Tümünü duraklat" && shot 15-duraklatildi 3
 tap "Belgeler · [0-9]+" && shot 16-kategori-belgeler 2
