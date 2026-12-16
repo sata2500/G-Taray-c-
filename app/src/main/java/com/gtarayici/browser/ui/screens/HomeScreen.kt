@@ -190,6 +190,7 @@ fun HomeScreen(
                             }
                         }
                     } else {
+                        val feedOn by androidx.compose.ui.platform.LocalContext.current.components.feed.prefs.enabled.collectAsState()
                         SiteSection(
                             title = stringResource(R.string.home_frequent),
                             sites = frequent,
@@ -207,7 +208,7 @@ fun HomeScreen(
                             onRemove = onRemoveBookmark,
                         )
                         ContinueReading(onOpenBook)
-                        if (frequent.isEmpty() && bookmarks.isEmpty()) {
+                        if (frequent.isEmpty() && bookmarks.isEmpty() && !feedOn) {
                             Text(
                                 stringResource(R.string.home_empty_hint),
                                 style = MaterialTheme.typography.bodyMedium,
@@ -219,6 +220,9 @@ fun HomeScreen(
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                             ProtectionChip(onProtectionClick)
                         }
+                        Spacer(Modifier.height(Spacing.xl))
+                        // İsteğe bağlı haber akışı en altta: kısayollar her zaman önce görünür.
+                        NewsFeedSection(onOpen = onOpen, onOpenInNewTab = onOpenInNewTab)
                     }
                     Spacer(Modifier.height(Spacing.xl + bottomInset))
                 }
@@ -288,7 +292,7 @@ private fun ProtectionChip(onClick: () -> Unit) {
 
 /** Duvar kâğıdının üstünde duran cam kart. */
 @Composable
-private fun GlassCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
+internal fun GlassCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
     val glass = glassColors(GlassLevel.OverBackdrop)
     Box(
         modifier

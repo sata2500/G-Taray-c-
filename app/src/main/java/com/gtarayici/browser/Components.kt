@@ -160,6 +160,10 @@ class Components(private val context: Context) {
 
     val icons by lazy { BrowserIcons(context, client) }
 
+    /** Ana sayfadaki isteğe bağlı haber akışı (varsayılan kapalı; kapalıyken istek yapmaz). */
+    val feed by lazy { com.gtarayici.browser.feed.FeedRepository(context, client, applicationScope) }
+    val feedImages by lazy { com.gtarayici.browser.feed.FeedImages(client) }
+
     val notificationsDelegate by lazy { NotificationsDelegate(NotificationManagerCompat.from(context)) }
 
     val downloadFileUtils: DownloadFileUtils by lazy { DefaultDownloadFileUtils(context = context) }
