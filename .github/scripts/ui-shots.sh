@@ -12,7 +12,21 @@ PKG="com.gtarayici.browser.debug"
 ACTIVITY="com.gtarayici.browser.MainActivity"
 mkdir -p "$OUT"
 
-shot() { sleep "${2:-2}"; adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; echo "Görüntü: $1"; }
+# Öykünücüde ara sıra çıkan "... yanıt vermiyor" sistem penceresini kapatır ("Wait"/"Bekle").
+clear_dialogs() {
+  local xml b
+  adb shell uiautomator dump /sdcard/d.xml >/dev/null 2>&1
+  xml="$(adb shell cat /sdcard/d.xml 2>/dev/null)"
+  case "$xml" in *"responding"*|*"yanıt vermiyor"*) ;; *) return 0 ;; esac
+  b="$(printf '%s' "$xml" | tr '>' '\n' | grep -E 'text="(Wait|Bekle)"' | head -1 \
+    | sed -nE 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/p')"
+  [ -n "$b" ] || { adb shell input keyevent KEYCODE_BACK; return 0; }
+  set -- $b
+  adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+  echo "Sistem penceresi kapatıldı"
+  sleep 1
+}
+shot() { sleep "${2:-2}"; clear_dialogs; adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; echo "Görüntü: $1"; }
 dump() {
   local xml
   for _ in 1 2 3 4; do
@@ -36,12 +50,16 @@ bounds() {
   [ -n "$b" ] && echo "$b"
 }
 tap() {
+  clear_dialogs
   local b; b="$(bounds "$1")" || { echo "Bulunamadı: $1"; return 1; }
   set -- $b
   adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
 }
 back() { adb shell input keyevent KEYCODE_BACK; sleep 2; }
 
+# Yanıt vermeyen uygulama pencereleri görüntüleri kapatmasın; başlatıcı bu deneyde gereksiz.
+adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
+adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher >/dev/null 2>&1 || true
 adb uninstall "$PKG" >/dev/null 2>&1 || true
 adb install -g "$APK" >/dev/null 2>&1 || { echo "Kurulum başarısız"; exit 1; }
 adb shell cmd uimode night no >/dev/null 2>&1
