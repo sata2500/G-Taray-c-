@@ -14,8 +14,11 @@ import kotlinx.coroutines.CancellationException
  * Ayrı indirilen görüntü ve ses izlerini yeniden kodlamadan tek bir MP4'te birleştirir.
  *
  * Örnekler zaman sırasına göre iç içe yazılır (önce tüm görüntü, sonra tüm ses değil): oynatıcılar dosyada ileri geri
- * atlamadan okur, birleştirme de ilerleme yüzdesi verebilir. Çıktı doğrudan İndirilenler'deki dosyaya
- * ([FileDescriptor]) yazılabilir; böylece büyük videolarda ikinci bir kopya oluşmaz.
+ * atlamadan okur, birleştirme de ilerleme yüzdesi verebilir.
+ *
+ * MediaMuxer her örneği ayrı ayrı yazar. Çıktı uygulamanın kendi alanındaki bir dosyaysa ([File]) bu hızlıdır;
+ * İndirilenler'deki bir MediaStore kaydına ([FileDescriptor]) yazmak her örnekte sistemin dosya hizmetinden geçtiği
+ * için büyük videolarda dakikalar sürer. Bu yüzden İndirilenler'e gidecek dosyalar önce kendi alanda birleştirilir.
  */
 object TrackMuxer {
     fun mux(videoFile: File, audioFile: File, output: File, onProgress: (Float) -> Unit = {}, isActive: () -> Boolean = { true }) =
