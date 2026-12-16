@@ -58,6 +58,12 @@ import com.gtarayici.browser.ui.designsystem.StatusChip
 import com.gtarayici.browser.ui.designsystem.Tile
 import com.gtarayici.browser.ui.designsystem.TileGrid
 import com.gtarayici.browser.ui.theme.GTarayiciTheme
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import com.gtarayici.browser.ui.designsystem.GlassBackdrop
+import com.gtarayici.browser.ui.designsystem.GlassLevel
+import com.gtarayici.browser.ui.designsystem.glass
+import com.gtarayici.browser.ui.designsystem.glassColors
 
 /** Ana sayfada gösterilen site kısayolu (sık ziyaret edilen veya yer imi). */
 data class HomeSite(val url: String, val title: String)
@@ -130,7 +136,10 @@ private val SECOND_LEVEL_LABELS = setOf(
     "com", "org", "net", "gov", "edu", "co", "ac", "k12", "bel", "gen", "av", "web", "biz", "info", "tv", "pol", "tsk", "nom",
 )
 
-/** Boş sekmede görünen başlangıç sayfası. */
+/**
+ * Boş sekmede görünen başlangıç sayfası: yumuşak renkli duvar kâğıdı, tarih ve selamlama, cam kutucuklarda
+ * sık ziyaret edilen siteler. Arama kutusu ayrıca yoktur; arama alttaki yüzen adres çubuğundan yapılır.
+ */
 @Composable
 fun HomeScreen(
     private: Boolean,
@@ -145,80 +154,147 @@ fun HomeScreen(
     onProtectionClick: () -> Unit = {},
     /** Kitaplıkta yarım kalan bir kitabı açar. */
     onOpenBook: (com.gtarayici.browser.library.Book) -> Unit = {},
+    /** Sayfanın altında yüzen adres çubuğunun yüksekliği: içerik çubuğun altında kalmasın. */
+    bottomInset: Dp = 0.dp,
 ) {
     // Surface içerik rengini (onSurface) de sağlar: renk belirtilmeyen metinler koyu temada siyah kalmaz.
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-        Box(contentAlignment = Alignment.TopCenter) {
-            Column(
-                Modifier
-                    .widthIn(max = 560.dp)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = Spacing.screen),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Spacer(Modifier.height(if (frequent.isEmpty() && bookmarks.isEmpty()) 88.dp else 56.dp))
-                Emblem(private)
-                Spacer(Modifier.height(Spacing.md))
-                Text(
-                    if (private) stringResource(R.string.home_private_title) else greeting(),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(Spacing.lg))
-                // Büyük arama kutusu: dokununca arama açılır (alttaki adres çubuğuyla aynı yer).
-                SearchPill(private, onSearchClick, onScanQr)
-                Spacer(Modifier.height(Spacing.lg))
+    Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
+        GlassBackdrop(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                Column(
+                    Modifier
+                        .widthIn(max = 560.dp)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = Spacing.screen),
+                ) {
+                    Spacer(Modifier.height(if (frequent.isEmpty() && bookmarks.isEmpty()) 72.dp else 48.dp))
+                    Header(private, onScanQr)
+                    Spacer(Modifier.height(Spacing.xl))
 
-                if (private) {
-                    Surface(
-                        shape = AppShape.lg,
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(Modifier.padding(Spacing.xl)) {
+                    if (private) {
+                        GlassCard(Modifier.fillMaxWidth()) {
+                            Row(Modifier.padding(Spacing.lg), verticalAlignment = Alignment.Top) {
+                                Icon(
+                                    Icons.Rounded.VisibilityOff,
+                                    null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                                Spacer(Modifier.width(Spacing.md))
+                                Text(
+                                    stringResource(R.string.home_private_body),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    } else {
+                        SiteSection(
+                            title = stringResource(R.string.home_frequent),
+                            sites = frequent,
+                            removeLabel = stringResource(R.string.home_hide_site),
+                            onOpen = onOpen,
+                            onOpenInNewTab = onOpenInNewTab,
+                            onRemove = onHideFrequent,
+                        )
+                        SiteSection(
+                            title = stringResource(R.string.home_shortcuts),
+                            sites = bookmarks,
+                            removeLabel = stringResource(R.string.menu_remove_bookmark),
+                            onOpen = onOpen,
+                            onOpenInNewTab = onOpenInNewTab,
+                            onRemove = onRemoveBookmark,
+                        )
+                        ContinueReading(onOpenBook)
+                        if (frequent.isEmpty() && bookmarks.isEmpty()) {
                             Text(
-                                stringResource(R.string.home_private_body),
+                                stringResource(R.string.home_empty_hint),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = Spacing.xs, vertical = Spacing.sm),
                             )
+                            Spacer(Modifier.height(Spacing.lg))
+                        }
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            ProtectionChip(onProtectionClick)
                         }
                     }
-                } else {
-                    StatusChip(stringResource(R.string.home_protection_on), Icons.Rounded.Shield, onClick = onProtectionClick)
-                    Spacer(Modifier.height(Spacing.xl))
-                    ContinueReading(onOpenBook)
-                    if (frequent.isEmpty() && bookmarks.isEmpty()) {
-                        Text(
-                            stringResource(R.string.home_empty_hint),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = Spacing.xl),
-                        )
-                    }
-                    SiteSection(
-                        title = stringResource(R.string.home_frequent),
-                        sites = frequent,
-                        removeLabel = stringResource(R.string.home_hide_site),
-                        onOpen = onOpen,
-                        onOpenInNewTab = onOpenInNewTab,
-                        onRemove = onHideFrequent,
-                    )
-                    SiteSection(
-                        title = stringResource(R.string.home_shortcuts),
-                        sites = bookmarks,
-                        removeLabel = stringResource(R.string.menu_remove_bookmark),
-                        onOpen = onOpen,
-                        onOpenInNewTab = onOpenInNewTab,
-                        onRemove = onRemoveBookmark,
-                    )
+                    Spacer(Modifier.height(Spacing.xl + bottomInset))
                 }
-                Spacer(Modifier.height(Spacing.xl))
             }
         }
     }
+}
+
+/** Üst bölüm: tarih, selamlama ve sağda QR kod okuyucu. */
+@Composable
+private fun Header(private: Boolean, onScanQr: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(start = Spacing.xs)) {
+            Text(
+                today(),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                if (private) stringResource(R.string.home_private_title) else greeting(),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        val glass = glassColors(GlassLevel.OverBackdrop)
+        Box(
+            Modifier
+                .size(48.dp)
+                .glass(CircleShape, glass)
+                .clickable(onClickLabel = stringResource(R.string.menu_tile_qr), onClick = onScanQr),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Rounded.QrCodeScanner, stringResource(R.string.menu_tile_qr), modifier = Modifier.size(22.dp))
+        }
+    }
+}
+
+/** Bugünün tarihi Türkçe: "16 Aralık Çarşamba" (uygulamanın metinleri Türkçe; cihaz dili başka olsa da). */
+@Composable
+private fun today(): String = remember {
+    java.text.SimpleDateFormat("d MMMM EEEE", java.util.Locale.forLanguageTag("tr")).format(java.util.Date())
+}
+
+/** Sakin koruma çipi: dokununca gizlilik ayarları açılır. */
+@Composable
+private fun ProtectionChip(onClick: () -> Unit) {
+    val glass = glassColors(GlassLevel.OverBackdrop)
+    Row(
+        Modifier
+            .glass(CircleShape, glass)
+            .clickable(onClick = onClick)
+            .padding(start = Spacing.md, end = Spacing.lg, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.Shield, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(Spacing.sm))
+        Text(
+            stringResource(R.string.home_protection_on),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** Duvar kâğıdının üstünde duran cam kart. */
+@Composable
+private fun GlassCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
+    val glass = glassColors(GlassLevel.OverBackdrop)
+    Box(
+        modifier
+            .glass(AppShape.lg, glass)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+    ) { content() }
 }
 
 /** Günün saatine göre selamlama. */
@@ -233,32 +309,6 @@ private fun greeting(): String {
             else -> R.string.home_greeting_night
         },
     )
-}
-
-/** Ana sayfanın arama kutusu: büyük, yuvarlak; sağda QR kod okuyucu. */
-@Composable
-private fun SearchPill(private: Boolean, onClick: () -> Unit, onScanQr: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shadowElevation = 1.dp,
-        modifier = Modifier.fillMaxWidth().height(56.dp),
-    ) {
-        Row(Modifier.padding(start = 20.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.width(12.dp))
-            Text(
-                stringResource(if (private) R.string.private_search_hint else R.string.search_hint),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            IconButton(onClick = onScanQr) { Icon(Icons.Rounded.QrCodeScanner, stringResource(R.string.menu_tile_qr)) }
-        }
-    }
 }
 
 /** Kitaplıkta yarım kalan kitaplar: en son açılan üçü. */
@@ -277,7 +327,7 @@ private fun ContinueReading(onOpen: (com.gtarayici.browser.library.Book) -> Unit
     Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         reading.forEach { book ->
             val progress = library.progress(book)
-            Surface(onClick = { onOpen(book) }, shape = AppShape.lg, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+            GlassCard(Modifier.fillMaxWidth(), onClick = { onOpen(book) }) {
                 Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.size(40.dp)) {
                         Box(contentAlignment = Alignment.Center) {
@@ -296,21 +346,6 @@ private fun ContinueReading(onOpen: (com.gtarayici.browser.library.Book) -> Unit
         }
     }
     Spacer(Modifier.height(Spacing.xl))
-}
-
-/** Uygulama amblemi: ton dairesinde kalkan (gizli modda kapalı göz). */
-@Composable
-private fun Emblem(private: Boolean) {
-    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(64.dp)) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                if (private) Icons.Rounded.VisibilityOff else Icons.Rounded.Shield,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.size(32.dp),
-            )
-        }
-    }
 }
 
 @Composable
@@ -350,6 +385,7 @@ private fun SiteTile(
     Box(modifier) {
         Tile(
             label = site.title,
+            container = glassColors(GlassLevel.OverBackdrop).fill,
             leading = { Favicon(site.url, size = 28.dp) },
             onLongClick = {
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)

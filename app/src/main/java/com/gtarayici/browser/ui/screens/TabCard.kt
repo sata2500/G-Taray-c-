@@ -87,13 +87,14 @@ internal fun TabCard(
         value = if (isBlank) null else thumbnails.load(tab.id, tab.content.private)
     }
 
+    val glass = com.gtarayici.browser.ui.designsystem.glassColors(com.gtarayici.browser.ui.designsystem.GlassLevel.OverBackdrop)
     Card(
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = glass.fill),
         border = when {
             selected -> BorderStroke(3.dp, MaterialTheme.colorScheme.primary)
             groupColor != null -> BorderStroke(2.dp, groupColor)
-            else -> null
+            else -> BorderStroke(1.dp, glass.edge)
         },
         modifier = Modifier
             .padding(6.dp)
@@ -158,7 +159,7 @@ internal fun TabCard(
                 .fillMaxWidth()
                 .aspectRatio(0.78f)
                 .padding(start = 4.dp, end = 4.dp, bottom = 4.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(16.dp))
                 .background(MaterialTheme.colorScheme.surface),
             contentAlignment = Alignment.Center,
         ) {

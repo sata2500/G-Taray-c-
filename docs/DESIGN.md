@@ -66,23 +66,31 @@ Deneysel `LoadingIndicator` yalnızca tek bir yerde (YouTube video bilgisi alın
 - **Sayfa yükleme:** adres çubuğunun altında ince `WavyProgressIndicator` (şu anki düz çizginin yerine).
 - **Dokunsal:** uzun basma, kaydırarak kapatma eşiği, anahtar açma/kapama.
 
-## 6. Ana sayfa ve marka
+## 6. Ana sayfa, adres çubuğu ve cam görünüm ("Ada + Cam")
 
-- Tek arama noktası: sayfanın ortasındaki büyük arama kutusu; alttaki çubuk ana sayfada yalnızca sekme sayacı ve menüyü
-  gösterir (iki arama kutusu sorunu, M5).
-- Üstte küçük amblem + "G-Tarayıcı"; altında sakin bir **koruma özeti çipi** ("Koruma açık · İzleyiciler ve çerez
-  pencereleri engelleniyor") — dokununca gizlilik ayarları.
-- Kısayollar: 4'lü ızgara, ton kutucukları (`md` şekil), okunur etiketler; boşsa yol gösteren bir boş durum.
-- **Uygulama simgesi:** uyarlanabilir simge korunur; ayrı bir **tek renkli (temalı) katman** eklenir (şu an renkli ön
-  plan aynen kullanılıyor, Android 13+ temalı simgede bozuk görünebilir). **Karar:** simge korunur, yalnızca temalı
-  katman eklenir.
+- **Cam yüzey** (`designsystem/Glass.kt`): yarı saydam dolgu, ince açık kenar, yumuşak gölge. Web sayfası GeckoView'ın
+  ayrı yüzeyinde çizildiği için arkası gerçekten bulanıklaştırılamaz; sayfa üstündeki cam bu yüzden daha dolu
+  (`GlassLevel.OverPage`), kendi duvar kâğıdımızın üstündeki cam daha saydamdır (`GlassLevel.OverBackdrop`).
+- **Duvar kâğıdı** (`GlassBackdrop`): temadan gelen üç yumuşak renk lekesi; Android 12+ dinamik renkle cihaza uyar.
+  Ana sayfa ve sekmeler ekranında kullanılır.
+- **Yüzen adres çubuğu:** kenarlardan içeride cam hap. Solda geri (ana sayfada yeni sekme), ortada site simgesi ve
+  alan adı, sağda sekme sayacı ve menü. Yükleme çizgisi camın alt kenarında. Sayfa kaydırılınca çubuk iner ve yerinde
+  küçük bir alan adı hapı kalır; dokununca çubuk geri gelir.
+- **Tek arama noktası:** ana sayfada ayrı arama kutusu yoktur; arama alttaki çubuktandır (iki arama kutusu sorunu, M5).
+  QR okuyucu selamlamanın yanındaki cam düğmede.
+- Ana sayfa: tarih + selamlama, cam kutucuklarda sık ziyaret edilenler ve yer imleri, "Kaldığın yerden devam et",
+  en altta sakin koruma çipi (dokununca gizlilik ayarları).
+- **Menü:** kenarlardan içeride cam sayfa; üstte site başlığı ve dört yuvarlak eylem (İleri, Yenile, Kaydet, Paylaş),
+  altında sabitlenebilir kutucuklar ve "Daha fazla".
+- **Sekmeler:** duvar kâğıdı üstünde cam kartlar; normal/gizli için iki bölümlü cam seçici.
+- **Uygulama simgesi:** uyarlanabilir simge korunur; ayrı bir **tek renkli (temalı) katman** eklenir.
 
 ## 7. Bileşenler (`ui/designsystem/`)
 
 `AppScaffold` (sayfa iskeleti) · `SectionCard` + `SectionHeader` · `NavRow` (simge + başlık + açıklama + ok) ·
 `SwitchRow` · `ChoiceRow` · `AppSheet` · `AppDialog` (yalnız geri alınamaz işler) · `EmptyState` (simge, başlık,
 açıklama, eylem) · `LoadingState` · `ErrorState` (ne olduğu + ne yapılacağı + "Yeniden dene") · `AppButton` türleri ·
-`AddFab` · `SearchField` · `Tile` (menü/ana sayfa kutucuğu) · `StatusChip`.
+`AddFab` · `SearchField` · `Tile` (menü/ana sayfa kutucuğu) · `StatusChip` · `glass` + `GlassBackdrop` (cam yüzey).
 
 Kurallar: ekranlarda elle `dp`/`Color` yok; her bileşenin açık/koyu/gizli/büyük yazı `@Preview`'u var; listelerde
 `key` verilir, durum seçicileri dar tutulur.

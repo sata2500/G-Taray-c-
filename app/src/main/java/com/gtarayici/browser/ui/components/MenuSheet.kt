@@ -98,6 +98,12 @@ import com.gtarayici.browser.search.UrlInput
 import com.gtarayici.browser.ui.BrowserController
 import com.gtarayici.browser.ui.Overlay
 import com.gtarayici.browser.ui.designsystem.Spacing
+import com.gtarayici.browser.ui.designsystem.GlassLevel
+import com.gtarayici.browser.ui.designsystem.glassColors
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.gtarayici.browser.ui.screens.ExtensionActionIcon
 import mozilla.components.concept.engine.webextension.Action
 
@@ -163,10 +169,16 @@ fun MenuSheet(state: MenuState, controller: BrowserController) {
     }
     val tap: (MenuItem) -> Unit = { item -> if (editing) togglePin(item) else item.onClick() }
 
+    // Yüzen cam menü: kenarlardan içeride, yuvarlak köşeli, yarı saydam.
+    val glass = glassColors(GlassLevel.Dense)
+    val sheetShape = RoundedCornerShape(30.dp)
     ModalBottomSheet(
         onDismissRequest = { controller.menuOpen = false },
         sheetState = com.gtarayici.browser.ui.designsystem.rememberFullSheetState(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = glass.fill,
+        tonalElevation = 0.dp,
+        shape = sheetShape,
+        modifier = Modifier.padding(horizontal = 8.dp).border(1.dp, glass.edge, sheetShape),
         dragHandle = null,
     ) {
         Column(
@@ -243,8 +255,8 @@ fun MenuSheet(state: MenuState, controller: BrowserController) {
 /** Sitenin kartı: simge, başlık, adres, eklenti rozetleri ve gezinme düğmeleri. */
 @Composable
 private fun PageCard(state: MenuState, controller: BrowserController) {
-    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Column(Modifier.padding(start = Spacing.lg, end = Spacing.sm, top = Spacing.md, bottom = Spacing.xs)) {
+    Column {
+        Column(Modifier.padding(start = Spacing.xs, top = Spacing.xs)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Favicon(state.url, size = 28.dp, private = state.private)
                 Column(Modifier.weight(1f).padding(start = Spacing.md)) {
@@ -255,7 +267,7 @@ private fun PageCard(state: MenuState, controller: BrowserController) {
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        UrlInput.host(state.url),
+                        UrlInput.host(state.url) + if (state.url.startsWith("https://")) " · " + stringResource(R.string.menu_secure) else "",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -267,33 +279,67 @@ private fun PageCard(state: MenuState, controller: BrowserController) {
                     Icon(Icons.Rounded.Close, stringResource(R.string.action_close), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(top = Spacing.xs), horizontalArrangement = Arrangement.SpaceBetween) {
-                NavButton(Icons.AutoMirrored.Rounded.ArrowBack, R.string.action_back, enabled = state.canGoBack) { controller.goBack() }
-                NavButton(Icons.AutoMirrored.Rounded.ArrowForward, R.string.action_forward, enabled = state.canGoForward) { controller.goForward() }
-                if (state.loading) {
-                    NavButton(Icons.Rounded.Close, R.string.action_stop) { controller.reloadOrStop() }
-                } else {
-                    NavButton(Icons.Rounded.Refresh, R.string.action_reload) { controller.reloadOrStop() }
-                }
-                NavButton(
-                    if (state.bookmarked) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                    if (state.bookmarked) R.string.menu_remove_bookmark else R.string.menu_add_bookmark,
-                    tint = if (state.bookmarked) MaterialTheme.colorScheme.primary else null,
-                ) { controller.toggleBookmark(state.bookmarked) }
-                NavButton(Icons.Rounded.Share, R.string.action_share) { controller.share() }
+        }
+        // Dört yuvarlak eylem: geri adres çubuğunda olduğu için burada ileri, yenile, kaydet, paylaş.
+        Row(Modifier.fillMaxWidth().padding(top = Spacing.md), horizontalArrangement = Arrangement.SpaceEvenly) {
+            RoundAction(Icons.AutoMirrored.Rounded.ArrowForward, R.string.action_forward, enabled = state.canGoForward) { controller.goForward() }
+            if (state.loading) {
+                RoundAction(Icons.Rounded.Close, R.string.action_stop) { controller.reloadOrStop() }
+            } else {
+                RoundAction(Icons.Rounded.Refresh, R.string.action_reload) { controller.reloadOrStop() }
             }
+            RoundAction(
+                if (state.bookmarked) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                if (state.bookmarked) R.string.menu_remove_bookmark else R.string.menu_add_bookmark,
+                caption = R.string.menu_save_short,
+                primary = true,
+            ) { controller.toggleBookmark(state.bookmarked) }
+            RoundAction(Icons.Rounded.Share, R.string.action_share) { controller.share() }
         }
     }
 }
 
+/** Menünün üstündeki yuvarlak eylem düğmesi: simge dairesi ve altında kısa ad. */
 @Composable
-private fun NavButton(icon: ImageVector, label: Int, enabled: Boolean = true, tint: androidx.compose.ui.graphics.Color? = null, onClick: () -> Unit) {
-    IconButton(
-        onClick = onClick,
-        enabled = enabled,
-        colors = tint?.let { IconButtonDefaults.iconButtonColors(contentColor = it) } ?: IconButtonDefaults.iconButtonColors(),
-        modifier = Modifier.size(48.dp),
-    ) { Icon(icon, stringResource(label)) }
+private fun RoundAction(
+    icon: ImageVector,
+    label: Int,
+    enabled: Boolean = true,
+    primary: Boolean = false,
+    caption: Int = label,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val container = if (primary) colors.primary else colors.onSurface.copy(alpha = 0.07f)
+    val content = when {
+        !enabled -> colors.onSurface.copy(alpha = 0.38f)
+        primary -> colors.onPrimary
+        else -> colors.onSurface
+    }
+    Column(
+        Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(enabled = enabled, role = Role.Button, onClickLabel = null, onClick = onClick)
+            .semantics(mergeDescendants = true) {}
+            .padding(horizontal = 6.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier.size(52.dp).clip(androidx.compose.foundation.shape.CircleShape).background(container),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, stringResource(label), tint = content, modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            stringResource(caption),
+            style = MaterialTheme.typography.labelSmall,
+            color = if (enabled) colors.onSurfaceVariant else colors.onSurface.copy(alpha = 0.38f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 72.dp).clearAndSetSemantics {},
+        )
+    }
 }
 
 /** Eklenti düğmesi (ör. uBlock Origin): yalnızca simge ve sayaç rozeti; dokununca eklentinin paneli açılır. */
@@ -397,7 +443,7 @@ private fun MenuTile(item: MenuItem, modifier: Modifier, addMark: Boolean?, onTa
     val (container, content) = when {
         item.active -> colors.primary to colors.onPrimary
         item.highlighted -> colors.primaryContainer to colors.onPrimaryContainer
-        else -> colors.surfaceContainerHighest to colors.onSurface
+        else -> colors.onSurface.copy(alpha = 0.07f) to colors.onSurface
     }
     Column(
         modifier
@@ -458,7 +504,7 @@ private fun Pill(text: Int, icon: ImageVector?, primary: Boolean = false, onClic
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(50),
-        color = if (primary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = if (primary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f),
         contentColor = if (primary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
     ) {
         Row(Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {

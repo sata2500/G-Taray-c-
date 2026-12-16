@@ -63,6 +63,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.ui.graphics.Color
+import com.gtarayici.browser.ui.designsystem.GlassColors
+import com.gtarayici.browser.ui.designsystem.GlassLevel
+import com.gtarayici.browser.ui.designsystem.glass
+import com.gtarayici.browser.ui.designsystem.glassColors
 import com.gtarayici.browser.R
 
 data class ToolbarState(
@@ -75,6 +82,10 @@ data class ToolbarState(
     val profile: Profile? = null,
     val vpn: VpnIndicator = VpnIndicator.OFF,
     val reader: ReaderIndicator = ReaderIndicator.NONE,
+    /** Sayfada geri gidilebilir mi (soldaki geri düğmesi). */
+    val canGoBack: Boolean = false,
+    /** Sayfanın tam adresi: adres alanındaki site simgesi için. */
+    val pageUrl: String = "",
 )
 
 /** Okuma görünümü düğmesi: sayfa okunabilir değilse gizli, okuma görünümündeyken vurgulu. */
@@ -82,7 +93,10 @@ enum class ReaderIndicator { NONE, AVAILABLE, ACTIVE }
 
 enum class VpnIndicator { OFF, ON, ERROR }
 
-/** Tek elle kullanım için ekranın altında duran adres çubuğu. */
+/**
+ * Tek elle kullanım için ekranın altında yüzen cam adres çubuğu.
+ * Solda geri (ana sayfada yeni sekme), ortada site simgesi ve alan adı, sağda sekmeler ve menü.
+ */
 @Composable
 fun BottomToolbar(
     state: ToolbarState,
@@ -97,20 +111,15 @@ fun BottomToolbar(
 ) {
     val haptics = LocalHapticFeedback.current
     val swipe = actions.tabSwipe
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column {
-            if (state.loading) {
-                LinearProgressIndicator(
-                    progress = { (state.progress.coerceIn(5, 100)) / 100f },
-                    modifier = Modifier.fillMaxWidth().height(2.dp),
-                    drawStopIndicator = {},
-                )
-            } else {
-                Spacer(Modifier.height(2.dp))
-            }
+    val glass = glassColors(GlassLevel.OverPage)
+    val shape = RoundedCornerShape(28.dp)
+    val isHome = state.displayUrl.isEmpty()
+    Box(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 8.dp)) {
+        Box(Modifier.fillMaxWidth().glass(shape, glass, elevation = 8.dp)) {
             Row(
                 Modifier
                     .fillMaxWidth()
+                    .height(56.dp)
                     // Araç çubuğunu yana kaydırmak komşu sekmeye geçer.
                     .then(
                         if (swipe == null) Modifier else Modifier.pointerInput(swipe) {
@@ -129,9 +138,24 @@ fun BottomToolbar(
                             }
                         },
                     )
-                    .padding(start = 12.dp, end = 2.dp, top = 6.dp, bottom = 6.dp),
+                    .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                // Sol düğme: sayfadayken geri, ana sayfada yeni sekme.
+                if (isHome) {
+                    IconButton(onClick = { actions.onNewTab(state.private) }, modifier = Modifier.size(44.dp)) {
+                        Icon(
+                            Icons.Filled.Add,
+                            contentDescription = stringResource(
+                                if (state.private) R.string.menu_new_private_tab else R.string.menu_new_tab,
+                            ),
+                        )
+                    }
+                } else {
+                    IconButton(onClick = actions.onBack, enabled = state.canGoBack, modifier = Modifier.size(44.dp)) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                    }
+                }
                 UrlPill(
                     state,
                     onUrlClick,
@@ -139,6 +163,7 @@ fun BottomToolbar(
                     onReaderClick,
                     onVpnClick,
                     actions,
+                    glass,
                     Modifier.weight(1f).graphicsLayer {
                         // Adres alanı sayfayla birlikte kayar ve geçiş noktasına yaklaştıkça soluklaşır.
                         // Konum çizim aşamasında okunur; kaydırma sırasında araç çubuğu yeniden oluşturulmaz.
@@ -147,12 +172,61 @@ fun BottomToolbar(
                         alpha = 1f - (abs(shift) / size.width.coerceAtLeast(1f)).coerceAtMost(0.6f)
                     },
                 )
-                TabCounter(state.tabCount, state.displayUrl.isNotEmpty(), onTabsClick, actions, state.profile, onProfileClick)
-                IconButton(onClick = onMenuClick) {
+                TabCounter(state.tabCount, !isHome, onTabsClick, actions, state.profile, onProfileClick)
+                IconButton(onClick = onMenuClick, modifier = Modifier.size(44.dp)) {
                     Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.action_menu))
                 }
             }
+            // Yükleme çizgisi: camın alt kenarında ince bir şerit.
+            if (state.loading) {
+                LinearProgressIndicator(
+                    progress = { (state.progress.coerceIn(5, 100)) / 100f },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(horizontal = 22.dp)
+                        .height(2.dp)
+                        .clip(CircleShape),
+                    trackColor = Color.Transparent,
+                    drawStopIndicator = {},
+                )
+            }
         }
+    }
+}
+
+/**
+ * Sayfa kaydırılınca adres çubuğunun yerine kalan küçük cam hap: yalnızca alan adı.
+ * Dokununca çubuk geri gelir.
+ */
+@Composable
+fun CollapsedToolbar(displayUrl: String, secure: Boolean?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val glass = glassColors(GlassLevel.Dense)
+    val host = displayUrl.substringBefore('/').removePrefix("www.").ifBlank { displayUrl }
+    Row(
+        modifier
+            .padding(bottom = 6.dp)
+            .glass(CircleShape, glass, elevation = 4.dp)
+            .clickable(onClickLabel = stringResource(R.string.toolbar_show), onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (secure == false) {
+            Icon(
+                Icons.Filled.Warning,
+                contentDescription = stringResource(R.string.insecure_connection),
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(12.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(
+            host,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 220.dp),
+        )
     }
 }
 
@@ -164,6 +238,7 @@ private fun UrlPill(
     onReaderClick: () -> Unit,
     onVpnClick: () -> Unit,
     actions: ToolbarActions,
+    glass: GlassColors,
     modifier: Modifier,
 ) {
     val isHome = state.displayUrl.isEmpty()
@@ -173,7 +248,7 @@ private fun UrlPill(
         modifier
             .height(42.dp)
             .clip(RoundedCornerShape(21.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .background(glass.tint)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = {
@@ -218,7 +293,18 @@ private fun UrlPill(
                 Modifier.size(36.dp).clip(CircleShape).clickable(onClick = actions.onSiteInfo),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(icon, contentDescription = stringResource(R.string.site_info), tint = tint, modifier = Modifier.size(16.dp))
+                val siteInfoLabel = stringResource(R.string.site_info)
+                if (state.secure != false && state.pageUrl.startsWith("http")) {
+                    // Güvenli bağlantıda kilit yerine sitenin kendi simgesi; dokununca yine site bilgisi açılır.
+                    Favicon(
+                        state.pageUrl,
+                        size = 18.dp,
+                        private = state.private,
+                        modifier = Modifier.semantics { contentDescription = siteInfoLabel },
+                    )
+                } else {
+                    Icon(icon, contentDescription = stringResource(R.string.site_info), tint = tint, modifier = Modifier.size(16.dp))
+                }
             }
         }
         Text(
@@ -232,6 +318,7 @@ private fun UrlPill(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.bodyLarge,
+            fontWeight = if (isHome) FontWeight.Normal else FontWeight.Medium,
             modifier = Modifier.weight(1f),
         )
         // VPN: adres alanının içinde küçük bir işaret (bağlıyken sakin, hatada kırmızı).
@@ -279,9 +366,11 @@ private fun TabCounter(
 ) {
     val haptics = LocalHapticFeedback.current
     var menu by remember { mutableStateOf(false) }
+    val tabsLabel = stringResource(R.string.action_tabs) + ": " + count
     Box(
         Modifier
-            .size(48.dp)
+            .size(44.dp)
+            .semantics(mergeDescendants = true) { contentDescription = tabsLabel }
             .clip(CircleShape)
             .combinedClickable(
                 onClick = onClick,
@@ -341,4 +430,6 @@ data class ToolbarActions(
     val onCopyUrl: () -> Unit = {},
     val onPasteAndGo: () -> Unit = {},
     val onSiteInfo: () -> Unit = {},
+    /** Soldaki geri düğmesi. */
+    val onBack: () -> Unit = {},
 )
