@@ -69,6 +69,23 @@ shot 01-tanitim 0
 tap "Başla" || true
 sleep 6
 shot 02-ana-sayfa
+# Ana sayfa haber akışı: "açılsın mı?" kartı, akış, konu sekmesi, ayarlar ve koyu tema.
+shot 20-haber-onerisi 0
+if tap "Aç"; then
+  sleep 25
+  shot 21-haber-akisi 0
+  adb shell input swipe 540 1600 540 500 400
+  shot 22-haber-akisi-kaydirinca 3
+  adb shell input swipe 540 700 540 1700 300
+  sleep 2
+  tap "Ekonomi" && sleep 15 && shot 23-haber-ekonomi 0
+  tap "Haber ayarları" && shot 24-haber-ayarlari 3
+  back
+  adb shell cmd uimode night yes >/dev/null 2>&1
+  shot 25-haber-koyu 6
+  adb shell cmd uimode night no >/dev/null 2>&1
+  sleep 3
+fi
 tap "Ara veya adres gir" && shot 03-arama 3
 back
 # Sayfa: menü düğmesi görünene kadar bekle, ardından sayfanın çizilmesi için biraz daha.
