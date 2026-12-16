@@ -698,7 +698,7 @@
     <string name="sync_new_help">Kendi Cloudflare eşitleme sunucunuzun adresini yazın. Kurulumdan sonra size bir eşitleme anahtarı gösterilir.</string>
     <string name="sync_new_action">Başlat</string>
     <string name="sync_join">Bu cihazı bağla</string>
-    <string name="sync_join_help">Öteki cihazda Ayarlar → Cihazlar arası eşitleme → Başka cihaz ekle'deki kodu okutun ya da anahtarı yazın.</string>
+    <string name="sync_join_help">Öteki cihazda Ayarlar → Cihazlar arası eşitleme → Başka cihaz ekle\'deki kodu okutun ya da anahtarı yazın.</string>
     <string name="sync_join_action">Bağla</string>
     <string name="sync_scan">QR kodu okut</string>
     <string name="sync_server">Sunucu adresi</string>
