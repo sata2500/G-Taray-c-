@@ -19,7 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -117,9 +117,11 @@ fun VpnScreen(onBack: () -> Unit) {
     OverlayScaffold(
         title = stringResource(R.string.vpn_title),
         onBack = onBack,
-        floatingActionButton = { AddFab(stringResource(R.string.vpn_add)) { step = AddStep.Choose } },
+        // Sunucu yokken bağlantı kartında zaten "Sunucu ekle" düğmesi var.
+        floatingActionButton = { if (servers.isNotEmpty()) AddFab(stringResource(R.string.vpn_add)) { step = AddStep.Choose } },
     ) { modifier ->
-        LazyColumn(modifier) {
+        // Alttaki boşluk: "Sunucu ekle" düğmesi son satırları örtmesin.
+        LazyColumn(modifier, contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp)) {
             if (coreState !is VpnCoreState.Ready) {
                 item { VpnCoreCard(coreState, onInstall = { core.install() }) }
             }
@@ -180,7 +182,7 @@ fun VpnScreen(onBack: () -> Unit) {
                 )
                 if (log.isNotEmpty()) {
                     TextButton(onClick = { showLog = !showLog }, modifier = Modifier.padding(horizontal = 8.dp)) {
-                        Icon(Icons.Filled.Terminal, null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Terminal, null, modifier = Modifier.size(18.dp))
                         Text(stringResource(R.string.vpn_logs), modifier = Modifier.padding(start = 8.dp))
                     }
                 }
@@ -286,11 +288,11 @@ fun VpnScreen(onBack: () -> Unit) {
 @Composable
 private fun PrivateOnlyRow(vpn: com.gtarayici.browser.vpn.VpnManager) {
     val privateOnly by vpn.privateOnly.collectAsState()
-    com.gtarayici.browser.ui.designsystem.ListRow(
-        leading = { Icon(androidx.compose.material.icons.Icons.Rounded.VisibilityOff, null) },
-        headline = { Text(stringResource(R.string.vpn_private_only)) },
-        supporting = { Text(stringResource(R.string.vpn_private_only_summary)) },
-        trailing = { androidx.compose.material3.Switch(checked = privateOnly, onCheckedChange = { vpn.setPrivateOnly(it) }) },
-        modifier = Modifier.clickable { vpn.setPrivateOnly(!privateOnly) },
-    )
+    com.gtarayici.browser.ui.designsystem.SwitchRow(
+        stringResource(R.string.vpn_private_only),
+        stringResource(R.string.vpn_private_only_summary),
+        privateOnly,
+        androidx.compose.material.icons.Icons.Rounded.VisibilityOff,
+        com.gtarayici.browser.ui.designsystem.RowIconStyle.Plain,
+    ) { vpn.setPrivateOnly(it) }
 }

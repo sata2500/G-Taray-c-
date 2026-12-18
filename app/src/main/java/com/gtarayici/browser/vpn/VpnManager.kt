@@ -1,6 +1,7 @@
 package com.gtarayici.browser.vpn
 
 import com.gtarayici.browser.R
+import kotlinx.coroutines.flow.update
 
 import android.content.Context
 import android.net.ConnectivityManager
@@ -44,7 +45,8 @@ const val OPENVPN = "OpenVPN"
 sealed interface VpnStatus {
     data object Off : VpnStatus
     data object Connecting : VpnStatus
-    data class Connected(val server: VpnServer, val port: Int) : VpnStatus
+    /** [unreachable]: süreç çalışıyor ama son denemede sunucuya ulaşılamadı (trafik geçmiyor). */
+    data class Connected(val server: VpnServer, val port: Int, val unreachable: Boolean = false) : VpnStatus
     data class Error(val message: String) : VpnStatus
 }
 
@@ -202,7 +204,28 @@ class VpnManager(private val context: Context, private val scope: CoroutineScope
     /** Bağlı sunucuyu test eder ve sonucu o sunucu için hatırlar. */
     suspend fun testActive(): Result<VpnTestResult> {
         val server = (status.value as? VpnStatus.Connected)?.server
-        return test().onSuccess { result -> server?.let { rememberTest(it.id, result) } }
+        return test().onSuccess { result -> server?.let { rememberTest(it.id, result) } }.also(::markReachable)
+    }
+
+    /** Sınamanın sonucuna göre "Bağlı" ile "Sunucuya ulaşılamıyor" arasında geçer. */
+    private fun markReachable(result: Result<VpnTestResult>) {
+        _status.update { current ->
+            if (current is VpnStatus.Connected) current.copy(unreachable = result.isFailure) else current
+        }
+    }
+
+    @Volatile private var lastCheck = 0L
+
+    /**
+     * Bir sayfa VPN üzerinden açılamayınca çağrılır: sunucuya hâlâ ulaşılıyor mu diye bir kez denenir (en fazla
+     * 20 saniyede bir). Sunucu kapandıysa VPN ekranı ve araç çubuğu bunu gösterir.
+     */
+    fun recheck() {
+        if (status.value !is VpnStatus.Connected) return
+        val now = System.currentTimeMillis()
+        if (now - lastCheck < RECHECK_MS) return
+        lastCheck = now
+        scope.launch { markReachable(test()) }
     }
 
     /** Her sunucu için son bağlantı testinin sonucu (ülke, gecikme). */
@@ -256,7 +279,7 @@ class VpnManager(private val context: Context, private val scope: CoroutineScope
                 applyProxy(port)
                 _status.value = VpnStatus.Connected(server, port)
                 // Bağlanınca çıkış ülkesi ve gecikme kendiliğinden ölçülür; kullanıcı ayrıca test etmek zorunda kalmaz.
-                test().onSuccess { rememberTest(server.id, it) }
+                test().onSuccess { rememberTest(server.id, it) }.also(::markReachable)
             }.onFailure { error ->
                 logger.warn("VPN başlatılamadı", error)
                 if (retries > 0 && targetServerId == server.id) {
@@ -513,6 +536,7 @@ class VpnManager(private val context: Context, private val scope: CoroutineScope
     }
 
     companion object {
+        private const val RECHECK_MS = 20_000L
         private const val KEY_SERVERS = "servers"
         private const val KEY_SERVERS_SEALED = "servers_sealed"
         private const val RESTORE_RETRIES = 2

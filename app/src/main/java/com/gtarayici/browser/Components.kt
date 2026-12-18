@@ -44,6 +44,7 @@ import mozilla.components.feature.pwa.ManifestStorage
 import mozilla.components.feature.pwa.WebAppShortcutManager
 import mozilla.components.feature.pwa.WebAppUseCases
 import mozilla.components.feature.pwa.intent.WebAppIntentProcessor
+import mozilla.components.feature.readerview.ReaderViewMiddleware
 import mozilla.components.feature.session.SessionUseCases
 import mozilla.components.feature.session.middleware.LastAccessMiddleware
 import mozilla.components.feature.session.middleware.undo.UndoMiddleware
@@ -93,6 +94,8 @@ class Components(private val context: Context) {
             .extensionsProcessEnabled(true)
             // addons.mozilla.org sitesinden doğrudan eklenti kurulabilsin.
             .extensionsWebAPIEnabled(true)
+            // Tarayıcının kendi sayfaları (ör. PDF görüntüleyici) telefonun dilinde açılsın.
+            .locales(android.os.LocaleList.getDefault().toLanguageTags().split(',').filter { it.isNotBlank() }.toTypedArray())
             .build()
         GeckoRuntime.create(context, runtimeSettings).also {
             // Parola kaydetme ve otomatik doldurma (kendi şifreli depomuz; bkz. passwords/).
@@ -130,8 +133,33 @@ class Components(private val context: Context) {
 
     val geckoLogins by lazy { com.gtarayici.browser.passwords.GeckoLoginStorage(passwords, settings, applicationScope) }
 
+    val loginSavePrompts by lazy { com.gtarayici.browser.passwords.LoginSavePrompts(passwords, settings, applicationScope) }
+
     /** Yükleme hatalarında hata sayfası gösterir ve hangi adreslerde gösterildiğini izler. */
-    val errorPages by lazy { com.gtarayici.browser.engine.ErrorPageInterceptor(context) }
+    val errorPages by lazy {
+        com.gtarayici.browser.engine.ErrorPageInterceptor(
+            context,
+            dark = ::isDarkTheme,
+            overVpn = { session ->
+                vpn.status.value.let { it is com.gtarayici.browser.vpn.VpnStatus.Connected || it is com.gtarayici.browser.vpn.VpnStatus.Error } &&
+                    (!vpn.privateOnly.value || isPrivateSession(session))
+            },
+            isPrivate = ::isPrivateSession,
+            onNetworkError = { vpn.recheck() },
+        )
+    }
+
+    private fun isPrivateSession(session: mozilla.components.concept.engine.EngineSession): Boolean =
+        store.state.tabs.firstOrNull { it.engineState.engineSession === session }?.content?.private == true
+
+    /** Uygulama şu an koyu temada mı (arayüz dışındaki kod için). */
+    fun isDarkTheme(): Boolean = when (settings.theme.value) {
+        com.gtarayici.browser.settings.ThemeMode.LIGHT -> false
+        com.gtarayici.browser.settings.ThemeMode.DARK -> true
+        com.gtarayici.browser.settings.ThemeMode.SYSTEM ->
+            android.content.res.Resources.getSystem().configuration.uiMode and
+                android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
+    }
 
     val engineSettings by lazy {
         DefaultSettings().apply {
@@ -177,7 +205,9 @@ class Components(private val context: Context) {
 
     val notificationsDelegate by lazy { NotificationsDelegate(NotificationManagerCompat.from(context)) }
 
-    val downloadFileUtils: DownloadFileUtils by lazy { DefaultDownloadFileUtils(context = context) }
+    val downloadFileUtils: DownloadFileUtils by lazy {
+        com.gtarayici.browser.downloads.AppDownloadFileUtils(context, DefaultDownloadFileUtils(context = context))
+    }
     val fileSizeFormatter: FileSizeFormatter by lazy { DefaultFileSizeFormatter(context) }
     val downloadEstimator by lazy { DownloadEstimator(dateTimeProvider = DefaultDateTimeProvider()) }
 
@@ -193,6 +223,7 @@ class Components(private val context: Context) {
             middleware = listOf(
                 // İndirme penceresi anlamsız (UUID) bir ad göstermesin; Mozilla'nın indirme katmanından önce gelir.
                 com.gtarayici.browser.downloads.manager.DownloadNameMiddleware(),
+                com.gtarayici.browser.downloads.manager.RestoredDownloadsMiddleware(),
                 DownloadMiddleware(
                     applicationContext = context,
                     downloadServiceClass = DownloadService::class.java,
@@ -203,8 +234,13 @@ class Components(private val context: Context) {
                 tabThumbnails.middleware,
                 ThumbnailsMiddleware(thumbnailStorage),
                 LastAccessMiddleware(),
+                // Adres değişince okunabilirlik yeniden denetlenir; okuma sayfasında eklenti adresi yerine asıl adres görünür.
+                ReaderViewMiddleware(),
                 // Kapatılan sekmeler birkaç saniye "Geri al" ile kurtarılabilir.
-                UndoMiddleware(),
+                // Kapatılan sekme, "Geri al" mesajı ekrandayken geri alınabilsin (Mozilla'nın 5 saniyesi mesajdan kısaydı).
+                UndoMiddleware(clearAfterMillis = com.gtarayici.browser.ui.feedback.Messenger.LONG_MS + 2_000),
+                // "Parola kaydedilsin mi?" sorusunu uygulamanın kendi arayüzü gösterir.
+                loginSavePrompts.middleware,
                 PromptMiddleware(),
                 // Sayfa çevirisi (Firefox'un cihaz üzerinde çalışan çeviri sistemi).
                 TranslationsMiddleware(engine, applicationScope, isTranslationsEnabled = { true }),

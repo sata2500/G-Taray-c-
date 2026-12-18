@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.core.content.edit
 import androidx.fragment.app.FragmentActivity
 import com.gtarayici.browser.Components
+import com.gtarayici.browser.R
 import com.gtarayici.browser.ui.controller.BrowserUiState
 import com.gtarayici.browser.ui.controller.ControllerContext
 import com.gtarayici.browser.ui.controller.PageActions
@@ -12,10 +13,15 @@ import com.gtarayici.browser.ui.controller.ProfileActions
 import com.gtarayici.browser.ui.controller.ProfileController
 import com.gtarayici.browser.ui.controller.TabActions
 import com.gtarayici.browser.ui.controller.TabController
+import com.gtarayici.browser.ui.feedback.MessageAction
+import com.gtarayici.browser.ui.feedback.UiText
 import com.gtarayici.browser.ui.screens.ReportRequest
 import com.gtarayici.browser.ui.screens.hostOf
 import kotlinx.coroutines.flow.MutableStateFlow
+import mozilla.components.browser.state.state.SessionState
 import mozilla.components.browser.state.state.TabSessionState
+import mozilla.components.browser.state.state.content.DownloadState
+import mozilla.components.concept.engine.EngineSession
 import mozilla.components.feature.readerview.ReaderViewFeature
 
 /** Tam ekran kaplayan ikincil ekranlar. */
@@ -104,6 +110,9 @@ class BrowserController private constructor(
     var pageDownloadsOpen: Boolean
         get() = ctx.ui.pageDownloadsOpen
         set(value) { ctx.ui.pageDownloadsOpen = value }
+    var downloadPrompt: com.gtarayici.browser.ui.components.DownloadPrompt?
+        get() = ctx.ui.downloadPrompt
+        set(value) { ctx.ui.downloadPrompt = value }
     var onboarding: Boolean
         get() = ctx.ui.onboarding
         set(value) { ctx.ui.onboarding = value }
@@ -162,10 +171,16 @@ class BrowserController private constructor(
     fun open(overlay: Overlay) {
         menuOpen = false
         if (overlay == Overlay.TABS) captureThumbnail()
-        this.overlay = overlay
+        ctx.ui.push(overlay)
     }
 
+    /** Açık sayfaların hepsini kapatır (ör. bir adrese gidilince). */
     fun closeOverlay() = ctx.ui.closeOverlay()
+
+    /** Sayfanın geri düğmesi: alttaki sayfaya, yoksa tarayıcıya döner. */
+    fun backFromOverlay() = ctx.ui.pop()
+
+    val overlaysBelow: List<Overlay> get() = ctx.ui.pagesBelow
 
     /**
      * Sorun bildirme sayfasını açar. Açık sayfanın adresi ve görüntüsü yalnızca normal sekmede alınır (gizli sekmeden
@@ -178,9 +193,47 @@ class BrowserController private constructor(
         val crash = components.crashReporter.pending()
         val show = { shot: Bitmap? ->
             ctx.ui.reportRequest = ReportRequest(site, shot, crash)
-            overlay = Overlay.REPORT
+            ctx.ui.push(Overlay.REPORT)
         }
         if (site != null) captureScreenshot(show) else show(null)
+    }
+
+    /** İndirme onayı (Mozilla'nın penceresi yerine uygulamanın alt sayfası). */
+    fun askDownload(download: DownloadState, accept: () -> Unit, cancel: () -> Unit) {
+        val name = download.fileName.orEmpty()
+        val finish = {
+            downloadPrompt = null
+            download.sessionId?.let { tabs.closeIfOnlyDownload(it, download.url) }
+        }
+        val alreadyHere = components.store.state.downloads.values.any {
+            it.url == download.url && it.status == DownloadState.Status.COMPLETED && it.private == download.private &&
+                components.downloadFileUtils.fileExists(it.directoryPath, it.fileName)
+        }
+        downloadPrompt = com.gtarayici.browser.ui.components.DownloadPrompt(
+            fileName = name,
+            url = download.url,
+            size = download.contentLength ?: 0,
+            toVault = download.private && components.settings.encryptPrivateDownloads.value,
+            openExisting = if (!alreadyHere) null else {
+                {
+                    cancel()
+                    finish()
+                    open(Overlay.DOWNLOADS)
+                }
+            },
+            onAccept = {
+                accept()
+                finish()
+                components.messenger.info(
+                    UiText.res(R.string.download_started, name),
+                    MessageAction(UiText.res(R.string.menu_downloads)) { open(Overlay.DOWNLOADS) },
+                )
+            },
+            onCancel = {
+                cancel()
+                finish()
+            },
+        )
     }
 
     fun hideFrequentSite(url: String) {
@@ -190,8 +243,8 @@ class BrowserController private constructor(
     }
 
     /**
-     * Geri tuşu: önce açık ekranları kapatır, sonra sayfa geçmişinde geri gider,
-     * en sonda içinden açıldığı sekmeye döner. İşlenemezse false döner.
+     * Geri tuşu: önce açık ekranları kapatır, sonra sayfadan geri gider ([backFromPage]).
+     * Ana sayfadaysa ya da sayfa başka bir uygulamadan açıldıysa false döner (uygulama arka plana geçer).
      */
     fun handleBack(): Boolean {
         when {
@@ -199,23 +252,51 @@ class BrowserController private constructor(
             menuOpen -> menuOpen = false
             siteInfoOpen -> siteInfoOpen = false
             pageDownloadsOpen -> pageDownloadsOpen = false
+            downloadPrompt != null -> downloadPrompt?.onCancel?.invoke()
             readerControls.open -> readerControls.hideControls()
             translateOpen -> translateOpen = false
             profileSwitcherOpen -> profileSwitcherOpen = false
             youtubeUrl != null -> youtubeUrl = null
-            overlay != Overlay.NONE -> closeOverlay()
+            overlay != Overlay.NONE -> backFromOverlay()
             findInPageOpen -> closeFindInPage()
             readerFeature()?.onBackPressed() == true -> Unit
-            selectedTab?.content?.canGoBack == true -> goBack()
-            selectedTab?.parentId != null -> selectedTab?.let { closeTab(it.id) }
+            // Başka bir uygulamadan açılan sayfada geri, o uygulamaya döner.
+            selectedTab?.let { it.content.canGoBack || it.source !is SessionState.Source.External } == true -> return backFromPage()
             else -> return false
         }
         return true
     }
 
+    /**
+     * Sayfadan geri: önce sayfa geçmişi, sonra içinden açıldığı sekme, en sonda ana sayfa. Araç çubuğundaki geri
+     * düğmesi de bunu kullanır. Zaten ana sayfadaysa false döner.
+     */
+    fun backFromPage(): Boolean {
+        val tab = selectedTab ?: return false
+        when {
+            tab.content.canGoBack -> goBack()
+            tab.parentId?.let { parent -> components.store.state.tabs.any { it.id == parent } } == true -> closeTab(tab.id)
+            tab.content.url != HOME_URL -> goHome(tab.id)
+            else -> return false
+        }
+        return true
+    }
+
+    /** Sekmeyi ana sayfaya döndürür. Geçmişteki kaydın yerine geçer; yoksa ana sayfadan "geri" yine sayfaya dönerdi. */
+    private fun goHome(tabId: String) {
+        components.sessionUseCases.loadUrl(
+            HOME_URL,
+            tabId,
+            EngineSession.LoadUrlFlags.select(EngineSession.LoadUrlFlags.LOAD_FLAGS_REPLACE_HISTORY),
+        )
+    }
+
     companion object {
         private const val KEY_HIDDEN_SITES = "home_hidden_sites"
         const val KEY_ONBOARDED = "onboarding_done"
+
+        /** Boş sekme: ana sayfa bunun üstünde gösterilir. */
+        private const val HOME_URL = "about:blank"
 
         /** Yeni kurulumsa (önceki sürümlerden kalma durum yoksa) tanıtım gösterilir. */
         fun needsOnboarding(prefs: android.content.SharedPreferences): Boolean {

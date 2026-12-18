@@ -70,7 +70,7 @@ class LoginPickerState : AutocompletePrompt<Login> {
 @Composable
 fun LoginPickerBar(state: LoginPickerState, modifier: Modifier = Modifier) {
     AnimatedVisibility(visible = state.visible && state.logins.isNotEmpty(), modifier = modifier) {
-        Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 2.dp) {
+        com.gtarayici.browser.ui.designsystem.FloatingBar {
             Column(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(

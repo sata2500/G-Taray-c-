@@ -1,4 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="window_background">#FFF8F9FC</color>
+    <color name="window_background">#FFF5FAFA</color>
+    <!-- Yedek marka paleti (ui/theme/Theme.kt ile aynı): Mozilla pencereleri için -->
+    <color name="app_primary">#FF00696D</color>
+    <color name="app_on_primary">#FFFFFFFF</color>
+    <color name="app_secondary_container">#FFCCE8E9</color>
+    <color name="app_on_secondary_container">#FF051F20</color>
+    <color name="app_surface">#FFF5FAFA</color>
+    <color name="app_on_surface">#FF171D1D</color>
+    <color name="app_on_surface_variant">#FF3F4949</color>
+    <color name="app_surface_container">#FFE9EFEF</color>
+    <color name="app_surface_container_high">#FFE3E9E9</color>
+    <color name="app_outline">#FF6F7979</color>
 </resources>

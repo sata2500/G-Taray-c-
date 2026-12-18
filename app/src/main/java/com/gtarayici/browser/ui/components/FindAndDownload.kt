@@ -15,11 +15,11 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AudioFile
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.rounded.AudioFile
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -27,7 +27,6 @@ import androidx.compose.material3.IconButton
 import com.gtarayici.browser.ui.designsystem.ListRow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -63,7 +62,7 @@ fun FindInPageBar(onClose: () -> Unit) {
     val session = { components.store.state.selectedTab?.engineState?.engineSession }
     LaunchedEffect(Unit) { focus.requestFocus() }
 
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+    com.gtarayici.browser.ui.designsystem.FloatingBar {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             TextField(
                 value = query,
@@ -80,14 +79,14 @@ fun FindInPageBar(onClose: () -> Unit) {
                 colors = TextFieldDefaults.colors(
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent,
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
                 ),
                 modifier = Modifier.weight(1f).focusRequester(focus),
             )
-            IconButton(onClick = { session()?.findNext(false) }) { Icon(Icons.Filled.KeyboardArrowUp, stringResource(R.string.find_previous)) }
-            IconButton(onClick = { session()?.findNext(true) }) { Icon(Icons.Filled.KeyboardArrowDown, stringResource(R.string.find_next)) }
-            IconButton(onClick = onClose) { Icon(Icons.Filled.Close, stringResource(R.string.action_close)) }
+            IconButton(onClick = { session()?.findNext(false) }) { Icon(Icons.Rounded.KeyboardArrowUp, stringResource(R.string.find_previous)) }
+            IconButton(onClick = { session()?.findNext(true) }) { Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.find_next)) }
+            IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, stringResource(R.string.action_close)) }
         }
     }
 }
@@ -156,7 +155,7 @@ fun YouTubeDownloadSheet(pageUrl: String, onPlaylist: (String) -> Unit = {}, onD
                 else -> {
                     current.options.forEach { option ->
                         ListRow(
-                            leading = { Icon(if (option.videoUrl != null) Icons.Filled.Movie else Icons.Filled.AudioFile, null) },
+                            leading = { Icon(if (option.videoUrl != null) Icons.Rounded.Movie else Icons.Rounded.AudioFile, null) },
                             headline = { Text(option.label) },
                             supporting = { Text(option.detail) },
                             modifier = Modifier.clickable {

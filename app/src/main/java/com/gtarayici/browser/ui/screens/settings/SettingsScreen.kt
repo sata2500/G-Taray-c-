@@ -56,6 +56,12 @@ fun SettingsScreen(
     onOpenUrl: (String) -> Unit = {},
 ) {
     var page by rememberSaveable { mutableStateOf(startPage) }
+    // Ekranın durumu geri dönülünce korunur; belirli bir sayfa istenmişse (rehberdeki "Aç") o sayfa öne geçer.
+    var shownStart by rememberSaveable { mutableStateOf(startPage) }
+    if (shownStart != startPage) {
+        shownStart = startPage
+        if (startPage != null) page = startPage
+    }
     var query by rememberSaveable { mutableStateOf("") }
     var dialog by remember { mutableStateOf<SettingsDialog?>(null) }
     BackHandler(enabled = page != null || query.isNotEmpty()) {
@@ -71,14 +77,14 @@ fun SettingsScreen(
     ) { modifier ->
         Column(modifier.verticalScroll(rememberScrollState()).navigationBarsPadding()) {
             val current = page
-            when {
-                current != null -> SettingSections(pages.getValue(current))
-                query.isNotBlank() -> {
-                    SettingsSearchField(query) { query = it }
+            if (current != null) {
+                SettingSections(pages.getValue(current))
+            } else {
+                // Arama alanı tek yerde durur: sonuçlar açılınca yeniden oluşturulursa odağı kaybolur, klavye kapanır.
+                SettingsSearchField(query) { query = it }
+                if (query.isNotBlank()) {
                     SettingsSearchResults(query, pages.map { (entry, sections) -> stringResource(entry.title) to sections })
-                }
-                else -> {
-                    SettingsSearchField(query) { query = it }
+                } else {
                     Spacer(Modifier.height(Spacing.sm))
                     SectionCard(
                         SettingsPage.entries.map { entry ->

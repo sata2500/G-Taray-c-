@@ -6,6 +6,7 @@ import android.content.Context
 import android.os.Looper
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -59,7 +60,20 @@ class GTarayiciApplication : Application() {
         com.gtarayici.browser.media.BackgroundAutoplay(
             components.store, components.permissionStorage, components.dataSaver, components.applicationScope,
         ).start(this)
-        components.applicationScope.launch { components.settings.theme.collect { components.applyColorScheme() } }
+        // Telefonun duvar kâğıdı renkleri (Android 12+) ve uygulamanın teması, Mozilla'nın pencerelerine de uygulanır.
+        com.google.android.material.color.DynamicColors.applyToActivitiesIfAvailable(this)
+        applyNightMode(components.settings.theme.value)
+        components.applicationScope.launch {
+            components.settings.theme.collect {
+                components.applyColorScheme()
+                applyNightMode(it)
+            }
+        }
+        components.applicationScope.launch {
+            components.settings.theme.drop(1).collect {
+                components.tabThumbnails.clearAll(components.store.state.tabs.map { it.id to it.content.private })
+            }
+        }
         initExtensions()
         components.profileVpn.start(components.profiles.active)
         components.vpnNotifier.start()
@@ -164,6 +178,16 @@ class GTarayiciApplication : Application() {
         } catch (e: UnsupportedOperationException) {
             Logger.error("Eklenti desteği başlatılamadı", e)
         }
+    }
+
+    private fun applyNightMode(theme: com.gtarayici.browser.settings.ThemeMode) {
+        androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(
+            when (theme) {
+                com.gtarayici.browser.settings.ThemeMode.SYSTEM -> androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+                com.gtarayici.browser.settings.ThemeMode.LIGHT -> androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO
+                com.gtarayici.browser.settings.ThemeMode.DARK -> androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
+            },
+        )
     }
 
     /** VPN (yeniden) bağlanınca, bağlantı hatası gösteren sekmeler kendiliğinden yenilenir. */

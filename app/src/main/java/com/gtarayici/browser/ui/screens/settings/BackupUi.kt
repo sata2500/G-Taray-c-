@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.fragment.app.FragmentActivity
 import com.gtarayici.browser.R
 import com.gtarayici.browser.backup.BackupCodec
 import com.gtarayici.browser.backup.BackupException
@@ -37,6 +38,7 @@ import com.gtarayici.browser.backup.BackupOptions
 import com.gtarayici.browser.backup.RestoreSummary
 import com.gtarayici.browser.components
 import com.gtarayici.browser.ui.feedback.UiText
+import com.gtarayici.browser.ui.screens.PASSWORDS_LOCK_KEY
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 
@@ -57,6 +59,7 @@ fun rememberBackupUi(): BackupUi {
     var askOptions by remember { mutableStateOf(false) }
     var restoreText by remember { mutableStateOf<String?>(null) }
     var wrongPassword by remember { mutableStateOf(false) }
+    val unlockTitle = stringResource(R.string.backup_create)
 
     fun fail(error: Throwable) {
         val reason = (error as? BackupException)?.reason
@@ -132,7 +135,15 @@ fun rememberBackupUi(): BackupUi {
 
     val items = listOf(
         SettingItem.Action(stringResource(R.string.backup_create), stringResource(R.string.backup_create_summary), Icons.Rounded.Backup) {
-            askOptions = true
+            // Şifreli yedeğe kayıtlı parolalar da girer: Parolalar ekranının kilidi burada da sorulur.
+            val activity = context as? FragmentActivity
+            if (activity == null) {
+                askOptions = true
+            } else {
+                components.appLock.authenticate(activity, PASSWORDS_LOCK_KEY, unlockTitle) { ok ->
+                    if (ok) askOptions = true else messenger.error(UiText.res(R.string.backup_locked))
+                }
+            }
         },
         SettingItem.Action(stringResource(R.string.backup_restore), stringResource(R.string.backup_restore_summary), Icons.Rounded.Restore) {
             open.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*"))

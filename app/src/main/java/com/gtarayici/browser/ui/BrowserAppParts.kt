@@ -86,16 +86,17 @@ internal fun OverlayPage(
             engine = searchEngine,
             onSubmit = { controller.submit(it) },
             onOpenUrl = { controller.loadUrl(it) },
-            onDismiss = { controller.closeOverlay() },
+            onDismiss = { controller.backFromOverlay() },
             onScanQr = { controller.openQrScanner() },
             openTabs = profileTabs.filter { it.content.private == private },
             currentTabId = selectedTabId,
             onSwitchTab = { controller.selectTab(it) },
+            hiddenSites = controller.hiddenSites.collectAsState().value,
         )
         Overlay.QR -> QrScannerScreen(
             onOpen = { controller.loadUrl(it) },
             onSearch = { controller.submit(it) },
-            onBack = { controller.closeOverlay() },
+            onBack = { controller.backFromOverlay() },
         )
         Overlay.TABS -> TabsScreen(
             tabs = profileTabs,
@@ -107,17 +108,17 @@ internal fun OverlayPage(
             onCloseMany = { components.tabsUseCases.removeTabs(it) },
             onNewTab = { controller.newTab(it) },
             onNewTabInGroup = { controller.newTabInGroup(it) },
-            onBack = { controller.closeOverlay() },
+            onBack = { controller.backFromOverlay() },
             privateLocked = lockPrivate && !components.appLock.isUnlocked(AppLock.PRIVATE),
             onUnlockPrivate = { controller.unlock(AppLock.PRIVATE, privateLockTitle) },
         )
-        Overlay.HISTORY -> HistoryScreen(onOpen = { controller.loadUrl(it) }, onBack = { controller.closeOverlay() })
-        Overlay.BOOKMARKS -> BookmarksScreen(onOpen = { controller.loadUrl(it) }, onBack = { controller.closeOverlay() })
+        Overlay.HISTORY -> HistoryScreen(onOpen = { controller.loadUrl(it) }, onBack = { controller.backFromOverlay() })
+        Overlay.BOOKMARKS -> BookmarksScreen(onOpen = { controller.loadUrl(it) }, onBack = { controller.backFromOverlay() })
         Overlay.DOWNLOADS -> DownloadsScreen(
             private = private,
             onOpenVault = { controller.openVault(it) },
             onOpenFiles = { sources, start -> controller.openViewer(sources, start) },
-            onBack = { controller.closeOverlay() },
+            onBack = { controller.backFromOverlay() },
         )
         Overlay.LIBRARY -> {
             val context = LocalContext.current
@@ -126,40 +127,40 @@ internal fun OverlayPage(
                     context.components.applicationScope.launch { context.components.library.opened(book) }
                     controller.openViewer(listOf(book.source(context)))
                 },
-                onBack = { controller.closeOverlay() },
+                onBack = { controller.backFromOverlay() },
             )
         }
         Overlay.VIEWER -> controller.viewer?.let { (sources, start) ->
-            com.gtarayici.browser.ui.viewer.FileViewer(sources, start, onClose = { controller.closeOverlay() })
+            com.gtarayici.browser.ui.viewer.FileViewer(sources, start, onClose = { controller.backFromOverlay() })
         }
-        Overlay.VAULT -> com.gtarayici.browser.ui.screens.VaultScreen(openId = controller.vaultOpenId, onBack = { controller.closeOverlay() })
+        Overlay.VAULT -> com.gtarayici.browser.ui.screens.VaultScreen(openId = controller.vaultOpenId, onBack = { controller.backFromOverlay() })
         Overlay.SETTINGS -> SettingsScreen(
             startPage = remember { controller.settingsStartPage.also { controller.settingsStartPage = null } },
             onGuide = { controller.open(Overlay.GUIDE) },
             onClearData = { controller.clearBrowsingData() },
             onPasswords = { controller.open(Overlay.PASSWORDS) },
             onReport = { controller.openReport() },
-            onBack = { controller.closeOverlay() },
+            onBack = { controller.backFromOverlay() },
             onOpenUrl = { url -> controller.loadUrl(url, inNewTab = true) },
         )
-        Overlay.PROFILES -> ProfilesScreen(controller, onBack = { controller.closeOverlay() })
-        Overlay.EXTENSIONS -> ExtensionsScreen(controller, onBack = { controller.closeOverlay() })
-        Overlay.VPN -> VpnScreen(onBack = { controller.closeOverlay() })
-        Overlay.GUIDE -> com.gtarayici.browser.ui.screens.GuideScreen(controller, onBack = { controller.closeOverlay() })
+        Overlay.PROFILES -> ProfilesScreen(controller, onBack = { controller.backFromOverlay() })
+        Overlay.EXTENSIONS -> ExtensionsScreen(controller, onBack = { controller.backFromOverlay() })
+        Overlay.VPN -> VpnScreen(onBack = { controller.backFromOverlay() })
+        Overlay.GUIDE -> com.gtarayici.browser.ui.screens.GuideScreen(controller, onBack = { controller.backFromOverlay() })
         Overlay.READING -> com.gtarayici.browser.ui.screens.ReadingListScreen(
             onOpenUrl = { controller.loadUrl(it, inNewTab = true) },
             onSpeak = { article, from -> controller.reading.speak(article, from) },
-            onBack = { controller.closeOverlay() },
+            onBack = { controller.backFromOverlay() },
         )
         Overlay.PASSWORDS -> com.gtarayici.browser.ui.screens.PasswordsScreen(
             onOpen = { controller.loadUrl(it, inNewTab = true) },
-            onBack = { controller.closeOverlay() },
+            onBack = { controller.backFromOverlay() },
         )
         Overlay.REPORT -> controller.reportRequest?.let { request ->
             ReportScreen(
                 request,
                 onOpenUrl = { controller.loadUrl(it, inNewTab = true) },
-                onBack = { controller.closeOverlay() },
+                onBack = { controller.backFromOverlay() },
             )
         }
     }
@@ -223,6 +224,8 @@ internal fun CrashPrompt(controller: BrowserController, blocked: Boolean) {
             TextButton(onClick = {
                 crashChecked = true
                 controller.openReport()
+                // Çökme bilgisi rapor sayfasına alındı; göndermeden çıkılsa da sonraki açılışta yeniden sorulmaz.
+                components.crashReporter.dismiss()
             }) { Text(stringResource(R.string.crash_prompt_report)) }
         },
         dismissButton = {
@@ -253,7 +256,7 @@ internal fun LockOverlay(lockKey: String, profileName: String, controller: Brows
             profileCount.size > 1 -> R.string.lock_switch_profile to { controller.profileSwitcherOpen = true }
             else -> null
         }
-        Box(Modifier.systemBarsPadding().imePadding()) { LockScreen(title, lockKey, leave) { controller.unlock(lockKey, title) } }
+        Box(Modifier.systemBarsPadding().imePadding()) { LockScreen(title, lockKey, leave = leave) { controller.unlock(lockKey, title) } }
     }
 }
 
@@ -299,7 +302,9 @@ internal fun BrowserSheets(controller: BrowserController, menuState: () -> MenuS
     if (controller.siteInfoOpen) {
         selectedTabId?.let { id -> SiteInfoSheet(id) { controller.siteInfoOpen = false } }
     }
+    controller.downloadPrompt?.let { com.gtarayici.browser.ui.components.DownloadConfirmSheet(it) }
     ReaderControlsSheet(controller.readerControls)
+    com.gtarayici.browser.ui.components.SaveLoginSheet()
     UpdateDialog()
     ExtensionPrompts()
     com.gtarayici.browser.ui.screens.DesktopAddonDialog()

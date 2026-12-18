@@ -99,6 +99,21 @@ class PublicFile private constructor(
     }
 
     companion object {
+        /**
+         * Android, türle uzantı uyuşmazsa adın sonuna ikinci bir uzantı ekler ("video.ts" + video/mp2t → "video.ts.m2ts").
+         * Bu yüzden tür, uzantının telefondaki karşılığından alınır; uzantı yoksa ya da tanınmıyorsa sunucunun dediği kalır.
+         */
+        private fun storageMime(name: String, mime: String?): String? {
+            val served = mime?.substringBefore(';')?.trim()?.takeIf { it.contains('/') }
+            val extension = name.substringAfterLast('.', "").lowercase()
+            val known = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
+            return when {
+                known != null -> known
+                extension == "ts" -> "application/octet-stream"
+                else -> served
+            }
+        }
+
         /** Uygulamanın kendi alanında, diğer uygulamalara ve galeriye görünmeyen geçici dosya. */
         fun createLocal(context: Context, target: File, name: String): PublicFile =
             RandomAccessFile(target, "rw").let { PublicFile(context, null, target, null, it.channel, name, it) }
@@ -116,7 +131,7 @@ class PublicFile private constructor(
                 val values = ContentValues().apply {
                     put(MediaStore.Downloads.DISPLAY_NAME, name)
                     sub?.let { put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/$it") }
-                    mime?.substringBefore(';')?.trim()?.takeIf { it.contains('/') }?.let { put(MediaStore.Downloads.MIME_TYPE, it) }
+                    storageMime(name, mime)?.let { put(MediaStore.Downloads.MIME_TYPE, it) }
                     put(MediaStore.Downloads.IS_PENDING, 1)
                 }
                 val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)

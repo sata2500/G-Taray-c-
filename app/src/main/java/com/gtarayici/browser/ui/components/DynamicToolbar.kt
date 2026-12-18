@@ -6,6 +6,7 @@ import android.content.Context
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -103,6 +104,7 @@ class ScrollTrackingLayout(
     private val engineView: EngineView,
     private val toolbar: DynamicToolbarState,
     content: View,
+    private val refresh: ViewGroup? = null,
 ) : FrameLayout(context) {
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private var startX = 0f
@@ -110,6 +112,7 @@ class ScrollTrackingLayout(
     private var lastY = 0f
     private var tracking = false
     private var multiTouch = false
+    private var handedToRefresh = false
 
     init {
         addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
@@ -123,6 +126,7 @@ class ScrollTrackingLayout(
                 lastY = ev.y
                 tracking = false
                 multiTouch = false
+                handedToRefresh = false
             }
             // Yakınlaştırma hareketi: çubuk hareket etmez.
             MotionEvent.ACTION_POINTER_DOWN -> {
@@ -141,6 +145,7 @@ class ScrollTrackingLayout(
                     if (detail.isTouchHandledByBrowser() && (detail.canScrollToBottom() || detail.canScrollToTop())) {
                         toolbar.drag(dy)
                     }
+                    if (!handedToRefresh && ev.y > startY && detail.isTouchUnhandled()) handToRefresh()
                 }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -149,5 +154,23 @@ class ScrollTrackingLayout(
             }
         }
         return super.dispatchTouchEvent(ev)
+    }
+
+    /**
+     * Ekrana sığan sayfada motor kaydırılacak bir şey bulamaz ve hareketi bırakmaz; "aşağı çekerek yenile" hiç
+     * başlamıyordu. Motorun kaydırma isteği sonlandırılıp hareket yenileme kabına verilir.
+     */
+    private fun handToRefresh() {
+        val target = refresh ?: return
+        handedToRefresh = true
+        nestedScroller(target)?.stopNestedScroll()
+        target.requestDisallowInterceptTouchEvent(false)
+    }
+
+    private fun nestedScroller(view: View): View? {
+        if (view !== refresh && view.hasNestedScrollingParent()) return view
+        return (view as? ViewGroup)?.let { group ->
+            (0 until group.childCount).firstNotNullOfOrNull { nestedScroller(group.getChildAt(it)) }
+        }
     }
 }

@@ -15,19 +15,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Tab
-import androidx.compose.material.icons.filled.NorthWest
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Tab
+import androidx.compose.material.icons.rounded.NorthWest
 import androidx.compose.runtime.collectAsState
 import com.gtarayici.browser.search.SearchShortcuts
 import com.gtarayici.browser.search.SearchSuggestions
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -75,6 +76,27 @@ private data class Suggestion(
     val fill: String? = null,
 )
 
+/** Bir şey yazılmadan gösterilenler; liste aşağıdan yukarı dizildiği için ilk öğe giriş alanına en yakın olandır. */
+private fun startSuggestions(
+    history: List<com.gtarayici.browser.data.HistoryEntry>,
+    hidden: Set<String>,
+    currentUrl: String,
+    engine: SearchEngine,
+): List<Suggestion> {
+    val sites = topSites(history, hidden, limit = 4).map {
+        Suggestion(Icons.Rounded.Language, it.title, UrlInput.displayUrl(it.url), it.url)
+    }
+    val searches = history.asSequence().mapNotNull { SearchEngine.queryOf(it.url) }
+        .distinctBy { it.lowercase() }.take(4)
+        .map { Suggestion(Icons.Rounded.Search, it, null, engine.searchUrl(it), fill = it) }
+    val pages = history.asSequence()
+        .filter { it.url.startsWith("http") && it.url != currentUrl && SearchEngine.queryOf(it.url) == null && hostOf(it.url) !in hidden }
+        .filter { page -> sites.none { it.target == page.url } }
+        .take(5)
+        .map { Suggestion(Icons.Rounded.History, it.title.ifBlank { it.url }, UrlInput.displayUrl(it.url), it.url) }
+    return sites + searches + pages
+}
+
 /**
  * Adres/arama giriş ekranı. Giriş alanı başparmağa yakın olsun diye altta durur;
  * öneriler (yer imleri ve geçmiş) hemen üstünde listelenir.
@@ -92,6 +114,8 @@ fun SearchScreen(
     openTabs: List<mozilla.components.browser.state.state.TabSessionState> = emptyList(),
     currentTabId: String? = null,
     onSwitchTab: (String) -> Unit = {},
+    /** Ana sayfada gizlenen siteler burada da önerilmez. */
+    hiddenSites: Set<String> = emptySet(),
 ) {
     val context = LocalContext.current
     val db = context.components.database
@@ -111,7 +135,12 @@ fun SearchScreen(
     LaunchedEffect(value.text) {
         val query = value.text.trim()
         if (query.isEmpty() || query == initialUrl) {
-            suggestions = emptyList()
+            // Henüz bir şey yazılmadı: sık ziyaret edilenler, son aramalar ve son sayfalar (gizli modda gösterilmez).
+            suggestions = if (private) {
+                emptyList()
+            } else {
+                startSuggestions(db.history().recent(profileId, 500).first(), hiddenSites, initialUrl, engine)
+            }
             return@LaunchedEffect
         }
         delay(120)
@@ -119,18 +148,18 @@ fun SearchScreen(
         val shortcut = SearchShortcuts.resolve(query)
         if (shortcut != null) {
             val (site, text) = shortcut
-            list += Suggestion(Icons.Filled.Search, text, resources.getString(R.string.search_on_site, site.title), site.url(text))
+            list += Suggestion(Icons.Rounded.Search, text, resources.getString(R.string.search_on_site, site.title), site.url(text))
         }
         if (!query.contains(' ') && URLStringUtils.isURLLike(query)) {
-            list += Suggestion(Icons.Filled.Language, query, null, UrlInput.toLoadableUrl(query, engine))
+            list += Suggestion(Icons.Rounded.Language, query, null, UrlInput.toLoadableUrl(query, engine))
         }
-        if (shortcut == null) list += Suggestion(Icons.Filled.Search, query, engine.title, engine.searchUrl(query))
+        if (shortcut == null) list += Suggestion(Icons.Rounded.Search, query, engine.title, engine.searchUrl(query))
         openTabs.asSequence()
             .filter { it.id != currentTabId && TextMatch.matches(query, it.content.title, it.content.url) }
             .take(3)
             .forEach { tab ->
                 list += Suggestion(
-                    Icons.Filled.Tab,
+                    Icons.Rounded.Tab,
                     tab.content.title.ifBlank { UrlInput.displayUrl(tab.content.url) },
                     "$switchLabel · ${UrlInput.displayUrl(tab.content.url)}",
                     tab.content.url,
@@ -141,13 +170,13 @@ fun SearchScreen(
             db.bookmarks().list(profileId).asSequence()
                 .filter { TextMatch.matches(query, it.title, it.url) }.take(4).forEach {
                     if (list.none { s -> s.target == it.url }) {
-                        list += Suggestion(Icons.Filled.Bookmark, it.title, UrlInput.displayUrl(it.url), it.url)
+                        list += Suggestion(Icons.Rounded.Bookmark, it.title, UrlInput.displayUrl(it.url), it.url)
                     }
                 }
             db.history().candidates(profileId).asSequence()
                 .filter { TextMatch.matches(query, it.title, it.url) }.take(6).forEach { h ->
                 if (list.none { it.target == h.url }) {
-                    list += Suggestion(Icons.Filled.History, h.title.ifBlank { h.url }, UrlInput.displayUrl(h.url), h.url)
+                    list += Suggestion(Icons.Rounded.History, h.title.ifBlank { h.url }, UrlInput.displayUrl(h.url), h.url)
                 }
             }
         }
@@ -158,7 +187,7 @@ fun SearchScreen(
             val remote = withContext(Dispatchers.IO) { SearchSuggestions.fetch(client, engine, query) }
             if (remote.isNotEmpty()) {
                 val searchIndex = list.indexOfFirst { it.target == engine.searchUrl(query) }.coerceAtLeast(0)
-                val extra = remote.map { Suggestion(Icons.Filled.Search, it, null, engine.searchUrl(it), fill = it) }
+                val extra = remote.map { Suggestion(Icons.Rounded.Search, it, null, engine.searchUrl(it), fill = it) }
                 suggestions = list.toMutableList().apply { addAll(searchIndex + 1, extra) }
             }
         }
@@ -178,7 +207,7 @@ fun SearchScreen(
                                     val filled = "$text "
                                     value = TextFieldValue(filled, selection = TextRange(filled.length))
                                 }) {
-                                    Icon(Icons.Filled.NorthWest, stringResource(R.string.search_fill))
+                                    Icon(Icons.Rounded.NorthWest, stringResource(R.string.search_fill))
                                 }
                             }
                         },
@@ -194,7 +223,7 @@ fun SearchScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back))
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back))
                 }
                 TextField(
                     value = value,
@@ -206,11 +235,11 @@ fun SearchScreen(
                     trailingIcon = {
                         if (value.text.isNotEmpty()) {
                             IconButton(onClick = { value = TextFieldValue("") }) {
-                                Icon(Icons.Filled.Close, stringResource(R.string.action_clear))
+                                Icon(Icons.Rounded.Close, stringResource(R.string.action_clear))
                             }
                         } else {
                             IconButton(onClick = onScanQr) {
-                                Icon(Icons.Filled.QrCodeScanner, stringResource(R.string.menu_scan_qr))
+                                Icon(Icons.Rounded.QrCodeScanner, stringResource(R.string.menu_scan_qr))
                             }
                         }
                     },

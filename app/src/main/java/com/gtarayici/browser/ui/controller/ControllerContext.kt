@@ -18,7 +18,32 @@ import mozilla.components.feature.readerview.ReaderViewFeature
  * Değerler Compose durumudur; değişince ilgili ekran kendini yeniden çizer.
  */
 class BrowserUiState {
-    var overlay by mutableStateOf(Overlay.NONE)
+    private var pages by mutableStateOf(listOf(Overlay.NONE))
+
+    /** En üstteki tam ekran sayfa. Doğrudan atanırsa altında bekleyen sayfalar kapanır. */
+    var overlay: Overlay
+        get() = pages.last()
+        set(value) { pages = if (value == Overlay.NONE) listOf(value) else listOf(Overlay.NONE, value) }
+
+    /** Altta bekleyen sayfalar (ör. Ayarlar'dan Parolalar açıldığında Ayarlar): geri gelinince durumları korunur. */
+    val pagesBelow: List<Overlay> get() = pages.dropLast(1)
+
+    /** Sayfayı açık olanın üstüne açar; "geri" alttaki sayfaya döner. Sayfa zaten alttaysa ona dönülür. */
+    fun push(page: Overlay) {
+        val index = pages.indexOf(page)
+        pages = when {
+            page == Overlay.NONE -> listOf(page)
+            index >= 0 -> pages.take(index + 1)
+            // Arama ve sekmeler bir yere gitmek içindir; oradan açılan sayfadan geri gelince onlara dönülmez.
+            else -> pages.filter { it != Overlay.SEARCH && it != Overlay.TABS } + page
+        }
+    }
+
+    /** Geri: en üstteki sayfayı kapatır, altta sayfa varsa ona dönülür. */
+    fun pop() {
+        if (pages.size > 1) pages = pages.dropLast(1)
+    }
+
     var menuOpen by mutableStateOf(false)
     var findInPageOpen by mutableStateOf(false)
     var youtubeUrl by mutableStateOf<String?>(null)
@@ -33,6 +58,8 @@ class BrowserUiState {
     var translateOpen by mutableStateOf(false)
     var siteInfoOpen by mutableStateOf(false)
     var pageDownloadsOpen by mutableStateOf(false)
+    /** Onay bekleyen indirme. */
+    var downloadPrompt by mutableStateOf<com.gtarayici.browser.ui.components.DownloadPrompt?>(null)
 
     /** İlk açılış tanıtımı gösteriliyor mu (yalnızca yeni kurulumda, bir kez). */
     var onboarding by mutableStateOf(false)

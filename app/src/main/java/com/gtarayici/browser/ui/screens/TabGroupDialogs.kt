@@ -7,12 +7,17 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FolderOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.focus.focusRequester
 import com.gtarayici.browser.ui.designsystem.ListRow
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.mutableIntStateOf
@@ -33,7 +38,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -93,17 +97,30 @@ internal fun GroupHeader(
             )
         }
         Icon(
-            if (group.collapsed) Icons.Filled.ExpandMore else Icons.Filled.ExpandLess,
+            if (group.collapsed) Icons.Rounded.ExpandMore else Icons.Rounded.ExpandLess,
             contentDescription = stringResource(if (group.collapsed) R.string.tab_groups_expand else R.string.tab_groups_collapse),
         )
         Box {
-            IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.action_menu)) }
+            IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.action_menu)) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.tab_groups_new_tab)) }, onClick = { menu = false; onNewTab() })
-                DropdownMenuItem(text = { Text(stringResource(R.string.tab_groups_edit)) }, onClick = { menu = false; onEdit() })
-                DropdownMenuItem(text = { Text(stringResource(R.string.tab_groups_ungroup)) }, onClick = { menu = false; onUngroup() })
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.tab_groups_new_tab)) },
+                    leadingIcon = { Icon(Icons.Rounded.Add, null) },
+                    onClick = { menu = false; onNewTab() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.tab_groups_edit)) },
+                    leadingIcon = { Icon(Icons.Rounded.Edit, null) },
+                    onClick = { menu = false; onEdit() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.tab_groups_ungroup)) },
+                    leadingIcon = { Icon(Icons.Rounded.FolderOff, null) },
+                    onClick = { menu = false; onUngroup() },
+                )
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.tab_groups_close), color = MaterialTheme.colorScheme.error) },
+                    leadingIcon = { Icon(Icons.Rounded.Close, null, tint = MaterialTheme.colorScheme.error) },
                     onClick = { menu = false; onCloseGroup() },
                 )
             }
@@ -143,7 +160,7 @@ internal fun AddToGroupDialog(
                     )
                 }
                 ListRow(
-                    leading = { Icon(Icons.Filled.Add, null) },
+                    leading = { Icon(Icons.Rounded.Add, null) },
                     headline = { Text(stringResource(R.string.tab_groups_new)) },
                     modifier = Modifier.clickable { creating = true },
                 )
@@ -165,6 +182,8 @@ internal fun GroupEditorDialog(
 ) {
     var name by remember { mutableStateOf(initialName) }
     var color by remember { mutableIntStateOf(initialColor) }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(Unit) { focus.requestFocus() }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -175,7 +194,7 @@ internal fun GroupEditorDialog(
                     onValueChange = { name = it },
                     singleLine = true,
                     label = { Text(stringResource(R.string.tab_groups_name)) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 )
                 com.gtarayici.browser.ui.designsystem.ColorPicker(
                     colors = TabGroups.COLORS.map { Color(it) },

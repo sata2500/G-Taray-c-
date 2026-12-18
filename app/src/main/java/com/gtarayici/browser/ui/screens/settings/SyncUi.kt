@@ -346,6 +346,7 @@ private fun SetupDialog(
 @Composable
 private fun ShowKeyDialog(link: SyncLink, fresh: Boolean, onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val qr = remember(link) { qrBitmap(link.encode(), 512) }
     AlertDialog(
         onDismissRequest = { if (!fresh) onDismiss() },
@@ -364,7 +365,7 @@ private fun ShowKeyDialog(link: SyncLink, fresh: Boolean, onDismiss: () -> Unit)
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(if (fresh) R.string.sync_key_saved else R.string.action_close)) } },
         dismissButton = {
             TextButton(onClick = {
-                val clip = ClipData.newPlainText(context.getString(R.string.sync_key), link.key.text)
+                val clip = ClipData.newPlainText(resources.getString(R.string.sync_key), link.key.text)
                 // Android 13+: panoda gizli olarak işaretlenir, önizlemede görünmez.
                 clip.description.extras = android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
                 context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)

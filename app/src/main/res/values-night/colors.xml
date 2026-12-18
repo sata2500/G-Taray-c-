@@ -1,4 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="window_background">#FF111318</color>
+    <color name="window_background">#FF0E1415</color>
+    <color name="app_primary">#FF80D4D8</color>
+    <color name="app_on_primary">#FF003739</color>
+    <color name="app_secondary_container">#FF324B4C</color>
+    <color name="app_on_secondary_container">#FFCCE8E9</color>
+    <color name="app_surface">#FF0E1415</color>
+    <color name="app_on_surface">#FFDEE4E4</color>
+    <color name="app_on_surface_variant">#FFBEC8C9</color>
+    <color name="app_surface_container">#FF1B2121</color>
+    <color name="app_surface_container_high">#FF252B2C</color>
+    <color name="app_outline">#FF899393</color>
 </resources>

@@ -121,6 +121,8 @@ internal fun hostOf(url: String): String =
 
 /** "m.youtube.com" → "Youtube" gibi kısa, okunur bir ad. */
 internal fun siteTitle(host: String): String {
+    // IP adresi kısaltılmaz ("127.0.0.1" → "0" oluyordu).
+    if (host.startsWith("[") || host.all { it.isDigit() || it == '.' }) return host
     val parts = host.removePrefix("m.").split('.')
     // "hurriyet.com.tr", "bbc.co.uk" gibi iki parçalı ülke uzantılarında ad bir önceki parçadadır (önceden "Com" çıkıyordu).
     val secondLevel = parts.size >= 3 && parts.last().length == 2 && parts[parts.size - 2] in SECOND_LEVEL_LABELS

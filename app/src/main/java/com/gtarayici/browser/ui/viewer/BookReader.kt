@@ -184,6 +184,7 @@ internal fun BookReader(source: FileSource, onClose: () -> Unit) {
     }
     val currentChapter = items.getOrNull(list.firstVisibleItemIndex)?.first ?: 0
 
+    SystemBarIcons(style.theme.ordinal < 2)
     Box(Modifier.fillMaxSize().background(style.theme.background)) {
         LazyColumn(
             state = list,
@@ -215,7 +216,8 @@ internal fun BookReader(source: FileSource, onClose: () -> Unit) {
             }
         }
         // Alt bilgi: bölüm ve ilerleme (her zaman ince, dokununca kaydırıcıyla).
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(style.theme.background.copy(alpha = if (chrome) 0.96f else 0f)).navigationBarsPadding()) {
+        // Alt bilgi metnin üstüne binmesin: zemini her zaman sayfanın rengindedir.
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(style.theme.background.copy(alpha = 0.96f)).navigationBarsPadding()) {
             if (chrome) {
                 Slider(
                     value = list.firstVisibleItemIndex.toFloat() / items.lastIndex.coerceAtLeast(1),

@@ -15,6 +15,9 @@ interface ProfileActions {
     fun switchProfile(target: Profile)
     fun deleteProfile(target: Profile)
     fun unlock(key: String, title: String)
+
+    /** [action]'ı yalnızca profil kilitli değilse ya da kimlik doğrulanınca çalıştırır (düzenleme, silme). */
+    fun withProfileUnlocked(target: Profile, action: () -> Unit)
     fun clearBrowsingData()
 }
 
@@ -34,15 +37,7 @@ class ProfileController(private val ctx: ControllerContext, private val tabs: Ta
             ctx.ui.privateMode = false
             ctx.ui.closeOverlay()
         }
-        if (target.locked) {
-            components.appLock.authenticate(
-                ctx.activity,
-                AppLock.profileKey(target.id),
-                ctx.activity.getString(R.string.lock_title_profile, target.name),
-            ) { ok -> if (ok) apply() }
-        } else {
-            apply()
-        }
+        withProfileUnlocked(target, apply)
     }
 
     override fun deleteProfile(target: Profile) {
@@ -57,7 +52,17 @@ class ProfileController(private val ctx: ControllerContext, private val tabs: Ta
     }
 
     override fun unlock(key: String, title: String) {
-        components.appLock.authenticate(ctx.activity, key, title) { }
+        // Kilit ekranında zaten parola alanı var; ayrıca pencere açılmaz.
+        components.appLock.authenticate(ctx.activity, key, title, passwordField = true) { }
+    }
+
+    override fun withProfileUnlocked(target: Profile, action: () -> Unit) {
+        if (!target.locked) return action()
+        components.appLock.authenticate(
+            ctx.activity,
+            AppLock.profileKey(target.id),
+            ctx.activity.getString(R.string.lock_title_profile, target.name),
+        ) { ok -> if (ok) action() }
     }
 
     override fun clearBrowsingData() {

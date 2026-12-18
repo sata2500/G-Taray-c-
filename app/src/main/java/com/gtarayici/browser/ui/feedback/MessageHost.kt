@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -142,8 +143,10 @@ private fun kindStyle(kind: MessageKind): Pair<androidx.compose.ui.graphics.vect
     MessageKind.Success -> Icons.Rounded.CheckCircle to MaterialTheme.colorScheme.inversePrimary
     MessageKind.Info -> Icons.Rounded.Info to MaterialTheme.colorScheme.inverseOnSurface
     MessageKind.Hint -> Icons.Rounded.Lightbulb to MaterialTheme.colorScheme.inversePrimary
-    MessageKind.Warning -> Icons.Rounded.WarningAmber to Color(0xFFFFB951)
-    MessageKind.Error -> Icons.Rounded.ErrorOutline to Color(0xFFFFB4AB)
+    // Mesaj kartı ters renkli zemindedir (açık temada koyu): renkler o zemine göre seçilir.
+    MessageKind.Warning -> Icons.Rounded.WarningAmber to
+        if (MaterialTheme.colorScheme.inverseSurface.luminance() < 0.5f) Color(0xFFFFB951) else Color(0xFF7A5900)
+    MessageKind.Error -> Icons.Rounded.ErrorOutline to MaterialTheme.colorScheme.errorContainer
 }
 
 @Preview(name = "Mesajlar", showBackground = true)

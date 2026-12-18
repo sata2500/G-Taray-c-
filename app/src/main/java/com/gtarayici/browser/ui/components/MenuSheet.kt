@@ -100,7 +100,6 @@ import com.gtarayici.browser.ui.Overlay
 import com.gtarayici.browser.ui.designsystem.Spacing
 import com.gtarayici.browser.ui.designsystem.GlassLevel
 import com.gtarayici.browser.ui.designsystem.glassColors
-import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -122,6 +121,8 @@ data class MenuState(
     val installableWebApp: Boolean,
     val readerActive: Boolean = false,
     val canTranslate: Boolean = false,
+    /** Sayfa yabancı dilde (ya da çevrilmiş): "Çevir" öne çıkar. */
+    val offerTranslate: Boolean = false,
     val extensionActions: List<Pair<String, Action>>,
     val url: String = "",
     val title: String = "",
@@ -169,16 +170,17 @@ fun MenuSheet(state: MenuState, controller: BrowserController) {
     }
     val tap: (MenuItem) -> Unit = { item -> if (editing) togglePin(item) else item.onClick() }
 
-    // Yüzen cam menü: kenarlardan içeride, yuvarlak köşeli, yarı saydam.
+    // Yüzen menü: kenarlardan içeride, yuvarlak köşeli. Zemin doludur; saydamken sayfanın yazıları arkadan okunuyordu.
     val glass = glassColors(GlassLevel.Dense)
     val sheetShape = RoundedCornerShape(30.dp)
     ModalBottomSheet(
         onDismissRequest = { controller.menuOpen = false },
         sheetState = com.gtarayici.browser.ui.designsystem.rememberFullSheetState(),
         containerColor = glass.fill,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         tonalElevation = 0.dp,
         shape = sheetShape,
-        modifier = Modifier.padding(horizontal = 8.dp).border(1.dp, glass.edge, sheetShape),
+        modifier = Modifier.padding(horizontal = 8.dp),
         dragHandle = null,
     ) {
         Column(
@@ -379,7 +381,7 @@ private fun pageItems(state: MenuState, controller: BrowserController): List<Men
             controller.installAddon(state.url)
         })
     }
-    if (state.canTranslate) add(MenuItem("translate", Icons.Rounded.Translate, R.string.menu_tile_translate, page = true, highlighted = true) { controller.openTranslate() })
+    if (state.canTranslate) add(MenuItem("translate", Icons.Rounded.Translate, R.string.menu_tile_translate, page = true, highlighted = state.offerTranslate) { controller.openTranslate() })
     if (state.readerActive) add(MenuItem("reader", Icons.Rounded.TextFields, R.string.menu_tile_reader_settings, page = true, highlighted = true) { controller.openReaderSettings() })
     add(MenuItem("find", Icons.Rounded.FindInPage, R.string.menu_tile_find, page = true) { controller.openFindInPage() })
     add(MenuItem("desktop", Icons.Rounded.DesktopWindows, R.string.menu_tile_desktop, page = true, active = state.desktopMode) { controller.toggleDesktopMode() })

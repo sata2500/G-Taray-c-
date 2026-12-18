@@ -10,7 +10,7 @@
     <string name="feed_topic_bilim">Bilim</string>
     <string name="feed_topic_spor">Spor</string>
     <string name="feed_prompt_title">Ana sayfada haberler olsun mu?</string>
-    <string name="feed_prompt_body">Türkçe haber sitelerinden derlenen bir akış. Neyi okuduğun yalnızca bu telefonda kalır, istediğin zaman kapatabilirsin.</string>
+    <string name="feed_prompt_body">Türkçe haber sitelerinden derlenen bir akış. Neyi okuduğunuz yalnızca bu telefonda kalır, istediğiniz zaman kapatabilirsiniz.</string>
     <string name="feed_prompt_on">Aç</string>
     <string name="feed_prompt_later">Şimdi değil</string>
     <string name="feed_refresh">Haberleri yenile</string>
@@ -37,7 +37,7 @@
     <string name="feed_sources">Kaynaklar</string>
     <string name="feed_clear">Okuma geçmişini sıfırla</string>
     <string name="feed_clear_summary">\"Senin için\" sıralamasını sıfırlar ve kayıtlı haberleri siler.</string>
-    <string name="feed_privacy_note">Haberler kaynakların RSS beslemelerinden gelir. Görseli beslemede olmayan haberler için haber sayfasının yalnızca baş kısmı çerezsiz okunur. Hangi haberleri açtığın kimseye gönderilmez; sıralama telefonda yapılır. Gizli sekmede akış gösterilmez.</string>
+    <string name="feed_privacy_note">Haberler kaynakların RSS beslemelerinden gelir. Görseli beslemede olmayan haberler için haber sayfasının yalnızca baş kısmı çerezsiz okunur. Hangi haberleri açtığınız kimseye gönderilmez; sıralama telefonda yapılır. Gizli sekmede akış gösterilmez.</string>
     <string name="settings_feed">Ana sayfada haber akışı</string>
     <string name="settings_feed_summary">İsteğe bağlı; Türkçe haber kaynaklarından</string>
 </resources>

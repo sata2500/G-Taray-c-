@@ -1,5 +1,17 @@
 package com.gtarayici.browser.qr
 
+import android.graphics.BitmapFactory
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.camera.core.Camera
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.rounded.FlashlightOff
+import androidx.compose.material.icons.rounded.FlashlightOn
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.google.zxing.RGBLuminanceSource
 import com.gtarayici.browser.components
 import com.gtarayici.browser.ui.feedback.UiText
 import android.Manifest
@@ -24,7 +36,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -58,6 +70,9 @@ import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import com.gtarayici.browser.R
 import java.util.concurrent.Executors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import mozilla.components.support.ktx.util.URLStringUtils
 
 /** Görüntüdeki QR kodunu çözer (yalnızca parlaklık kanalı kullanılır). */
@@ -92,6 +107,24 @@ internal class QrAnalyzer(private val onResult: (String) -> Unit) : ImageAnalysi
     }
 }
 
+/** Resimdeki QR kodunu okur; kod yoksa null. Büyük resimler önce küçültülür. */
+internal fun decodeQr(context: android.content.Context, uri: android.net.Uri): String? = runCatching {
+    val resolver = context.contentResolver
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 2400) sample *= 2
+    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+    val bitmap = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) } ?: return@runCatching null
+    val pixels = IntArray(bitmap.width * bitmap.height)
+    bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+    val source = RGBLuminanceSource(bitmap.width, bitmap.height, pixels)
+    val hints = mapOf(DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE), DecodeHintType.TRY_HARDER to true)
+    listOf(source, source.invert()).firstNotNullOfOrNull { candidate ->
+        runCatching { MultiFormatReader().decode(BinaryBitmap(HybridBinarizer(candidate)), hints).text }.getOrNull()
+    }
+}.getOrNull()
+
 /**
  * Tam ekran QR kod tarayıcı. Adres içeren kodlar doğrudan açılır; diğer metinler için
  * arama veya kopyalama seçeneği sunulur. Görüntü cihazda işlenir.
@@ -115,18 +148,30 @@ fun QrScannerScreen(
         asked = true
     }
     LaunchedEffect(Unit) { if (!granted) permission.launch(Manifest.permission.CAMERA) }
+    val handle: (String) -> Unit = { text ->
+        if (onRawResult != null) {
+            onRawResult(text)
+        } else if (URLStringUtils.isURLLike(text.trim()) && !text.trim().contains(' ')) {
+            onOpen(URLStringUtils.toNormalizedURL(text.trim()))
+        } else {
+            result = text
+        }
+    }
+    val scope = rememberCoroutineScope()
+    var camera by remember { mutableStateOf<Camera?>(null) }
+    var torch by remember { mutableStateOf(false) }
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val text = withContext(Dispatchers.Default) { decodeQr(context, uri) }
+                if (text != null) handle(text) else context.components.messenger.warning(UiText.res(R.string.qr_not_found))
+            }
+        }
+    }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         if (granted && result == null) {
-            CameraPreview { text ->
-                if (onRawResult != null) {
-                    onRawResult(text)
-                } else if (URLStringUtils.isURLLike(text.trim()) && !text.trim().contains(' ')) {
-                    onOpen(URLStringUtils.toNormalizedURL(text.trim()))
-                } else {
-                    result = text
-                }
-            }
+            CameraPreview(onCamera = { camera = it; torch = false }, onResult = handle)
             // Hedef çerçevesi
             Box(
                 Modifier
@@ -138,7 +183,7 @@ fun QrScannerScreen(
                 stringResource(R.string.qr_hint),
                 color = Color.White,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.align(Alignment.BottomCenter).systemBarsPadding().padding(32.dp),
+                modifier = Modifier.align(Alignment.BottomCenter).systemBarsPadding().padding(start = 32.dp, end = 32.dp, bottom = 112.dp),
             )
         } else if (!granted && asked) {
             Column(Modifier.align(Alignment.Center).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -148,8 +193,28 @@ fun QrScannerScreen(
                 }
             }
         }
+        // Fener (telefonda varsa) ve galeriden resim seçme; kamera izni verilmese de resim seçilebilir.
+        if (result == null) {
+            Row(
+                Modifier.align(Alignment.BottomCenter).systemBarsPadding().padding(bottom = 32.dp),
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+                if (granted && camera?.cameraInfo?.hasFlashUnit() == true) {
+                    QrAction(
+                        if (torch) Icons.Rounded.FlashlightOff else Icons.Rounded.FlashlightOn,
+                        stringResource(if (torch) R.string.qr_torch_off else R.string.qr_torch_on),
+                    ) {
+                        torch = !torch
+                        camera?.cameraControl?.enableTorch(torch)
+                    }
+                }
+                QrAction(Icons.Rounded.PhotoLibrary, stringResource(R.string.qr_gallery)) {
+                    gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                }
+            }
+        }
         IconButton(onClick = onBack, modifier = Modifier.systemBarsPadding().padding(8.dp)) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back), tint = Color.White)
+            Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), tint = Color.White)
         }
     }
 
@@ -171,7 +236,15 @@ fun QrScannerScreen(
 }
 
 @Composable
-private fun CameraPreview(onResult: (String) -> Unit) {
+private fun QrAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.size(56.dp).background(Color.White.copy(alpha = 0.2f), CircleShape),
+    ) { Icon(icon, label, tint = Color.White) }
+}
+
+@Composable
+private fun CameraPreview(onCamera: (Camera) -> Unit, onResult: (String) -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val executor = remember { Executors.newSingleThreadExecutor() }
@@ -189,7 +262,7 @@ private fun CameraPreview(onResult: (String) -> Unit) {
                 .also { it.setAnalyzer(executor, QrAnalyzer { text -> previewView.post { onResult(text) } }) }
             runCatching {
                 cameraProvider.unbindAll()
-                cameraProvider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+                onCamera(cameraProvider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis))
             }
         }, ContextCompat.getMainExecutor(context))
         onDispose {

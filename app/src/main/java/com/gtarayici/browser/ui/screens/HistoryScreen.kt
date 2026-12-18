@@ -11,8 +11,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.SearchOff
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -58,7 +58,7 @@ fun HistoryScreen(onOpen: (String) -> Unit, onBack: () -> Unit) {
         actions = {
             if (entries.isNotEmpty()) {
                 IconButton(onClick = { confirmClear = true }) {
-                    Icon(Icons.Filled.DeleteSweep, stringResource(R.string.history_clear_all))
+                    Icon(Icons.Rounded.DeleteSweep, stringResource(R.string.history_clear_all))
                 }
             }
         },
@@ -99,7 +99,7 @@ fun HistoryScreen(onOpen: (String) -> Unit, onBack: () -> Unit) {
                                         app.applicationScope.launch(Dispatchers.IO) { dao.upsert(entry) }
                                     }
                                 }) {
-                                    Icon(Icons.Filled.Close, stringResource(R.string.action_delete))
+                                    Icon(Icons.Rounded.Close, stringResource(R.string.action_delete))
                                 }
                             },
                             modifier = Modifier.clickable { onOpen(entry.url) },

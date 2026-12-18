@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -32,12 +33,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -149,7 +152,21 @@ fun LibraryScreen(onOpen: (Book) -> Unit, onBack: () -> Unit) {
             }
             items(shown, key = { it.id }) { book ->
                 Column(Modifier.combinedClickable(onClick = { onOpen(book) }, onLongClick = { actions = book })) {
-                    BookCover(book, Modifier.fillMaxWidth())
+                    Box {
+                        BookCover(book, Modifier.fillMaxWidth())
+                        // Kitabın seçenekleri (kaldır, başka uygulamayla aç) uzun basmadan da bulunsun.
+                        androidx.compose.material3.Surface(
+                            onClick = { actions = book },
+                            shape = androidx.compose.foundation.shape.CircleShape,
+                            color = Color.Black.copy(alpha = 0.45f),
+                            contentColor = Color.White,
+                            modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(32.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.MoreVert, stringResource(R.string.library_book_options, book.title), modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
                     val progress = library.progress(book)
                     if (progress > 0.005f) {
                         LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(3.dp).clip(RoundedCornerShape(2.dp)))
@@ -164,6 +181,7 @@ fun LibraryScreen(onOpen: (Book) -> Unit, onBack: () -> Unit) {
         ModalBottomSheet(onDismissRequest = { actions = null }) {
             Text(book.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
             ListItem(
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 leadingContent = { Icon(Icons.Rounded.OpenInNew, null) },
                 headlineContent = { Text(stringResource(R.string.vault_open_with)) },
                 modifier = Modifier.combinedClickable(onClick = {
@@ -179,6 +197,7 @@ fun LibraryScreen(onOpen: (Book) -> Unit, onBack: () -> Unit) {
                 }),
             )
             ListItem(
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 leadingContent = { Icon(Icons.Rounded.Delete, null) },
                 headlineContent = { Text(stringResource(R.string.library_remove)) },
                 supportingContent = { Text(stringResource(R.string.library_remove_summary)) },

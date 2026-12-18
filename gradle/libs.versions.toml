@@ -47,6 +47,7 @@ mozilla-feature-pwa = { module = "org.mozilla.components:feature-pwa", version.r
 mozilla-feature-intent = { module = "org.mozilla.components:feature-intent", version.ref = "mozilla-components" }
 mozilla-feature-privatemode = { module = "org.mozilla.components:feature-privatemode", version.ref = "mozilla-components" }
 mozilla-feature-readerview = { module = "org.mozilla.components:feature-readerview", version.ref = "mozilla-components" }
+mozilla-ui-widgets = { module = "org.mozilla.components:ui-widgets", version.ref = "mozilla-components" }
 mozilla-support-webextensions = { module = "org.mozilla.components:support-webextensions", version.ref = "mozilla-components" }
 mozilla-support-base = { module = "org.mozilla.components:support-base", version.ref = "mozilla-components" }
 mozilla-support-ktx = { module = "org.mozilla.components:support-ktx", version.ref = "mozilla-components" }

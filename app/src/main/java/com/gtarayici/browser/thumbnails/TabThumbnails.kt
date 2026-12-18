@@ -24,9 +24,29 @@ import mozilla.components.lib.state.Store
  * Her yeni ekran görüntüsünde [version] artar, böylece sekme ekranı kendini yeniler.
  */
 class TabThumbnails(private val storage: ThumbnailStorage, private val scope: CoroutineScope) {
-    private val cache = LruCache<String, Bitmap>(MAX_ENTRIES)
+    // Bayt sınırı: sekme sayısı arttıkça ızgara kaydırılırken önizlemeler sürekli diskten yeniden okunmasın
+    // (eskiden 30 adetle sınırlıydı; 32 sekmede ızgara takılıyordu).
+    private val cache = object : LruCache<String, Bitmap>(MAX_BYTES) {
+        override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
+    }
     private val _version = MutableStateFlow(0)
     val version: StateFlow<Int> = _version.asStateFlow()
+
+    private val _stamps = MutableStateFlow<Map<String, Int>>(emptyMap())
+
+    /** Sekme başına önizleme sürümü: yalnız önizlemesi değişen kart yeniden yüklenir. */
+    val stamps: StateFlow<Map<String, Int>> = _stamps.asStateFlow()
+
+    /**
+     * Tema değişince eski temadaki önizlemeler silinir; kartlar sitenin simgesini gösterir, sekme açılınca yeni
+     * önizleme alınır.
+     */
+    fun clearAll(tabs: List<Pair<String, Boolean>>) {
+        cache.evictAll()
+        tabs.forEach { (id, private) -> storage.deleteThumbnail(id, private) }
+        _stamps.value = tabs.associate { (id, _) -> id to (_stamps.value[id] ?: 0) + 1 }
+        _version.value++
+    }
 
     fun cached(tabId: String): Bitmap? = cache.get(tabId)
 
@@ -42,6 +62,7 @@ class TabThumbnails(private val storage: ThumbnailStorage, private val scope: Co
     private fun put(tabId: String, bitmap: Bitmap) {
         scope.launch(Dispatchers.Default) {
             cache.put(tabId, downscale(bitmap))
+            _stamps.value = _stamps.value + (tabId to (_stamps.value[tabId] ?: 0) + 1)
             _version.value++
         }
     }
@@ -75,7 +96,7 @@ class TabThumbnails(private val storage: ThumbnailStorage, private val scope: Co
     }
 
     private companion object {
-        const val MAX_ENTRIES = 30
+        val MAX_BYTES = (Runtime.getRuntime().maxMemory() / 8).coerceAtMost(96L * 1024 * 1024).toInt()
         const val TARGET_WIDTH = 480
     }
 }

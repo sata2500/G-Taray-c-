@@ -50,7 +50,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
-import com.gtarayici.browser.translate.TranslateOfferBar
+import com.gtarayici.browser.translate.TranslateBar
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.gtarayici.browser.ui.components.observe
@@ -86,6 +86,7 @@ private data class TabSummary(
     val readerUrl: String?,
     val offerTranslate: Boolean,
     val translated: Boolean,
+    val translating: Boolean = false,
     val crashed: Boolean = false,
 )
 
@@ -142,6 +143,7 @@ fun BrowserApp(
                     ),
                 crashed = it.engineState.crashed,
                 translated = it.translationsState.isTranslated,
+                translating = it.translationsState.isTranslateProcessing || it.translationsState.isRestoreProcessing,
             )
         }
     }
@@ -154,6 +156,7 @@ fun BrowserApp(
     val messenger = components.messenger
     ClosedTabsUndo(controller)
     var dismissedOffer by remember { mutableStateOf<String?>(null) }
+    var dismissedTranslated by remember { mutableStateOf<String?>(null) }
     val profileTabs = allTabs.filter { it.contextId == profile.contextId }
     val bookmarks by remember(profile.id) { components.database.bookmarks().all(profile.id) }.collectAsState(initial = emptyList())
     val history by remember(profile.id) { components.database.history().recent(profile.id, 500) }.collectAsState(initial = emptyList())
@@ -207,8 +210,9 @@ fun BrowserApp(
 
     val view = LocalView.current
     val darkChrome = private || isDarkTheme(themeMode)
-    SideEffect {
-        val window = (view.context as? Activity)?.window ?: return@SideEffect
+    // Yalnız renk değişince uygulanır: dosya görüntüleyici gibi ekranlar kendi durum çubuğu rengini ayarlar.
+    LaunchedEffect(darkChrome) {
+        val window = (view.context as? Activity)?.window ?: return@LaunchedEffect
         WindowCompat.getInsetsController(window, view).apply {
             isAppearanceLightStatusBars = !darkChrome
             isAppearanceLightNavigationBars = !darkChrome
@@ -217,13 +221,21 @@ fun BrowserApp(
 
     GTarayiciTheme(mode = themeMode, private = private) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+            // Ana sayfa ve sekmeler renkli zemindedir: durum ve gezinme çubuğunun arkası da aynı zemin olsun.
+            if (!fullscreen && (showHome || controller.overlay == Overlay.TABS)) {
+                com.gtarayici.browser.ui.designsystem.GlassBackdrop(Modifier.fillMaxSize()) {}
+            }
             val chrome = if (fullscreen) Modifier else Modifier.systemBarsPadding()
             // Kaydırınca gizlenen adres çubuğu: çubuk sayfanın üstünde durur, motor görünümü tam boydur.
-            val floatingBars = hideToolbar && !fullscreen
+            // Sayfada ararken çubuklar sayfanın altında ayrı yer kaplar; yoksa son eşleşme çubuğun arkasında kalır.
+            val floatingBars = hideToolbar && !fullscreen && !(controller.findInPageOpen && !showHome)
+            val offering = current?.offerTranslate == true && !current.translated && dismissedOffer != pageUrl
+            val showTranslateBar = pageUrl != null && !controller.translateOpen &&
+                (offering || current?.translating == true || (current?.translated == true && dismissedTranslated != pageUrl))
             val dynamic = controller.dynamicToolbar
             var toolbarHeight by remember { mutableIntStateOf(0) }
             val barsVisibleOnly = controller.findInPageOpen || showHome || pictureInPicture ||
-                (current?.offerTranslate == true && current.translated.not() && dismissedOffer != pageUrl)
+                offering || current?.translating == true
             SideEffect {
                 dynamic.configure(enabled = floatingBars, heightPx = toolbarHeight)
                 if (dynamic.locked != barsVisibleOnly) dynamic.locked = barsVisibleOnly
@@ -237,13 +249,12 @@ fun BrowserApp(
                     FindInPageBar(onClose = { controller.closeFindInPage() })
                 }
                 val tabId = selectedTabId
-                if (tabId != null && pageUrl != null && current?.offerTranslate == true && current.translated.not() &&
-                    dismissedOffer != pageUrl && !controller.translateOpen
-                ) {
-                    TranslateOfferBar(
+                if (tabId != null && showTranslateBar) {
+                    TranslateBar(
                         tabId = tabId,
                         onOptions = { controller.openTranslate() },
-                        onDismiss = { dismissedOffer = pageUrl },
+                        onRestore = { dismissedOffer = pageUrl },
+                        onDismiss = { if (current?.translated == true) dismissedTranslated = pageUrl else dismissedOffer = pageUrl },
                     )
                 }
                 Box(Modifier.onSizeChanged { toolbarHeight = it.height }) {
@@ -259,7 +270,7 @@ fun BrowserApp(
                         profile = profile.takeIf { profiles.size > 1 },
                         // VPN yalnızca gizli sekmelerdeyse normal sekmede "kapalı" görünür.
                         vpn = if (vpnPrivateOnly && !private) VpnIndicator.OFF else when (vpnStatus) {
-                            is VpnStatus.Connected -> VpnIndicator.ON
+                            is VpnStatus.Connected -> if ((vpnStatus as VpnStatus.Connected).unreachable) VpnIndicator.ERROR else VpnIndicator.ON
                             is VpnStatus.Error -> VpnIndicator.ERROR
                             VpnStatus.Connecting -> VpnIndicator.ON
                             VpnStatus.Off -> VpnIndicator.OFF
@@ -269,18 +280,18 @@ fun BrowserApp(
                             current?.readerable == true -> ReaderIndicator.AVAILABLE
                             else -> ReaderIndicator.NONE
                         },
-                        canGoBack = current?.canGoBack == true,
+                        canGoBack = pageUrl != null,
                         pageUrl = pageUrl.orEmpty(),
                     ),
                     onReaderClick = { controller.toggleReader(current?.readerActive == true) },
                     actions = ToolbarActions(
-                        tabSwipe = tabSwipe.takeIf { toolbarSwipe && pageUrl != null && !pictureInPicture },
+                        tabSwipe = tabSwipe.takeIf { toolbarSwipe && !pictureInPicture },
                         onNewTab = { controller.newTab(it) },
                         onCloseTab = { controller.closeCurrentTab() },
                         onCopyUrl = { controller.copyLink() },
                         onPasteAndGo = { controller.pasteAndGo() },
                         onSiteInfo = { controller.siteInfoOpen = true },
-                        onBack = { controller.goBack() },
+                        onBack = { controller.backFromPage() },
                     ),
                     onUrlClick = { controller.open(Overlay.SEARCH) },
                     onReloadOrStop = { controller.reloadOrStop() },
@@ -363,7 +374,8 @@ fun BrowserApp(
             OverlayHost(
                 current = controller.overlay,
                 none = Overlay.NONE,
-                onBack = { controller.closeOverlay() },
+                retained = controller.overlaysBelow,
+                onBack = { controller.backFromOverlay() },
                 fullBleed = { it == Overlay.QR },
                 // Kilit ekranı açıkken alttaki sayfa ekran okuyucuya görünmesin.
                 modifier = Modifier.semantics { if (lockKey != null) hideFromAccessibility() },
@@ -407,7 +419,9 @@ fun BrowserApp(
                         extensionActions = emptyList(),
                         readerActive = current?.readerActive == true,
                         canTranslate = translationSupported && current?.readerActive != true,
-                        url = pageUrl.orEmpty(),
+                        offerTranslate = current?.offerTranslate == true || current?.translated == true,
+                        // Okuma görünümünde adres eklentinin iç sayfasıdır; özgün adres gösterilir.
+                        url = (current?.readerUrl?.takeIf { current.readerActive } ?: pageUrl).orEmpty(),
                         title = components.store.state.selectedTab?.content?.title.orEmpty(),
                         private = private,
                     )
@@ -415,6 +429,8 @@ fun BrowserApp(
                 installable = current?.hasManifest == true,
                 selectedTabId = selectedTabId,
             )
+
+            if (!pictureInPicture) com.gtarayici.browser.ui.screens.UnlockDialog()
 
             if (!pictureInPicture) {
                 MessageHost(

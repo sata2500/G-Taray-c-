@@ -60,7 +60,7 @@ class DownloadCompletionNotifier(
         val name = download.fileName ?: return
         messenger.show(
             Message(
-                text = UiText.res(R.string.download_finished_message, name),
+                text = if (download.private) UiText.res(R.string.dm_private_finished) else UiText.res(R.string.download_finished_message, name),
                 kind = MessageKind.Success,
                 action = MessageAction(UiText.res(R.string.action_open)) {
                     if (!open(download)) messenger.warning(UiText.res(R.string.download_open_failed))

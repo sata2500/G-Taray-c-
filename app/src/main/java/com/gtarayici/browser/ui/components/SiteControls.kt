@@ -43,6 +43,8 @@ import com.gtarayici.browser.R
 import com.gtarayici.browser.components
 import com.gtarayici.browser.sites.TextZoom
 import com.gtarayici.browser.ui.designsystem.ListRow
+import com.gtarayici.browser.ui.designsystem.RowIconStyle
+import com.gtarayici.browser.ui.designsystem.SwitchRow
 import kotlinx.coroutines.launch
 import mozilla.components.browser.state.state.TabSessionState
 import mozilla.components.concept.engine.permission.SitePermissions
@@ -67,7 +69,7 @@ fun SiteControls(tab: TabSessionState) {
             )
         },
         trailing = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 FilledTonalIconButton(onClick = { components.siteSettings.setZoom(url, TextZoom.step(zoom, up = false)) }, enabled = zoom > TextZoom.MIN) {
                     Icon(Icons.Rounded.Remove, contentDescription = stringResource(R.string.site_text_smaller))
                 }
@@ -95,23 +97,19 @@ fun SiteControls(tab: TabSessionState) {
         components.siteSettings.setDesktop(url, !desktop)
         components.sessionUseCases.requestDesktopSite(!desktop, tab.id)
     }
-    ListRow(
-        leading = { Icon(Icons.Rounded.DesktopWindows, null) },
-        headline = { Text(stringResource(R.string.site_desktop)) },
-        supporting = { Text(stringResource(R.string.site_desktop_summary)) },
-        trailing = { Switch(checked = desktop, onCheckedChange = { toggleDesktop() }) },
-        modifier = Modifier.clickable { toggleDesktop() },
-    )
+    SwitchRow(stringResource(R.string.site_desktop), stringResource(R.string.site_desktop_summary), desktop, Icons.Rounded.DesktopWindows, RowIconStyle.Plain) {
+        toggleDesktop()
+    }
 
     // Küçük pencere (resim içinde resim): müzik sitelerinde varsayılan olarak kapalı, yalnızca arka planda çalınır.
     val pipOn = components.siteSettings.pipAllowed(url)
-    ListRow(
-        leading = { Icon(Icons.Rounded.PictureInPictureAlt, null) },
-        headline = { Text(stringResource(R.string.site_pip)) },
-        supporting = { Text(stringResource(if (pipOn) R.string.site_pip_on else R.string.site_pip_off)) },
-        trailing = { Switch(checked = pipOn, onCheckedChange = { components.siteSettings.setPip(url, it) }) },
-        modifier = Modifier.clickable { components.siteSettings.setPip(url, !pipOn) },
-    )
+    SwitchRow(
+        stringResource(R.string.site_pip),
+        stringResource(if (pipOn) R.string.site_pip_on else R.string.site_pip_off),
+        pipOn,
+        Icons.Rounded.PictureInPictureAlt,
+        RowIconStyle.Plain,
+    ) { components.siteSettings.setPip(url, it) }
 
     SitePermissionRows(tab)
 }
@@ -150,19 +148,18 @@ private fun SitePermissionRows(tab: TabSessionState) {
 
     // Otomatik oynatma her zaman gösterilir: varsayılan olarak sesli oynatma engellidir.
     val autoplay = p?.autoplayAudible == SitePermissions.AutoplayStatus.ALLOWED
-    ListRow(
-        leading = { Icon(Icons.Rounded.PlayCircle, null) },
-        headline = { Text(stringResource(R.string.site_perm_autoplay)) },
-        supporting = { Text(stringResource(if (autoplay) R.string.site_perm_allowed else R.string.site_perm_autoplay_blocked)) },
-        trailing = {
-            Switch(checked = autoplay, onCheckedChange = { allow ->
-                change {
-                    val s = if (allow) SitePermissions.AutoplayStatus.ALLOWED else SitePermissions.AutoplayStatus.BLOCKED
-                    it.copy(autoplayAudible = s, autoplayInaudible = if (allow) s else it.autoplayInaudible)
-                }
-            })
-        },
-    )
+    SwitchRow(
+        stringResource(R.string.site_perm_autoplay),
+        stringResource(if (autoplay) R.string.site_perm_allowed else R.string.site_perm_autoplay_blocked),
+        autoplay,
+        Icons.Rounded.PlayCircle,
+        RowIconStyle.Plain,
+    ) { allow ->
+        change {
+            val s = if (allow) SitePermissions.AutoplayStatus.ALLOWED else SitePermissions.AutoplayStatus.BLOCKED
+            it.copy(autoplayAudible = s, autoplayInaudible = if (allow) s else it.autoplayInaudible)
+        }
+    }
 }
 
 /** Yalnızca site bu izni daha önce istemişse (izin verilmiş veya engellenmişse) gösterilir. */
@@ -170,12 +167,13 @@ private fun SitePermissionRows(tab: TabSessionState) {
 private fun PermissionRow(icon: ImageVector, title: Int, status: SitePermissions.Status?, onChange: (Boolean) -> Unit) {
     if (status == null || status == SitePermissions.Status.NO_DECISION) return
     val allowed = status == SitePermissions.Status.ALLOWED
-    ListRow(
-        leading = { Icon(icon, null) },
-        headline = { Text(stringResource(title)) },
-        supporting = { Text(stringResource(if (allowed) R.string.site_perm_allowed else R.string.site_perm_blocked)) },
-        trailing = { Switch(checked = allowed, onCheckedChange = onChange) },
-        modifier = Modifier.clickable { onChange(!allowed) },
+    SwitchRow(
+        stringResource(title),
+        stringResource(if (allowed) R.string.site_perm_allowed else R.string.site_perm_blocked),
+        allowed,
+        icon,
+        RowIconStyle.Plain,
+        onChange,
     )
 }
 

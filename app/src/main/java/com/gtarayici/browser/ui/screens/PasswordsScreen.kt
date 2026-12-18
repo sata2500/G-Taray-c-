@@ -82,57 +82,24 @@ fun PasswordsScreen(onOpen: (String) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val components = context.components
     val lock = components.appLock
-    var unlocked by remember { mutableStateOf(lock.isUnlocked(PASSWORDS_LOCK_KEY)) }
+    // Doğrudan kilitten okunur: uygulama arka plana gidince ekran açık kalsa da yeniden kilitlenir.
+    val unlocked = lock.isUnlocked(PASSWORDS_LOCK_KEY)
     val title = stringResource(R.string.passwords_title)
     val authenticate = {
         (context as? FragmentActivity)?.let { activity ->
-            lock.authenticate(activity, PASSWORDS_LOCK_KEY, title) { ok -> if (ok) unlocked = true }
+            lock.authenticate(activity, PASSWORDS_LOCK_KEY, title, passwordField = true) { }
         }
     }
-    LaunchedEffect(Unit) { if (!unlocked) authenticate() }
+    LaunchedEffect(unlocked) { if (!unlocked) authenticate() }
 
     OverlayScaffold(title = title, onBack = onBack) { modifier ->
         if (unlocked) {
             PasswordList(onOpen, modifier)
         } else {
-            LockedPasswords(
-                modifier,
-                hasPassword = lock.hasPassword,
-                onUnlock = { authenticate() },
-                onPassword = { pw -> lock.unlockWithPassword(PASSWORDS_LOCK_KEY, pw).also { if (it) unlocked = true } },
-            )
-        }
-    }
-}
-
-@Composable
-private fun LockedPasswords(modifier: Modifier, hasPassword: Boolean, onUnlock: () -> Unit, onPassword: (String) -> Boolean) {
-    var password by remember { mutableStateOf("") }
-    var wrong by remember { mutableStateOf(false) }
-    Column(
-        modifier.fillMaxWidth().padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Spacer(Modifier.height(48.dp))
-        Icon(Icons.Rounded.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        Text(stringResource(R.string.passwords_locked), style = MaterialTheme.typography.bodyLarge)
-        if (hasPassword) {
-            OutlinedTextField(
-                value = password,
-                onValueChange = { password = it; wrong = false },
-                singleLine = true,
-                isError = wrong,
-                label = { Text(stringResource(R.string.lock_password)) },
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Button(onClick = { wrong = !onPassword(password) }, enabled = password.isNotEmpty()) {
-                Text(stringResource(R.string.lock_unlock))
+            LockScreen(stringResource(R.string.passwords_locked_title), PASSWORDS_LOCK_KEY, modifier, body = stringResource(R.string.passwords_locked)) {
+                authenticate()
             }
         }
-        TextButton(onClick = onUnlock) { Text(stringResource(R.string.passwords_unlock_biometric)) }
     }
 }
 
@@ -366,6 +333,11 @@ private fun LoginEditDialog(
                         label = { Text(stringResource(R.string.passwords_site)) },
                         placeholder = { Text("example.com") },
                         isError = site.isNotBlank() && !siteValid,
+                        supportingText = if (site.isNotBlank() && !siteValid) {
+                            { Text(stringResource(R.string.passwords_site_invalid)) }
+                        } else {
+                            null
+                        },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     )
                 }

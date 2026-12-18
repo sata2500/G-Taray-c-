@@ -20,18 +20,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.VpnKey
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.gtarayici.browser.vpn.ProfileVpnMode
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Fingerprint
-import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -138,9 +138,10 @@ fun ProfilesScreen(controller: BrowserController, onBack: () -> Unit) {
                     },
                     trailing = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (profile.locked) Icon(Icons.Filled.Lock, null, modifier = Modifier.size(18.dp))
-                            IconButton(onClick = { editing = profile }) {
-                                Icon(Icons.Filled.Edit, stringResource(R.string.profile_edit))
+                            if (profile.locked) Icon(Icons.Rounded.Lock, null, modifier = Modifier.size(18.dp))
+                            // Kilitli profil kimlik sorulmadan düzenlenemez: kilidi buradan kaldırılabiliyordu.
+                            IconButton(onClick = { controller.withProfileUnlocked(profile) { editing = profile } }) {
+                                Icon(Icons.Rounded.Edit, stringResource(R.string.profile_edit))
                             }
                         }
                     },
@@ -228,7 +229,7 @@ private fun ProfileEditor(
                         .padding(vertical = 8.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Fingerprint, null)
+                        Icon(Icons.Rounded.Fingerprint, null)
                         Text(
                             stringResource(R.string.profile_lock),
                             style = MaterialTheme.typography.bodyLarge,
@@ -290,12 +291,12 @@ private fun ProfileVpnPicker(mode: ProfileVpnMode, onChange: (ProfileVpnMode) ->
                     .padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Filled.VpnKey, null)
+                Icon(Icons.Rounded.VpnKey, null)
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text(stringResource(R.string.profile_vpn), style = MaterialTheme.typography.bodyLarge)
                     Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
                 }
-                Icon(Icons.Filled.ArrowDropDown, null)
+                Icon(Icons.Rounded.ArrowDropDown, null)
             }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 DropdownMenuItem(
@@ -345,94 +346,21 @@ fun ProfileSwitcherSheet(controller: BrowserController) {
                     headline = { Text(profile.name) },
                     trailing = {
                         when {
-                            profile.id == active.id -> Icon(Icons.Filled.Check, null, tint = MaterialTheme.colorScheme.primary)
-                            profile.locked -> Icon(Icons.Filled.Lock, null)
+                            profile.id == active.id -> Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
+                            profile.locked -> Icon(Icons.Rounded.Lock, null)
                         }
                     },
                     modifier = Modifier.clickable { controller.switchProfile(profile) },
                 )
             }
             ListRow(
-                leading = { Icon(Icons.Filled.Edit, null) },
+                leading = { Icon(Icons.Rounded.Edit, null) },
                 headline = { Text(stringResource(R.string.menu_profiles)) },
                 modifier = Modifier.clickable {
                     controller.profileSwitcherOpen = false
                     controller.open(com.gtarayici.browser.ui.Overlay.PROFILES)
                 },
             )
-        }
-    }
-}
-
-/** Kilitli profil veya gizli sekmeler için içeriği tamamen örten kilit ekranı. */
-@Composable
-fun LockScreen(
-    title: String,
-    lockKey: String,
-    /** Kilidi açmadan çıkış: gizli sekmelerde "Normal sekmelere dön", profilde "Başka profile geç". */
-    leave: Pair<Int, () -> Unit>? = null,
-    onBiometric: () -> Unit,
-) {
-    val context = LocalContext.current
-    val resources = LocalResources.current
-    val lock = context.components.appLock
-    var password by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
-    val focus = remember { FocusRequester() }
-    val submit = {
-        if (lock.unlockWithPassword(lockKey, password)) {
-            error = null
-        } else {
-            password = ""
-            val wait = lock.lockoutSeconds()
-            error = if (wait > 0) resources.getString(R.string.lock_wait, wait) else resources.getString(R.string.lock_wrong_password)
-        }
-    }
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
-            Icon(Icons.Filled.Lock, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(56.dp))
-            Spacer(Modifier.height(16.dp))
-            Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                stringResource(R.string.lock_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(24.dp))
-            if (lock.hasPassword) {
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it; error = null },
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.lock_password)) },
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { submit() }),
-                    isError = error != null,
-                    supportingText = error?.let { { Text(it) } },
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                )
-                Spacer(Modifier.height(12.dp))
-                FilledTonalButton(onClick = { submit() }, enabled = password.isNotEmpty()) {
-                    Text(stringResource(R.string.lock_unlock))
-                }
-            }
-            if (lock.hasBiometrics(context) || !lock.hasPassword) {
-                Spacer(Modifier.height(8.dp))
-                TextButton(onClick = onBiometric) {
-                    Icon(Icons.Filled.Fingerprint, null)
-                    Text(
-                        stringResource(if (lock.hasPassword) R.string.lock_use_biometric else R.string.lock_unlock),
-                        modifier = Modifier.padding(start = 8.dp),
-                    )
-                }
-            }
-            leave?.let { (label, onLeave) ->
-                Spacer(Modifier.height(8.dp))
-                TextButton(onClick = onLeave) { Text(stringResource(label)) }
-            }
         }
     }
 }

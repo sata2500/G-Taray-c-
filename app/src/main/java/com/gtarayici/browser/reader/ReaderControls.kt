@@ -10,8 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
@@ -85,8 +85,12 @@ class ReaderControls(context: Context) : View(context), ReaderViewControlsView {
         listener?.onFontChanged(font)
     }
 
+    /** Kullanıcı renk seçti: bundan sonra uygulamanın temasına uyulmaz. */
+    var onSchemeChosen: () -> Unit = {}
+
     fun selectScheme(scheme: ColorScheme) {
         currentScheme = scheme
+        onSchemeChosen()
         listener?.onColorSchemeChanged(scheme)
     }
 
@@ -131,11 +135,11 @@ fun ReaderControlsSheet(controls: ReaderControls) {
             SectionLabel(R.string.reader_size)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 FilledTonalIconButton(onClick = { controls.smaller() }) {
-                    Icon(Icons.Filled.Remove, stringResource(R.string.reader_smaller))
+                    Icon(Icons.Rounded.Remove, stringResource(R.string.reader_smaller))
                 }
                 Text("${controls.currentSize}", style = MaterialTheme.typography.titleMedium)
                 FilledTonalIconButton(onClick = { controls.bigger() }) {
-                    Icon(Icons.Filled.Add, stringResource(R.string.reader_bigger))
+                    Icon(Icons.Rounded.Add, stringResource(R.string.reader_bigger))
                 }
             }
 

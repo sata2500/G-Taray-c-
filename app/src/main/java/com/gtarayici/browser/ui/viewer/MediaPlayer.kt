@@ -317,7 +317,12 @@ internal fun MediaPlayer(source: FileSource, chrome: Boolean, onToggleChrome: ()
                         value = if (duration > 0) ((seeking ?: position).toFloat() / duration).coerceIn(0f, 1f) else 0f,
                         onValueChange = { seeking = (it * duration).toLong() },
                         onValueChangeFinished = { seeking?.let(player::seekTo); seeking = null },
-                        colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = MaterialTheme.colorScheme.primary),
+                        // Çalınan kısım ile kalan kısım siyah zeminde ayırt edilsin.
+                        colors = SliderDefaults.colors(
+                            thumbColor = Color.White,
+                            activeTrackColor = MaterialTheme.colorScheme.primary,
+                            inactiveTrackColor = Color.White.copy(alpha = 0.28f),
+                        ),
                         modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                     )
                     Text(time(duration), color = Color.White, style = MaterialTheme.typography.labelMedium)

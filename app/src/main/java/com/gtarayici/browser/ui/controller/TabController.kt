@@ -3,6 +3,8 @@ package com.gtarayici.browser.ui.controller
 import com.gtarayici.browser.search.UrlInput
 import com.gtarayici.browser.ui.Overlay
 import mozilla.components.browser.state.action.UndoAction
+import mozilla.components.browser.state.state.SessionState
+import mozilla.components.browser.state.state.TabSessionState
 import mozilla.components.concept.engine.EngineSession
 
 /** Sekme işlemleri: açma, seçme, kapatma, geri getirme. */
@@ -38,6 +40,13 @@ interface TabActions {
     fun forgetClosedTabs()
 }
 
+/** Sekmede hiç sayfa açılmamış, yalnızca bir indirme başlatmış mı. */
+internal fun isOnlyDownload(tab: TabSessionState, downloadUrl: String): Boolean {
+    val url = tab.content.url
+    return !tab.content.canGoBack && (url.isBlank() || url == "about:blank" || url == downloadUrl) &&
+        (tab.parentId != null || tab.source is SessionState.Source.External)
+}
+
 class TabController(private val ctx: ControllerContext) : TabActions {
     private val components get() = ctx.components
     private val store get() = ctx.store
@@ -69,6 +78,8 @@ class TabController(private val ctx: ControllerContext) : TabActions {
             url,
             selectTab = true,
             flags = EngineSession.LoadUrlFlags.external(),
+            // Geri tuşu bu sayfadan, açan uygulamaya döner.
+            source = SessionState.Source.External.ActionView(null),
             private = private ?: tab?.content?.private ?: ctx.ui.privateMode,
             contextId = ctx.profile.contextId,
         )
@@ -131,6 +142,15 @@ class TabController(private val ctx: ControllerContext) : TabActions {
 
     override fun undoCloseTabs() {
         components.tabsUseCases.undo.invoke()
+    }
+
+    /** Yalnızca indirme için açılmış sekmeyi (dış bağlantı ya da yeni sekmede açılan indirme) kapatır; geride boş sekme kalmaz. */
+    fun closeIfOnlyDownload(tabId: String, downloadUrl: String) {
+        val tab = store.state.tabs.firstOrNull { it.id == tabId } ?: return
+        if (!isOnlyDownload(tab, downloadUrl)) return
+        components.tabsUseCases.removeTab(tabId, selectParentIfExists = true)
+        // Kullanıcı bir şey kapatmadı: "Sekme kapatıldı" mesajı gösterilmez.
+        forgetClosedTabs()
     }
 
     override fun forgetClosedTabs() {

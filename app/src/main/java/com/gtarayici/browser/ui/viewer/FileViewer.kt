@@ -80,6 +80,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
@@ -92,6 +93,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.gtarayici.browser.R
+import com.gtarayici.browser.components
 import com.gtarayici.browser.viewer.Block
 import com.gtarayici.browser.viewer.Document
 import com.gtarayici.browser.viewer.DocumentReader
@@ -124,6 +126,13 @@ fun FileViewer(sources: List<FileSource>, start: Int, onClose: () -> Unit, onAct
     val current = sources.getOrNull(pager.currentPage)
     // İçeriği kendi hareketlerini kullanan sayfalarda (video, PDF, kitap) yana kaydırma sayfa değiştirmez.
     val swipe = current?.kind in setOf(FileKind.IMAGE, FileKind.OTHER, FileKind.AUDIO)
+    // Belgeler açık zeminde, diğerleri siyah zeminde: durum çubuğu simgeleri zemine göre seçilir.
+    val document = current?.kind in setOf(FileKind.WORD, FileKind.SLIDES, FileKind.SHEET, FileKind.TEXT)
+    val lightBars = when (current?.kind) {
+        FileKind.EPUB, FileKind.FB2 -> null // Kitap okuyucu kendi temasına göre ayarlar.
+        else -> document && MaterialTheme.colorScheme.surface.luminance() > 0.5f
+    }
+    SystemBarIcons(lightBars)
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = swipe, beyondViewportPageCount = 0, key = { sources[it].key }) { page ->
             val source = sources[page]
@@ -142,29 +151,72 @@ fun FileViewer(sources: List<FileSource>, start: Int, onClose: () -> Unit, onAct
         // Kitap okuyucunun kendi üst çubuğu var.
         if (current != null && current.kind != FileKind.EPUB && current.kind != FileKind.FB2) {
             AnimatedVisibility(chrome, enter = fadeIn(), exit = fadeOut()) {
-                TopBar(current.name, sources.size.takeIf { it > 1 }?.let { "${pager.currentPage + 1} / $it" }, onClose, onActions?.let { { it(current) } })
+                TopBar(
+                    current.name,
+                    // Çizgi romanda sayfa sayacı altta; üstte ikinci bir sayaç gösterilmez.
+                    sources.size.takeIf { it > 1 && current.kind != FileKind.COMIC }?.let { "${pager.currentPage + 1} / $it" },
+                    onClose,
+                    onActions?.let { { it(current) } },
+                    onSurface = document,
+                )
             }
         }
     }
 }
 
 @Composable
-internal fun TopBar(title: String, subtitle: String?, onClose: () -> Unit, onMore: (() -> Unit)?, extra: @Composable () -> Unit = {}) {
+internal fun TopBar(
+    title: String,
+    subtitle: String?,
+    onClose: () -> Unit,
+    onMore: (() -> Unit)?,
+    /** true: belge gibi tema zeminli içeriğin üstünde (yazılar temanın renginde). */
+    onSurface: Boolean = false,
+    extra: @Composable () -> Unit = {},
+) {
+    val content = if (onSurface) MaterialTheme.colorScheme.onSurface else Color.White
+    val background = if (onSurface) {
+        Modifier.background(MaterialTheme.colorScheme.surface)
+    } else {
+        Modifier.background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent)))
+    }
     Row(
         Modifier
             .fillMaxWidth()
-            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent)))
+            .then(background)
             .statusBarsPadding()
             .padding(horizontal = 4.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), tint = Color.White) }
+        IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), tint = content) }
         Column(Modifier.weight(1f)) {
-            Text(title, color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            subtitle?.let { Text(it, color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall) }
+            Text(title, color = content, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            subtitle?.let { Text(it, color = content.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall) }
         }
         extra()
-        if (onMore != null) IconButton(onClick = onMore) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.vault_more), tint = Color.White) }
+        if (onMore != null) IconButton(onClick = onMore) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.vault_more), tint = content) }
+    }
+}
+
+/**
+ * Görüntüleyici açıkken durum ve gezinme çubuğu simgelerinin rengi (true: koyu simge, açık zemin için). null: dokunulmaz.
+ * Görüntüleyici kapanınca önceki değerler geri yüklenir.
+ */
+@Composable
+internal fun SystemBarIcons(light: Boolean?) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.DisposableEffect(light) {
+        val window = (view.context as? android.app.Activity)?.window
+        val controller = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
+        if (controller == null || light == null) return@DisposableEffect onDispose { }
+        val status = controller.isAppearanceLightStatusBars
+        val navigation = controller.isAppearanceLightNavigationBars
+        controller.isAppearanceLightStatusBars = light
+        controller.isAppearanceLightNavigationBars = light
+        onDispose {
+            controller.isAppearanceLightStatusBars = status
+            controller.isAppearanceLightNavigationBars = navigation
+        }
     }
 }
 
@@ -294,17 +346,24 @@ private fun decode(source: FileSource, maxSide: Int): Drawable {
 private fun PdfPage(source: FileSource, chrome: Boolean, onTap: () -> Unit) {
     val context = LocalContext.current
     val positions = remember { ReadingPositions(context) }
+    val closer = context.components.applicationScope
     val renderer by produceState<Result<PdfRenderer>?>(null, source.key) {
         value = withContext(Dispatchers.IO) { runCatching { PdfRenderer(source.descriptor() ?: error("Dosya açılamadı")) } }
     }
-    DisposableEffect(renderer) { onDispose { renderer?.getOrNull()?.let { runCatching { it.close() } } } }
     val pdf = renderer?.getOrNull()
+    val mutex = remember { Mutex() }
+    // Kapatılacak belge etkinin kendi değişkenidir: durum (renderer) burada yeniden okunursa, yükleme bitince yeni
+    // açılan belge kapatılıyor ve uygulama "Document already closed" ile çöküyordu. Süren sayfa çizimi bitmeden kapatılmaz.
+    DisposableEffect(pdf) {
+        onDispose {
+            if (pdf != null) closer.launch { mutex.withLock { runCatching { pdf.close() } } }
+        }
+    }
     if (renderer == null) return Loading()
     if (pdf == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.viewer_pdf_failed), color = Color.White) }
         return
     }
-    val mutex = remember { Mutex() }
     val list = rememberLazyListState(initialFirstVisibleItemIndex = positions.get(source.key).toInt().coerceIn(0, pdf.pageCount - 1))
     var scale by remember { mutableFloatStateOf(1f) }
     var offsetX by remember { mutableFloatStateOf(0f) }

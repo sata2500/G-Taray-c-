@@ -109,6 +109,7 @@ class PipController(
 
     fun stop() {
         handler.removeCallbacks(earlyEntry)
+        handler.removeCallbacks(expand)
         if (supported) runCatching { activity.unregisterReceiver(receiver) }
     }
 
@@ -165,6 +166,8 @@ class PipController(
     private var leaving = false
     private var leaveHintSeen = false
     private var lastOwnLaunch = 0L
+    private var lastIntent = -INTENT_GRACE_MS
+    private var lastEntry = -INTENT_GRACE_MS
 
     private val earlyEntry = Runnable {
         if (leaving && activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) enterManually("hareket sürerken")
@@ -207,12 +210,45 @@ class PipController(
         if (media?.playing == true) Diagnostics.pip("PiP olayı: $event (PiP=${activity.isInPictureInPictureMode})")
     }
 
+    /**
+     * Uygulamanın kendisine bir istek geldi (başka uygulamadan bağlantı, kısayol, bildirim). Sistem bunu önce
+     * "kullanıcı ayrılıyor" diye bildirdiği için video küçük pencereye geçmiş olabilir; kullanıcı ise uygulamayı görmek
+     * istiyor: pencere tam boyuta döndürülür (yoksa uygulama ana ekranın üstünde boş bir pencerede kalıyordu).
+     */
+    fun onNewIntent(intent: Intent) {
+        if (intent.hasExtra(EXTRA_EXPAND)) return
+        val now = android.os.SystemClock.uptimeMillis()
+        lastIntent = now
+        handler.removeCallbacks(earlyEntry)
+        if (activity.isInPictureInPictureMode || now - lastEntry < INTENT_GRACE_MS) scheduleExpand()
+    }
+
+    private val expand = Runnable {
+        if (!activity.isInPictureInPictureMode || activity.isFinishing) return@Runnable
+        Diagnostics.pip("PiP: uygulamaya istek geldi, tam boyuta dönülüyor")
+        runCatching {
+            activity.startActivity(
+                Intent(activity, activity.javaClass)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    .putExtra(EXTRA_EXPAND, true),
+            )
+        }
+    }
+
+    private fun scheduleExpand() {
+        handler.removeCallbacks(expand)
+        handler.postDelayed(expand, EXPAND_DELAY_MS)
+    }
+
     private fun enterManually(reason: String) {
         if (!enabled || media?.playing != true || activity.isInPictureInPictureMode) return
+        // İstek az önce geldi: etkinliğin kısa duraklaması ayrılma değildir.
+        if (android.os.SystemClock.uptimeMillis() - lastIntent < INTENT_GRACE_MS) return
         // Otomatik geçiş bayrağı açıkken sistem, duraklatılan etkinliğin elle isteğini reddeder.
         val entered = runCatching { activity.enterPictureInPictureMode(buildParams(autoEnter = false)) }
             .onFailure { Diagnostics.pip("PiP elle istenemedi ($reason): ${it.message}") }
             .getOrDefault(false)
+        if (entered) lastEntry = android.os.SystemClock.uptimeMillis()
         Diagnostics.pip("PiP elle istendi ($reason): ${if (entered) "kabul edildi" else "sistem reddetti"}")
     }
 
@@ -222,6 +258,7 @@ class PipController(
         if (inPip) {
             // Geçiş başarıyla PiP'e döndü; sonradan pencere kapatılınca bu "başarısız geçiş" sayılmamalı.
             leaving = false
+            if (android.os.SystemClock.uptimeMillis() - lastIntent < INTENT_GRACE_MS) scheduleExpand()
             // Pencere oranı son bilinen video boyutuyla bir kez daha ayarlanır (geçiş sırasında güncellenmiş olabilir).
             runCatching { activity.setPictureInPictureParams(buildParams(autoEnter = false)) }
             if (tab != null && !native.enter()) Diagnostics.pip("PiP: kaynak görünüm bulunamadı")
@@ -342,6 +379,9 @@ class PipController(
         const val CMD_NEXT = "next"
         const val CMD_PREVIOUS = "previous"
         const val OWN_LAUNCH_GRACE_MS = 2_000L
+        const val EXTRA_EXPAND = "pip_expand"
+        const val INTENT_GRACE_MS = 1_500L
+        const val EXPAND_DELAY_MS = 350L
         const val EARLY_ENTRY_DELAY_MS = 250L
         const val KEY_EARLY_MODE = "pip_quick_switch_early"
     }

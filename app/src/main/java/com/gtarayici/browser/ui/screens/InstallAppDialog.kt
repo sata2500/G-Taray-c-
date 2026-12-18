@@ -3,8 +3,8 @@ package com.gtarayici.browser.ui.screens
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.AddToHomeScreen
-import androidx.compose.material.icons.filled.InstallMobile
+import androidx.compose.material.icons.automirrored.rounded.AddToHomeScreen
+import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import com.gtarayici.browser.ui.designsystem.ListRow
@@ -26,7 +26,7 @@ fun InstallAppDialog(controller: BrowserController, installable: Boolean) {
         text = {
             Column {
                 ListRow(
-                    leading = { Icon(Icons.Filled.InstallMobile, null) },
+                    leading = { Icon(Icons.Rounded.InstallMobile, null) },
                     headline = { Text(stringResource(R.string.webapk_option_app)) },
                     supporting = {
                         Text(stringResource(if (installable) R.string.webapk_option_app_summary else R.string.webapk_option_app_summary_site))
@@ -34,7 +34,7 @@ fun InstallAppDialog(controller: BrowserController, installable: Boolean) {
                     modifier = Modifier.clickable { controller.installWebApk() },
                 )
                 ListRow(
-                    leading = { Icon(Icons.AutoMirrored.Filled.AddToHomeScreen, null) },
+                    leading = { Icon(Icons.AutoMirrored.Rounded.AddToHomeScreen, null) },
                     headline = { Text(stringResource(R.string.menu_add_to_home)) },
                     supporting = { Text(stringResource(R.string.webapk_option_shortcut_summary)) },
                     modifier = Modifier.clickable { controller.addToHomescreen() },

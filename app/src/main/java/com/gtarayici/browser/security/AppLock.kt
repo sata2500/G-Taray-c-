@@ -52,7 +52,10 @@ class AppLock(context: Context) {
 
     fun isUnlocked(key: String): Boolean = unlocked[key] == true
 
-    fun lockAll() = unlocked.clear()
+    fun lockAll() {
+        unlocked.clear()
+        finishPasswordRequest(false)
+    }
 
     /** Tek bir alanı yeniden kilitler (ör. gizli sekmelerden çıkınca gizli sekmeler). */
     fun lock(key: String) {
@@ -81,7 +84,7 @@ class AppLock(context: Context) {
         hasPassword = false
     }
 
-    fun verifyPassword(password: String): Boolean {
+    private fun verifyPassword(password: String): Boolean {
         val salt = prefs.getString(KEY_SALT, null)?.unb64() ?: return false
         val expected = prefs.getString(KEY_HASH, null)?.unb64() ?: return false
         return MessageDigest.isEqual(hash(password, salt), expected)
@@ -105,13 +108,16 @@ class AppLock(context: Context) {
         return ((until - now) / 1000).toInt().coerceAtLeast(0)
     }
 
-    fun unlockWithPassword(key: String, password: String): Boolean {
+    fun unlockWithPassword(key: String, password: String): Boolean =
+        tryPassword(password).also { if (it) unlocked[key] = true }
+
+    /** Parolayı deneme sınırıyla denetler; uygulama parolası sorulan her yer (ayarlar dahil) bunu kullanır. */
+    fun tryPassword(password: String): Boolean {
         if (lockoutSeconds() > 0) return false
         return if (verifyPassword(password)) {
             failedAttempts = 0
             lockoutRound = 0
             prefs.edit { remove(KEY_FAILED).remove(KEY_ROUND).remove(KEY_UNTIL).remove(KEY_STARTED) }
-            unlocked[key] = true
             true
         } else {
             failedAttempts++
@@ -131,14 +137,38 @@ class AppLock(context: Context) {
 
     // --- Biyometri ----------------------------------------------------------------------
 
+    /** Parola penceresi bekleyen doğrulama; pencereyi arayüz gösterir (bkz. UnlockDialog). */
+    class PasswordRequest(val key: String, val title: String, val onResult: (Boolean) -> Unit)
+
+    var passwordRequest by mutableStateOf<PasswordRequest?>(null)
+        private set
+
+    /** Parola penceresi kapandı: [ok] parolanın doğru girildiğini söyler. */
+    fun finishPasswordRequest(ok: Boolean) {
+        val request = passwordRequest ?: return
+        passwordRequest = null
+        request.onResult(ok)
+    }
+
     /**
-     * Biyometrik doğrulama ister. Parola ayarlıysa yalnızca biyometri sorulur (iptal edilirse parola
-     * alanı kullanılır). Hiçbir kilit yöntemi yoksa kullanıcı bilgilendirilir ve alan açılır.
+     * Kimlik doğrulaması ister. Parola ayarlıysa biyometri sorulur; kullanıcı "Parola kullan"ı seçerse ya da cihazda
+     * biyometri yoksa parola penceresi açılır. Hiçbir kilit yöntemi yoksa kullanıcı bilgilendirilir ve alan açılır.
+     *
+     * [passwordField]: çağıran ekranda zaten parola alanı varsa (kilit ekranı) ayrıca pencere açılmaz.
      */
-    fun authenticate(activity: FragmentActivity, key: String, title: String, onResult: (Boolean) -> Unit) {
+    fun authenticate(
+        activity: FragmentActivity,
+        key: String,
+        title: String,
+        passwordField: Boolean = false,
+        onResult: (Boolean) -> Unit,
+    ) {
         if (isUnlocked(key)) return onResult(true)
         val biometrics = hasBiometrics(activity)
-        if (hasPassword && !biometrics) return onResult(false)
+        val askPassword = {
+            if (passwordField) onResult(false) else passwordRequest = PasswordRequest(key, title, onResult)
+        }
+        if (hasPassword && !biometrics) return askPassword()
         if (!hasPassword && !biometrics && !deviceSecure(activity)) {
             activity.components.messenger.warning(UiText.res(R.string.lock_no_screen_lock))
             unlocked[key] = true
@@ -156,7 +186,7 @@ class AppLock(context: Context) {
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                     authenticating = false
-                    onResult(false)
+                    if (hasPassword && errorCode in USE_PASSWORD_ERRORS) askPassword() else onResult(false)
                 }
             },
         )
@@ -191,6 +221,16 @@ class AppLock(context: Context) {
 
     companion object {
         const val PRIVATE = "private"
+
+        /** Uygulama parolasının kendisini ayarlama izni (ayarlar). */
+        const val APP_PASSWORD = "app_password"
+
+        /** Bu sonuçlarda parolaya geçilir: "Parola kullan" ya da parmak izi geçici/kalıcı olarak kilitlendi. */
+        internal val USE_PASSWORD_ERRORS = setOf(
+            BiometricPrompt.ERROR_NEGATIVE_BUTTON,
+            BiometricPrompt.ERROR_LOCKOUT,
+            BiometricPrompt.ERROR_LOCKOUT_PERMANENT,
+        )
         private const val KEY_HASH = "password_hash"
         private const val KEY_SALT = "password_salt"
         private const val ITERATIONS = 210_000

@@ -2,6 +2,7 @@ package com.gtarayici.browser.ui.components
 
 import android.text.format.Formatter
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Article
@@ -31,6 +33,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +59,8 @@ import androidx.compose.ui.unit.dp
 import com.gtarayici.browser.R
 import com.gtarayici.browser.components
 import com.gtarayici.browser.downloads.manager.DownloadNames
+import com.gtarayici.browser.downloads.manager.HlsDownloader
+import com.gtarayici.browser.downloads.manager.HlsPlaylist
 import com.gtarayici.browser.downloads.manager.MediaKind
 import com.gtarayici.browser.downloads.manager.NewDownload
 import com.gtarayici.browser.downloads.manager.PageResource
@@ -71,6 +76,7 @@ import com.gtarayici.browser.youtube.YouTubeDownloader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -101,6 +107,12 @@ fun PageDownloadsSheet(
     val sizes = remember { mutableStateMapOf<String, Long>() }
     val selected = remember { mutableStateMapOf<String, Boolean>() }
     val expanded = remember { mutableStateMapOf<MediaKind, Boolean>() }
+    // Yayınların kaliteleri ve seçilen kalite (seçilmemişse en yüksek).
+    val qualities = remember { mutableStateMapOf<String, HlsDownloader.Qualities>() }
+    val picked = remember { mutableStateMapOf<String, HlsPlaylist.Variant>() }
+    fun sizeOf(resource: PageResource): Long? = sizes[resource.url] ?: qualities[resource.url]?.let { q ->
+        (picked[resource.url] ?: q.variants.firstOrNull())?.estimatedBytes(q.seconds)
+    }
 
     LaunchedEffect(tabId) {
         val session = tab?.engineState?.engineSession
@@ -111,6 +123,12 @@ fun PageDownloadsSheet(
         val downloader = SegmentedDownloader(components.downloadQueue.clientFor(tab?.content?.private == true), retries = 0)
         val gate = Semaphore(4)
         val ctx = RequestContext(referer = pageUrl, private = tab?.content?.private == true, contextId = tab?.contextId)
+        val hls = HlsDownloader(components.downloadQueue.clientFor(ctx.private))
+        scan?.resources.orEmpty().filter { it.kind == MediaKind.STREAM }.take(10).forEach { stream ->
+            launch {
+                hls.qualities(stream.url, ctx.copy(referer = stream.referer ?: pageUrl))?.let { qualities[stream.url] = it }
+            }
+        }
         withContext(Dispatchers.IO) {
             scan?.resources.orEmpty().filter { it.kind != MediaKind.IMAGE && it.kind != MediaKind.STREAM }.take(40).map { resource ->
                 async {
@@ -177,10 +195,14 @@ fun PageDownloadsSheet(
                                 ResourceRow(
                                     resource = resource,
                                     title = displayName(resource, result.title),
-                                    size = sizes[resource.url],
+                                    size = sizeOf(resource),
+                                    estimated = resource.kind == MediaKind.STREAM,
                                     checked = selected[resource.url] == true,
                                     onToggle = { selected[resource.url] = !(selected[resource.url] ?: false) },
                                 )
+                                qualities[resource.url]?.takeIf { it.variants.isNotEmpty() && selected[resource.url] == true }?.let { q ->
+                                    QualityChips(q, picked[resource.url] ?: q.variants.first()) { picked[resource.url] = it }
+                                }
                             }
                             if (!showAll) {
                                 item(key = "more-$kind") {
@@ -197,7 +219,7 @@ fun PageDownloadsSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        val total = chosen.sumOf { sizes[it.url] ?: 0 }
+                        val total = chosen.sumOf { sizeOf(it) ?: 0 }
                         Text(
                             if (chosen.isEmpty()) stringResource(R.string.pd_choose)
                             else listOfNotNull(
@@ -219,6 +241,7 @@ fun PageDownloadsSheet(
                                             kind = resource.kind,
                                             // Gömülü oynatıcıdaki dosya, oynatıcının adresiyle istenir.
                                             context = ctx.copy(referer = resource.referer ?: pageUrl),
+                                            variant = picked[resource.url]?.url,
                                         ),
                                     )
                                 }
@@ -261,7 +284,7 @@ private fun GroupHeader(kind: MediaKind, count: Int, allSelected: Boolean, onTog
 }
 
 @Composable
-private fun ResourceRow(resource: PageResource, title: String, size: Long?, checked: Boolean, onToggle: () -> Unit) {
+private fun ResourceRow(resource: PageResource, title: String, size: Long?, estimated: Boolean, checked: Boolean, onToggle: () -> Unit) {
     val context = LocalContext.current
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 12.dp, vertical = 4.dp),
@@ -274,7 +297,7 @@ private fun ResourceRow(resource: PageResource, title: String, size: Long?, chec
                 DownloadNames.extension(resource.url).uppercase().takeIf { it.isNotEmpty() },
                 if (resource.width > 0 && resource.height > 0) "${resource.width}×${resource.height}" else null,
                 resource.durationSeconds.takeIf { it > 0 }?.let(::duration),
-                size?.let { Formatter.formatShortFileSize(context, it) },
+                size?.let { (if (estimated) "~" else "") + Formatter.formatShortFileSize(context, it) },
                 UrlInput.host(resource.url).takeIf { it.isNotEmpty() },
             )
             Text(
@@ -283,6 +306,26 @@ private fun ResourceRow(resource: PageResource, title: String, size: Long?, chec
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** Yayının kaliteleri: "1080p · ~120 MB". */
+@Composable
+private fun QualityChips(qualities: HlsDownloader.Qualities, selected: HlsPlaylist.Variant, onPick: (HlsPlaylist.Variant) -> Unit) {
+    val context = LocalContext.current
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 64.dp, end = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        qualities.variants.forEach { variant ->
+            val name = variant.height?.let { "${it}p" } ?: stringResource(R.string.pd_quality_bitrate, variant.bandwidth / 1000)
+            val size = variant.estimatedBytes(qualities.seconds)?.let { "~" + Formatter.formatShortFileSize(context, it) }
+            FilterChip(
+                selected = variant == selected,
+                onClick = { onPick(variant) },
+                label = { Text(listOfNotNull(name, size).joinToString(" · ")) },
             )
         }
     }

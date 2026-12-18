@@ -3,10 +3,17 @@ package com.gtarayici.browser.ui.designsystem
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -16,6 +23,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -23,8 +31,9 @@ import androidx.compose.ui.unit.dp
  * "Cam" yüzey renkleri: yarı saydam dolgu, ince açık kenar ve yumuşak gölge.
  *
  * Web sayfası (GeckoView) ayrı bir yüzeyde çizildiği için arkasındaki sayfa gerçekten bulanıklaştırılamaz.
- * Bu yüzden sayfanın üstündeki cam ([GlassLevel.OverPage]) daha dolu, kendi duvar kâğıdımızın üstündeki cam
- * ([GlassLevel.OverBackdrop]) daha saydamdır; duvar kâğıdı zaten yumuşak ve bulanık göründüğünden buzlu cam etkisi verir.
+ * Bu yüzden sayfanın üstündeki cam ([GlassLevel.OverPage]) neredeyse doludur (arkadaki yazılar okunmasın), üstünde metin
+ * bulunan menü ve küçük hap ([GlassLevel.Dense]) tamamen doludur, kendi duvar kâğıdımızın üstündeki cam
+ * ([GlassLevel.OverBackdrop]) saydamdır; duvar kâğıdı zaten yumuşak ve bulanık göründüğünden buzlu cam etkisi verir.
  */
 @Immutable
 data class GlassColors(val fill: Color, val edge: Color, val shadow: Color, val tint: Color)
@@ -36,9 +45,9 @@ fun glassColors(level: GlassLevel = GlassLevel.OverPage): GlassColors {
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.surface.luminance() < 0.5f
     val alpha = when (level) {
-        GlassLevel.OverPage -> if (dark) 0.84f else 0.80f
+        GlassLevel.OverPage -> if (dark) 0.94f else 0.93f
         GlassLevel.OverBackdrop -> if (dark) 0.42f else 0.55f
-        GlassLevel.Dense -> if (dark) 0.95f else 0.96f
+        GlassLevel.Dense -> 1f
     }
     val base = if (level == GlassLevel.OverBackdrop) scheme.surfaceContainerLowest else scheme.surfaceContainerHigh
     return GlassColors(
@@ -63,6 +72,25 @@ fun Modifier.glass(shape: Shape, colors: GlassColors, elevation: Dp = 0.dp): Mod
         .clip(shape)
         .background(colors.fill)
         .border(1.dp, colors.edge, shape)
+
+/**
+ * Araç çubuğunun üstünde beliren yardımcı çubuk (sayfada bul, çeviri, sesli okuma, hesap seçme): araç çubuğuyla aynı
+ * cam yüzey, köşe ve kenar boşluğu.
+ */
+@Composable
+fun FloatingBar(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+        Column(
+            modifier
+                .fillMaxWidth()
+                .padding(start = 10.dp, end = 10.dp, top = 6.dp)
+                .glass(AppShape.xl, glassColors(GlassLevel.Dense), elevation = 6.dp)
+                // Çubuğun boş yerine dokunmak alttaki sayfaya geçmesin.
+                .pointerInput(Unit) { detectTapGestures { } },
+            content = content,
+        )
+    }
+}
 
 /**
  * Ana sayfa ve sekmeler ekranının yumuşak renk geçişli duvar kâğıdı. Renkler temadan gelir; Android 12 ve

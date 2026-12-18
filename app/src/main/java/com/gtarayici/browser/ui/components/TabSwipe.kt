@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,10 +30,12 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.gtarayici.browser.R
 import com.gtarayici.browser.search.UrlInput
 import com.gtarayici.browser.thumbnails.TabThumbnails
 import kotlinx.coroutines.CoroutineScope
@@ -45,7 +47,9 @@ import kotlin.math.abs
 import kotlin.math.sign
 
 /** Kaydırma sırasında yanda görünen sekme. */
-data class SwipeTab(val id: String, val title: String, val url: String, val private: Boolean)
+data class SwipeTab(val id: String, val title: String, val url: String, val private: Boolean) {
+    val isHome: Boolean get() = url.isBlank() || url == "about:blank"
+}
 
 /**
  * Araç çubuğunu yana kaydırınca sayfa parmakla birlikte kayar, komşu sekme yandan gelir.
@@ -93,7 +97,8 @@ class TabSwipeState(
             currentImage = cur?.let { thumbnails.cached(it.id) }
             images.value = emptyMap()
             // Görüntü birkaç on milisaniyede gelir; gelene kadar sekmenin son küçük resmi kullanılır.
-            engineView()?.captureThumbnail { bitmap -> if (bitmap != null && active) currentImage = bitmap }
+            // Ana sayfa motorun üstünde çizilir; motorun görüntüsü orada boş sayfadır.
+            if (cur?.isHome != true) engineView()?.captureThumbnail { bitmap -> if (bitmap != null && active) currentImage = bitmap }
         }
         active = true
         listOfNotNull(prev, nxt).forEach { tab ->
@@ -220,15 +225,15 @@ private fun SwipePage(tab: SwipeTab?, image: Bitmap?, modifier: Modifier) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Icon(Icons.Filled.Public, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Rounded.Public, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
-                    tab.title.ifBlank { UrlInput.host(tab.url) },
+                    if (tab.isHome) stringResource(R.string.app_name) else tab.title.ifBlank { UrlInput.host(tab.url) },
                     style = MaterialTheme.typography.titleMedium,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
+                if (!tab.isHome) Text(
                     UrlInput.host(tab.url),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

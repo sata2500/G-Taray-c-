@@ -32,6 +32,8 @@ import com.gtarayici.browser.components
 import com.gtarayici.browser.downloads.manager.CONNECTION_CHOICES
 import com.gtarayici.browser.downloads.manager.DownloadCategories
 import com.gtarayici.browser.ui.designsystem.ListRow
+import com.gtarayici.browser.ui.designsystem.RowIconStyle
+import com.gtarayici.browser.ui.designsystem.SwitchRow
 import com.gtarayici.browser.ui.designsystem.rememberFullSheetState
 
 /** İndirilenler → dişli: kategoriler, yalnızca Wi-Fi, kendiliğinden sürdürme ve bağlantı sayısı. */
@@ -91,11 +93,5 @@ private fun ToggleRow(
     on: Boolean,
     onChange: (Boolean) -> Unit,
 ) {
-    ListRow(
-        leading = { Icon(icon, null) },
-        headline = { Text(stringResource(title)) },
-        supporting = { Text(stringResource(summary)) },
-        trailing = { Switch(checked = on, onCheckedChange = onChange) },
-        modifier = Modifier.clickable { onChange(!on) },
-    )
+    SwitchRow(stringResource(title), stringResource(summary), on, icon, RowIconStyle.Plain, onChange)
 }

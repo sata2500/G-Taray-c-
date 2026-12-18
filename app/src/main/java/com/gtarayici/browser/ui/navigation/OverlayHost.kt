@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -51,6 +52,8 @@ fun <T> OverlayHost(
     none: T,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Altta bekleyen sayfalar: geri gelinince kaydırma konumu, açık alt sayfa gibi durumları korunur. */
+    retained: List<T> = emptyList(),
     fullBleed: (T) -> Boolean = { false },
     content: @Composable (T) -> Unit,
 ) {
@@ -58,6 +61,15 @@ fun <T> OverlayHost(
     val progress = remember { Animatable(0f) }
     var edge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
     val spring = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+
+    // Kapanan sayfanın durumu silinir; yeniden açılınca baştan başlar.
+    val states = rememberSaveableStateHolder()
+    val known = remember { mutableSetOf<Any>() }
+    LaunchedEffect(current, retained) {
+        val alive = retained.map { it as Any } + (current as Any)
+        known.filter { it !in alive }.forEach { states.removeState(it); known -= it }
+        known += current as Any
+    }
 
     // Yeni bir sayfa açıldığında önceki hareketten kalan dönüşüm sıfırlanır.
     LaunchedEffect(current) { progress.snapTo(0f) }
@@ -110,10 +122,12 @@ fun <T> OverlayHost(
             clip = p > 0f
         }
         if (fullBleed(page)) {
-            Box(Modifier.fillMaxSize().then(dragged)) { content(page) }
+            Box(Modifier.fillMaxSize().then(dragged)) { states.SaveableStateProvider(page as Any) { content(page) } }
         } else {
             Surface(Modifier.fillMaxSize().then(dragged), color = MaterialTheme.colorScheme.surface) {
-                Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) { content(page) }
+                Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+                    states.SaveableStateProvider(page as Any) { content(page) }
+                }
             }
         }
     }

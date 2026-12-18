@@ -5,10 +5,10 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.ContentPaste
-import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.getValue
@@ -34,15 +34,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.filled.VpnKey
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material.icons.rounded.VpnKey
 import com.gtarayici.browser.data.Profile
 import com.gtarayici.browser.ui.screens.ProfileAvatar
 import androidx.compose.material3.Icon
@@ -64,7 +64,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.ui.graphics.Color
 import com.gtarayici.browser.ui.designsystem.GlassColors
 import com.gtarayici.browser.ui.designsystem.GlassLevel
@@ -145,7 +145,7 @@ fun BottomToolbar(
                 if (isHome) {
                     IconButton(onClick = { actions.onNewTab(state.private) }, modifier = Modifier.size(44.dp)) {
                         Icon(
-                            Icons.Filled.Add,
+                            Icons.Rounded.Add,
                             contentDescription = stringResource(
                                 if (state.private) R.string.menu_new_private_tab else R.string.menu_new_tab,
                             ),
@@ -153,7 +153,7 @@ fun BottomToolbar(
                     }
                 } else {
                     IconButton(onClick = actions.onBack, enabled = state.canGoBack, modifier = Modifier.size(44.dp)) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 }
                 UrlPill(
@@ -174,7 +174,7 @@ fun BottomToolbar(
                 )
                 TabCounter(state.tabCount, !isHome, onTabsClick, actions, state.profile, onProfileClick)
                 IconButton(onClick = onMenuClick, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.action_menu))
+                    Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.action_menu))
                 }
             }
             // Yükleme çizgisi: camın alt kenarında ince bir şerit.
@@ -213,7 +213,7 @@ fun CollapsedToolbar(displayUrl: String, secure: Boolean?, onClick: () -> Unit, 
     ) {
         if (secure == false) {
             Icon(
-                Icons.Filled.Warning,
+                Icons.Rounded.Warning,
                 contentDescription = stringResource(R.string.insecure_connection),
                 tint = MaterialTheme.colorScheme.error,
                 modifier = Modifier.size(12.dp),
@@ -264,25 +264,25 @@ private fun UrlPill(
             if (!isHome) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.menu_copy_link)) },
-                    leadingIcon = { Icon(Icons.Filled.ContentCopy, null) },
+                    leadingIcon = { Icon(Icons.Rounded.ContentCopy, null) },
                     onClick = { menu = false; actions.onCopyUrl() },
                 )
             }
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.toolbar_paste_and_go)) },
-                leadingIcon = { Icon(Icons.Filled.ContentPaste, null) },
+                leadingIcon = { Icon(Icons.Rounded.ContentPaste, null) },
                 onClick = { menu = false; actions.onPasteAndGo() },
             )
         }
         val (icon, description, tint) = when {
-            isHome -> Triple(Icons.Filled.Search, null, MaterialTheme.colorScheme.onSurfaceVariant)
+            isHome -> Triple(Icons.Rounded.Search, null, MaterialTheme.colorScheme.onSurfaceVariant)
             state.secure == false -> Triple(
-                Icons.Filled.Warning,
+                Icons.Rounded.Warning,
                 stringResource(R.string.insecure_connection),
                 MaterialTheme.colorScheme.error,
             )
             // Güvenli bağlantı olağan durumdur: simge sakin; yalnızca güvensiz bağlantı renkle uyarır.
-            else -> Triple(Icons.Filled.Lock, stringResource(R.string.secure_connection), MaterialTheme.colorScheme.onSurfaceVariant)
+            else -> Triple(Icons.Rounded.Lock, stringResource(R.string.secure_connection), MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (isHome) {
             Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(18.dp))
@@ -325,7 +325,7 @@ private fun UrlPill(
         if (state.vpn != VpnIndicator.OFF) {
             Box(Modifier.size(32.dp).clip(CircleShape).clickable(onClick = onVpnClick), contentAlignment = Alignment.Center) {
                 Icon(
-                    Icons.Filled.VpnKey,
+                    Icons.Rounded.VpnKey,
                     contentDescription = stringResource(R.string.menu_vpn),
                     tint = if (state.vpn == VpnIndicator.ON) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                     modifier = Modifier.size(16.dp),
@@ -335,7 +335,7 @@ private fun UrlPill(
         if (!isHome && state.reader != ReaderIndicator.NONE) {
             IconButton(onClick = onReaderClick) {
                 Icon(
-                    Icons.AutoMirrored.Filled.MenuBook,
+                    Icons.AutoMirrored.Rounded.MenuBook,
                     contentDescription = stringResource(
                         if (state.reader == ReaderIndicator.ACTIVE) R.string.reader_close else R.string.reader_open,
                     ),
@@ -347,7 +347,7 @@ private fun UrlPill(
         // Yenileme: aşağı çekerek ya da menüden; yalnızca yüklenirken "durdur" düğmesi görünür.
         if (!isHome && state.loading) {
             IconButton(onClick = onReloadOrStop) {
-                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_stop), modifier = Modifier.size(20.dp))
+                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_stop), modifier = Modifier.size(20.dp))
             }
         } else {
             Spacer(Modifier.width(14.dp))
@@ -366,7 +366,7 @@ private fun TabCounter(
 ) {
     val haptics = LocalHapticFeedback.current
     var menu by remember { mutableStateOf(false) }
-    val tabsLabel = stringResource(R.string.action_tabs) + ": " + count
+    val tabsLabel = stringResource(R.string.action_tabs) + ": " + count + profile?.let { " · " + it.name }.orEmpty()
     Box(
         Modifier
             .size(44.dp)
@@ -398,23 +398,39 @@ private fun TabCounter(
                 fontWeight = FontWeight.Bold,
             )
         }
-        // Uzun basınca: yeni sekme, yeni gizli sekme, bu sekmeyi kapat
+        // Birden çok profil varsa etkin olanın rengi ve baş harfi.
+        if (profile != null) {
+            Box(
+                Modifier.align(Alignment.BottomEnd).padding(end = 2.dp, bottom = 2.dp)
+                    .background(MaterialTheme.colorScheme.surface, CircleShape)
+                    .padding(1.5.dp)
+                    .clearAndSetSemantics {},
+            ) { com.gtarayici.browser.ui.screens.ProfileAvatar(profile, 15.dp) }
+        }
+        // Uzun basınca: yeni sekme, yeni gizli sekme, bu sekmeyi kapat, profil
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.menu_new_tab)) },
-                leadingIcon = { Icon(Icons.Filled.Add, null) },
+                leadingIcon = { Icon(Icons.Rounded.Add, null) },
                 onClick = { menu = false; actions.onNewTab(false) },
             )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.menu_new_private_tab)) },
-                leadingIcon = { Icon(Icons.Filled.VisibilityOff, null) },
+                leadingIcon = { Icon(Icons.Rounded.VisibilityOff, null) },
                 onClick = { menu = false; actions.onNewTab(true) },
             )
             if (hasPage) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.toolbar_close_tab)) },
-                    leadingIcon = { Icon(Icons.Filled.Close, null) },
+                    leadingIcon = { Icon(Icons.Rounded.Close, null) },
                     onClick = { menu = false; actions.onCloseTab() },
+                )
+            }
+            if (profile != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.toolbar_profile, profile.name)) },
+                    leadingIcon = { com.gtarayici.browser.ui.screens.ProfileAvatar(profile, 24.dp) },
+                    onClick = { menu = false; onProfileClick() },
                 )
             }
         }

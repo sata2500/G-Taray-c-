@@ -23,7 +23,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.res.pluralStringResource
 import com.gtarayici.browser.ui.feedback.UiText
 import android.text.format.Formatter
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -31,8 +31,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -90,6 +96,7 @@ fun DownloadsScreen(
     val tasks by queue.tasks.collectAsState()
     var filter by remember { mutableStateOf<DownloadCategory?>(null) }
     var showSettings by remember { mutableStateOf(false) }
+    var menuFor by remember { mutableStateOf<String?>(null) }
     if (showSettings) DownloadSettingsSheet(onDismiss = { showSettings = false })
     removing?.let { download ->
         AlertDialog(
@@ -111,11 +118,33 @@ fun DownloadsScreen(
                 }) { Text(stringResource(R.string.download_delete_file), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
+                // Ayrı öğeler: dar ekranda düğmeler alt alta geçer.
+                TextButton(onClick = { removing = null }) { Text(stringResource(R.string.action_cancel)) }
                 TextButton(onClick = {
                     removing = null
                     components.downloadsUseCases.removeDownload(download.id)
                 }) { Text(stringResource(R.string.download_remove_from_list)) }
             },
+        )
+    }
+    var cancelling by remember { mutableStateOf<DownloadState?>(null) }
+    cancelling?.let { download ->
+        AlertDialog(
+            onDismissRequest = { cancelling = null },
+            title = { Text(stringResource(R.string.dm_cancel_title)) },
+            text = { Text(stringResource(R.string.dm_cancel_body, download.fileName.orEmpty())) },
+            confirmButton = {
+                TextButton(onClick = {
+                    cancelling = null
+                    when {
+                        queue.owns(download.id) -> queue.cancel(download.id)
+                        com.gtarayici.browser.youtube.YouTubeDownloads.owns(download.id) ->
+                            com.gtarayici.browser.youtube.YouTubeDownloads.cancel(context, download.id)
+                        else -> components.downloadsUseCases.removeDownload(download.id)
+                    }
+                }) { Text(stringResource(R.string.dm_cancel), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { cancelling = null }) { Text(stringResource(R.string.dm_cancel_keep)) } },
         )
     }
 
@@ -176,7 +205,7 @@ fun DownloadsScreen(
                     item { EncryptRow(encrypt) { components.settings.setEncryptPrivateDownloads(it) } }
                     item {
                         Text(
-                            stringResource(R.string.downloads_private_info),
+                            stringResource(if (encrypt) R.string.downloads_private_info_vault else R.string.downloads_private_info),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -207,6 +236,52 @@ fun DownloadsScreen(
                     }
                     val vaultId = download.directoryPath?.takeIf { it.startsWith(com.gtarayici.browser.vault.Vault.DOWNLOAD_PREFIX) }
                         ?.removePrefix(com.gtarayici.browser.vault.Vault.DOWNLOAD_PREFIX)
+                    val active = download.status.isActive()
+                    val remove: () -> Unit = {
+                        when {
+                            // Tamamlanan indirmede dosyanın da silinip silinmeyeceği sorulur.
+                            done -> removing = download
+                            // Süren indirmede yarım dosya da silinir: önce sorulur.
+                            active -> cancelling = download
+                            queue.owns(download.id) -> queue.cancel(download.id)
+                            else -> components.downloadsUseCases.removeDownload(download.id)
+                        }
+                    }
+                    val open: () -> Unit = open@{
+                            if (!done) return@open
+                            if (vaultId != null) {
+                                onOpenVault(vaultId)
+                                return@open
+                            }
+                            // Uygulamanın açabildiği dosyalar kendi görüntüleyicisinde açılır.
+                            if (com.gtarayici.browser.viewer.FileKind.of(download.fileName.orEmpty(), download.contentType) != com.gtarayici.browser.viewer.FileKind.OTHER) {
+                                scope.launch {
+                                    val viewable = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                        downloads.filter {
+                                            it.status == DownloadState.Status.COMPLETED && it.directoryPath?.startsWith(com.gtarayici.browser.vault.Vault.DOWNLOAD_PREFIX) != true &&
+                                                com.gtarayici.browser.viewer.FileKind.of(it.fileName.orEmpty(), it.contentType) != com.gtarayici.browser.viewer.FileKind.OTHER
+                                        }.mapNotNull { d ->
+                                            DownloadedFiles.uri(context, d.fileName, d.directoryPath)?.let { uri ->
+                                                d.id to com.gtarayici.browser.viewer.UriSource(context, uri, d.fileName.orEmpty(), d.contentType, d.contentLength ?: -1)
+                                            }
+                                        }
+                                    }
+                                    val index = viewable.indexOfFirst { it.first == download.id }
+                                    if (index >= 0) onOpenFiles(viewable.map { it.second }, index)
+                                    else context.components.messenger.warning(UiText.res(R.string.download_open_failed))
+                                }
+                                return@open
+                            }
+                            val opened = components.downloadFileUtils.openFile(
+                                fileName = download.fileName,
+                                directoryPath = download.directoryPath,
+                                contentType = download.contentType,
+                            )
+                            if (!opened) {
+                                context.components.messenger.warning(UiText.res(R.string.download_open_failed))
+                            }
+                    }
+                    Box {
                     ListRow(
                         leading = {
                             // Dosya türüne göre simge, renkli küçük bir kutuda.
@@ -236,7 +311,7 @@ fun DownloadsScreen(
                                 val yt = youtubeLive[download.id]?.takeIf { download.status == DownloadState.Status.DOWNLOADING }
                                 Text(
                                     if (yt != null) youtubeStatusText(yt, download.url) else listOfNotNull(
-                                        downloadStatusText(download, live?.remainingMs ?: remaining, waiting),
+                                        downloadStatusText(download, live?.remainingMs ?: remaining, waiting, live?.stalled == true),
                                         live?.speed?.takeIf { it > 0 }?.let {
                                             stringResource(R.string.dm_speed, android.text.format.Formatter.formatShortFileSize(context, it))
                                         },
@@ -298,55 +373,48 @@ fun DownloadsScreen(
                                             Icon(Icons.Rounded.Refresh, stringResource(R.string.dm_retry))
                                         }
                                 }
-                                IconButton(onClick = {
-                                    when {
-                                        // Tamamlanan indirmede dosyanın da silinip silinmeyeceği sorulur.
-                                        done -> removing = download
-                                        // Süren indirme iptal edilir, yarım dosya silinir.
-                                        owned -> queue.cancel(download.id)
-                                        youtube && download.status == DownloadState.Status.DOWNLOADING ->
-                                            com.gtarayici.browser.youtube.YouTubeDownloads.cancel(context, download.id)
-                                        else -> components.downloadsUseCases.removeDownload(download.id)
-                                    }
-                                }) {
-                                    Icon(Icons.Filled.Close, stringResource(if (done) R.string.action_delete else R.string.dm_cancel))
+                                IconButton(onClick = remove) {
+                                    Icon(
+                                        if (done) Icons.Rounded.Delete else Icons.Rounded.Close,
+                                        stringResource(
+                                            when {
+                                                done -> R.string.action_delete
+                                                active -> R.string.dm_cancel
+                                                else -> R.string.download_remove_from_list
+                                            },
+                                        ),
+                                    )
                                 }
                             }
                         },
-                        modifier = Modifier.clickable(enabled = done) {
-                            if (vaultId != null) {
-                                onOpenVault(vaultId)
-                                return@clickable
-                            }
-                            // Uygulamanın açabildiği dosyalar kendi görüntüleyicisinde açılır.
-                            if (com.gtarayici.browser.viewer.FileKind.of(download.fileName.orEmpty(), download.contentType) != com.gtarayici.browser.viewer.FileKind.OTHER) {
-                                scope.launch {
-                                    val viewable = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                        downloads.filter {
-                                            it.status == DownloadState.Status.COMPLETED && it.directoryPath?.startsWith(com.gtarayici.browser.vault.Vault.DOWNLOAD_PREFIX) != true &&
-                                                com.gtarayici.browser.viewer.FileKind.of(it.fileName.orEmpty(), it.contentType) != com.gtarayici.browser.viewer.FileKind.OTHER
-                                        }.mapNotNull { d ->
-                                            DownloadedFiles.uri(context, d.fileName, d.directoryPath)?.let { uri ->
-                                                d.id to com.gtarayici.browser.viewer.UriSource(context, uri, d.fileName.orEmpty(), d.contentType, d.contentLength ?: -1)
-                                            }
-                                        }
-                                    }
-                                    val index = viewable.indexOfFirst { it.first == download.id }
-                                    if (index >= 0) onOpenFiles(viewable.map { it.second }, index)
-                                    else context.components.messenger.warning(UiText.res(R.string.download_open_failed))
-                                }
-                                return@clickable
-                            }
-                            val opened = components.downloadFileUtils.openFile(
-                                fileName = download.fileName,
-                                directoryPath = download.directoryPath,
-                                contentType = download.contentType,
-                            )
-                            if (!opened) {
-                                context.components.messenger.warning(UiText.res(R.string.download_open_failed))
-                            }
-                        },
+                        modifier = Modifier.combinedClickable(onLongClick = { menuFor = download.id }, onClick = open),
                     )
+                    DropdownMenu(expanded = menuFor == download.id, onDismissRequest = { menuFor = null }) {
+                        if (done) MenuEntry(R.string.action_open, Icons.AutoMirrored.Rounded.OpenInNew) { menuFor = null; open() }
+                        if (done && vaultId == null) {
+                            MenuEntry(R.string.action_share, Icons.Rounded.Share) {
+                                menuFor = null
+                                if (!shareDownload(context, download)) components.messenger.warning(UiText.res(R.string.download_open_failed))
+                            }
+                        }
+                        if (download.url.startsWith("http")) {
+                            MenuEntry(R.string.menu_copy_link, Icons.Rounded.ContentCopy) {
+                                menuFor = null
+                                context.getSystemService(android.content.ClipboardManager::class.java)
+                                    .setPrimaryClip(android.content.ClipData.newPlainText("", download.url))
+                                components.messenger.copied(UiText.res(R.string.link_copied))
+                            }
+                        }
+                        MenuEntry(
+                            when {
+                                done -> R.string.action_delete
+                                active -> R.string.dm_cancel
+                                else -> R.string.download_remove_from_list
+                            },
+                            if (done) Icons.Rounded.Delete else Icons.Rounded.Close,
+                        ) { menuFor = null; remove() }
+                    }
+                    }
                 }
                 }
             }
@@ -355,7 +423,7 @@ fun DownloadsScreen(
 }
 
 @Composable
-private fun downloadStatusText(download: DownloadState, remainingMs: Long? = null, waiting: WaitReason? = null): String {
+private fun downloadStatusText(download: DownloadState, remainingMs: Long? = null, waiting: WaitReason? = null, stalled: Boolean = false): String {
     val context = LocalContext.current
     val total = download.contentLength
     val size = when {
@@ -371,6 +439,7 @@ private fun downloadStatusText(download: DownloadState, remainingMs: Long? = nul
     val status = when {
         waiting == WaitReason.WIFI -> stringResource(R.string.dlx_waiting_wifi)
         waiting == WaitReason.NETWORK -> stringResource(R.string.dlx_waiting_network)
+        stalled -> stringResource(R.string.dm_stalled)
         else -> null
     } ?: when (download.status) {
         DownloadState.Status.COMPLETED -> stringResource(R.string.download_completed)
@@ -402,6 +471,21 @@ private fun youtubeStatusText(live: com.gtarayici.browser.youtube.YouTubeLive, u
     ).joinToString(" · ")
 }
 
+@Composable
+private fun MenuEntry(label: Int, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    DropdownMenuItem(text = { Text(stringResource(label)) }, leadingIcon = { Icon(icon, null) }, onClick = onClick)
+}
+
+/** İndirilen dosyayı sistemin paylaşma penceresiyle paylaşır; dosya yoksa false. */
+private fun shareDownload(context: android.content.Context, download: DownloadState): Boolean {
+    val uri = DownloadedFiles.uri(context, download.fileName, download.directoryPath)?.takeIf { it.scheme == "content" } ?: return false
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND)
+        .setType(download.contentType ?: "*/*")
+        .putExtra(android.content.Intent.EXTRA_STREAM, uri)
+        .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    return runCatching { context.startActivity(android.content.Intent.createChooser(send, null)) }.isSuccess
+}
+
 /** Dosya türünün simgesi. */
 private fun typeIcon(name: String, mime: String?): androidx.compose.ui.graphics.vector.ImageVector {
     val r = androidx.compose.material.icons.Icons.Rounded
@@ -417,7 +501,7 @@ private fun typeIcon(name: String, mime: String?): androidx.compose.ui.graphics.
         com.gtarayici.browser.viewer.FileKind.OTHER -> when {
             name.endsWith(".apk", true) -> r.Android
             Regex("""\.(zip|rar|7z|tar|gz)$""", RegexOption.IGNORE_CASE).containsMatchIn(name) -> r.FolderZip
-            else -> androidx.compose.material.icons.Icons.AutoMirrored.Filled.InsertDriveFile
+            else -> androidx.compose.material.icons.Icons.AutoMirrored.Rounded.InsertDriveFile
         }
     }
 }
@@ -425,12 +509,13 @@ private fun typeIcon(name: String, mime: String?): androidx.compose.ui.graphics.
 /** Gizli indirmeler ekranında: "Gizli indirmeleri şifrele" anahtarı. */
 @Composable
 private fun EncryptRow(on: Boolean, onChange: (Boolean) -> Unit) {
-    ListRow(
-        leading = { Icon(Icons.Rounded.EnhancedEncryption, null) },
-        headline = { Text(stringResource(R.string.settings_encrypt_private_downloads)) },
-        supporting = { Text(stringResource(R.string.settings_encrypt_private_downloads_summary)) },
-        trailing = { androidx.compose.material3.Switch(checked = on, onCheckedChange = onChange) },
-        modifier = Modifier.clickable { onChange(!on) },
+    com.gtarayici.browser.ui.designsystem.SwitchRow(
+        stringResource(R.string.settings_encrypt_private_downloads),
+        stringResource(R.string.settings_encrypt_private_downloads_summary),
+        on,
+        Icons.Rounded.EnhancedEncryption,
+        com.gtarayici.browser.ui.designsystem.RowIconStyle.Plain,
+        onChange,
     )
 }
 

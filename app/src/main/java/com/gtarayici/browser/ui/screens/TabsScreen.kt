@@ -6,6 +6,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.ClearAll
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material.icons.rounded.Tab
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import com.gtarayici.browser.ui.designsystem.GlassLevel
@@ -19,12 +24,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.SelectAll
-import androidx.compose.material.icons.filled.CreateNewFolder
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.SelectAll
+import androidx.compose.material.icons.rounded.CreateNewFolder
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -38,7 +43,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.ui.graphics.Color
 import com.gtarayici.browser.tabs.TabGroup
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.LocalContext
 import com.gtarayici.browser.components
@@ -104,6 +108,8 @@ fun TabsScreen(
     var picked by remember { mutableStateOf<Set<String>?>(null) }
     var groupPicked by remember { mutableStateOf(false) }
     var overflow by remember { mutableStateOf(false) }
+    val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    var revealGroup by remember { mutableStateOf<String?>(null) }
     androidx.activity.compose.BackHandler(enabled = picked != null || searching) {
         if (picked != null) picked = null else { searching = false; query = "" }
     }
@@ -131,29 +137,38 @@ fun TabsScreen(
                     modifier = Modifier.padding(end = 4.dp),
                 )
                 IconButton(onClick = { picked = visible.map { it.id }.toSet() }) {
-                    Icon(Icons.Filled.SelectAll, stringResource(R.string.tabs_select_all))
+                    Icon(Icons.Rounded.SelectAll, stringResource(R.string.tabs_select_all))
                 }
                 IconButton(onClick = { groupPicked = true }, enabled = chosen.isNotEmpty()) {
-                    Icon(Icons.Filled.CreateNewFolder, stringResource(R.string.tab_groups_add_to))
+                    Icon(Icons.Rounded.CreateNewFolder, stringResource(R.string.tab_groups_add_to))
                 }
                 IconButton(onClick = { onCloseMany(chosen.toList()); picked = null }, enabled = chosen.isNotEmpty()) {
-                    Icon(Icons.Filled.Delete, stringResource(R.string.tabs_close_selected))
+                    Icon(Icons.Rounded.Delete, stringResource(R.string.tabs_close_selected))
                 }
             } else if (visible.isNotEmpty()) {
                 IconButton(onClick = { searching = !searching; if (!searching) query = "" }) {
-                    Icon(Icons.Filled.Search, stringResource(R.string.tabs_search))
+                    Icon(Icons.Rounded.Search, stringResource(R.string.tabs_search))
                 }
                 Box {
-                    IconButton(onClick = { overflow = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.action_menu)) }
+                    IconButton(onClick = { overflow = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.action_menu)) }
                     DropdownMenu(expanded = overflow, onDismissRequest = { overflow = false }) {
-                        DropdownMenuItem(text = { Text(stringResource(R.string.tabs_select)) }, onClick = { overflow = false; picked = emptySet() })
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.tabs_select)) },
+                            leadingIcon = { Icon(Icons.Rounded.Checklist, null) },
+                            onClick = { overflow = false; picked = emptySet() },
+                        )
                         if (oldTabs.isNotEmpty()) {
                             DropdownMenuItem(
                                 text = { Text(pluralStringResource(R.plurals.tabs_close_old, oldTabs.size, oldTabs.size)) },
+                                leadingIcon = { Icon(Icons.Rounded.History, null) },
                                 onClick = { overflow = false; onCloseMany(oldTabs.map { it.id }) },
                             )
                         }
-                        DropdownMenuItem(text = { Text(stringResource(R.string.tabs_close_all)) }, onClick = { overflow = false; onCloseAll(showPrivate) })
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.tabs_close_all)) },
+                            leadingIcon = { Icon(Icons.Rounded.ClearAll, null) },
+                            onClick = { overflow = false; onCloseAll(showPrivate) },
+                        )
                     }
                 }
             }
@@ -179,12 +194,18 @@ fun TabsScreen(
                 privateLocked = privateLocked,
                 onSelect = { showPrivate = it },
             )
-            if (searching && !locked) FilterField(query) { query = it }
+            if (searching && !locked) FilterField(query, autoFocus = true) { query = it }
             if (locked) {
-                LockedPrivateTabs(onUnlockPrivate)
+                LockScreen(
+                    stringResource(R.string.lock_title_private),
+                    com.gtarayici.browser.security.AppLock.PRIVATE,
+                    background = Color.Transparent,
+                    body = stringResource(R.string.tabs_private_locked_body),
+                    onBiometric = onUnlockPrivate,
+                )
             } else if (filtered != null) {
                 if (filtered.isEmpty()) {
-                    EmptyState(stringResource(R.string.tabs_search_empty))
+                    EmptyState(stringResource(R.string.tabs_search_empty), icon = Icons.Rounded.SearchOff)
                 } else {
                     LazyVerticalGrid(
                         columns = GridCells.Adaptive(minSize = 165.dp),
@@ -206,10 +227,29 @@ fun TabsScreen(
                     }
                 }
             } else if (visible.isEmpty()) {
-                EmptyState(stringResource(R.string.tabs_empty))
+                EmptyState(
+                    stringResource(if (showPrivate) R.string.tabs_private_empty else R.string.tabs_empty),
+                    icon = Icons.Rounded.Tab,
+                    actionLabel = stringResource(if (showPrivate) R.string.menu_new_private_tab else R.string.menu_new_tab),
+                    onAction = { onNewTab(showPrivate) },
+                )
             } else {
                 val byId = visible.associateBy { it.id }
+                // Yeni oluşturulan grup görünür olsun: başlığına kaydırılır.
+                LaunchedEffect(revealGroup, groups) {
+                    val target = revealGroup ?: return@LaunchedEffect
+                    var index = 0
+                    for (group in groups) {
+                        if (group.id == target) {
+                            gridState.animateScrollToItem(index)
+                            revealGroup = null
+                            break
+                        }
+                        index += 1 + if (group.collapsed) 0 else group.tabIds.count { it in byId }
+                    }
+                }
                 LazyVerticalGrid(
+                    state = gridState,
                     columns = GridCells.Adaptive(minSize = 165.dp),
                     contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 96.dp),
                 ) {
@@ -282,6 +322,7 @@ fun TabsScreen(
                 onCreate = { name, color ->
                     val group = tabGroups.create(name, color, first)
                     chosen.drop(1).forEach { tabGroups.addTab(group.id, it.id) }
+                    revealGroup = group.id
                     groupPicked = false
                     picked = null
                 },
@@ -295,7 +336,7 @@ fun TabsScreen(
         AddToGroupDialog(
             groups = candidates,
             onPick = { tabGroups.addTab(it.id, tab.id); groupTarget = null },
-            onCreate = { name, color -> tabGroups.create(name, color, tab); groupTarget = null },
+            onCreate = { name, color -> revealGroup = tabGroups.create(name, color, tab).id; groupTarget = null },
             onDismiss = { groupTarget = null },
         )
     }
@@ -347,35 +388,12 @@ private fun SegmentedSwitch(
             ) {
                 val tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                 if (private && privateLocked) {
-                    Icon(Icons.Filled.Lock, null, tint = tint, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.Lock, null, tint = tint, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                 }
                 Text(label, style = MaterialTheme.typography.labelLarge, color = tint, maxLines = 1)
             }
         }
-    }
-}
-
-/** Kilitli gizli sekmeler: içerik yerine yalnızca kilit ve "Kilidi aç" düğmesi. */
-@Composable
-private fun LockedPrivateTabs(onUnlock: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(Icons.Filled.Lock, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(56.dp))
-        Spacer(Modifier.height(16.dp))
-        Text(stringResource(R.string.tabs_private_locked), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            stringResource(R.string.tabs_private_locked_body),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(24.dp))
-        FilledTonalButton(onClick = onUnlock) { Text(stringResource(R.string.tabs_private_unlock)) }
     }
 }
 

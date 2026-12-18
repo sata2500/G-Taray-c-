@@ -155,6 +155,7 @@ dependencies {
     implementation(libs.mozilla.feature.intent)
     implementation(libs.mozilla.feature.privatemode)
     implementation(libs.mozilla.feature.readerview)
+    implementation(libs.mozilla.ui.widgets)
     implementation(libs.mozilla.support.webextensions)
     implementation(libs.mozilla.support.base)
     implementation(libs.mozilla.support.ktx)

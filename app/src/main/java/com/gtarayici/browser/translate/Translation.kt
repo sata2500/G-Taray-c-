@@ -12,9 +12,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -25,7 +25,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -89,39 +88,64 @@ object Translation {
     }
 }
 
-/** Sayfa başka bir dildeyse adres çubuğunun üstünde beliren öneri çubuğu. */
+/**
+ * Araç çubuğunun üstündeki çeviri çubuğu: sayfa başka dildeyse öneri, çeviri sürerken ilerleme, bitince
+ * "çevrildi · Orijinali göster", olmazsa yeniden deneme.
+ */
 @Composable
-fun TranslateOfferBar(tabId: String, onOptions: () -> Unit, onDismiss: () -> Unit) {
+fun TranslateBar(tabId: String, onOptions: () -> Unit, onRestore: () -> Unit, onDismiss: () -> Unit) {
     val store = LocalContext.current.components.store
     val tab by store.observe { it.findTab(tabId)?.translationsState }
     val languages by store.observe { it.translationEngine.supportedLanguages?.toLanguages }
-    val detected = tab?.translationEngineState?.detectedLanguages ?: return
-    val from = detected.documentLangTag ?: return
-    val to = Translation.defaultTarget(detected.userPreferredLangTag)
+    val state = tab ?: return
+    val detected = state.translationEngineState?.detectedLanguages
+    val requested = state.translationEngineState?.requestedTranslationPair
+    val from = requested?.fromLanguage ?: detected?.documentLangTag
+    val to = requested?.toLanguage ?: Translation.defaultTarget(detected?.userPreferredLangTag)
+    val busy = state.isTranslateProcessing || state.isRestoreProcessing
+    val failed = !busy && !state.isTranslated && state.translationError?.displayError == true
+    val fromName = from?.let { Translation.displayName(it, languages) }.orEmpty()
 
-    Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
+    com.gtarayici.browser.ui.designsystem.FloatingBar {
         Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+            Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 20.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Filled.Translate, null, modifier = Modifier.size(20.dp))
+            if (busy) {
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            } else {
+                Icon(Icons.Rounded.Translate, null, modifier = Modifier.size(20.dp))
+            }
             Spacer(Modifier.width(12.dp))
             Text(
-                stringResource(R.string.translate_offer, Translation.displayName(from, languages)),
+                when {
+                    state.isRestoreProcessing -> stringResource(R.string.translate_restoring)
+                    busy -> stringResource(R.string.translate_working)
+                    state.isTranslated -> stringResource(R.string.translate_done, Translation.displayName(to, languages))
+                    failed -> stringResource(R.string.translate_failed)
+                    else -> stringResource(R.string.translate_offer, fromName)
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            if (tab?.isTranslateProcessing == true) {
-                CircularProgressIndicator(Modifier.padding(horizontal = 12.dp).size(20.dp), strokeWidth = 2.dp)
-            } else {
-                TextButton(onClick = { Translation.translate(store, tabId, from, to) }) {
-                    Text(stringResource(R.string.translate_action))
+            when {
+                busy -> Unit
+                state.isTranslated -> TextButton(onClick = {
+                    Translation.restore(store, tabId)
+                    onRestore()
+                }) { Text(stringResource(R.string.translate_show_original)) }
+                else -> {
+                    if (from != null) {
+                        TextButton(onClick = { Translation.translate(store, tabId, from, to) }) {
+                            Text(stringResource(if (failed) R.string.dm_retry else R.string.translate_action))
+                        }
+                    }
+                    TextButton(onClick = onOptions) { Text(stringResource(R.string.translate_options)) }
                 }
-                TextButton(onClick = onOptions) { Text(stringResource(R.string.translate_options)) }
             }
-            IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, stringResource(R.string.action_close)) }
+            IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, stringResource(R.string.action_close)) }
         }
     }
 }
@@ -176,7 +200,7 @@ fun TranslateSheet(tabId: String, onDismiss: () -> Unit) {
                             onSelect = { from = it },
                             modifier = Modifier.weight(1f),
                         )
-                        Icon(Icons.AutoMirrored.Filled.ArrowForward, null, modifier = Modifier.padding(horizontal = 8.dp))
+                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, modifier = Modifier.padding(horizontal = 8.dp))
                         LanguagePicker(
                             label = stringResource(R.string.translate_to),
                             selected = to,

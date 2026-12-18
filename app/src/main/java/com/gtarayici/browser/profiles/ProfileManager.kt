@@ -20,7 +20,7 @@ import kotlinx.coroutines.withContext
 
 /** Profil renkleri (avatar ve araç çubuğu göstergesi için). */
 val PROFILE_COLORS = listOf(
-    0xFF1A73E8, 0xFF188038, 0xFFE37400, 0xFFD93025, 0xFF9334E6, 0xFF007B83, 0xFFC5221F, 0xFF5F6368,
+    0xFF1A73E8, 0xFF188038, 0xFFE37400, 0xFFD93025, 0xFF9334E6, 0xFF007B83, 0xFFC2185B, 0xFF5F6368,
 )
 
 /**

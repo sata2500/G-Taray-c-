@@ -13,6 +13,7 @@ import com.gtarayici.browser.ui.feedback.UiText
 import com.gtarayici.browser.webapk.WebApkInstaller
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import mozilla.components.feature.readerview.ReaderViewFeature
 
 /** Açık sayfayla ilgili işlemler: gezinme, paylaşma, yer imi, sayfada bul, okuma görünümü, uygulama olarak yükleme. */
 interface PageActions {
@@ -60,10 +61,14 @@ class PageController(private val ctx: ControllerContext, private val tabs: TabAc
 
     override fun goBack() = ctx.selectedTab?.let { components.sessionUseCases.goBack(it.id) }
 
-    override fun goForward() = ctx.selectedTab?.let { components.sessionUseCases.goForward(it.id) }
+    override fun goForward() {
+        ctx.ui.menuOpen = false
+        ctx.selectedTab?.let { components.sessionUseCases.goForward(it.id) }
+    }
 
     override fun reloadOrStop() {
         val tab = ctx.selectedTab ?: return
+        ctx.ui.menuOpen = false
         if (tab.content.loading) components.sessionUseCases.stopLoading(tab.id) else components.sessionUseCases.reload(tab.id)
     }
 
@@ -76,13 +81,17 @@ class PageController(private val ctx: ControllerContext, private val tabs: TabAc
         ctx.ui.menuOpen = false
     }
 
+    /** Sekmenin asıl adresi: okuma görünümünde eklentinin iç sayfası değil, okunan yazının adresi. */
+    private fun addressOf(tab: mozilla.components.browser.state.state.TabSessionState): String =
+        tab.readerState.activeUrl?.takeIf { tab.readerState.active } ?: tab.content.url
+
     override fun share() {
         val tab = ctx.selectedTab ?: return
         ctx.ui.menuOpen = false
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_SUBJECT, tab.content.title)
-            putExtra(Intent.EXTRA_TEXT, tab.content.url)
+            putExtra(Intent.EXTRA_TEXT, addressOf(tab))
         }
         activity.startActivity(Intent.createChooser(send, null))
     }
@@ -90,7 +99,7 @@ class PageController(private val ctx: ControllerContext, private val tabs: TabAc
     override fun copyLink() {
         val tab = ctx.selectedTab ?: return
         ctx.ui.menuOpen = false
-        activity.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("URL", tab.content.url))
+        activity.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("URL", addressOf(tab)))
         ctx.messenger.copied(UiText.res(R.string.link_copied))
     }
 
@@ -152,7 +161,33 @@ class PageController(private val ctx: ControllerContext, private val tabs: TabAc
     override fun toggleReader(active: Boolean) {
         ctx.ui.menuOpen = false
         val feature = ctx.readerFeature() ?: return
-        if (active) feature.hideReaderView() else feature.showReaderView()
+        if (active) {
+            feature.hideReaderView()
+            return
+        }
+        matchReaderTheme(feature)
+        feature.showReaderView()
+    }
+
+    /**
+     * Kullanıcı okuma görünümü için renk seçmediyse uygulamanın teması kullanılır. Mozilla bileşeni telefonun temasına
+     * bakıyor; uygulama açık temadayken okuma görünümü koyu açılabiliyordu.
+     */
+    private fun matchReaderTheme(feature: ReaderViewFeature) {
+        val prefs = activity.getSharedPreferences("gtarayici_state", android.content.Context.MODE_PRIVATE)
+        val mozilla = activity.getSharedPreferences("mozac_feature_reader_view", android.content.Context.MODE_PRIVATE)
+        fun chosen() = prefs.getBoolean(KEY_READER_SCHEME, false) || mozilla.contains("mozac-readerview-colorscheme")
+        val dark = components.isDarkTheme() || ctx.selectedTab?.content?.private == true
+        feature.colorSchemeOverride = when {
+            chosen() -> null
+            dark -> ReaderViewFeature.ColorScheme.DARK
+            else -> ReaderViewFeature.ColorScheme.LIGHT
+        }
+        ctx.readerControls.onSchemeChosen = {
+            prefs.edit().putBoolean(KEY_READER_SCHEME, true).apply()
+            // Bileşene önce seçilen renk yazılsın diye üstünlük sonradan kaldırılır.
+            ctx.readerControls.post { feature.colorSchemeOverride = null }
+        }
     }
 
     override fun openReaderSettings() {
@@ -167,7 +202,7 @@ class PageController(private val ctx: ControllerContext, private val tabs: TabAc
 
     override fun openQrScanner() {
         ctx.ui.menuOpen = false
-        ctx.ui.overlay = Overlay.QR
+        ctx.ui.push(Overlay.QR)
     }
 
     override fun openYouTubeDownload() {
@@ -219,5 +254,6 @@ class PageController(private val ctx: ControllerContext, private val tabs: TabAc
 
     private companion object {
         const val UNDO_BOOKMARK_KEY = "geri-al-yer-imi"
+        const val KEY_READER_SCHEME = "reader_scheme_chosen"
     }
 }

@@ -4,10 +4,10 @@ import com.gtarayici.browser.ui.feedback.UiText
 import com.gtarayici.browser.ui.feedback.InputValidation
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.ui.res.pluralStringResource
@@ -21,7 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.SearchOff
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -71,7 +71,7 @@ fun BookmarksScreen(onOpen: (String) -> Unit, onBack: () -> Unit) {
         onBack = { if (folder.isNotEmpty()) folder = "" else onBack() },
         actions = {
             if (folder.isNotEmpty()) {
-                IconButton(onClick = { renamingFolder = folder }) { Icon(Icons.Filled.Edit, stringResource(R.string.bookmark_rename_folder)) }
+                IconButton(onClick = { renamingFolder = folder }) { Icon(Icons.Rounded.Edit, stringResource(R.string.bookmark_rename_folder)) }
             }
         },
     ) { modifier ->
@@ -85,7 +85,7 @@ fun BookmarksScreen(onOpen: (String) -> Unit, onBack: () -> Unit) {
                 if (!searching && folder.isEmpty()) {
                     items(folders, key = { "folder-$it" }) { name ->
                         ListRow(
-                            leading = { Icon(Icons.Filled.Folder, null, tint = MaterialTheme.colorScheme.primary) },
+                            leading = { Icon(Icons.Rounded.Folder, null, tint = MaterialTheme.colorScheme.primary) },
                             headline = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             supporting = {
                                 val count = bookmarks.count { it.folder == name }
@@ -168,16 +168,16 @@ private fun BookmarkRow(bookmark: Bookmark, onOpen: () -> Unit, onEdit: () -> Un
         supporting = { Text(UrlInput.displayUrl(bookmark.url), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         trailing = {
             Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.action_menu)) }
+                IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.action_menu)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.bookmark_edit)) },
-                        leadingIcon = { Icon(Icons.Filled.Edit, null) },
+                        leadingIcon = { Icon(Icons.Rounded.Edit, null) },
                         onClick = { menu = false; onEdit() },
                     )
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.action_delete)) },
-                        leadingIcon = { Icon(Icons.Filled.Delete, null) },
+                        leadingIcon = { Icon(Icons.Rounded.Delete, null) },
                         onClick = { menu = false; onDelete() },
                     )
                 }
@@ -224,7 +224,7 @@ private fun BookmarkEditDialog(bookmark: Bookmark, folders: List<String>, onSave
                         singleLine = true,
                         trailingIcon = {
                             if (folders.isNotEmpty()) {
-                                IconButton(onClick = { folderMenu = true }) { Icon(Icons.Filled.ArrowDropDown, null) }
+                                IconButton(onClick = { folderMenu = true }) { Icon(Icons.Rounded.ArrowDropDown, null) }
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),

@@ -17,7 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Swipe
@@ -88,7 +88,7 @@ fun OnboardingScreen(onDone: () -> Unit, onGuide: () -> Unit = onDone) {
             Spacer(Modifier.height(28.dp))
             if (isDefault) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
+                    Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.size(8.dp))
                     Text(stringResource(R.string.onboarding_default_done), color = MaterialTheme.colorScheme.primary)
                 }

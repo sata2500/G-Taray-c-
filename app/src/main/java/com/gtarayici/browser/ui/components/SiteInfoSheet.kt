@@ -20,12 +20,12 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Cookie
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.RestartAlt
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.rounded.Cookie
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -118,9 +118,9 @@ fun SiteInfoSheet(tabId: String, onDismiss: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
                 StatusCard(
                     icon = when (secure) {
-                        true -> Icons.Filled.Lock
-                        false -> Icons.Filled.Warning
-                        null -> Icons.Filled.Info
+                        true -> Icons.Rounded.Lock
+                        false -> Icons.Rounded.Warning
+                        null -> Icons.Rounded.Info
                     },
                     title = stringResource(
                         when (secure) {
@@ -141,7 +141,7 @@ fun SiteInfoSheet(tabId: String, onDismiss: () -> Unit) {
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                 )
                 StatusCard(
-                    icon = Icons.Filled.Shield,
+                    icon = Icons.Rounded.Shield,
                     title = stringResource(if (exception) R.string.site_protection_off_short else R.string.site_protection_short),
                     detail = when {
                         exception -> stringResource(R.string.site_tracking_off)
@@ -184,7 +184,7 @@ fun SiteInfoSheet(tabId: String, onDismiss: () -> Unit) {
                     },
                     modifier = Modifier.weight(1f),
                 ) {
-                    Icon(Icons.Filled.Cookie, null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Cookie, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.site_clear_short), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -202,7 +202,7 @@ fun SiteInfoSheet(tabId: String, onDismiss: () -> Unit) {
                     },
                     modifier = Modifier.weight(1f),
                 ) {
-                    Icon(Icons.Filled.RestartAlt, null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.RestartAlt, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.site_reset_short), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }

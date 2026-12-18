@@ -34,14 +34,13 @@ private val SPEEDS = listOf(0.8f, 1f, 1.25f, 1.5f, 2f)
 @Composable
 fun SpeakerBar(speaker: Speaker, modifier: Modifier = Modifier) {
     AnimatedVisibility(visible = speaker.active, modifier = modifier) {
-        Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
-            Column(Modifier.fillMaxWidth()) {
+        com.gtarayici.browser.ui.designsystem.FloatingBar {
                 LinearProgressIndicator(
                     progress = { if (speaker.count == 0) 0f else (speaker.index + 1f) / speaker.count },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp),
                     drawStopIndicator = {},
                 )
-                Row(Modifier.padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.padding(start = 20.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         speaker.title.orEmpty(),
                         style = MaterialTheme.typography.labelLarge,
@@ -65,7 +64,6 @@ fun SpeakerBar(speaker: Speaker, modifier: Modifier = Modifier) {
                     IconButton(onClick = { speaker.skip(1) }) { Icon(Icons.Rounded.SkipNext, stringResource(R.string.speaker_next)) }
                     IconButton(onClick = { speaker.close() }) { Icon(Icons.Rounded.Close, stringResource(R.string.action_close)) }
                 }
-            }
         }
     }
 }

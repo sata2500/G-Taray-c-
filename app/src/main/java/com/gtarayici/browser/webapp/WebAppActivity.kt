@@ -19,8 +19,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -161,7 +161,7 @@ class WebAppActivity : AppCompatActivity() {
                         if (outOfScope && !fullscreen && !inPip) {
                             Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
                                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton(onClick = { finish() }) { Icon(Icons.Filled.Close, stringResource(R.string.action_close)) }
+                                    IconButton(onClick = { finish() }) { Icon(Icons.Rounded.Close, stringResource(R.string.action_close)) }
                                     Text(
                                         UrlInput.displayUrl(url),
                                         maxLines = 1,
@@ -170,7 +170,7 @@ class WebAppActivity : AppCompatActivity() {
                                         modifier = Modifier.weight(1f),
                                     )
                                     IconButton(onClick = { openInBrowser(url) }) {
-                                        Icon(Icons.AutoMirrored.Filled.OpenInNew, stringResource(R.string.webapp_open_in_browser))
+                                        Icon(Icons.AutoMirrored.Rounded.OpenInNew, stringResource(R.string.webapp_open_in_browser))
                                     }
                                 }
                             }

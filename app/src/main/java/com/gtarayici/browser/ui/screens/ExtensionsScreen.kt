@@ -1,5 +1,11 @@
 package com.gtarayici.browser.ui.screens
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.ui.text.style.TextOverflow
 import com.gtarayici.browser.ui.feedback.UiText
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -15,11 +21,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Extension
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Public
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.CircularProgressIndicator
@@ -93,7 +98,7 @@ fun ExtensionsScreen(controller: BrowserController, onBack: () -> Unit) {
         LazyColumn(modifier) {
             item {
                 ListRow(
-                    leading = { Icon(Icons.Filled.Search, null, tint = MaterialTheme.colorScheme.primary) },
+                    leading = { Icon(Icons.Rounded.Search, null, tint = MaterialTheme.colorScheme.primary) },
                     headline = { Text(stringResource(R.string.extensions_get_more)) },
                     supporting = { Text(stringResource(R.string.extensions_get_more_summary)) },
                     modifier = Modifier.clickable { controller.loadUrl(ExtensionManager.AMO_ANDROID_URL, inNewTab = true) },
@@ -101,19 +106,19 @@ fun ExtensionsScreen(controller: BrowserController, onBack: () -> Unit) {
                 // Masaüstü eklentileri: sitede Android için kurma düğmesi çıkmaz; menüdeki "Eklentiyi kur" ya da
                 // aşağıdaki iki yol onları da kurar (bkz. DesktopAddonInstaller).
                 ListRow(
-                    leading = { Icon(Icons.Filled.Public, null, tint = MaterialTheme.colorScheme.primary) },
+                    leading = { Icon(Icons.Rounded.Public, null, tint = MaterialTheme.colorScheme.primary) },
                     headline = { Text(stringResource(R.string.extensions_all)) },
                     supporting = { Text(stringResource(R.string.extensions_all_summary)) },
                     modifier = Modifier.clickable { controller.loadUrl(AmoLink.ALL_EXTENSIONS_URL, inNewTab = true) },
                 )
                 ListRow(
-                    leading = { Icon(Icons.Filled.Link, null, tint = MaterialTheme.colorScheme.primary) },
+                    leading = { Icon(Icons.Rounded.Link, null, tint = MaterialTheme.colorScheme.primary) },
                     headline = { Text(stringResource(R.string.extensions_from_link)) },
                     supporting = { Text(stringResource(R.string.extensions_from_link_summary)) },
                     modifier = Modifier.clickable { askLink = true },
                 )
                 ListRow(
-                    leading = { Icon(Icons.Filled.FolderOpen, null, tint = MaterialTheme.colorScheme.primary) },
+                    leading = { Icon(Icons.Rounded.FolderOpen, null, tint = MaterialTheme.colorScheme.primary) },
                     headline = { Text(stringResource(R.string.extensions_from_file)) },
                     supporting = { Text(stringResource(R.string.extensions_from_file_summary)) },
                     modifier = Modifier.clickable {
@@ -124,10 +129,10 @@ fun ExtensionsScreen(controller: BrowserController, onBack: () -> Unit) {
             }
             if (extensions.isEmpty()) {
                 item {
-                    Text(
+                    com.gtarayici.browser.ui.designsystem.EmptyState(
                         stringResource(R.string.extensions_empty),
-                        modifier = Modifier.padding(24.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        Modifier.heightIn(min = 280.dp),
+                        icon = Icons.Rounded.Extension,
                     )
                 }
             }
@@ -145,8 +150,8 @@ private fun ExtensionRow(extension: WebExtension, controller: BrowserController)
     // Menü satıra bağlı açılsın diye satır ve menü aynı kutuda; aksi halde menü listenin dibinde açılır.
     Box {
     ListRow(
-        leading = { Icon(Icons.Filled.Extension, null) },
-        headline = { Text(extension.displayName()) },
+        leading = { ExtensionActionIcon(remember(extension.id) { { size: Int -> extension.loadIcon(size) } }) },
+        headline = { Text(extension.displayName(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supporting = {
             Text(
                 listOfNotNull(
@@ -154,10 +159,16 @@ private fun ExtensionRow(extension: WebExtension, controller: BrowserController)
                     stringResource(R.string.extension_builtin).takeIf { extension.id == ExtensionManager.UBLOCK_ID },
                 ).joinToString(" · ") + (metadata?.description?.let { "\n$it" } ?: ""),
                 maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
             )
         },
         trailing = {
-            Switch(checked = extension.isEnabled(), onCheckedChange = { components.extensions.setEnabled(extension, it) })
+            // Ayar satırlarındaki anahtarlarla aynı sağ boşluk.
+            Switch(
+                checked = extension.isEnabled(),
+                onCheckedChange = { components.extensions.setEnabled(extension, it) },
+                modifier = Modifier.padding(end = 12.dp),
+            )
         },
         modifier = Modifier.clickable { menu = true },
     )
@@ -165,6 +176,7 @@ private fun ExtensionRow(extension: WebExtension, controller: BrowserController)
         metadata?.optionsPageUrl?.takeIf { it.isNotBlank() }?.let { url ->
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.extension_settings)) },
+                leadingIcon = { Icon(Icons.Rounded.Settings, null) },
                 onClick = {
                     menu = false
                     controller.loadUrl(url, inNewTab = true)
@@ -173,6 +185,7 @@ private fun ExtensionRow(extension: WebExtension, controller: BrowserController)
         }
         DropdownMenuItem(
             text = { Text(stringResource(R.string.extension_private)) },
+            leadingIcon = { Icon(Icons.Rounded.VisibilityOff, null) },
             trailingIcon = { Checkbox(checked = extension.isAllowedInPrivateBrowsing(), onCheckedChange = null) },
             onClick = {
                 menu = false
@@ -181,6 +194,7 @@ private fun ExtensionRow(extension: WebExtension, controller: BrowserController)
         )
         DropdownMenuItem(
             text = { Text(stringResource(R.string.extension_remove), color = MaterialTheme.colorScheme.error) },
+            leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = MaterialTheme.colorScheme.error) },
             onClick = {
                 menu = false
                 confirmRemove = true
@@ -338,7 +352,7 @@ fun ExtensionActionIcon(loadIcon: (suspend (Int) -> android.graphics.Bitmap?)?) 
     var bitmap by remember { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(loadIcon) { bitmap = runCatching { loadIcon?.invoke(64)?.asImageBitmap() }.getOrNull() }
     val current = bitmap
-    if (current != null) Image(current, null, modifier = Modifier.size(24.dp)) else Icon(Icons.Filled.Extension, null)
+    if (current != null) Image(current, null, modifier = Modifier.size(24.dp)) else Icon(Icons.Rounded.Extension, null)
 }
 
 /** Eklentinin bağlantısını ya da adını sorar. */

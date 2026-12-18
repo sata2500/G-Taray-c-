@@ -12,15 +12,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Help
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.VpnKey
+import androidx.compose.material.icons.automirrored.rounded.Help
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -76,9 +76,10 @@ internal fun ConnectionCard(
     onAdd: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val on = status is VpnStatus.Connected
+    val unreachable = (status as? VpnStatus.Connected)?.unreachable == true
+    val on = status is VpnStatus.Connected && !unreachable
     val busy = status is VpnStatus.Connecting
-    val error = status is VpnStatus.Error
+    val error = status is VpnStatus.Error || unreachable
     val buttonColor by animateColorAsState(
         when {
             on -> colors.primary
@@ -98,9 +99,9 @@ internal fun ConnectionCard(
         modifier = Modifier.fillMaxWidth().padding(16.dp),
     ) {
         Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            val label = stringResource(if (on || busy) R.string.vpn_disconnect else R.string.vpn_connect)
+            val label = stringResource(if (on || busy || unreachable) R.string.vpn_disconnect else R.string.vpn_connect)
             Surface(
-                onClick = if (hasServers || on || busy) onToggle else onAdd,
+                onClick = if (hasServers || on || busy || unreachable) onToggle else onAdd,
                 shape = CircleShape,
                 color = buttonColor,
                 modifier = Modifier.size(104.dp).semantics { contentDescription = label },
@@ -109,7 +110,7 @@ internal fun ConnectionCard(
                     if (busy) {
                         CircularProgressIndicator(Modifier.size(56.dp), strokeWidth = 4.dp)
                     } else {
-                        Icon(Icons.Filled.PowerSettingsNew, null, tint = iconColor, modifier = Modifier.size(52.dp))
+                        Icon(Icons.Rounded.PowerSettingsNew, null, tint = iconColor, modifier = Modifier.size(52.dp))
                     }
                 }
             }
@@ -118,7 +119,7 @@ internal fun ConnectionCard(
                 when (status) {
                     VpnStatus.Off -> stringResource(R.string.vpn_state_off)
                     VpnStatus.Connecting -> stringResource(R.string.vpn_connecting)
-                    is VpnStatus.Connected -> stringResource(R.string.vpn_state_on)
+                    is VpnStatus.Connected -> stringResource(if (unreachable) R.string.vpn_state_unreachable else R.string.vpn_state_on)
                     is VpnStatus.Error -> stringResource(R.string.err_lead_vpn_connect)
                 },
                 style = MaterialTheme.typography.titleLarge,
@@ -151,6 +152,15 @@ internal fun ConnectionCard(
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
+            if (unreachable) {
+                Text(
+                    stringResource(R.string.vpn_unreachable_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.error,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
             (status as? VpnStatus.Error)?.let { failed ->
                 Spacer(Modifier.height(12.dp))
                 val area = ErrorArea.VpnConnect
@@ -170,7 +180,7 @@ internal fun ConnectionCard(
                     if (testing) {
                         CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                     } else {
-                        Icon(Icons.Filled.Speed, null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Speed, null, modifier = Modifier.size(18.dp))
                     }
                     Text(stringResource(R.string.vpn_test), modifier = Modifier.padding(start = 8.dp))
                 }
@@ -225,23 +235,23 @@ internal fun ServerRow(
         },
         trailing = {
             Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.action_menu)) }
+                IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.action_menu)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     if (!connected) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.vpn_connect)) },
-                            leadingIcon = { Icon(Icons.Filled.PowerSettingsNew, null) },
+                            leadingIcon = { Icon(Icons.Rounded.PowerSettingsNew, null) },
                             onClick = { menu = false; onConnect() },
                         )
                     }
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.vpn_rename)) },
-                        leadingIcon = { Icon(Icons.Filled.Edit, null) },
+                        leadingIcon = { Icon(Icons.Rounded.Edit, null) },
                         onClick = { menu = false; onRename() },
                     )
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.action_delete)) },
-                        leadingIcon = { Icon(Icons.Filled.Delete, null) },
+                        leadingIcon = { Icon(Icons.Rounded.Delete, null) },
                         onClick = { menu = false; onDelete() },
                     )
                 }
@@ -259,13 +269,13 @@ internal fun HelpCard(open: Boolean, onToggle: () -> Unit) {
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.AutoMirrored.Filled.Help, null, tint = MaterialTheme.colorScheme.primary)
+                Icon(Icons.AutoMirrored.Rounded.Help, null, tint = MaterialTheme.colorScheme.primary)
                 Text(
                     stringResource(R.string.vpn_help_title),
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.weight(1f).padding(start = 12.dp),
                 )
-                Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null)
+                Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
             }
             if (open) {
                 Spacer(Modifier.height(8.dp))
@@ -285,7 +295,7 @@ internal fun VpnCoreCard(state: VpnCoreState, onInstall: () -> Unit) {
     ) {
         Column(Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.VpnKey, null)
+                Icon(Icons.Rounded.VpnKey, null)
                 Text(stringResource(R.string.vpn_core_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 12.dp))
             }
             Spacer(Modifier.height(8.dp))

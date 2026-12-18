@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -104,7 +104,7 @@ fun VideoDownloadButton(
                     ),
             ) {
                 Icon(
-                    Icons.Filled.Download,
+                    Icons.Rounded.Download,
                     contentDescription = stringResource(R.string.menu_download_video),
                     modifier = Modifier.padding(12.dp),
                 )

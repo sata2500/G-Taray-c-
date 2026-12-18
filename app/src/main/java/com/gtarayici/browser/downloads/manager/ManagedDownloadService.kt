@@ -112,7 +112,7 @@ class ManagedDownloadService : Service() {
         .setContentTitle(
             when (active.size) {
                 0 -> getString(R.string.dm_preparing)
-                1 -> active.first().name
+                1 -> shownName(active.first())
                 else -> resources.getQuantityString(R.plurals.dm_active, active.size, active.size)
             },
         )
@@ -133,6 +133,9 @@ class ManagedDownloadService : Service() {
         }
         .build()
 
+    /** Gizli sekmede indirilen dosyanın adı bildirimde (kilit ekranında da görünür) yazılmaz. */
+    private fun shownName(task: DownloadTask): String = if (task.private) getString(R.string.dm_private_file) else task.name
+
     private fun pauseAll(): PendingIntent = PendingIntent.getService(
         this,
         1,
@@ -148,6 +151,7 @@ class ManagedDownloadService : Service() {
         val parts = listOfNotNull(
             single?.progress?.let { "%${(it * 100).toInt()}" },
             speed.takeIf { it > 0 }?.let { getString(R.string.dm_speed, Formatter.formatShortFileSize(this, it)) },
+            getString(R.string.dm_stalled).takeIf { single?.stalled == true },
             single?.remainingMs?.let { com.gtarayici.browser.ui.feedback.ProgressEstimator.remainingText(it).resolve(this) },
         )
         return parts.joinToString(" · ")
@@ -164,7 +168,7 @@ class ManagedDownloadService : Service() {
             task.id.hashCode(),
             NotificationCompat.Builder(this, CHANNEL)
                 .setSmallIcon(if (ok) android.R.drawable.stat_sys_download_done else android.R.drawable.stat_notify_error)
-                .setContentTitle(task.name)
+                .setContentTitle(shownName(task))
                 .setContentText(text)
                 .setAutoCancel(true)
                 .setContentIntent(openDownloads())

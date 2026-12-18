@@ -22,6 +22,19 @@ enum class SearchEngine(val title: String, private val template: String) {
         val pattern = if (this == CUSTOM) CustomSearch.template.ifBlank { DUCKDUCKGO.template } else template
         return pattern.replace("%s", Uri.encode(query.trim()))
     }
+
+    companion object {
+        /** Adres bir arama sonucu sayfasıysa aranan metin ("…/?q=hava+durumu" → "hava durumu"); değilse null. */
+        fun queryOf(url: String): String? = entries.filter { it != CUSTOM }.firstNotNullOfOrNull { engine ->
+            val prefix = engine.template.substringBefore('?') + "?"
+            val parameter = engine.template.substringAfter('?').substringBefore("=%s")
+            if (!url.startsWith(prefix)) return@firstNotNullOfOrNull null
+            url.substringAfter('?').substringBefore('#').split('&')
+                .firstOrNull { it.startsWith("$parameter=") }
+                ?.let { runCatching { java.net.URLDecoder.decode(it.substringAfter('='), "UTF-8") }.getOrNull() }
+                ?.trim()?.takeIf { it.isNotEmpty() }
+        }
+    }
 }
 
 /**
@@ -44,7 +57,7 @@ object CustomSearch {
 object UrlInput {
     /**
      * Kullanıcının yazdığı metni yüklenecek adrese dönüştürür: adres gibi görünüyorsa
-     * (şema yoksa HTTPS ile) açılır, değilse seçili arama motorunda aranır.
+     * (şema yoksa HTTPS ile, yerel ağ adresinde HTTP ile) açılır, değilse seçili arama motorunda aranır.
      */
     fun toLoadableUrl(input: String, engine: SearchEngine): String {
         val text = input.trim()
@@ -54,6 +67,7 @@ object UrlInput {
             DIRECT_SCHEMES.any { lower.startsWith(it) } -> text
             text.contains(' ') || !URLStringUtils.isURLLike(text) -> engine.searchUrl(text)
             text.contains("://") -> text
+            LocalHosts.isLocal(LocalHosts.hostOf(text)) -> "http://$text"
             else -> "https://$text"
         }
     }

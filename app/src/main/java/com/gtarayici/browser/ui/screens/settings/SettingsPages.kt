@@ -57,11 +57,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.fragment.app.FragmentActivity
 import com.gtarayici.browser.BuildConfig
 import com.gtarayici.browser.R
 import com.gtarayici.browser.components
 import com.gtarayici.browser.diagnostics.Diagnostics
 import com.gtarayici.browser.search.SearchEngine
+import com.gtarayici.browser.security.AppLock
 import com.gtarayici.browser.settings.DataSaverMode
 import com.gtarayici.browser.settings.DnsProvider
 import com.gtarayici.browser.ui.components.isDefaultBrowser
@@ -128,6 +130,13 @@ internal fun settingsPages(
     val link by components.dataSaver.link.collectAsState()
     // Önbellek boyutu temizlemeden sonra yeniden ölçülsün diye sürüm sayacı.
     var cacheVersion by remember { mutableIntStateOf(0) }
+    val activity = context as? FragmentActivity
+
+    /** [action] yalnızca [key] alanının kilidi açıksa ya da kimlik doğrulanınca çalışır. */
+    fun guarded(key: String, title: String, action: () -> Unit) {
+        if (activity == null) return action()
+        components.appLock.authenticate(activity, key, title) { ok -> if (ok) action() }
+    }
     val cacheBytes by produceState<Long?>(null, cacheVersion) { value = components.dataSaver.cacheBytes() }
     var isDefault by remember { mutableStateOf(isDefaultBrowser(context)) }
     val requestDefaultBrowser = rememberDefaultBrowserRequest { isDefault = it }
@@ -265,9 +274,15 @@ internal fun settingsPages(
                         s(R.string.settings_app_password),
                         s(if (components.appLock.hasPassword) R.string.settings_app_password_on else R.string.settings_app_password_off),
                         Icons.Rounded.Password,
-                    ) { open(SettingsDialog.PASSWORD) },
+                    ) {
+                        // İlk kez parola koymak da bütün kilitleri açar hale getirir: önce cihazın kilidi sorulur.
+                        if (components.appLock.hasPassword) open(SettingsDialog.PASSWORD)
+                        else guarded(AppLock.APP_PASSWORD, resources.getString(R.string.settings_app_password)) { open(SettingsDialog.PASSWORD) }
+                    },
                     SettingItem.Toggle(s(R.string.settings_lock_private), s(R.string.settings_lock_private_summary), Icons.Rounded.LockPerson, lockPrivate) {
-                        settings.setLockPrivateTabs(it)
+                        // Kilidi kapatmak, kilidi açabilmeyi gerektirir.
+                        if (it) settings.setLockPrivateTabs(true)
+                        else guarded(AppLock.PRIVATE, resources.getString(R.string.lock_title_private)) { settings.setLockPrivateTabs(false) }
                     },
                     SettingItem.Toggle(s(R.string.settings_secure_private), s(R.string.settings_secure_private_summary), Icons.Rounded.ScreenLockPortrait, securePrivate) {
                         settings.setSecurePrivateTabs(it)

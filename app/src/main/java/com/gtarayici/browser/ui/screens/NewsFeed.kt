@@ -553,13 +553,14 @@ fun FeedSettingsSheet(onDismiss: () -> Unit) {
             )
             SectionHeader(stringResource(R.string.feed_sources))
             SectionCard(
-                FeedCatalog.ALL.filter { !it.optIn }.map { source ->
+                // Aynı sitenin konu beslemeleri tek satırda: site açılıp kapanınca tüm beslemeleri birlikte değişir.
+                FeedCatalog.ALL.filter { !it.optIn }.groupBy { it.name }.map { (name, sources) ->
                     {
                         SwitchRow(
-                            source.name,
-                            source.topics.map { it.label() }.joinToString(" · "),
-                            source.id !in hidden,
-                        ) { on -> feed.setHidden(source.id, !on) }
+                            name,
+                            sources.flatMap { it.topics }.distinct().map { it.label() }.joinToString(" · "),
+                            sources.any { it.id !in hidden },
+                        ) { on -> sources.forEach { feed.setHidden(it.id, !on) } }
                     }
                 },
             )

@@ -118,13 +118,12 @@ fun VaultScreen(openId: String? = null, onBack: () -> Unit) {
     val canLock = remember { lock.canLock(context) }
     val title = stringResource(R.string.vault_title)
     if (canLock && !lock.isUnlocked(AppLock.PRIVATE)) {
-        LaunchedEffect(Unit) { (context as? FragmentActivity)?.let { lock.authenticate(it, AppLock.PRIVATE, title) { } } }
+        val authenticate = {
+            (context as? FragmentActivity)?.let { lock.authenticate(it, AppLock.PRIVATE, title, passwordField = true) { } }
+        }
+        LaunchedEffect(Unit) { authenticate() }
         OverlayScaffold(title = title, onBack = onBack) { modifier ->
-            Box(modifier) {
-                LockScreen(title, AppLock.PRIVATE) {
-                    (context as? FragmentActivity)?.let { lock.authenticate(it, AppLock.PRIVATE, title) { } }
-                }
-            }
+            LockScreen(stringResource(R.string.vault_locked_title), AppLock.PRIVATE, modifier) { authenticate() }
         }
         return
     }
@@ -247,7 +246,8 @@ private fun VaultTile(item: VaultItem, modifier: Modifier) {
             Box(contentAlignment = Alignment.Center) {
                 val bitmap = thumb
                 if (bitmap != null) {
-                    Image(bitmap.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    // Ekran okuyucu dosyanın adını okusun.
+                    Image(bitmap.asImageBitmap(), item.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 } else {
                     Icon(kindIcon(item), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(36.dp))
                 }

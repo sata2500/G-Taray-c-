@@ -28,10 +28,19 @@ sealed interface HlsPlaylist {
         val live: Boolean,
         /** Desteklenmeyen şifreleme (ör. SAMPLE-AES, DRM) varsa yöntemin adı. */
         val unsupportedEncryption: String?,
+        /** Parçaların toplam süresi (saniye); listede yazmıyorsa 0. */
+        val duration: Double = 0.0,
     ) : HlsPlaylist
 
     /** [audioGroup]: görüntünün sesi ayrı bir listedeyse o ses grubunun adı. */
-    data class Variant(val url: String, val bandwidth: Long, val resolution: String?, val audioGroup: String? = null)
+    data class Variant(val url: String, val bandwidth: Long, val resolution: String?, val audioGroup: String? = null) {
+        /** "1280x720" → 720 */
+        val height: Int? get() = resolution?.substringAfter('x', "")?.toIntOrNull()
+
+        /** Bant genişliği ve süreye göre yaklaşık dosya boyutu; bilinmiyorsa null. */
+        fun estimatedBytes(seconds: Double): Long? =
+            if (bandwidth > 0 && seconds > 0) (bandwidth / 8.0 * seconds).toLong() else null
+    }
 
     /** Ayrı ses listesi (#EXT-X-MEDIA TYPE=AUDIO). */
     data class Rendition(val url: String, val default: Boolean, val language: String?)
@@ -89,8 +98,10 @@ object HlsParser {
         var pendingRange: Pair<Long, Long?>? = null
         var nextOffset = 0L
         var lastRangeUrl: String? = null
+        var duration = 0.0
         for (line in lines) {
             when {
+                line.startsWith("#EXTINF:") -> duration += line.substringAfter(':').substringBefore(',').trim().toDoubleOrNull() ?: 0.0
                 line.startsWith("#EXT-X-BYTERANGE:") -> pendingRange = parseRange(line.substringAfter(':'))
                 line.startsWith("#EXT-X-KEY") -> {
                     val attrs = attributes(line.substringAfter(':'))
@@ -125,6 +136,7 @@ object HlsParser {
             initRange,
             live = lines.none { it.startsWith("#EXT-X-ENDLIST") },
             unsupportedEncryption = unsupported,
+            duration = duration,
         )
     }
 
@@ -139,6 +151,12 @@ object HlsParser {
         val group = master.audio[variant.audioGroup ?: return null] ?: return null
         return group.firstOrNull { it.default } ?: group.firstOrNull()
     }
+
+    /** Seçim için kaliteler, yüksekten düşüğe. Aynı çözünürlüğün birden çok sürümünden (ör. yedek sunucu) en iyisi kalır. */
+    fun choices(master: HlsPlaylist.Master): List<HlsPlaylist.Variant> = master.variants
+        .sortedByDescending { it.bandwidth }
+        .distinctBy { it.resolution ?: it.bandwidth }
+        .sortedWith(compareByDescending<HlsPlaylist.Variant> { it.height ?: 0 }.thenByDescending { it.bandwidth })
 
     /** En yüksek kalite (bant genişliğine, eşitse çözünürlüğe göre). */
     fun best(master: HlsPlaylist.Master): HlsPlaylist.Variant? = master.variants.maxWithOrNull(
@@ -164,14 +182,36 @@ class HlsDownloader(private val client: Client) {
     /** Çözümlenmiş akış: görüntü listesi ve (ses ayrı bir listedeyse) ses listesi. */
     data class Resolved(val url: String, val media: HlsPlaylist.Media, val audio: HlsPlaylist.Media? = null)
 
-    /** Medya listesini bulur (gerekirse en yüksek kaliteyi ve onun ayrı ses listesini seçer). */
-    suspend fun resolve(url: String, context: RequestContext): Resolved = withContext(Dispatchers.IO) {
+    /** Akışın sunduğu kaliteler ve süresi (saniye). Tek kalite varsa liste boştur. */
+    data class Qualities(val variants: List<HlsPlaylist.Variant>, val seconds: Double)
+
+    /** İndirmeden önce kalite seçtirmek için; akış okunamazsa null. */
+    suspend fun qualities(url: String, context: RequestContext): Qualities? = withContext(Dispatchers.IO) {
+        runCatching {
+            when (val playlist = HlsParser.parse(text(url, context), url)) {
+                is HlsPlaylist.Media -> Qualities(emptyList(), playlist.duration)
+                is HlsPlaylist.Master -> {
+                    val choices = HlsParser.choices(playlist)
+                    val seconds = choices.lastOrNull()?.let { smallest ->
+                        runCatching { HlsParser.parse(text(smallest.url, context), smallest.url) as? HlsPlaylist.Media }.getOrNull()?.duration
+                    }
+                    Qualities(choices.takeIf { it.size > 1 }.orEmpty(), seconds ?: 0.0)
+                }
+            }
+        }.getOrNull()
+    }
+
+    /**
+     * Medya listesini bulur ve gerekirse kaliteyi (ve onun ayrı ses listesini) seçer: [wanted] kullanıcının seçtiği
+     * kalitenin adresi; yoksa ya da artık sunulmuyorsa en yüksek kalite.
+     */
+    suspend fun resolve(url: String, context: RequestContext, wanted: String? = null): Resolved = withContext(Dispatchers.IO) {
         var current = url
         var audioUrl: String? = null
         repeat(3) {
             when (val playlist = HlsParser.parse(text(current, context), current)) {
                 is HlsPlaylist.Master -> {
-                    val best = HlsParser.best(playlist) ?: throw IOException("Akışta oynatılabilir kalite yok")
+                    val best = playlist.variants.firstOrNull { it.url == wanted } ?: HlsParser.best(playlist) ?: throw IOException("Akışta oynatılabilir kalite yok")
                     current = best.url
                     audioUrl = HlsParser.audioFor(playlist, best)?.url
                 }

@@ -167,7 +167,7 @@ fun PlaylistSheet(url: String, onDismiss: () -> Unit) {
                         Text(stringResource(R.string.pl_folder), style = MaterialTheme.typography.bodyLarge)
                         Text(stringResource(R.string.pl_folder_summary, folderName), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    Switch(checked = separateFolder, onCheckedChange = { separateFolder = it })
+                    Switch(checked = separateFolder, onCheckedChange = { separateFolder = it }, modifier = Modifier.padding(start = 12.dp))
                 }
             }
 

@@ -39,6 +39,8 @@ data class NewDownload(
     val response: Response? = null,
     /** Mozilla indirme kaydının kimliği (varsa aynı kayıt güncellenir). */
     val id: String = UUID.randomUUID().toString(),
+    /** Yayında (HLS) seçilen kalitenin adresi; yoksa en yüksek kalite. */
+    val variant: String? = null,
 )
 
 /** [WAITING]: bağlantı kesildi veya yalnızca Wi-Fi seçiliyken mobil veride; bağlantı gelince kendiliğinden sürer. */
@@ -64,6 +66,8 @@ data class DownloadTask(
     val waitingFor: WaitReason? = null,
     /** İndirilenler içindeki kategori (dosya adına göre). */
     val category: DownloadCategory = DownloadCategory.OTHER,
+    /** Bağlı görünüyor ama bir süredir hiç veri gelmiyor. */
+    val stalled: Boolean = false,
 ) {
     val progress: Float? get() = fraction ?: if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else null
     val remainingMs: Long? get() = if (speed > 0 && total > 0) (total - done) * 1000 / speed else null
@@ -308,6 +312,7 @@ class DownloadQueue(
         edit(id) { it.copy(status = TaskStatus.RUNNING, error = null, waitingFor = null) }
         runtime.job = scope.launch(Dispatchers.IO) {
             previous?.join()
+            edit(id) { it.copy(stalled = false) }
             val meter = launch { measure(id, runtime) }
             try {
                 run(id, runtime)
@@ -475,7 +480,7 @@ class DownloadQueue(
         val request = runtime.request
         val ctx = request.context
         val hls = hlsFor(ctx)
-        val resolved = hls.resolve(request.url, ctx)
+        val resolved = hls.resolve(request.url, ctx, request.variant)
         val media = resolved.media
         val parallel = connections().coerceIn(4, 12)
         val baseName = runtime.name?.substringBeforeLast('.')
@@ -562,6 +567,8 @@ class DownloadQueue(
     private suspend fun measure(id: String, runtime: Runtime) {
         val samples = ArrayDeque<Long>()
         var ticks = 0
+        var last = -1L
+        var silent = 0
         while (coroutineScopeActive()) {
             delay(1_000)
             // Konumlar birkaç saniyede bir kaydedilir: uygulama kapanırsa en fazla birkaç saniyelik iş kaybolur.
@@ -570,7 +577,9 @@ class DownloadQueue(
             samples.addLast(now)
             if (samples.size > 4) samples.removeFirst()
             val speed = if (samples.size >= 2) (samples.last() - samples.first()) / (samples.size - 1) else 0
-            edit(id) { it.copy(done = now, speed = speed.coerceAtLeast(0)) }
+            silent = if (now == last) silent + 1 else 0
+            last = now
+            edit(id) { it.copy(done = now, speed = speed.coerceAtLeast(0), stalled = silent >= STALLED_SECONDS) }
             report(id)
         }
     }
@@ -831,6 +840,8 @@ class DownloadQueue(
             val served = probe.mime?.substringBefore(';')?.trim()?.lowercase() ?: return false
             return wanted == served
         }
+        /** Bu kadar saniye hiç bayt gelmezse "Sunucu yanıt vermiyor" gösterilir. */
+        const val STALLED_SECONDS = 12
         const val MAX_RUNNING = 3
         const val PIECES_PER_CONNECTION = 3
         const val DEFAULT_CONNECTIONS = 8

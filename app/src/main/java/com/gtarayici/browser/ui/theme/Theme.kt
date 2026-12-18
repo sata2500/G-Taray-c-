@@ -1,10 +1,13 @@
 package com.gtarayici.browser.ui.theme
 
+import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
+import androidx.compose.runtime.CompositionLocalProvider
 import com.gtarayici.browser.ui.designsystem.AppShape
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -96,6 +99,15 @@ fun isDarkTheme(mode: ThemeMode): Boolean = when (mode) {
     ThemeMode.DARK -> true
 }
 
+/** Uygulamanın renkleri; arayüz dışında (hata sayfası gibi) da aynı renkler kullanılır. */
+fun appColorScheme(context: Context, dark: Boolean, private: Boolean): ColorScheme = when {
+    private -> PrivateColors
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+        if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    dark -> DarkColors
+    else -> LightColors
+}
+
 @Composable
 fun GTarayiciTheme(
     mode: ThemeMode,
@@ -104,18 +116,15 @@ fun GTarayiciTheme(
 ) {
     val dark = isDarkTheme(mode)
     val context = LocalContext.current
-    val scheme: ColorScheme = when {
-        private -> PrivateColors
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        dark -> DarkColors
-        else -> LightColors
-    }
+    val scheme = appColorScheme(context, dark, private)
     MaterialTheme(
         colorScheme = scheme,
         // Material 3 Expressive hareket şeması: konum için yaylı, renk/opaklık için sönümlü geçişler.
         motionScheme = MotionScheme.expressive(),
         shapes = AppShape.material,
-        content = content,
-    )
+    ) {
+        // Material'in varsayılan içerik rengi siyahtır; bir Surface içinde olmayan simge ve yazılar (cam araç çubuğu,
+        // menü) koyu temada ve gizli sekmelerde okunmuyordu.
+        CompositionLocalProvider(LocalContentColor provides scheme.onSurface, content = content)
+    }
 }

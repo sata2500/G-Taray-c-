@@ -6,6 +6,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.CreateNewFolder
+import androidx.compose.material.icons.rounded.FolderOff
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
@@ -37,7 +40,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -82,8 +85,10 @@ internal fun TabCard(
         UrlInput.displayUrl(url).ifBlank { stringResource(R.string.tab_untitled) }
     }
     val thumbnails = LocalContext.current.components.tabThumbnails
-    val version by thumbnails.version.collectAsState()
-    val thumbnail by produceState(thumbnails.cached(tab.id), tab.id, version, isBlank) {
+    val stamps = thumbnails.stamps.collectAsState()
+    // Yalnız bu sekmenin önizlemesi değişince yeniden yüklenir (her ekran görüntüsünde tüm kartlar yenilenmesin).
+    val stamp by remember(tab.id) { androidx.compose.runtime.derivedStateOf { stamps.value[tab.id] ?: 0 } }
+    val thumbnail by produceState(thumbnails.cached(tab.id), tab.id, stamp, isBlank) {
         value = if (isBlank) null else thumbnails.load(tab.id, tab.content.private)
     }
 
@@ -127,11 +132,20 @@ internal fun TabCard(
     ) {
         // Uzun basınca: gruba ekle / gruptan çıkar
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.tabs_select)) }, onClick = { menu = false; onStartSelection() })
-            DropdownMenuItem(text = { Text(stringResource(R.string.tab_groups_add_to)) }, onClick = { menu = false; onAddToGroup() })
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.tabs_select)) },
+                leadingIcon = { Icon(Icons.Rounded.Checklist, null) },
+                onClick = { menu = false; onStartSelection() },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.tab_groups_add_to)) },
+                leadingIcon = { Icon(Icons.Rounded.CreateNewFolder, null) },
+                onClick = { menu = false; onAddToGroup() },
+            )
             if (onRemoveFromGroup != null) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.tab_groups_remove)) },
+                    leadingIcon = { Icon(Icons.Rounded.FolderOff, null) },
                     onClick = { menu = false; onRemoveFromGroup() },
                 )
             }
@@ -139,18 +153,27 @@ internal fun TabCard(
         Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Favicon(url, size = 18.dp, private = tab.content.private)
             Spacer(Modifier.width(8.dp))
+            // İki satır: benzer başlıklı sekmeler (ör. aynı sitenin sayfaları) ayırt edilebilsin.
             Text(
                 title,
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 2,
+                minLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
             if (checked != null) {
-                androidx.compose.material3.Checkbox(checked = checked, onCheckedChange = { onSelect(tab.id) })
+                // Kapat düğmesiyle aynı boyut: seçim kipine geçince kartlar kaymasın.
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.material3.LocalMinimumInteractiveComponentSize provides 0.dp,
+                ) {
+                    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                        androidx.compose.material3.Checkbox(checked = checked, onCheckedChange = { onSelect(tab.id) })
+                    }
+                }
             } else {
                 IconButton(onClick = { onClose(tab.id) }, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.Filled.Close, stringResource(R.string.action_close), modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Close, stringResource(R.string.action_close), modifier = Modifier.size(18.dp))
                 }
             }
         }

@@ -45,6 +45,7 @@ import com.gtarayici.browser.network.LinkInfo
 import com.gtarayici.browser.ui.designsystem.Spacing
 import com.gtarayici.browser.ui.feedback.InputValidation
 import com.gtarayici.browser.ui.feedback.UiText
+import com.gtarayici.browser.ui.screens.passwordError
 
 /** Tek seçimli liste penceresi (arama motoru, tema, DNS sağlayıcısı). */
 @Composable
@@ -287,12 +288,12 @@ fun PasswordDialog(onDismiss: () -> Unit) {
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 if (hasPassword) {
                     TextButton(onClick = {
-                        if (lock.verifyPassword(current)) {
+                        if (lock.tryPassword(current)) {
                             lock.removePassword()
                             context.components.messenger.success(UiText.res(R.string.password_removed))
                             onDismiss()
                         } else {
-                            error = resources.getString(R.string.lock_wrong_password)
+                            error = passwordError(lock, resources)
                         }
                     }) { Text(stringResource(R.string.password_remove), color = MaterialTheme.colorScheme.error) }
                 }
@@ -301,7 +302,7 @@ fun PasswordDialog(onDismiss: () -> Unit) {
         confirmButton = {
             TextButton(onClick = {
                 error = when {
-                    hasPassword && !lock.verifyPassword(current) -> resources.getString(R.string.lock_wrong_password)
+                    hasPassword && !lock.tryPassword(current) -> passwordError(lock, resources)
                     new.length < AppLock.MIN_PASSWORD_LENGTH -> resources.getString(R.string.password_too_short)
                     new != repeat -> resources.getString(R.string.password_mismatch)
                     else -> null

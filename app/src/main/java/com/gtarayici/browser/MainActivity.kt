@@ -26,6 +26,7 @@ import com.gtarayici.browser.ui.BrowserController
 import com.gtarayici.browser.ui.Overlay
 import com.gtarayici.browser.ui.components.ScrollTrackingLayout
 import android.content.res.Configuration
+import com.gtarayici.browser.ui.feedback.UiText
 import mozilla.components.browser.thumbnails.BrowserThumbnails
 import mozilla.components.browser.thumbnails.facts.BrowserThumbnailsFacts
 import mozilla.components.concept.engine.EngineView
@@ -114,15 +115,18 @@ class MainActivity : AppCompatActivity() {
         engineView.setActivityContext(this)
         swipeRefresh = SwipeRefreshLayout(this).apply {
             addView(engineView.asView(), ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-            setColorSchemeColors(MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary, 0xFF0B57D0.toInt()))
         }
+        applyRefreshColors()
         controller.dynamicToolbar.engineView = engineView
         controller.captureScreenshot = { onResult -> engineView.captureThumbnail { onResult(it) } }
         val pageStack = android.widget.FrameLayout(this).apply {
             addView(keeperHolder, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             addView(swipeRefresh, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
-        scrollContainer = ScrollTrackingLayout(this, engineView, controller.dynamicToolbar, pageStack)
+        scrollContainer = ScrollTrackingLayout(this, engineView, controller.dynamicToolbar, pageStack, swipeRefresh)
+        supportFragmentManager.registerFragmentLifecycleCallbacks(
+            com.gtarayici.browser.ui.components.ReadableContextMenuTitle, false,
+        )
         setupFeatures()
         com.gtarayici.browser.diagnostics.StartupTimer.watch(this, components.store, lifecycleScope)
         // Tam ekran videoda ekran videonun yönüne döner (yatay video → yatay, dikey video → dikey).
@@ -210,8 +214,23 @@ class MainActivity : AppCompatActivity() {
         window.decorView.postDelayed({ components.updater.checkIfDue() }, UPDATE_CHECK_DELAY_MS)
     }
 
+    /** "Aşağı çekerek yenile" göstergesi uygulamanın renklerini kullanır. */
+    private fun applyRefreshColors() {
+        val color = { attr: Int -> MaterialColors.getColor(this, attr, 0xFF00696D.toInt()) }
+        swipeRefresh.setColorSchemeColors(color(androidx.appcompat.R.attr.colorPrimary))
+        swipeRefresh.setProgressBackgroundColorSchemeColor(color(com.google.android.material.R.attr.colorSurfaceContainerHigh))
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Tema değişince AppCompat temayı baştan uygular; telefonun duvar kâğıdı renkleri yeniden eklenir.
+        com.google.android.material.color.DynamicColors.applyToActivityIfAvailable(this)
+        if (::swipeRefresh.isInitialized) applyRefreshColors()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (::pip.isInitialized) pip.onNewIntent(intent)
         handleIntent(intent)
     }
 
@@ -306,6 +325,13 @@ class MainActivity : AppCompatActivity() {
                 downloadFileUtils = components.downloadFileUtils,
                 // Sayfadaki indirme bağlantıları çok bağlantılı kuyrukla indirilir.
                 downloadManager = com.gtarayici.browser.downloads.manager.FastDownloadManager(components.downloadQueue, store),
+                customFirstPartyDownloadDialog = { state, _, accept, cancel, _ ->
+                    controller.askDownload(state.value, accept = { accept.value(state.value) }, cancel = { cancel.value() })
+                },
+                dismissCustomFirstPartyDownloadDialog = { controller.downloadPrompt = null },
+                fileHasNotEnoughStorageDialog = {
+                    components.messenger.error(UiText.res(R.string.download_no_space, it.value))
+                },
                 onNeedToRequestPermissions = { requestPermissionsFor(downloadsFeature, it) },
             ),
             owner = this,
@@ -345,6 +371,7 @@ class MainActivity : AppCompatActivity() {
                     tabsUseCases = components.tabsUseCases,
                     contextMenuUseCases = components.contextMenuUseCases,
                     snackBarParentView = view,
+                    snackbarDelegate = com.gtarayici.browser.ui.components.MessengerSnackbar(components.messenger),
                     downloadsLocation = {
                         Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).path
                     },
@@ -367,6 +394,11 @@ class MainActivity : AppCompatActivity() {
             owner = this,
             view = view,
         )
+        // Ekrana sığan kısa sayfada motor hareketi "işlenmedi" diye bildirir; orada da çekerek yenilenebilsin.
+        swipeRefresh.setOnChildScrollUpCallback { _, _ ->
+            val detail = engineView.getInputResultDetail()
+            !detail.canOverscrollTop() && !detail.isTouchUnhandled()
+        }
 
         readerViewFeature.set(
             feature = ReaderViewFeature(this, components.engine, store, controller.readerControls),
