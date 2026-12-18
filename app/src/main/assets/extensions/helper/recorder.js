@@ -25,8 +25,13 @@
   let port = null;
   let nextTrack = 1;
   let nextSource = 1;
-  const sourceIds = new WeakMap(); // MediaSource → kimlik
-  const tracks = new WeakMap(); // SourceBuffer → { id, source, mime, pending: [], size }
+  // Sayfa nesneleri betiğe farklı sarmalayıcılarla gelebilir (addSourceBuffer'ın döndürdüğü ile appendBuffer'daki
+  // "this" aynı nesnenin ayrı sarmalayıcılarıdır); bu yüzden WeakMap anahtarı tutmaz. Kimlik, sayfa nesnesinin
+  // kendisine yazılır ve oradan okunur.
+  const TRACK_KEY = "__gtRecTrack";
+  const SOURCE_KEY = "__gtRecSource";
+  function raw(o) { try { return o.wrappedJSObject || o; } catch (e) { return o; } }
+  const tracks = new Map(); // iz kimliği → { id, source, mime, pending: [], size }
   const allTracks = [];
   const CHUNK = 512 * 1024;
 
@@ -64,9 +69,11 @@
   exportFunction(function (mime) {
     const buffer = origAdd.call(this, mime);
     try {
-      if (!sourceIds.has(this)) sourceIds.set(this, nextSource++);
-      const track = { id: nextTrack++, source: sourceIds.get(this), mime: String(mime), pending: [], size: 0 };
-      tracks.set(buffer, track);
+      const source = raw(this);
+      if (!source[SOURCE_KEY]) source[SOURCE_KEY] = nextSource++;
+      const track = { id: nextTrack++, source: source[SOURCE_KEY], mime: String(mime), pending: [], size: 0 };
+      raw(buffer)[TRACK_KEY] = track.id;
+      tracks.set(track.id, track);
       allTracks.push(track);
       // Bu çerçevede parça parça akış var: uygulamayla bağlantı kurulur (kayıt isteği gelebilsin diye).
       connect();
@@ -84,7 +91,7 @@
   }, sbProto, { defineAs: "appendBuffer" });
 
   function capture(buffer, data) {
-    const track = tracks.get(buffer);
+    const track = tracks.get(raw(buffer)[TRACK_KEY]);
     if (!track) return;
     let bytes;
     // ArrayBuffer ya da bir görünüm (Uint8Array…): kopyası alınır, oynatıcının verisine dokunulmaz.

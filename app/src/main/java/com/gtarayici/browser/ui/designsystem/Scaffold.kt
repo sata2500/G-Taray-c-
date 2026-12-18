@@ -54,7 +54,10 @@ fun OverlayScaffold(
     backdrop: Boolean = false,
     content: @Composable (Modifier) -> Unit,
 ) {
-    if (backdrop) {
+    if (backdrop && LocalBackdropBehind.current) {
+        // Zemin sayfa kabında (durum ve gezinme çubuğunun arkasına uzanarak) çizildi; burada yinelenmez.
+        OverlayScaffoldContent(title, onBack, actions, floatingActionButton, Color.Transparent, content)
+    } else if (backdrop) {
         GlassBackdrop(Modifier.fillMaxSize()) {
             OverlayScaffoldContent(title, onBack, actions, floatingActionButton, Color.Transparent, content)
         }
@@ -62,6 +65,9 @@ fun OverlayScaffold(
         OverlayScaffoldContent(title, onBack, actions, floatingActionButton, MaterialTheme.colorScheme.surface, content)
     }
 }
+
+/** true: sayfanın arkasında, sistem çubuklarının altına da uzanan [GlassBackdrop] zaten çizili. */
+val LocalBackdropBehind = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

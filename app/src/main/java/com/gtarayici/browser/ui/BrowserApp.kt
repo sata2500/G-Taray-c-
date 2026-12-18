@@ -376,7 +376,9 @@ fun BrowserApp(
                 none = Overlay.NONE,
                 retained = controller.overlaysBelow,
                 onBack = { controller.backFromOverlay() },
-                fullBleed = { it == Overlay.QR },
+                // Görüntüleyici siyah zeminde, durum çubuğunun altına kadar çizilir.
+                fullBleed = { it == Overlay.QR || it == Overlay.VIEWER || it == Overlay.VAULT },
+                backdrop = { it == Overlay.TABS },
                 // Kilit ekranı açıkken alttaki sayfa ekran okuyucuya görünmesin.
                 modifier = Modifier.semantics { if (lockKey != null) hideFromAccessibility() },
             ) { page ->

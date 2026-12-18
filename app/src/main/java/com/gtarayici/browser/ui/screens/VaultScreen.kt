@@ -19,8 +19,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -122,8 +124,10 @@ fun VaultScreen(openId: String? = null, onBack: () -> Unit) {
             (context as? FragmentActivity)?.let { lock.authenticate(it, AppLock.PRIVATE, title, passwordField = true) { } }
         }
         LaunchedEffect(Unit) { authenticate() }
-        OverlayScaffold(title = title, onBack = onBack) { modifier ->
-            LockScreen(stringResource(R.string.vault_locked_title), AppLock.PRIVATE, modifier) { authenticate() }
+        VaultFrame {
+            OverlayScaffold(title = title, onBack = onBack) { modifier ->
+                LockScreen(stringResource(R.string.vault_locked_title), AppLock.PRIVATE, modifier) { authenticate() }
+            }
         }
         return
     }
@@ -176,7 +180,7 @@ private fun VaultContent(openId: String?, canLock: Boolean, onBack: () -> Unit) 
         return
     }
 
-    OverlayScaffold(
+    VaultFrame { OverlayScaffold(
         title = stringResource(R.string.vault_title),
         onBack = onBack,
         floatingActionButton = { AddFab(stringResource(R.string.vault_add)) { picker.launch(arrayOf("*/*")) } },
@@ -227,8 +231,19 @@ private fun VaultContent(openId: String?, canLock: Boolean, onBack: () -> Unit) 
                 }
             }
         }
-    }
+    } }
     actionsFor?.let { item -> VaultActions(item, onDismiss = { actionsFor = null }, onDeleted = {}) }
+}
+
+/**
+ * Kasa sayfası kenardan kenara açılır (görüntüleyici siyah zeminde durum çubuğunun altına kadar çizilsin diye);
+ * liste ve kilit ekranı ise sistem çubuklarının arasında, tema zemininde durur.
+ */
+@Composable
+private fun VaultFrame(content: @Composable () -> Unit) {
+    androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) { content() }
+    }
 }
 
 @Composable

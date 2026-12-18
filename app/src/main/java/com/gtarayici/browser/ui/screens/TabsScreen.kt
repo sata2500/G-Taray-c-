@@ -248,6 +248,24 @@ fun TabsScreen(
                         index += 1 + if (group.collapsed) 0 else group.tabIds.count { it in byId }
                     }
                 }
+                // Açılışta (ve Gizli ile normal sekmeler arasında geçince) seçili sekme görünür olsun:
+                // kalabalık listede kullanıcı kendi sekmesini aramasın.
+                LaunchedEffect(showPrivate) {
+                    val target = selectedTabId ?: return@LaunchedEffect
+                    var index = 0
+                    for (group in groups) {
+                        val members = group.tabIds.filter { it in byId }
+                        if (target in members) {
+                            gridState.scrollToItem(if (group.collapsed) index else index + 1 + members.indexOf(target))
+                            return@LaunchedEffect
+                        }
+                        index += 1 + if (group.collapsed) 0 else members.size
+                    }
+                    val at = ungrouped.indexOfFirst { it.id == target }
+                    if (at < 0) return@LaunchedEffect
+                    if (groups.isNotEmpty()) index += 1
+                    gridState.scrollToItem(index + at)
+                }
                 LazyVerticalGrid(
                     state = gridState,
                     columns = GridCells.Adaptive(minSize = 165.dp),

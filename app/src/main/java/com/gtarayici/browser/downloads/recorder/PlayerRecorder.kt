@@ -259,7 +259,8 @@ class PlayerRecorder(private val context: Context, private val store: BrowserSto
             val item = components.vault.import(file, name, mime)
             com.gtarayici.browser.vault.Vault.DOWNLOAD_PREFIX + item.id to item.name
         } else {
-            val target = PublicFile.create(context, name, mime)
+            // Diğer indirmeler gibi türüne göre klasöre (ör. G-Tarayıcı/Videolar) kaydedilir.
+            val target = PublicFile.create(context, name, mime, base = components.downloadPrefs.folderFor(name, mime))
             val out = target.outputStream()
             file.inputStream().use { it.copyTo(out, 256 * 1024) }
             out.flush()

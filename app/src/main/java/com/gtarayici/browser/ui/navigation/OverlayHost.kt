@@ -55,6 +55,8 @@ fun <T> OverlayHost(
     /** Altta bekleyen sayfalar: geri gelinince kaydırma konumu, açık alt sayfa gibi durumları korunur. */
     retained: List<T> = emptyList(),
     fullBleed: (T) -> Boolean = { false },
+    /** true dönen sayfalar renkli cam zeminde durur; zemin durum ve gezinme çubuğunun arkasına da uzanır. */
+    backdrop: (T) -> Boolean = { false },
     content: @Composable (T) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -123,6 +125,17 @@ fun <T> OverlayHost(
         }
         if (fullBleed(page)) {
             Box(Modifier.fillMaxSize().then(dragged)) { states.SaveableStateProvider(page as Any) { content(page) } }
+        } else if (backdrop(page)) {
+            com.gtarayici.browser.ui.designsystem.GlassBackdrop(Modifier.fillMaxSize().then(dragged)) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+                    com.gtarayici.browser.ui.designsystem.LocalBackdropBehind provides true,
+                ) {
+                    Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+                        states.SaveableStateProvider(page as Any) { content(page) }
+                    }
+                }
+            }
         } else {
             Surface(Modifier.fillMaxSize().then(dragged), color = MaterialTheme.colorScheme.surface) {
                 Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
