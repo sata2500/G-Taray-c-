@@ -1216,4 +1216,21 @@
     <string name="download_started">İndirme başladı: %1$s</string>
     <string name="download_no_space">Telefonda yeterli yer yok: %1$s</string>
     <string name="toolbar_profile">Profil: %1$s</string>
+    <string name="rec_channel">Oynatıcıdan kayıt</string>
+    <string name="rec_title">Oynatıcıdan kaydediliyor</string>
+    <string name="rec_title_private">Gizli kayıt</string>
+    <string name="rec_preparing">Sayfa yeniden yükleniyor…</string>
+    <string name="rec_running">Video hızlandırılmış oynatılarak kaydediliyor</string>
+    <string name="rec_merging">Görüntü ve ses birleştiriliyor…</string>
+    <string name="rec_saved">Kaydedildi: %1$s</string>
+    <string name="rec_saved_partial">Yarıda durduruldu, kaydedilen kısım: %1$s</string>
+    <string name="rec_saved_private">Kayıt tamamlandı</string>
+    <string name="rec_failed">Kayıt kaydedilemedi</string>
+    <string name="rec_drm">Bu video telif korumalı (DRM); kaydedilemez.</string>
+    <string name="rec_not_started">Kayıt başlamadı. Videoyu bir kez oynatıp yeniden deneyin.</string>
+    <string name="rec_unavailable">Bu sayfada oynatıcıdan kayıt yapılamıyor. Önce videoyu oynatın.</string>
+    <string name="rec_action">Oynatıcıdan kaydet</string>
+    <string name="rec_action_summary">Sitenin kendi oynatıcısının aldığı görüntü kaydedilir; adresi çözülemeyen videolarda da çalışır. Sayfa yeniden yüklenir, video sessiz ve hızlandırılmış oynatılır.</string>
+    <string name="rec_stop">Kaydı durdur</string>
+    <string name="rec_started">Kayıt başlıyor; bitince bildirim gelecek</string>
 </resources>

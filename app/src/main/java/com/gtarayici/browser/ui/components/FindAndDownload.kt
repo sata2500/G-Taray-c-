@@ -136,6 +136,8 @@ fun YouTubeDownloadSheet(pageUrl: String, onPlaylist: (String) -> Unit = {}, onD
                     }
                 }
             }
+            // YouTube'un adresleri çözülemezse (akış yöntemi değişti, doğrulama istendi) oynatıcıdan kayıt yine çalışır.
+            context.components.store.state.selectedTab?.id?.let { tabId -> RecordFromPlayerCard(tabId, onStarted = onDismiss) }
             val current = video
             when {
                 error != null -> com.gtarayici.browser.ui.designsystem.ErrorNotice(

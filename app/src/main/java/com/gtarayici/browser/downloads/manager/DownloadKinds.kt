@@ -150,7 +150,7 @@ object DownloadNames {
 
     /** Dosya sistemlerinde sorun çıkaran karakterleri ayıklar, uzunluğu sınırlar. */
     fun sanitize(name: String): String {
-        // Yön denetim karakterleri (ör. U+202E) "resim‮gpj.exe" gibi adların gerçek uzantıyı gizlemesine yol açar;
+        // Yön denetim karakterleri (ör. U+202E) "resim<U+202E>gpj.exe" gibi adların gerçek uzantıyı gizlemesine yol açar;
         // görünmez biçim karakterleriyle birlikte tamamen atılır.
         val clean = name
             .replace(Regex("""[\u061C\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]"""), "")

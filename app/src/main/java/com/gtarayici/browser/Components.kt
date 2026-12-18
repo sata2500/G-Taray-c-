@@ -241,7 +241,7 @@ class Components(private val context: Context) {
                 UndoMiddleware(clearAfterMillis = com.gtarayici.browser.ui.feedback.Messenger.LONG_MS + 2_000),
                 // "Parola kaydedilsin mi?" sorusunu uygulamanın kendi arayüzü gösterir.
                 loginSavePrompts.middleware,
-                PromptMiddleware(),
+                PromptMiddleware(applicationScope),
                 // Sayfa çevirisi (Firefox'un cihaz üzerinde çalışan çeviri sistemi).
                 TranslationsMiddleware(engine, applicationScope, isTranslationsEnabled = { true }),
                 // PDF sonuç eylemleri tüketilmezse depo hata fırlatır; bkz. PdfResultMiddleware.
@@ -304,6 +304,9 @@ class Components(private val context: Context) {
     val webApkInstaller by lazy { com.gtarayici.browser.webapk.WebApkInstaller(context, this) }
     val youtube by lazy { YouTubeDownloader(context, this) }
     /** Çok bağlantılı indirme yöneticisi (sayfa taraması, indirme bağlantıları). */
+    /** Oynatıcıdan kayıt (sayfanın kendi oynatıcısının aldığı görüntü ve ses). */
+    val playerRecorder by lazy { com.gtarayici.browser.downloads.recorder.PlayerRecorder(context, store, applicationScope) }
+
     val resourceScanner by lazy { com.gtarayici.browser.downloads.manager.ResourceScanner(store, applicationScope) }
     /** Kitaplık: e-kitaplar, çizgi romanlar, kitap gibi uzun PDF'ler. */
     val library by lazy { com.gtarayici.browser.library.Library(context) }

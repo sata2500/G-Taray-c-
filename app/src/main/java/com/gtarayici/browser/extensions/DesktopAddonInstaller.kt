@@ -273,7 +273,7 @@ class DesktopAddonInstaller(
         val locales = listOf("tr", manifest.optString("default_locale").ifEmpty { "en" }, "en", "en_US")
         for (locale in locales) {
             val entry = zip.getEntry("_locales/$locale/messages.json") ?: continue
-            val messages = runCatching { JSONObject(zip.getInputStream(entry).bufferedReader().use { it.readText() }.removePrefix("﻿")) }
+            val messages = runCatching { JSONObject(zip.getInputStream(entry).bufferedReader().use { it.readText() }.removePrefix("\uFEFF")) }
                 .getOrNull() ?: continue
             val match = messages.keys().asSequence().firstOrNull { it.equals(key, ignoreCase = true) } ?: continue
             messages.optJSONObject(match)?.optString("message")?.takeIf { it.isNotBlank() }?.let { return it }

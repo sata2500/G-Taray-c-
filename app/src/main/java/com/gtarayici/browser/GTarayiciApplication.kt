@@ -171,7 +171,10 @@ class GTarayiciApplication : Application() {
                 onSelectTabOverride = { _, sessionId -> components.tabsUseCases.selectTab(sessionId) },
                 onExtensionsLoaded = { components.extensions.refresh() },
             )
-            components.extensions.onHelperReady = { components.resourceScanner.attach(it) }
+            components.extensions.onHelperReady = {
+                components.resourceScanner.attach(it)
+                components.playerRecorder.attach(it)
+            }
             components.extensions.start()
             // Firefox Eklentileri sitesinde Android'e işaretlenmemiş bir eklentinin sayfası açılınca "Kur" önerilir.
             components.desktopAddons.watchAmoPages()

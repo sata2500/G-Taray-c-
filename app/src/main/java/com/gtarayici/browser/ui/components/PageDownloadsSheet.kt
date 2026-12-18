@@ -155,6 +155,8 @@ fun PageDownloadsSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
             )
+            // Oynatıcıdan kayıt: adresi çözülemeyen (parça parça akan) videolar için en sağlam yol.
+            RecordFromPlayerCard(tabId, onStarted = onDismiss)
             if (isYouTube) {
                 Surface(
                     color = MaterialTheme.colorScheme.primaryContainer,

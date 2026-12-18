@@ -1,21 +1,16 @@
-## G-Tarayıcı 0.33.1 — Test bulgularının düzeltmeleri
+## G-Tarayıcı 0.34.0 — Oynatıcıdan kayıt, PiP düzeltmeleri, motor güncellemesi
 
-**Kritik hatalar**
-- Görüntüleyicide PDF açınca yaşanan çökme giderildi.
-- İndirilenler listesi uygulama yeniden açılınca artık silinmiyor.
-- Koyu temada ve gizli sekmede araç çubuğu ve menü okunuyor.
-- Geri tuşu ana sayfaya ve önceki ekrana dönüyor.
-- Okuma görünümü yeniden çalışıyor ve uygulamanın temasında açılıyor.
-- Tek ortak kilit ekranı: uygulama parolası her kilitte çalışıyor; kilitli ayarlar ve şifreli yedek kimlik soruyor.
-- Uygulamanın kendi "parola kaydedilsin mi?" penceresi.
-- Ayarlarda arama yazarken alan kapanmıyor; dışarıdan açılan bağlantı uygulamayı küçük pencereye düşürmüyor.
+**Yeni: Oynatıcıdan kaydet**
+- İndirme panelinde "Oynatıcıdan kaydet" kartı: sitenin kendi oynatıcısının çözüp parça parça yüklediği video ve ses verisi doğrudan yakalanıp tek dosyada birleştiriliyor. Bağlantı çözmeye çalışan klasik indirme başarısız olduğunda bu yöntem çalışır.
+- Başlatınca sayfa bir kez yenilenir; video sessiz ve hızlandırılmış oynatılır, bitince dosya İndirilenler'e (gizli sekmede şifreli kasaya) kaydedilir. İstediğiniz an "Durdur" ile o ana kadarki bölüm kaydedilir.
+- Reklam parçaları ayıklanır; disk dolmak üzereyse kayıt kendiliğinden durur.
+- DRM ile korunan videolar (ücretli yayın platformları) kaydedilemez; bu durumda açık bir uyarı gösterilir.
 
-**Tasarım ve davranış**
-- Uygulamanın kendi hata sayfası (tema renkleriyle; yerel aygıtlar için http önerisi, VPN notu). Yerel ağ adresleri http ile açılıyor.
-- Kendi indirme onay penceresi, aynı dosya uyarısı; indirme için açılan boş sekme kendiliğinden kapanıyor.
-- Yayın (akış) indirirken kalite ve boyut seçimi; yanıt vermeyen indirmede uyarı; gizli indirmelerin adı bildirimde gizli; İndirilenler'de uzun basma menüsü ve iptal onayı.
-- VPN sunucusuna ulaşılamayınca "Bağlı" yerine uyarı.
-- Sayfada bul, sesli okuma, çeviri ve parola çubukları aynı yüzen çubukta; çeviride ilerleme ve "Orijinali göster".
-- Adres çubuğu boşken öneriler; araç çubuğunda etkin profil; QR ekranında fener ve galeri.
-- Sekmeler: klavye kendiliğinden açılıyor, yeni gruba kaydırılıyor, daha uzun "Geri al", menülerde simgeler.
-- Görüntüleyicilerde durum çubuğu ve başlık renkleri düzeltildi, simgeler tek stile çevrildi, metinler "siz" diliyle.
+**Resim içinde resim (PiP)**
+- Pencerenin bazen boş/saydam görünmesi giderildi: video hazır olana kadar siyah zemin gösteriliyor ve oynatıcıya bağlanma birkaç kez yeniden deneniyor.
+- Shorts'ta kaydırınca pencere boyutu artık kaybolmuyor; yatay video dikey pencereye kırpılmıyor.
+
+**Güncellemeler ve güvenlik**
+- Tarayıcı motoru (GeckoView / Android Components) 162.0.1 sürümüne güncellendi; derleme araçları, Compose, AndroidX ve biyometrik kütüphaneler güncellendi.
+- Tüm bağımlılıklar bilinen güvenlik açıklarına karşı tarandı; Guava'daki açık (GHSA-xxph-c9ww-hj94) yamalı sürüme yükseltilerek kapatıldı.
+- Kaynak kodda görünmez yön/BOM karakterleri temizlendi.

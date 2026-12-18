@@ -427,7 +427,10 @@ class ExtensionManager(
 /** İki sayfa adresi aynı sayfa mı (# sonrası yok sayılır); adreslerden biri bilinmiyorsa eşit sayılır. */
 internal fun samePage(a: String?, b: String?): Boolean {
     if (a == null || b == null) return true
-    return a.substringBefore('#') == b.substringBefore('#')
+    // Site adına göre: aynı sitede adres sık değişir (Shorts'ta kaydırınca, oynatma listesinde sıradaki videoda);
+    // amaç yalnızca başka bir sitenin (ör. arka plandaki YouTube Müzik) bilgisinin karışmasını önlemek.
+    fun host(url: String) = runCatching { java.net.URI(url).host?.removePrefix("www.")?.removePrefix("m.") }.getOrNull() ?: url
+    return host(a) == host(b)
 }
 
 /** Videonun görünür alan (viewport) içindeki konumu, CSS pikseli cinsinden. */

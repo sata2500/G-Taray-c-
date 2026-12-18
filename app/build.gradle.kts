@@ -20,8 +20,8 @@ android {
         // Android 9+: sürümler yalnızca APK İmza Şeması v3 (anahtar döndürme) ile imzalanır.
         minSdk = 28
         targetSdk = 37
-        versionCode = 60
-        versionName = "0.33.1"
+        versionCode = 61
+        versionName = "0.34.0"
         // Cihaz üstü testler (app/src/androidTest): GitHub'daki sanal telefonda "Emülatör testi" iş akışıyla çalışır.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Uygulama içi güncellemelerin alındığı GitHub deposu (sürümler GitHub Releases'ta yayınlanır).
@@ -132,6 +132,12 @@ ksp {
 }
 
 dependencies {
+    // Güvenlik: geçişli Guava (media3/camera) GHSA-xxph-c9ww-hj94 düzeltmesini içeren sürüme yükseltilir.
+    constraints {
+        implementation("com.google.guava:guava:33.7.2-android") {
+            because("GHSA-xxph-c9ww-hj94")
+        }
+    }
     // Açılış ve sık kullanılan ekranlar için önceden derlenmiş kod profili (baselineprofile modülü üretir).
     implementation(libs.androidx.profileinstaller)
     baselineProfile(project(":baselineprofile"))

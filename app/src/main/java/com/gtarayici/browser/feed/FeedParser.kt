@@ -41,7 +41,7 @@ object FeedParser {
         val clean = text
             .replace(XML_DECL, "")
             .replace(DOCTYPE, "")
-            .trimStart('﻿', ' ', '\n', '\r', '\t')
+            .trimStart('\uFEFF', ' ', '\n', '\r', '\t')
         val handler = Handler(sourceId, now)
         val ok = runCatching {
             val factory = SAXParserFactory.newInstance().apply { isNamespaceAware = true }

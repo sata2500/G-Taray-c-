@@ -27,6 +27,10 @@ object TrackMuxer {
     fun mux(videoFile: File, audioFile: File, output: FileDescriptor, onProgress: (Float) -> Unit = {}, isActive: () -> Boolean = { true }) =
         run(MediaMuxer(output, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4), videoFile, audioFile, onProgress, isActive)
 
+    /** VP8/VP9 + Opus/Vorbis izleri (WebM) için. */
+    fun muxWebm(videoFile: File, audioFile: File, output: File, onProgress: (Float) -> Unit = {}, isActive: () -> Boolean = { true }) =
+        run(MediaMuxer(output.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_WEBM), videoFile, audioFile, onProgress, isActive)
+
     private class Track(val extractor: MediaExtractor, var output: Int = -1, var duration: Long = 0, var done: Boolean = false)
 
     @SuppressLint("WrongConstant")

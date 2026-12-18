@@ -96,24 +96,19 @@ class NativeVideoPip(
 
             override fun onExitPictureInPicture(session: GeckoSession) {
                 Diagnostics.pip("Gecko PiP penceresinin kapanmasını istedi")
-                // Gecko pencerenin kapanmasını istedi (ör. video kaldırıldı).
+                // Gecko pencerenin kapanmasını istedi (ör. reklamdan videoya geçiş, sıradaki Shorts: video öğesi
+                // değişti). Pencere açıkken yeni video yeniden istenir; o sırada pencere saydam değil siyah kalır.
                 releasePipSession()
+                if (active && source === session) scheduleRetries(session)
             }
         })
         active = true
         firstFrameShown = false
         pipView.visibility = View.VISIBLE
         showLastFrame()
-        // Gecko videoyu kopyalamayı bazen 10 sn'ye kadar geciktirir (özellikle YouTube'un küçük oynatıcısında).
-        // Önce bekler, gerekirse bir kez yeniden ister; yine olmazsa vazgeçer.
-        player.postDelayed({
-            if (active && source === session && pipSession == null) {
-                Diagnostics.pip("video henüz kopyalanmadı; yeniden isteniyor")
-                session.setFocused(true)
-                runCatching { pip.request() }
-            }
-        }, RETRY_AFTER_MS)
-        player.postDelayed({ if (active && source === session && pipSession == null) fail("video bulunamadı") }, ATTACH_TIMEOUT_MS)
+        // Gecko videoyu kopyalamayı bazen 10 sn'ye kadar geciktirir (özellikle YouTube'un küçük oynatıcısında) ya da
+        // ilk istekte video bulamaz. Video kopyalanana kadar aralıklarla yeniden istenir.
+        scheduleRetries(session)
         // Gecko oynayan videoyu odaklı çerçevede arar; uygulamadan çıkarken GeckoView odağı bırakır.
         session.setFocused(true)
         Diagnostics.pip("yerel PiP isteniyor")
@@ -122,6 +117,28 @@ class NativeVideoPip(
             null
         }
         return true
+    }
+
+    private var retryRound = 0
+
+    /** Video kopyalanana kadar her [RETRY_INTERVAL_MS]'de bir yeniden ister (en fazla [MAX_RETRIES] kez). */
+    private fun scheduleRetries(session: GeckoSession) {
+        val round = ++retryRound
+        var attempts = 0
+        val retry = object : Runnable {
+            override fun run() {
+                if (!active || source !== session || pipSession != null || round != retryRound) return
+                if (++attempts > MAX_RETRIES) {
+                    fail("video bulunamadı")
+                    return
+                }
+                if (attempts == 1 || attempts % 3 == 0) Diagnostics.pip("video henüz kopyalanmadı; yeniden isteniyor ($attempts)")
+                session.setFocused(true)
+                runCatching { session.sessionPictureInPicture.request() }
+                player.postDelayed(this, RETRY_INTERVAL_MS)
+            }
+        }
+        player.postDelayed(retry, RETRY_INTERVAL_MS)
     }
 
     private fun attach(token: String) {
@@ -148,12 +165,9 @@ class NativeVideoPip(
         Diagnostics.pip("PiP oynatıcısı kurulamadı: $reason")
         // Videonun son karesi gösteriliyorsa küçük pencerede sayfa yerine o kalır (ses sürer); Gecko geç de olsa
         // videoyu kopyalarsa oynatıcı yine açılır. Son kare yoksa sayfa gösterilir.
-        if (placeholder.isVisible) {
-            releasePipSession()
-            Diagnostics.pip("küçük pencerede videonun son karesi gösteriliyor")
-            return
-        }
-        exit(dismissed = false)
+        // Pencere hiçbir zaman saydam kalmaz: oynatıcı alanı siyah (ya da son kare) kalır, ses sürer.
+        releasePipSession()
+        if (placeholder.isVisible) Diagnostics.pip("küçük pencerede videonun son karesi gösteriliyor")
     }
 
     /**
@@ -207,8 +221,8 @@ class NativeVideoPip(
     }
 
     companion object {
-        private const val RETRY_AFTER_MS = 5_000L
-        private const val ATTACH_TIMEOUT_MS = 14_000L
+        private const val RETRY_INTERVAL_MS = 3_000L
+        private const val MAX_RETRIES = 12
         private const val PLACEHOLDER_GRACE_MS = 120L
 
         /** a-c'nin motor görünümünün içindeki GeckoView'ı bulur. */

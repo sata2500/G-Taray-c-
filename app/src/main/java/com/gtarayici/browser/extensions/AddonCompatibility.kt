@@ -146,7 +146,7 @@ object AddonCompatibility {
      * manifest.json'ı okur. Firefox manifest'te `//` yorumlarına izin verir; JSONObject vermez, o yüzden satır
      * yorumları (dizgilerin dışındakiler) atılır.
      */
-    fun parseManifest(text: String): JSONObject = JSONObject(stripComments(text.removePrefix("﻿")))
+    fun parseManifest(text: String): JSONObject = JSONObject(stripComments(text.removePrefix("\uFEFF")))
 
     internal fun stripComments(text: String): String {
         val out = StringBuilder(text.length)
