@@ -1,12 +1,21 @@
-## G-Tarayıcı 0.33.0 — Görselli haber akışı
+## G-Tarayıcı 0.33.1 — Test bulgularının düzeltmeleri
 
-**Ana sayfadaki haberler**
-- Haberler artık görselli kartlarla gelir: ilk haber büyük manşet, diğerleri büyük fotoğraflı. Her kartta kaynağın simgesi, adı, zamanı ve bir menü var (yeni sekmede aç, paylaş, kaynağı gizle).
-- Mobil veride de görseller görünür. Veri tasarrufu açıkken küçük resim kullanılır; tasarrufta "görselleri engelle" açıksa görsel indirilmez. Akış ayarlarına "Haber görselleri" anahtarı eklendi.
-- Görseller kart ekrana yaklaşınca iner ve telefonda saklanır, aynı görsel ikinci kez indirilmez. Beslemesinde görsel olmayan haberler için haber sayfasının yalnızca baş kısmı okunur.
-- Görseli olmayan haber düzgün bir metin kartı olarak görünür; yüklenirken boş alan yerine kart iskeletleri çıkar.
+**Kritik hatalar**
+- Görüntüleyicide PDF açınca yaşanan çökme giderildi.
+- İndirilenler listesi uygulama yeniden açılınca artık silinmiyor.
+- Koyu temada ve gizli sekmede araç çubuğu ve menü okunuyor.
+- Geri tuşu ana sayfaya ve önceki ekrana dönüyor.
+- Okuma görünümü yeniden çalışıyor ve uygulamanın temasında açılıyor.
+- Tek ortak kilit ekranı: uygulama parolası her kilitte çalışıyor; kilitli ayarlar ve şifreli yedek kimlik soruyor.
+- Uygulamanın kendi "parola kaydedilsin mi?" penceresi.
+- Ayarlarda arama yazarken alan kapanmıyor; dışarıdan açılan bağlantı uygulamayı küçük pencereye düşürmüyor.
 
-**Diğer düzeltmeler**
-- Yüzen adres çubuğunun arkası hafifçe koyulaşır, haber kartları çubukla iç içe görünmez.
-- Site bilgisi, hiç açılmamış bir https adresinde (ör. doğrudan indirmeye giden bağlantı) artık "Güvenli değil" yerine "Denetlenmedi" der.
-- GitHub sürüm dosyası gibi imzalı bağlantılardan indirirken dosya adı UUID yerine asıl addır (ör. G-Tarayici-0.33.0-arm64-v8a.apk).
+**Tasarım ve davranış**
+- Uygulamanın kendi hata sayfası (tema renkleriyle; yerel aygıtlar için http önerisi, VPN notu). Yerel ağ adresleri http ile açılıyor.
+- Kendi indirme onay penceresi, aynı dosya uyarısı; indirme için açılan boş sekme kendiliğinden kapanıyor.
+- Yayın (akış) indirirken kalite ve boyut seçimi; yanıt vermeyen indirmede uyarı; gizli indirmelerin adı bildirimde gizli; İndirilenler'de uzun basma menüsü ve iptal onayı.
+- VPN sunucusuna ulaşılamayınca "Bağlı" yerine uyarı.
+- Sayfada bul, sesli okuma, çeviri ve parola çubukları aynı yüzen çubukta; çeviride ilerleme ve "Orijinali göster".
+- Adres çubuğu boşken öneriler; araç çubuğunda etkin profil; QR ekranında fener ve galeri.
+- Sekmeler: klavye kendiliğinden açılıyor, yeni gruba kaydırılıyor, daha uzun "Geri al", menülerde simgeler.
+- Görüntüleyicilerde durum çubuğu ve başlık renkleri düzeltildi, simgeler tek stile çevrildi, metinler "siz" diliyle.
