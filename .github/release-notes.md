@@ -1,16 +1,11 @@
-## G-Tarayıcı 0.34.0 — Oynatıcıdan kayıt, PiP düzeltmeleri, motor güncellemesi
+## G-Tarayıcı 0.34.1 — Oynatıcıdan kayıt düzeltmesi, kenardan kenara ekranlar
 
-**Yeni: Oynatıcıdan kaydet**
-- İndirme panelinde "Oynatıcıdan kaydet" kartı: sitenin kendi oynatıcısının çözüp parça parça yüklediği video ve ses verisi doğrudan yakalanıp tek dosyada birleştiriliyor. Bağlantı çözmeye çalışan klasik indirme başarısız olduğunda bu yöntem çalışır.
-- Başlatınca sayfa bir kez yenilenir; video sessiz ve hızlandırılmış oynatılır, bitince dosya İndirilenler'e (gizli sekmede şifreli kasaya) kaydedilir. İstediğiniz an "Durdur" ile o ana kadarki bölüm kaydedilir.
-- Reklam parçaları ayıklanır; disk dolmak üzereyse kayıt kendiliğinden durur.
-- DRM ile korunan videolar (ücretli yayın platformları) kaydedilemez; bu durumda açık bir uyarı gösterilir.
+**Oynatıcıdan kaydet**
+- Kaydın hiç veri almadan "Kayıt kaydedilemedi" ile bitmesine yol açan hata giderildi; oynatıcının yüklediği parçalar artık doğru izlere eşleniyor.
+- Kayıtlar diğer indirmeler gibi türüne göre klasöre (ör. G-Tarayıcı/Videolar) kaydediliyor.
+- Yardımcı eklenti 2.12.1'e güncellendi; mevcut kurulumlar yeni kayıt betiğini otomatik alır.
 
-**Resim içinde resim (PiP)**
-- Pencerenin bazen boş/saydam görünmesi giderildi: video hazır olana kadar siyah zemin gösteriliyor ve oynatıcıya bağlanma birkaç kez yeniden deneniyor.
-- Shorts'ta kaydırınca pencere boyutu artık kaybolmuyor; yatay video dikey pencereye kırpılmıyor.
-
-**Güncellemeler ve güvenlik**
-- Tarayıcı motoru (GeckoView / Android Components) 162.0.1 sürümüne güncellendi; derleme araçları, Compose, AndroidX ve biyometrik kütüphaneler güncellendi.
-- Tüm bağımlılıklar bilinen güvenlik açıklarına karşı tarandı; Guava'daki açık (GHSA-xxph-c9ww-hj94) yamalı sürüme yükseltilerek kapatıldı.
-- Kaynak kodda görünmez yön/BOM karakterleri temizlendi.
+**Görünüm**
+- Görüntüleyici ve kasa ekranı kenardan kenara çiziliyor; EPUB ve görüntüleyicide durum çubuğu artık okunuyor.
+- Sekmeler ekranında cam zemin durum ve gezinme çubuğunun arkasına uzanıyor.
+- Sekmeler açılınca seçili sekmeye kendiliğinden kaydırılıyor; kalabalık listede kendi sekmenizi aramanıza gerek kalmıyor.
