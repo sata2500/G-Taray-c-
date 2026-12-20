@@ -1,15 +1,5 @@
-## G-Tarayıcı 0.35.1 — Sesli kitap Türkçe okuma, Shorts PiP ve sekme düğmesi düzeltmeleri
+## G-Tarayıcı 0.35.2 — Resim içinde resim düzeltmesi
 
-**Sesli kitap**
-- Türkçe kitapların yabancı dilde ya da harf harf okunması giderildi:
-  - Kitabın dili artık metinden belirleniyor; yanlış dil etiketli EPUB'lar da Türkçe sesle okunuyor.
-  - Kitap dosyalarındaki görünmez heceleme ve birleşik harf karakterleri temizleniyor.
-  - Tamamı büyük harfli başlıklar kısaltma sanılıp harf harf okunmuyor.
-  - Ses seçilmemişse kitabın dili için telefonda kurulu en iyi ses kullanılıyor.
-
-**Resim içinde resim (PiP)**
-- Shorts'ta küçük pencerede videonun büyütülüp sağdan ve alttan kırpılması giderildi. Kopya video oynatıcısı artık pencere boyutuna göre doğru ölçekte çiziliyor.
-- Masaüstü görünümündeki sekmelerde de video doğru ölçekte gösteriliyor; oynatıcının bazen boş kalmasına yol açabilecek gereksiz sayfa yüklemesi kaldırıldı.
-
-**Araç çubuğu**
-- Sekme sayısı kutucuğundaki profil rozeti kaldırıldı; kutucuk sadeleşti. Profil, üç nokta menüsünden ve sekme düğmesine uzun basarak seçilebiliyor.
+- 0.35.1'de küçük pencerenin beyaz/boş kalması giderildi; yatay videolarda küçük pencere yeniden çalışıyor.
+- Küçük pencerede videonun büyütülüp kenarlardan kırpılmasına yol açan ayar kaldırılmış olarak kalıyor; video pencereye kırpılmadan sığdırılıyor.
+- Videonun pencerede gereğinden dar bir şerit hâlinde görünmesine yol açabilen oran kutusu kaldırıldı.

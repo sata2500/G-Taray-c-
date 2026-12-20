@@ -51,7 +51,6 @@ class PipController(
         components.runtime,
         sourceView = { NativeVideoPip.findGeckoView(engineView()) },
         videoRect = { view -> components.extensions.videoRectFor(mediaUrl())?.toViewPixels(view.width, view.height) },
-        videoAspect = { videoRatio()?.toFloat() },
     )
 
     /** Küçük pencerede gösterilen, yalnızca videoyu içeren görünüm (arayüz bunu sayfanın üstüne yerleştirir). */
@@ -277,8 +276,6 @@ class PipController(
     private fun updateParams() {
         if (!supported) return
         runCatching { activity.setPictureInPictureParams(buildParams()) }
-        // Küçük pencere açıkken video oranı değiştiyse oynatıcı da yeni orana yerleştirilir.
-        if (activity.isInPictureInPictureMode) native.refreshAspect()
     }
 
     private fun buildParams(autoEnter: Boolean = !leaving): PictureInPictureParams {

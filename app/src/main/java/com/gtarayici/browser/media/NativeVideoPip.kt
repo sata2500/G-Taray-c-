@@ -39,8 +39,6 @@ class NativeVideoPip(
     private val sourceView: () -> GeckoView?,
     /** Videonun kaynak görünümdeki konumu (piksel); PiP açılırken son kareyi göstermek için. */
     private val videoRect: (GeckoView) -> Rect? = { null },
-    /** Videonun gerçek en/boy oranı (bilinmiyorsa null). */
-    private val videoAspect: () -> Float? = { null },
 ) {
     private val logger = Logger("NativeVideoPip")
 
@@ -63,13 +61,10 @@ class NativeVideoPip(
     }
 
     /**
-     * Küçük pencerede gösterilecek görünüm (yalnızca video).
-     *
-     * Gecko kopya videoyu kendi görünümünü dolduracak şekilde (kırparak) çizer. Pencere oranı videoyla tutmazsa
-     * (ör. Shorts'ta oran bilgisi geç gelir ya da sistem pencereyi yuvarlar) görüntü kırpılıyordu. Oynatıcı bu yüzden
-     * pencerenin içinde videonun kendi oranında ortalanır; uyuşmazlıkta video kırpılmaz, kenarlarda siyah kalır.
+     * Küçük pencerede gösterilecek görünüm (yalnızca video). Gecko kopya videoyu pencereyi dolduran bir öğede,
+     * oranını koruyarak (kırpmadan) çizer; pencere oranı uyuşmazsa kenarlarda siyah kalır.
      */
-    val pipView: View = AspectFrame(context).apply {
+    val pipView: View = FrameLayout(context).apply {
         setBackgroundColor(Color.BLACK)
         layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         addView(player)
@@ -78,17 +73,6 @@ class NativeVideoPip(
     }
 
     private var firstFrameShown = false
-
-    /** Video oranı değişti (ör. sıradaki video); oynatıcı yeni orana göre yerleştirilir. */
-    fun refreshAspect() {
-        val frame = pipView as AspectFrame
-        val aspect = videoAspect()?.takeIf { it > 0f && it.isFinite() }
-        if (frame.aspect != aspect) {
-            frame.aspect = aspect
-            frame.requestLayout()
-            Diagnostics.pip("PiP oynatıcı oranı: ${aspect?.let { "%.3f".format(java.util.Locale.ROOT, it) } ?: "bilinmiyor"}")
-        }
-    }
 
     /** true iken arayüz tarayıcı görünümünü gizleyip [pipView]'ı gösterir. */
     var active by mutableStateOf(false)
@@ -123,7 +107,6 @@ class NativeVideoPip(
         })
         active = true
         firstFrameShown = false
-        refreshAspect()
         pipView.visibility = View.VISIBLE
         showLastFrame()
         // Gecko videoyu kopyalamayı bazen 10 sn'ye kadar geciktirir (özellikle YouTube'un küçük oynatıcısında) ya da
@@ -163,12 +146,9 @@ class NativeVideoPip(
 
     private fun attach(token: String) {
         releasePipSession()
-        // Yalnızca gizli mod ve profil (contextId) aktarılır (Android Components'in yaptığı gibi). Kaynak sekmenin
-        // tüm ayarları kopyalanınca masaüstü görünümü gibi ayarlar da geçiyor ve kopya video yanlış ölçekte çiziliyordu.
-        val sourceSettings = source?.settings
-        val settings = GeckoSessionSettings.Builder()
-            .usePrivateMode(sourceSettings?.usePrivateMode ?: false)
-            .contextId(sourceSettings?.contextId)
+        // Kaynak oturumun ayarları (gizli mod, profil/contextId) korunur; yerleştirme anahtarı eklenir. Görünüm kipi
+        // her zaman mobildir: masaüstü görünümündeki sekmelerde kopya video yanlış ölçekte çizilmesin.
+        val settings = (source?.settings?.let { GeckoSessionSettings.Builder(it) } ?: GeckoSessionSettings.Builder())
             .viewportMode(GeckoSessionSettings.VIEWPORT_MODE_MOBILE)
             .pictureInPictureToken(token)
             .build()
@@ -179,11 +159,12 @@ class NativeVideoPip(
                 player.postDelayed({ hidePlaceholder() }, PLACEHOLDER_GRACE_MS)
             }
         }
-        // Gecko oynatıcıyı oturumun ilk (boş) belgesine kurar; ayrıca bir sayfa yüklemek belgeyi değiştirip kopya
-        // videoyu koparıyordu (boş pencere). Oynatıcı oturumunda "PiP kipi" de bildirilmez: bu kip düzeni eski boyutta
-        // tutar ve küçük pencerede video büyük boyutta çizilip sağdan ve alttan kırpılıyordu.
+        // Gecko oynatıcıyı (kopya video) gömen uygulamanın yüklediği boş belgeye kurar: bu yükleme gereklidir, yoksa
+        // pencere beyaz kalır. Oynatıcı oturumunda "PiP kipi" bildirilmez: bu kip, sayfanın kendisi küçük pencerede
+        // gösterilirken düzeni eski boyutta tutmak içindir; oynatıcıda video büyük çizilip sağdan ve alttan kırpılıyordu.
         session.open(runtime)
         player.setSession(session)
+        session.loadUri("about:blank")
         pipSession = session
         Diagnostics.pip("PiP oynatıcı oturumu açıldı")
     }
@@ -245,42 +226,6 @@ class NativeVideoPip(
         if (placeholder.isVisible) Diagnostics.pip("PiP oynatıcısı ilk karesini çizdi")
         placeholder.visibility = View.GONE
         placeholder.setImageDrawable(null)
-    }
-
-    /** Çocuklarını (oynatıcı ve son kare) verilen orana göre ortalanmış, kırpılmadan yerleştiren kap. */
-    private class AspectFrame(context: Context) : FrameLayout(context) {
-        var aspect: Float? = null
-
-        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            val width = MeasureSpec.getSize(widthMeasureSpec)
-            val height = MeasureSpec.getSize(heightMeasureSpec)
-            setMeasuredDimension(width, height)
-            val (cw, ch) = fit(width, height)
-            val childWidth = MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY)
-            val childHeight = MeasureSpec.makeMeasureSpec(ch, MeasureSpec.EXACTLY)
-            for (i in 0 until childCount) getChildAt(i).measure(childWidth, childHeight)
-        }
-
-        override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-            val width = right - left
-            val height = bottom - top
-            for (i in 0 until childCount) {
-                val child = getChildAt(i)
-                val x = (width - child.measuredWidth) / 2
-                val y = (height - child.measuredHeight) / 2
-                child.layout(x, y, x + child.measuredWidth, y + child.measuredHeight)
-            }
-        }
-
-        private fun fit(width: Int, height: Int): Pair<Int, Int> {
-            val ratio = aspect ?: return width to height
-            if (width <= 0 || height <= 0) return width to height
-            return if (width.toFloat() / height > ratio) {
-                (height * ratio).toInt().coerceAtLeast(1) to height
-            } else {
-                width to (width / ratio).toInt().coerceAtLeast(1)
-            }
-        }
     }
 
     companion object {
