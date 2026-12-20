@@ -1,5 +1,4 @@
-## G-Tarayıcı 0.35.2 — Resim içinde resim düzeltmesi
+## G-Tarayıcı 0.35.3 — Shorts küçük pencere düzeltmesi
 
-- 0.35.1'de küçük pencerenin beyaz/boş kalması giderildi; yatay videolarda küçük pencere yeniden çalışıyor.
-- Küçük pencerede videonun büyütülüp kenarlardan kırpılmasına yol açan ayar kaldırılmış olarak kalıyor; video pencereye kırpılmadan sığdırılıyor.
-- Videonun pencerede gereğinden dar bir şerit hâlinde görünmesine yol açabilen oran kutusu kaldırıldı.
+- Küçük pencerede (resim içinde resim) Shorts ve diğer videolar artık tamamen görünüyor. Önceden video büyütülmüş görünüyor, yalnızca sol üst köşesi seçiliyordu; altyazı ve kişiler pencerenin dışında kalıyordu.
+- Neden: küçük pencere oynatıcısı videoyu masaüstü genişliğinde düzenliyor ve pencere çok küçük olduğu için sığdıramıyordu. Oynatıcı artık daha büyük çizilip pencereye küçültülerek gösteriliyor.

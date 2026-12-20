@@ -49,7 +49,6 @@ class NativeVideoPip(
         // SurfaceView'ın üst üste binme sırası belirsiz olduğundan TextureView ile çizilir.
         setViewBackend(GeckoView.BACKEND_TEXTURE_VIEW)
         setBackgroundColor(Color.BLACK)
-        layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
     }
 
     /** Oynatıcı ilk karesini çizene kadar videonun son karesi gösterilir (kısa siyah ekran yerine). */
@@ -67,7 +66,7 @@ class NativeVideoPip(
     val pipView: View = FrameLayout(context).apply {
         setBackgroundColor(Color.BLACK)
         layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        addView(player)
+        addView(ScaledPlayerHost(context, player))
         addView(placeholder)
         visibility = View.GONE
     }
@@ -228,7 +227,51 @@ class NativeVideoPip(
         placeholder.setImageDrawable(null)
     }
 
+    /**
+     * Oynatıcıyı küçük pencereden daha büyük çizip pencereye küçülterek gösterir.
+     *
+     * Gecko, oynatıcı belgesini (viewport etiketi olmayan about:blank) 980 CSS piksel genişliğinde düzenler ve
+     * pencereye sığdırmak için uzaklaştırır, ama en fazla 0,25 oranına kadar. Küçük pencere yaklaşık 120 CSS
+     * piksel genişliğinde olduğundan gereken oran (~0,12) bu sınırın altında kalıyordu: video büyütülmüş
+     * görünüyor, yalnızca sol üst çeyreği seçiliyordu (özellikle dikey Shorts'ta). Oynatıcı en az
+     * [MIN_RENDER_ZOOM] oranına yetecek genişlikte çizilince belge pencereye tam sığar.
+     */
+    private class ScaledPlayerHost(context: Context, private val player: View) : FrameLayout(context) {
+        init {
+            layoutParams = LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            addView(player, LayoutParams(0, 0))
+            clipChildren = true
+        }
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val width = MeasureSpec.getSize(widthMeasureSpec)
+            val height = MeasureSpec.getSize(heightMeasureSpec)
+            setMeasuredDimension(width, height)
+            if (width <= 0 || height <= 0) return
+            val minWidth = kotlin.math.ceil(DESKTOP_VIEWPORT_CSS_PX * MIN_RENDER_ZOOM * resources.displayMetrics.density).toInt()
+            val renderWidth = maxOf(width, minWidth)
+            val scale = width.toFloat() / renderWidth
+            val renderHeight = kotlin.math.ceil(height / scale).toInt()
+            player.measure(
+                MeasureSpec.makeMeasureSpec(renderWidth, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(renderHeight, MeasureSpec.EXACTLY),
+            )
+            player.pivotX = 0f
+            player.pivotY = 0f
+            player.scaleX = scale
+            player.scaleY = scale
+        }
+
+        override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+            player.layout(0, 0, player.measuredWidth, player.measuredHeight)
+        }
+    }
+
     companion object {
+        /** Gecko'nun viewport etiketi olmayan belgelere verdiği genişlik (browser.viewport.desktopWidth). */
+        private const val DESKTOP_VIEWPORT_CSS_PX = 980f
+        /** Gecko'nun en fazla uzaklaştırma sınırı 0,25'tir; biraz pay bırakılır. */
+        private const val MIN_RENDER_ZOOM = 0.32f
         private const val RETRY_INTERVAL_MS = 3_000L
         private const val MAX_RETRIES = 12
         private const val PLACEHOLDER_GRACE_MS = 120L
