@@ -39,6 +39,8 @@ class NativeVideoPip(
     private val sourceView: () -> GeckoView?,
     /** Videonun kaynak görünümdeki konumu (piksel); PiP açılırken son kareyi göstermek için. */
     private val videoRect: (GeckoView) -> Rect? = { null },
+    /** Videonun gerçek en/boy oranı (bilinmiyorsa null). */
+    private val videoAspect: () -> Float? = { null },
 ) {
     private val logger = Logger("NativeVideoPip")
 
@@ -60,8 +62,14 @@ class NativeVideoPip(
         visibility = View.GONE
     }
 
-    /** Küçük pencerede gösterilecek görünüm (yalnızca video). */
-    val pipView: View = FrameLayout(context).apply {
+    /**
+     * Küçük pencerede gösterilecek görünüm (yalnızca video).
+     *
+     * Gecko kopya videoyu kendi görünümünü dolduracak şekilde (kırparak) çizer. Pencere oranı videoyla tutmazsa
+     * (ör. Shorts'ta oran bilgisi geç gelir ya da sistem pencereyi yuvarlar) görüntü kırpılıyordu. Oynatıcı bu yüzden
+     * pencerenin içinde videonun kendi oranında ortalanır; uyuşmazlıkta video kırpılmaz, kenarlarda siyah kalır.
+     */
+    val pipView: View = AspectFrame(context).apply {
         setBackgroundColor(Color.BLACK)
         layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         addView(player)
@@ -70,6 +78,17 @@ class NativeVideoPip(
     }
 
     private var firstFrameShown = false
+
+    /** Video oranı değişti (ör. sıradaki video); oynatıcı yeni orana göre yerleştirilir. */
+    fun refreshAspect() {
+        val frame = pipView as AspectFrame
+        val aspect = videoAspect()?.takeIf { it > 0f && it.isFinite() }
+        if (frame.aspect != aspect) {
+            frame.aspect = aspect
+            frame.requestLayout()
+            Diagnostics.pip("PiP oynatıcı oranı: ${aspect?.let { "%.3f".format(java.util.Locale.ROOT, it) } ?: "bilinmiyor"}")
+        }
+    }
 
     /** true iken arayüz tarayıcı görünümünü gizleyip [pipView]'ı gösterir. */
     var active by mutableStateOf(false)
@@ -104,6 +123,7 @@ class NativeVideoPip(
         })
         active = true
         firstFrameShown = false
+        refreshAspect()
         pipView.visibility = View.VISIBLE
         showLastFrame()
         // Gecko videoyu kopyalamayı bazen 10 sn'ye kadar geciktirir (özellikle YouTube'un küçük oynatıcısında) ya da
@@ -218,6 +238,42 @@ class NativeVideoPip(
         if (placeholder.isVisible) Diagnostics.pip("PiP oynatıcısı ilk karesini çizdi")
         placeholder.visibility = View.GONE
         placeholder.setImageDrawable(null)
+    }
+
+    /** Çocuklarını (oynatıcı ve son kare) verilen orana göre ortalanmış, kırpılmadan yerleştiren kap. */
+    private class AspectFrame(context: Context) : FrameLayout(context) {
+        var aspect: Float? = null
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val width = MeasureSpec.getSize(widthMeasureSpec)
+            val height = MeasureSpec.getSize(heightMeasureSpec)
+            setMeasuredDimension(width, height)
+            val (cw, ch) = fit(width, height)
+            val childWidth = MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY)
+            val childHeight = MeasureSpec.makeMeasureSpec(ch, MeasureSpec.EXACTLY)
+            for (i in 0 until childCount) getChildAt(i).measure(childWidth, childHeight)
+        }
+
+        override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+            val width = right - left
+            val height = bottom - top
+            for (i in 0 until childCount) {
+                val child = getChildAt(i)
+                val x = (width - child.measuredWidth) / 2
+                val y = (height - child.measuredHeight) / 2
+                child.layout(x, y, x + child.measuredWidth, y + child.measuredHeight)
+            }
+        }
+
+        private fun fit(width: Int, height: Int): Pair<Int, Int> {
+            val ratio = aspect ?: return width to height
+            if (width <= 0 || height <= 0) return width to height
+            return if (width.toFloat() / height > ratio) {
+                (height * ratio).toInt().coerceAtLeast(1) to height
+            } else {
+                width to (width / ratio).toInt().coerceAtLeast(1)
+            }
+        }
     }
 
     companion object {

@@ -161,6 +161,12 @@
                 android:value="Tarayıcının kendi VPN/vekil bağlantısını uygulama arka plandayken açık tutar" />
         </service>
 
+        <!-- Sesli kitap: ekran kapalıyken de okumayı sürdürür; bildirim ve kulaklık tuşlarıyla yönetilir. -->
+        <service
+            android:name=".reading.NarrationService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
         <service
             android:name=".media.MediaSessionService"
             android:exported="false"

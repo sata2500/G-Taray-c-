@@ -128,6 +128,8 @@ class Components(private val context: Context) {
     val readingList by lazy { com.gtarayici.browser.reading.ReadingList(context, applicationScope) }
 
     val speaker by lazy { com.gtarayici.browser.reading.Speaker(context) }
+    /** Kitapları sesli okur (sesli kitap). */
+    val narrator by lazy { com.gtarayici.browser.reading.BookNarrator(context) }
 
     val backup by lazy { com.gtarayici.browser.backup.BackupManager(context, this) }
 

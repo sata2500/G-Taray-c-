@@ -79,6 +79,29 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.withStyle
 import androidx.core.content.edit
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material3.Switch
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextIndent
+import com.gtarayici.browser.components
 import com.gtarayici.browser.R
 import com.gtarayici.browser.viewer.Block
 import com.gtarayici.browser.viewer.Document
@@ -108,6 +131,13 @@ data class ReaderStyle(
     val theme: ReaderTheme = ReaderTheme.SEPIA,
     val margin: Int = 20,
     val justify: Boolean = true,
+    /** Kitaplardaki gibi paragrafın ilk satırı içeriden başlar. */
+    val indent: Boolean = false,
+    /** Ekranın sol/sağ kenarına dokununca bir sayfa geri/ileri kayar. */
+    val tapZones: Boolean = true,
+    /** Ses tuşları sayfa çevirir (sesli okuma sırasında ses tuşları sesi ayarlar). */
+    val volumeKeys: Boolean = false,
+    val keepScreenOn: Boolean = true,
 ) {
     companion object {
         /** Belgeler için uygulamanın kendi renkleriyle varsayılan görünüm. */
@@ -123,6 +153,10 @@ data class ReaderStyle(
                 theme = runCatching { ReaderTheme.valueOf(it.getString("theme", "SEPIA")!!) }.getOrDefault(ReaderTheme.SEPIA),
                 margin = it.getInt("margin", 20),
                 justify = it.getBoolean("justify", true),
+                indent = it.getBoolean("indent", false),
+                tapZones = it.getBoolean("tapZones", true),
+                volumeKeys = it.getBoolean("volumeKeys", false),
+                keepScreenOn = it.getBoolean("keepScreenOn", true),
             )
         }
 
@@ -133,6 +167,10 @@ data class ReaderStyle(
             putString("theme", style.theme.name)
             putInt("margin", style.margin)
             putBoolean("justify", style.justify)
+            putBoolean("indent", style.indent)
+            putBoolean("tapZones", style.tapZones)
+            putBoolean("volumeKeys", style.volumeKeys)
+            putBoolean("keepScreenOn", style.keepScreenOn)
         }
     }
 }
@@ -174,8 +212,67 @@ internal fun BookReader(source: FileSource, onClose: () -> Unit) {
     var chrome by remember { mutableStateOf(false) }
     var toc by remember { mutableStateOf(false) }
     var settings by remember { mutableStateOf(false) }
+    var listenSettings by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val narrator = context.components.narrator
+    val listening = narrator.active && narrator.bookKey == source.key
+    val density = LocalDensity.current
+    val haptics = LocalHapticFeedback.current
     BackHandler(onBack = onClose)
+    // Her öğenin seslendirilecek metni ve uzunluğu (kalan süre tahmini için).
+    val texts = remember(items) { items.map { (chapter, block) -> chapter to block?.speechText() } }
+    val lengths = remember(texts) { texts.map { it.second?.length ?: 0 } }
+
+    /** [fromItem] öğesinden sesli okumayı başlatır (kapak küçültülüp bildirimde gösterilir). */
+    fun listen(fromItem: Int) {
+        if (listening) {
+            narrator.seekToItem(fromItem)
+            if (!narrator.playing) narrator.play()
+            return
+        }
+        scope.launch {
+            val cover = withContext(Dispatchers.Default) { document.coverPath?.let { document.resources[it] }?.let { decodeSmall(it, 512) } }
+            narrator.start(
+                key = source.key,
+                bookTitle = document.title ?: source.name,
+                bookAuthor = document.author,
+                bookCover = cover,
+                lang = document.language,
+                texts = texts,
+                titles = document.chapters.map { it.title },
+                fromItem = fromItem,
+            )
+        }
+    }
+
+    // Okurken ekran kararmasın (ayardan kapatılabilir).
+    val view = LocalView.current
+    DisposableEffect(style.keepScreenOn) {
+        view.keepScreenOn = style.keepScreenOn
+        onDispose { view.keepScreenOn = false }
+    }
+
+    // Sesli okumada okunan paragraf izlenir: kullanıcı başka yere kaydırmadıysa liste onunla birlikte ilerler.
+    LaunchedEffect(listening, narrator.item) {
+        if (!listening || narrator.item < 0) return@LaunchedEffect
+        val visible = list.layoutInfo.visibleItemsInfo
+        val target = narrator.item
+        val shown = visible.firstOrNull { it.index == target }
+        val followed = visible.any { it.index == target || it.index == target - 1 }
+        if (!followed) return@LaunchedEffect
+        val bottom = list.layoutInfo.viewportEndOffset - with(density) { 120.dp.roundToPx() }
+        if (shown == null || shown.offset + shown.size > bottom) {
+            list.animateScrollToItem(target, -with(density) { 96.dp.roundToPx() })
+        }
+    }
+
+    /** Bir sayfa (ekranın büyük kısmı) ileri ya da geri kaydırır. */
+    fun turnPage(forward: Boolean) {
+        val viewport = list.layoutInfo.viewportSize.height - with(density) { 168.dp.toPx() }
+        scope.launch { list.animateScrollBy(if (forward) viewport else -viewport) }
+    }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(style.volumeKeys) { if (style.volumeKeys) runCatching { focus.requestFocus() } }
     LaunchedEffect(list) {
         snapshotFlow { list.firstVisibleItemIndex }.collect {
             positions.set(source.key, it.toLong())
@@ -185,20 +282,57 @@ internal fun BookReader(source: FileSource, onClose: () -> Unit) {
     val currentChapter = items.getOrNull(list.firstVisibleItemIndex)?.first ?: 0
 
     SystemBarIcons(style.theme.ordinal < 2)
-    Box(Modifier.fillMaxSize().background(style.theme.background)) {
+    Box(
+        Modifier.fillMaxSize().background(style.theme.background)
+            .onPreviewKeyEvent { event ->
+                // Sesli okuma sürerken ses tuşları sesi ayarlar.
+                if (!style.volumeKeys || (listening && narrator.playing)) return@onPreviewKeyEvent false
+                val forward = when (event.key) {
+                    Key.VolumeDown -> true
+                    Key.VolumeUp -> false
+                    else -> return@onPreviewKeyEvent false
+                }
+                if (event.type == KeyEventType.KeyDown) turnPage(forward)
+                true
+            }
+            .focusRequester(focus)
+            .focusable(),
+    ) {
         LazyColumn(
             state = list,
-            modifier = Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures(onTap = { chrome = !chrome }) },
+            modifier = Modifier.fillMaxSize().pointerInput(style.tapZones, listening) {
+                detectTapGestures(
+                    onTap = { offset ->
+                        val edge = size.width * 0.22f
+                        when {
+                            style.tapZones && !chrome && offset.x < edge -> turnPage(forward = false)
+                            style.tapZones && !chrome && offset.x > size.width - edge -> turnPage(forward = true)
+                            else -> chrome = !chrome
+                        }
+                    },
+                    // Uzun basılan paragraftan sesli okuma başlar.
+                    onLongPress = { offset ->
+                        val hit = list.layoutInfo.visibleItemsInfo.firstOrNull { offset.y.toInt() in it.offset until it.offset + it.size }
+                            ?: return@detectTapGestures
+                        if (texts.getOrNull(hit.index)?.second.isNullOrBlank()) return@detectTapGestures
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        listen(hit.index)
+                    },
+                )
+            },
             contentPadding = PaddingValues(start = style.margin.dp, end = style.margin.dp, top = 72.dp, bottom = 96.dp),
         ) {
-            itemsIndexed(items) { _, (chapter, block) ->
+            itemsIndexed(items) { index, (_, block) ->
                 if (block == null) {
                     // Bölüm geçişi: ince bir ayraç.
                     Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
                         Text("❦", color = style.theme.text.copy(alpha = 0.4f), fontSize = 20.sp)
                     }
                 } else {
-                    BlockView(block, style, document)
+                    val current = listening && index == narrator.item
+                    Box(
+                        if (current) Modifier.background(style.theme.text.copy(alpha = 0.08f), RoundedCornerShape(8.dp)) else Modifier,
+                    ) { BlockView(block, style, document, document.language) }
                 }
             }
         }
@@ -210,12 +344,16 @@ internal fun BookReader(source: FileSource, onClose: () -> Unit) {
                         Text(document.title ?: source.name, color = style.theme.text, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         document.author?.let { Text(it, color = style.theme.text.copy(alpha = 0.65f), style = MaterialTheme.typography.labelSmall, maxLines = 1) }
                     }
+                    // Okuma sürüyorsa duraklat/sürdür; değilse görünen yerden başlat (başka paragraf için uzun basın).
+                    IconButton(onClick = { if (listening) narrator.toggle() else listen(list.firstVisibleItemIndex) }) {
+                        Icon(Icons.Rounded.Headphones, stringResource(R.string.narration_listen), tint = style.theme.text)
+                    }
                     IconButton(onClick = { toc = true }) { Icon(Icons.AutoMirrored.Rounded.List, stringResource(R.string.reader_toc), tint = style.theme.text) }
                     IconButton(onClick = { settings = true }) { Icon(Icons.Rounded.TextFields, stringResource(R.string.book_settings), tint = style.theme.text) }
                 }
             }
         }
-        // Alt bilgi: bölüm ve ilerleme (her zaman ince, dokununca kaydırıcıyla).
+        // Alt bilgi: bölüm ve ilerleme (her zaman ince, dokununca kaydırıcıyla). Sesli okumada oynatma çubuğu.
         // Alt bilgi metnin üstüne binmesin: zemini her zaman sayfanın rengindedir.
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(style.theme.background.copy(alpha = 0.96f)).navigationBarsPadding()) {
             if (chrome) {
@@ -223,6 +361,16 @@ internal fun BookReader(source: FileSource, onClose: () -> Unit) {
                     value = list.firstVisibleItemIndex.toFloat() / items.lastIndex.coerceAtLeast(1),
                     onValueChange = { v -> scope.launch { list.scrollToItem((v * items.lastIndex).toInt()) } },
                     modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+            if (listening) {
+                val away = list.layoutInfo.visibleItemsInfo.none { it.index == narrator.item }
+                NarrationBar(
+                    narrator = narrator,
+                    color = style.theme.text,
+                    away = away,
+                    onFollow = { scope.launch { list.animateScrollToItem(narrator.item.coerceAtLeast(0), -with(density) { 96.dp.roundToPx() }) } },
+                    onSettings = { listenSettings = true },
                 )
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)) {
@@ -234,6 +382,19 @@ internal fun BookReader(source: FileSource, onClose: () -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
+                // Bölümün kalanı: okurken ~1300, dinlerken ~850 karakter/dk (hızla orantılı).
+                val from = if (listening) narrator.item.coerceAtLeast(0) else list.firstVisibleItemIndex
+                val end = chapterStarts.firstOrNull { it > from } ?: items.size
+                val left = (from until end).sumOf { lengths.getOrElse(it) { 0 } }
+                val perMinute = if (listening) 850f * narrator.rate else 1300f
+                val minutes = (left / perMinute).toInt()
+                if (minutes > 0) {
+                    Text(
+                        stringResource(R.string.reader_chapter_left, minutes) + "  ·  ",
+                        color = style.theme.text.copy(alpha = 0.55f),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
                 Text("%${((list.firstVisibleItemIndex + 1) * 100 / items.size.coerceAtLeast(1))}", color = style.theme.text.copy(alpha = 0.55f), style = MaterialTheme.typography.labelSmall)
             }
         }
@@ -266,11 +427,40 @@ internal fun BookReader(source: FileSource, onClose: () -> Unit) {
             }
         }
     }
+    if (listenSettings) {
+        ModalBottomSheet(onDismissRequest = { listenSettings = false }) {
+            NarrationSettings(narrator)
+        }
+    }
+}
+
+/** Seslendirilecek metin (görseller, tablolar ve ayraçlar atlanır). */
+private fun Block.speechText(): String? = when (this) {
+    is Block.Heading -> spans.joinToString("") { it.text }
+    is Block.Paragraph -> spans.joinToString("") { it.text }
+    is Block.Preformatted -> text
+    else -> null
+}
+
+private fun decodeSmall(data: ByteArray, max: Int): Bitmap? = runCatching {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(data, 0, data.size, bounds)
+    var sample = 1
+    while (bounds.outWidth / (sample * 2) >= max && bounds.outHeight / (sample * 2) >= max) sample *= 2
+    BitmapFactory.decodeByteArray(data, 0, data.size, BitmapFactory.Options().apply { inSampleSize = sample })
+}.getOrNull()
+
+@Composable
+private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
 }
 
 @Composable
 private fun ReaderSettings(style: ReaderStyle, onChange: (ReaderStyle) -> Unit) {
-    Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.book_settings), style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             ReaderTheme.entries.forEach { theme ->
@@ -296,16 +486,30 @@ private fun ReaderSettings(style: ReaderStyle, onChange: (ReaderStyle) -> Unit) 
             FilterChip(selected = !style.serif, onClick = { onChange(style.copy(serif = false)) }, label = { Text(stringResource(R.string.book_font_sans)) })
             FilterChip(selected = style.justify, onClick = { onChange(style.copy(justify = !style.justify)) }, label = { Text(stringResource(R.string.reader_justify)) })
         }
+        FilterChip(selected = style.indent, onClick = { onChange(style.copy(indent = !style.indent)) }, label = { Text(stringResource(R.string.reader_indent)) })
+        SwitchRow(stringResource(R.string.reader_tap_zones), style.tapZones) { onChange(style.copy(tapZones = it)) }
+        SwitchRow(stringResource(R.string.reader_volume_keys), style.volumeKeys) { onChange(style.copy(volumeKeys = it)) }
+        SwitchRow(stringResource(R.string.reader_keep_screen_on), style.keepScreenOn) { onChange(style.copy(keepScreenOn = it)) }
     }
 }
 
 /** Bir içerik bloğunu okuma ayarlarına göre çizer (kitaplar ve belgeler). */
 @Composable
-internal fun BlockView(block: Block, style: ReaderStyle, document: Document) {
+internal fun BlockView(block: Block, style: ReaderStyle, document: Document, language: String? = null) {
     val useAppColors = style == ReaderStyle.default()
     val textColor = if (useAppColors) MaterialTheme.colorScheme.onSurface else style.theme.text
     val family = if (style.serif) FontFamily.Serif else FontFamily.Default
-    val body = TextStyle(fontSize = style.fontSize.sp, lineHeight = style.lineHeight.em, fontFamily = family, color = textColor)
+    // Heceleme ve paragraf düzeyinde satır kırma: iki yana yaslı metinde sözcük arası boşluklar açılmaz.
+    val locale = remember(language) { language?.takeIf { it.isNotBlank() }?.let { runCatching { LocaleList(it) }.getOrNull() } }
+    val body = TextStyle(
+        fontSize = style.fontSize.sp,
+        lineHeight = style.lineHeight.em,
+        fontFamily = family,
+        color = textColor,
+        hyphens = Hyphens.Auto,
+        lineBreak = LineBreak.Paragraph,
+        localeList = locale,
+    )
     when (block) {
         is Block.Heading -> Text(
             annotated(block.spans),
@@ -329,7 +533,10 @@ internal fun BlockView(block: Block, style: ReaderStyle, document: Document) {
                 }
                 else -> Text(
                     text,
-                    style = body.copy(textAlign = if (style.justify) TextAlign.Justify else TextAlign.Start),
+                    style = body.copy(
+                        textAlign = if (style.justify) TextAlign.Justify else TextAlign.Start,
+                        textIndent = if (style.indent) TextIndent(firstLine = 1.5.em) else null,
+                    ),
                     modifier = Modifier.padding(vertical = (style.fontSize * 0.35f).dp),
                 )
             }

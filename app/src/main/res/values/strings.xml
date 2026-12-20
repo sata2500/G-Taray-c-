@@ -1233,4 +1233,36 @@
     <string name="rec_action_summary">Sitenin kendi oynatıcısının aldığı görüntü kaydedilir; adresi çözülemeyen videolarda da çalışır. Sayfa yeniden yüklenir, video sessiz ve hızlandırılmış oynatılır.</string>
     <string name="rec_stop">Kaydı durdur</string>
     <string name="rec_started">Kayıt başlıyor; bitince bildirim gelecek</string>
+
+    <!-- Sesli kitap -->
+    <string name="narration_channel">Sesli kitap</string>
+    <string name="narration_listen">Dinle</string>
+    <string name="narration_previous">Önceki paragraf</string>
+    <string name="narration_next">Sonraki paragraf</string>
+    <string name="narration_previous_chapter">Önceki bölüm</string>
+    <string name="narration_next_chapter">Sonraki bölüm</string>
+    <string name="narration_close">Sesli okumayı kapat</string>
+    <string name="narration_settings">Dinleme ayarları</string>
+    <string name="narration_speed">Okuma hızı: %1$sx</string>
+    <string name="narration_pitch">Ses tonu</string>
+    <string name="narration_voice">Ses</string>
+    <string name="narration_voice_default">Varsayılan ses</string>
+    <string name="narration_voice_network">internet gerekir</string>
+    <string name="narration_voice_none">Bu dil için seçilebilir ses yok. Telefonun metin okuma ayarlarından ses paketi indirebilirsiniz.</string>
+    <string name="narration_tts_settings">Metin okuma ayarlarını aç</string>
+    <string name="narration_sleep">Uyku zamanlayıcısı</string>
+    <string name="narration_sleep_off">Kapalı</string>
+    <string name="narration_sleep_minutes">%1$d dk</string>
+    <string name="narration_sleep_chapter">Bölüm sonunda</string>
+    <string name="narration_sleep_left">%1$d dk sonra durur</string>
+    <string name="narration_unavailable">Telefonda metin okuma motoru bulunamadı ya da başlatılamadı.</string>
+    <string name="narration_language_missing">Kitabın dili için ses verisi yok; telefonun diliyle okunuyor.</string>
+    <string name="narration_follow">Okunan yere git</string>
+
+    <!-- Okuyucu: ek ayarlar -->
+    <string name="reader_indent">Paragraf girintisi</string>
+    <string name="reader_tap_zones">Kenarlara dokunarak sayfa çevir</string>
+    <string name="reader_volume_keys">Ses tuşlarıyla sayfa çevir</string>
+    <string name="reader_keep_screen_on">Okurken ekran açık kalsın</string>
+    <string name="reader_chapter_left">Bölümde ~%1$d dk</string>
 </resources>

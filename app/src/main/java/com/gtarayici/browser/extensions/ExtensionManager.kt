@@ -85,6 +85,16 @@ class ExtensionManager(
      */
     fun videoRectFor(url: String?): VideoRect? = _videoRect.value?.takeIf { samePage(it.page, url) }
 
+    /** Son bilinen video piksel boyutu ve geldiği sayfa ("görünmüyor" bildirimleriyle silinmez). */
+    @Volatile private var lastVideoSize: Triple<Int, Int, String?>? = null
+
+    /** [url] sayfasındaki videonun son bilinen gerçek boyutu (genişlik, yükseklik). */
+    fun videoSizeFor(url: String?): Pair<Int, Int>? {
+        videoRectFor(url)?.takeIf { it.naturalWidth > 0 && it.naturalHeight > 0 }?.let { return it.naturalWidth to it.naturalHeight }
+        val size = lastVideoSize ?: return null
+        return if (samePage(size.third, url)) size.first to size.second else null
+    }
+
     /** [url] sayfasında oynayan video yalnızca ses mi (görüntü gizli)? */
     fun videoHiddenFor(url: String?): Boolean = _videoHidden.value && samePage(hiddenPage, url)
 
@@ -249,6 +259,9 @@ class ExtensionManager(
                 } else if (json.optString("type") == "video-rect") {
                     hiddenPage = null
                     _videoHidden.value = false
+                    val nw = json.optInt("nw")
+                    val nh = json.optInt("nh")
+                    if (nw > 0 && nh > 0) lastVideoSize = Triple(nw, nh, page)
                     _videoRect.value = VideoRect(
                         json.optDouble("x"), json.optDouble("y"), json.optDouble("w"), json.optDouble("h"),
                         json.optDouble("vw"), json.optDouble("vh"),

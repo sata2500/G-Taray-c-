@@ -1,11 +1,20 @@
-## G-Tarayıcı 0.34.1 — Oynatıcıdan kayıt düzeltmesi, kenardan kenara ekranlar
+## G-Tarayıcı 0.35.0 — Sesli kitap, daha iyi EPUB okuma, Shorts PiP düzeltmesi
 
-**Oynatıcıdan kaydet**
-- Kaydın hiç veri almadan "Kayıt kaydedilemedi" ile bitmesine yol açan hata giderildi; oynatıcının yüklediği parçalar artık doğru izlere eşleniyor.
-- Kayıtlar diğer indirmeler gibi türüne göre klasöre (ör. G-Tarayıcı/Videolar) kaydediliyor.
-- Yardımcı eklenti 2.12.1'e güncellendi; mevcut kurulumlar yeni kayıt betiğini otomatik alır.
+**Yeni: Kitapları sesli dinleyin**
+- Kitap okuyucuda kulaklık düğmesi: kitap, ekranda gördüğünüz yerden telefonun metin okuma sesiyle okunur. Bir paragrafa uzun basarak oradan dinlemeye başlayabilirsiniz.
+- Ekran kapalıyken ve uygulama arka plandayken okuma sürer. Bildirimden, kilit ekranından ve kulaklık/Bluetooth tuşlarından duraklatıp paragraf atlayabilirsiniz. Kulaklık çıkarılınca okuma duraklar; arama gelince durup sonra devam eder.
+- Okunan paragraf vurgulanır ve sayfa onu takip eder; başka yere kaydırırsanız "Okunan yere git" düğmesi çıkar.
+- Dinleme ayarları: okuma hızı (0,5x–3x), ses tonu, ses seçimi ve uyku zamanlayıcısı (15/30/45/60 dk ya da bölüm sonunda).
+- Kaldığınız yer kaydedilir; kitabı yeniden açınca dinlediğiniz yerden devam eder.
+- Ses cihazda üretilir, metin hiçbir sunucuya gönderilmez (telefonun ses motoru çevrimdışı çalışıyorsa).
 
-**Görünüm**
-- Görüntüleyici ve kasa ekranı kenardan kenara çiziliyor; EPUB ve görüntüleyicide durum çubuğu artık okunuyor.
-- Sekmeler ekranında cam zemin durum ve gezinme çubuğunun arkasına uzanıyor.
-- Sekmeler açılınca seçili sekmeye kendiliğinden kaydırılıyor; kalabalık listede kendi sekmenizi aramanıza gerek kalmıyor.
+**EPUB okuma iyileştirmeleri**
+- Heceleme ve paragraf düzeyinde satır kırma: iki yana yaslı metinde sözcük arası boşluklar artık açılmıyor.
+- Paragraf girintisi seçeneği (basılı kitap görünümü).
+- Ekranın sol/sağ kenarına dokunarak sayfa çevirme; isterseniz ses tuşlarıyla sayfa çevirme.
+- Okurken ekran kararmıyor (ayardan kapatılabilir).
+- Alt bilgide bölümün bitmesine kalan tahmini süre.
+
+**Resim içinde resim (PiP)**
+- Shorts ve dikey videolarda görüntünün yanlış boyutlanması/kırpılması giderildi: video küçük pencerede her zaman kendi oranında, kırpılmadan gösteriliyor.
+- Video oranı bilgisi kısa süreli kesintilerde kaybolmuyor; ekranda en çok görünen video seçiliyor.

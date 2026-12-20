@@ -39,13 +39,20 @@
   let port = null;
   let lastReport = "";
 
+  // Oynayan videolar arasından ekranda en çok görünen seçilir. Shorts gibi sayfalarda aynı boyutta birden çok video
+  // öğesi bulunur (önceki/sonraki kısa video); yalnızca alanına bakmak ekran dışındakini seçebiliyordu.
+  function visibleArea(rect) {
+    const w = Math.min(rect.right, window.innerWidth) - Math.max(rect.left, 0);
+    const h = Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0);
+    return w > 0 && h > 0 ? w * h : 0;
+  }
+
   function playingVideo() {
     let best = null;
-    let bestArea = 0;
+    let bestArea = -1;
     for (const video of document.querySelectorAll("video")) {
       if (video.paused || video.ended || video.readyState < 2) continue;
-      const rect = video.getBoundingClientRect();
-      const area = rect.width * rect.height;
+      const area = visibleArea(video.getBoundingClientRect());
       if (area > bestArea) {
         best = video;
         bestArea = area;

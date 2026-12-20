@@ -51,6 +51,7 @@ class PipController(
         components.runtime,
         sourceView = { NativeVideoPip.findGeckoView(engineView()) },
         videoRect = { view -> components.extensions.videoRectFor(mediaUrl())?.toViewPixels(view.width, view.height) },
+        videoAspect = { videoRatio()?.toFloat() },
     )
 
     /** Küçük pencerede gösterilen, yalnızca videoyu içeren görünüm (arayüz bunu sayfanın üstüne yerleştirir). */
@@ -100,7 +101,9 @@ class PipController(
         }
         // Videonun ekrandaki konumu değişince geçiş animasyonu ipucu güncellenir.
         activity.lifecycleScope.launch {
-            components.extensions.videoRect.collect { if (media?.playing == true) updateParams() }
+            components.extensions.videoRect.collect {
+                if (media?.playing == true || activity.isInPictureInPictureMode) updateParams()
+            }
         }
         activity.lifecycleScope.launch {
             components.extensions.videoHidden.collect { if (media?.playing == true) updateParams() }
@@ -274,6 +277,8 @@ class PipController(
     private fun updateParams() {
         if (!supported) return
         runCatching { activity.setPictureInPictureParams(buildParams()) }
+        // Küçük pencere açıkken video oranı değiştiyse oynatıcı da yeni orana yerleştirilir.
+        if (activity.isInPictureInPictureMode) native.refreshAspect()
     }
 
     private fun buildParams(autoEnter: Boolean = !leaving): PictureInPictureParams {
@@ -282,13 +287,9 @@ class PipController(
         val hint = sourceRectHint()
         // Önce videonun sayfadaki gerçek boyutu: motorun bildirdiği boyut sıradaki videoya (ör. yatay videodan sonra
         // açılan dikey Shorts) geçince eski kalabiliyor ve dikey video yatay pencerede siyah kenarlarla görünüyordu.
-        val natural = components.extensions.videoRectFor(mediaUrl())?.takeIf { it.naturalWidth > 0 && it.naturalHeight > 0 }
-        val ratio = when {
-            natural != null -> Rational(natural.naturalWidth, natural.naturalHeight)
-            info != null && info.width > 0 && info.height > 0 -> Rational(info.width.toInt(), info.height.toInt())
-            hint != null -> Rational(hint.width(), hint.height())
-            else -> Rational(16, 9)
-        }
+        val ratio = videoRatio()
+            ?: hint?.takeIf { it.width() > 0 && it.height() > 0 }?.let { Rational(it.width(), it.height()) }
+            ?: Rational(16, 9)
         // Android yalnızca 1:2.39 ile 2.39:1 arasındaki oranları kabul eder.
         val clamped = ratio.toFloat().coerceIn(1 / 2.39f, 2.39f)
         builder.setAspectRatio(if (clamped == ratio.toFloat()) ratio else Rational((clamped * 1000).toInt(), 1000))
@@ -300,6 +301,17 @@ class PipController(
             builder.setSeamlessResizeEnabled(true)
         }
         return builder.build()
+    }
+
+    /**
+     * Videonun gerçek oranı. Önce sayfadaki video öğesinin piksel boyutu (son bilinen; sayfa kısa süre "video görünmüyor"
+     * bildirse de korunur), yoksa motorun bildirdiği boyut. Motorun boyutu sıradaki videoya geçince eski kalabildiği
+     * için (ör. yatay videodan sonra dikey Shorts) yalnızca son çaredir.
+     */
+    private fun videoRatio(): Rational? {
+        components.extensions.videoSizeFor(mediaUrl())?.let { (w, h) -> return Rational(w, h) }
+        val info = media ?: return null
+        return if (info.width > 0 && info.height > 0) Rational(info.width.toInt(), info.height.toInt()) else null
     }
 
     /** Videonun pencere koordinatlarındaki yeri (yardımcı eklentinin bildirdiği konumdan). */

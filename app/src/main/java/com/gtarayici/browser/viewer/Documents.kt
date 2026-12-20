@@ -29,6 +29,8 @@ data class Document(
     val chapters: List<Chapter>,
     val resources: Map<String, ByteArray> = emptyMap(),
     val coverPath: String? = null,
+    /** Kitabın dili (EPUB dc:language, ör. "tr"); sesli okuma ve heceleme için. */
+    val language: String? = null,
 ) {
     val isEmpty: Boolean get() = chapters.all { it.blocks.isEmpty() }
 }
@@ -292,6 +294,7 @@ object DocumentReader {
         val spine = mutableListOf<String>()
         var title: String? = null
         var author: String? = null
+        var language: String? = null
         var coverId: String? = null
         var coverHref: String? = null
         var tocId: String? = null
@@ -308,11 +311,12 @@ object DocumentReader {
                     "itemref" -> t.attrs["idref"]?.let { spine += it }
                     "spine" -> tocId = t.attrs["toc"]
                     "meta" -> if (t.attrs["name"] == "cover") coverId = t.attrs["content"]
-                    "title", "creator" -> field = t.name
+                    "title", "creator", "language" -> field = t.name
                 }
                 is Markup.Token.Text -> when (field) {
                     "title" -> if (title == null) title = t.text.trim().ifEmpty { null }
                     "creator" -> if (author == null) author = t.text.trim().ifEmpty { null }
+                    "language" -> if (language == null) language = t.text.trim().ifEmpty { null }
                 }
                 is Markup.Token.Close -> if (t.name == field) field = null
             }
@@ -325,7 +329,7 @@ object DocumentReader {
         }.filter { it.blocks.isNotEmpty() }
         val cover = coverHref ?: coverId?.let { manifest[it]?.first }
         val images = files.filterKeys { name -> IMAGE_FILE.containsMatchIn(name) }
-        return Document(title, author, chapters, images, cover?.takeIf { it in files })
+        return Document(title, author, chapters, images, cover?.takeIf { it in files }, language)
     }
 
     private val IMAGE_FILE = Regex("""\.(jpe?g|png|gif|webp|svg|bmp)$""", RegexOption.IGNORE_CASE)
