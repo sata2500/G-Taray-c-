@@ -56,7 +56,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -366,7 +365,7 @@ private fun TabCounter(
 ) {
     val haptics = LocalHapticFeedback.current
     var menu by remember { mutableStateOf(false) }
-    val tabsLabel = stringResource(R.string.action_tabs) + ": " + count + profile?.let { " · " + it.name }.orEmpty()
+    val tabsLabel = stringResource(R.string.action_tabs) + ": " + count
     Box(
         Modifier
             .size(44.dp)
@@ -382,10 +381,11 @@ private fun TabCounter(
             ),
         contentAlignment = Alignment.Center,
     ) {
+        // Profil burada gösterilmez (üç nokta menüsünden ve uzun basınca seçilir); sayaç sade bir kutudur.
         Box(
             Modifier
-                .size(22.dp)
-                .border(1.75.dp, MaterialTheme.colorScheme.onSurface, RoundedCornerShape(6.dp)),
+                .size(23.dp)
+                .border(1.6.dp, MaterialTheme.colorScheme.onSurface, RoundedCornerShape(7.dp)),
             contentAlignment = Alignment.Center,
         ) {
             // Sayaç bir simgenin parçasıdır ve kutusu sabit boyutludur: rakam sistem yazı boyutuyla büyümez
@@ -397,15 +397,6 @@ private fun TabCounter(
                 lineHeight = digits,
                 fontWeight = FontWeight.Bold,
             )
-        }
-        // Birden çok profil varsa etkin olanın rengi ve baş harfi.
-        if (profile != null) {
-            Box(
-                Modifier.align(Alignment.BottomEnd).padding(end = 2.dp, bottom = 2.dp)
-                    .background(MaterialTheme.colorScheme.surface, CircleShape)
-                    .padding(1.5.dp)
-                    .clearAndSetSemantics {},
-            ) { com.gtarayici.browser.ui.screens.ProfileAvatar(profile, 15.dp) }
         }
         // Uzun basınca: yeni sekme, yeni gizli sekme, bu sekmeyi kapat, profil
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {

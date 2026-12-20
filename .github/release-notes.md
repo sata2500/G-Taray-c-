@@ -1,20 +1,15 @@
-## G-Tarayıcı 0.35.0 — Sesli kitap, daha iyi EPUB okuma, Shorts PiP düzeltmesi
+## G-Tarayıcı 0.35.1 — Sesli kitap Türkçe okuma, Shorts PiP ve sekme düğmesi düzeltmeleri
 
-**Yeni: Kitapları sesli dinleyin**
-- Kitap okuyucuda kulaklık düğmesi: kitap, ekranda gördüğünüz yerden telefonun metin okuma sesiyle okunur. Bir paragrafa uzun basarak oradan dinlemeye başlayabilirsiniz.
-- Ekran kapalıyken ve uygulama arka plandayken okuma sürer. Bildirimden, kilit ekranından ve kulaklık/Bluetooth tuşlarından duraklatıp paragraf atlayabilirsiniz. Kulaklık çıkarılınca okuma duraklar; arama gelince durup sonra devam eder.
-- Okunan paragraf vurgulanır ve sayfa onu takip eder; başka yere kaydırırsanız "Okunan yere git" düğmesi çıkar.
-- Dinleme ayarları: okuma hızı (0,5x–3x), ses tonu, ses seçimi ve uyku zamanlayıcısı (15/30/45/60 dk ya da bölüm sonunda).
-- Kaldığınız yer kaydedilir; kitabı yeniden açınca dinlediğiniz yerden devam eder.
-- Ses cihazda üretilir, metin hiçbir sunucuya gönderilmez (telefonun ses motoru çevrimdışı çalışıyorsa).
-
-**EPUB okuma iyileştirmeleri**
-- Heceleme ve paragraf düzeyinde satır kırma: iki yana yaslı metinde sözcük arası boşluklar artık açılmıyor.
-- Paragraf girintisi seçeneği (basılı kitap görünümü).
-- Ekranın sol/sağ kenarına dokunarak sayfa çevirme; isterseniz ses tuşlarıyla sayfa çevirme.
-- Okurken ekran kararmıyor (ayardan kapatılabilir).
-- Alt bilgide bölümün bitmesine kalan tahmini süre.
+**Sesli kitap**
+- Türkçe kitapların yabancı dilde ya da harf harf okunması giderildi:
+  - Kitabın dili artık metinden belirleniyor; yanlış dil etiketli EPUB'lar da Türkçe sesle okunuyor.
+  - Kitap dosyalarındaki görünmez heceleme ve birleşik harf karakterleri temizleniyor.
+  - Tamamı büyük harfli başlıklar kısaltma sanılıp harf harf okunmuyor.
+  - Ses seçilmemişse kitabın dili için telefonda kurulu en iyi ses kullanılıyor.
 
 **Resim içinde resim (PiP)**
-- Shorts ve dikey videolarda görüntünün yanlış boyutlanması/kırpılması giderildi: video küçük pencerede her zaman kendi oranında, kırpılmadan gösteriliyor.
-- Video oranı bilgisi kısa süreli kesintilerde kaybolmuyor; ekranda en çok görünen video seçiliyor.
+- Shorts'ta küçük pencerede videonun büyütülüp sağdan ve alttan kırpılması giderildi. Kopya video oynatıcısı artık pencere boyutuna göre doğru ölçekte çiziliyor.
+- Masaüstü görünümündeki sekmelerde de video doğru ölçekte gösteriliyor; oynatıcının bazen boş kalmasına yol açabilecek gereksiz sayfa yüklemesi kaldırıldı.
+
+**Araç çubuğu**
+- Sekme sayısı kutucuğundaki profil rozeti kaldırıldı; kutucuk sadeleşti. Profil, üç nokta menüsünden ve sekme düğmesine uzun basarak seçilebiliyor.

@@ -88,6 +88,7 @@ class BookNarrator(private val context: Context) {
     private var segments: List<Segment> = emptyList()
     private var chapterTitles: List<String?> = emptyList()
     private var language: String? = null
+    private var detectedLanguage: String? = null
     private var position = 0
     /** Motora sıraya alınmış son parça. */
     private var queuedUpTo = -1
@@ -152,8 +153,12 @@ class BookNarrator(private val context: Context) {
         fromItem: Int,
     ) {
         if (bookKey != key || segments.isEmpty()) {
+            // Dil, kitabın etiketinden önce metnin kendisinden belirlenir: birçok EPUB'ın dil etiketi yanlış ("en" ya
+            // da boş) ve Türkçe metin İngilizce sesle okununca anlaşılmaz oluyordu.
+            detectedLanguage = TextCleaner.detectLanguage(texts.asSequence().mapNotNull { it.second }) ?: lang
+            val locale = localeOf(detectedLanguage)
             segments = texts.flatMapIndexed { index, (chapterIndex, text) ->
-                val clean = text?.replace(WHITESPACE, " ")?.trim().orEmpty()
+                val clean = text?.let { TextCleaner.forSpeech(it, locale) }.orEmpty()
                 if (clean.isEmpty()) emptyList() else Speaker.split(clean).map { Segment(index, chapterIndex, it) }
             }
             chapterTitles = titles
@@ -162,7 +167,7 @@ class BookNarrator(private val context: Context) {
         title = bookTitle
         author = bookAuthor
         cover = bookCover
-        language = lang
+        language = detectedLanguage ?: lang
         unavailable = false
         if (segments.isEmpty()) {
             unavailable = true
@@ -418,9 +423,14 @@ class BookNarrator(private val context: Context) {
         }
     }
 
-    private fun bookLocale(): Locale =
-        language?.takeIf { it.isNotBlank() }?.let { Locale.forLanguageTag(it) }?.takeIf { it.language.isNotEmpty() }
-            ?: Locale.getDefault()
+    private fun bookLocale(): Locale = localeOf(language)
+
+    private fun localeOf(tag: String?): Locale {
+        val locale = tag?.takeIf { it.isNotBlank() }?.let { Locale.forLanguageTag(it.replace('_', '-')) }
+            ?.takeIf { it.language.isNotEmpty() && it.language != "und" } ?: return Locale.getDefault()
+        // Ülkesiz "tr" yerine "tr-TR": bazı motorlar ülkesiz etikette varsayılan (yabancı) sese düşüyor.
+        return if (locale.country.isEmpty() && locale.language == "tr") Locale.forLanguageTag("tr-TR") else locale
+    }
 
     private fun applyLanguage() {
         val engine = tts ?: return
@@ -430,11 +440,17 @@ class BookNarrator(private val context: Context) {
         applyVoice()
     }
 
+    /**
+     * Seçili ses; seçilmemişse kitabın dilinin cihazda kurulu en iyi sesi açıkça kurulur (yalnızca dil vermek bazı
+     * motorlarda başka dilde bir sese düşüyordu).
+     */
     private fun applyVoice() {
         val engine = tts ?: return
-        val name = voiceName ?: return
-        val voice = runCatching { engine.voices.orEmpty() }.getOrDefault(emptySet()).firstOrNull { it.name == name } ?: return
-        engine.voice = voice
+        val voice = voiceName?.let { name -> runCatching { engine.voices.orEmpty() }.getOrDefault(emptySet()).firstOrNull { it.name == name } }
+            ?: voices().firstOrNull()
+            ?: return
+        runCatching { engine.voice = voice }
+        Diagnostics.log("sesli okuma sesi: ${voice.locale.toLanguageTag()} (kalite ${voice.quality})", "sesli okuma")
     }
 
     private fun voiceKey() = "voice:" + bookLocale().language
@@ -443,6 +459,5 @@ class BookNarrator(private val context: Context) {
         private const val LOOKAHEAD = 3
         private const val KEY_RATE = "rate"
         private const val KEY_PITCH = "pitch"
-        private val WHITESPACE = Regex("\\s+")
     }
 }

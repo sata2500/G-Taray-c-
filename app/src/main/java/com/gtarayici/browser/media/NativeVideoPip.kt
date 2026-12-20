@@ -163,19 +163,27 @@ class NativeVideoPip(
 
     private fun attach(token: String) {
         releasePipSession()
-        // Kaynak oturumun ayarları (gizli mod, profil/contextId) korunur; yalnızca yerleştirme anahtarı eklenir.
-        val settings = source?.settings?.let { GeckoSessionSettings.Builder(it) } ?: GeckoSessionSettings.Builder()
-        val session = GeckoSession(settings.pictureInPictureToken(token).build())
+        // Yalnızca gizli mod ve profil (contextId) aktarılır (Android Components'in yaptığı gibi). Kaynak sekmenin
+        // tüm ayarları kopyalanınca masaüstü görünümü gibi ayarlar da geçiyor ve kopya video yanlış ölçekte çiziliyordu.
+        val sourceSettings = source?.settings
+        val settings = GeckoSessionSettings.Builder()
+            .usePrivateMode(sourceSettings?.usePrivateMode ?: false)
+            .contextId(sourceSettings?.contextId)
+            .viewportMode(GeckoSessionSettings.VIEWPORT_MODE_MOBILE)
+            .pictureInPictureToken(token)
+            .build()
+        val session = GeckoSession(settings)
         session.contentDelegate = object : GeckoSession.ContentDelegate {
             override fun onFirstComposite(session: GeckoSession) {
                 // Kopya video ilk karesini çizdi; kısa bir süre sonra son kare görüntüsü kaldırılır.
                 player.postDelayed({ hidePlaceholder() }, PLACEHOLDER_GRACE_MS)
             }
         }
+        // Gecko oynatıcıyı oturumun ilk (boş) belgesine kurar; ayrıca bir sayfa yüklemek belgeyi değiştirip kopya
+        // videoyu koparıyordu (boş pencere). Oynatıcı oturumunda "PiP kipi" de bildirilmez: bu kip düzeni eski boyutta
+        // tutar ve küçük pencerede video büyük boyutta çizilip sağdan ve alttan kırpılıyordu.
         session.open(runtime)
         player.setSession(session)
-        session.loadUri("about:blank")
-        session.compositorController.onPipModeChanged(true)
         pipSession = session
         Diagnostics.pip("PiP oynatıcı oturumu açıldı")
     }
@@ -214,7 +222,6 @@ class NativeVideoPip(
     private fun releasePipSession() {
         val session = pipSession ?: return
         pipSession = null
-        runCatching { session.compositorController.onPipModeChanged(false) }
         player.releaseSession()
         session.close()
     }
