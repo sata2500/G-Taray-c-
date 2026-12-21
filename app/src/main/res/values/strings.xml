@@ -1095,6 +1095,16 @@
     <string name="home_search_hint">Ara veya adres gir…</string>
     <string name="home_voice_search">Sesli arama</string>
     <string name="home_voice_prompt">Ne aramak istersiniz?</string>
+    <string name="account_sign_in">Google ile oturum aç</string>
+    <string name="account_sign_out">Oturumu kapat</string>
+    <string name="account_sign_in_summary">Adınız ve fotoğrafınız bu profilde görünür</string>
+    <string name="account_sign_in_failed">Google ile oturum açılamadı</string>
+    <string name="home_profile">Profil ve hesap</string>
+    <string name="menu_group_quick">Hızlı erişim</string>
+    <string name="menu_group_tabs_tools">Sekmeler ve araçlar</string>
+    <string name="menu_group_more_actions">Daha fazla işlem</string>
+    <string name="menu_safe_browsing">Güvenli sörf</string>
+    <string name="menu_private_browsing">Gizli gezinme</string>
     <string name="weather_title">Hava durumu</string>
     <string name="weather_hide">Hava durumunu gizle</string>
     <string name="weather_refresh">Yenile</string>

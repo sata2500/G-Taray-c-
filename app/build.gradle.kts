@@ -20,8 +20,8 @@ android {
         // Android 9+: sürümler yalnızca APK İmza Şeması v3 (anahtar döndürme) ile imzalanır.
         minSdk = 28
         targetSdk = 37
-        versionCode = 68
-        versionName = "0.36.0"
+        versionCode = 69
+        versionName = "0.37.0"
         // Cihaz üstü testler (app/src/androidTest): GitHub'daki sanal telefonda "Emülatör testi" iş akışıyla çalışır.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Uygulama içi güncellemelerin alındığı GitHub deposu (sürümler GitHub Releases'ta yayınlanır).
@@ -36,6 +36,11 @@ android {
         val sync = (System.getenv("GT_SYNC_URL") ?: providers.gradleProperty("gtSyncUrl").orNull ?: "")
             .trim().trimEnd('/').filter { it.isLetterOrDigit() || it in ":/.-_" }
         buildConfigField("String", "SYNC_SERVER_URL", "\"$sync\"")
+        // Google ile oturum açma: Google Cloud'daki OAuth "Web uygulaması" istemci kimliği. GitHub'da
+        // "GT_GOOGLE_CLIENT_ID" depo değişkeninden gelir; tanımlı değilse uygulamada Google ile giriş görünmez.
+        val googleClient = (System.getenv("GT_GOOGLE_CLIENT_ID") ?: providers.gradleProperty("gtGoogleClientId").orNull ?: "")
+            .trim().filter { it.isLetterOrDigit() || it in ".-_" }
+        buildConfigField("String", "GOOGLE_CLIENT_ID", "\"$googleClient\"")
     }
 
     // Kalıcı imza anahtarı keystore.properties (repoya girmez) veya ortam değişkenlerinden okunur.
@@ -185,6 +190,10 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.google.material)
     implementation(libs.androidx.biometric)
+    // Google ile oturum açma (Credential Manager)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services)
+    implementation(libs.googleid)
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)

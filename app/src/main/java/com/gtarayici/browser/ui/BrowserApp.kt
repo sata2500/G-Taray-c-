@@ -322,6 +322,7 @@ fun BrowserApp(
                                 bookmarks = bookmarks.map { HomeSite(it.url, it.title.ifBlank { UrlInput.host(it.url) }) },
                                 onSearchClick = { controller.open(Overlay.SEARCH) },
                                 onVoiceQuery = { controller.submit(it) },
+                                onProfileClick = { controller.profileSwitcherOpen = true },
                                 onScanQr = { controller.openQrScanner() },
                                 onOpen = { controller.loadUrl(it) },
                                 onOpenInNewTab = { controller.loadUrl(it, inNewTab = true) },

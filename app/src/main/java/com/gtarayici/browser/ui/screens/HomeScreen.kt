@@ -13,6 +13,8 @@ import androidx.compose.material.icons.rounded.Umbrella
 import androidx.compose.material.icons.rounded.WbCloudy
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -170,6 +172,8 @@ fun HomeScreen(
     onProtectionClick: () -> Unit = {},
     /** Kitaplıkta yarım kalan bir kitabı açar. */
     onOpenBook: (com.gtarayici.browser.library.Book) -> Unit = {},
+    /** Profil ve Google hesabı seçicisini açar. */
+    onProfileClick: () -> Unit = {},
     /** Sesli aramada söylenen metin (adres ya da arama). */
     onVoiceQuery: (String) -> Unit = {},
     /** Sayfanın altında yüzen adres çubuğunun yüksekliği: içerik çubuğun altında kalmasın. */
@@ -196,9 +200,9 @@ fun HomeScreen(
                     item(key = "header") {
                         Column {
                             Spacer(Modifier.height(if (frequent.isEmpty() && bookmarks.isEmpty()) 64.dp else 40.dp))
-                            Header(private, onScanQr)
+                            Header(private, onProfileClick)
                             Spacer(Modifier.height(Spacing.lg))
-                            SearchBox(private, onSearchClick, onVoiceQuery)
+                            SearchBox(private, onSearchClick, onVoiceQuery, onScanQr)
                             Spacer(Modifier.height(Spacing.xl))
                         }
                     }
@@ -290,9 +294,9 @@ fun HomeScreen(
     if (feedSettings) FeedSettingsSheet(onDismiss = { feedSettings = false })
 }
 
-/** Üst bölüm: tarih ve selamlama; sağda hava durumu ve QR kod okuyucu. */
+/** Üst bölüm: tarih ve selamlama; sağda hava durumu ve profil (Google hesabı bağlıysa fotoğrafı). */
 @Composable
-private fun Header(private: Boolean, onScanQr: () -> Unit) {
+private fun Header(private: Boolean, onProfileClick: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(start = Spacing.xs)) {
             Text(
@@ -314,15 +318,18 @@ private fun Header(private: Boolean, onScanQr: () -> Unit) {
             WeatherChip()
             Spacer(Modifier.width(Spacing.sm))
         }
+        val profile by androidx.compose.ui.platform.LocalContext.current.components.profiles.active.collectAsState()
         val glass = glassColors(GlassLevel.OverBackdrop)
+        val label = stringResource(R.string.home_profile)
         Box(
             Modifier
-                .size(48.dp)
+                .size(52.dp)
                 .glass(CircleShape, glass)
-                .clickable(onClickLabel = stringResource(R.string.menu_tile_qr), onClick = onScanQr),
+                .clickable(onClickLabel = label, onClick = onProfileClick)
+                .semantics { contentDescription = label },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Rounded.QrCodeScanner, stringResource(R.string.menu_tile_qr), modifier = Modifier.size(22.dp))
+            ProfileAvatar(profile, 42.dp)
         }
     }
 }
@@ -436,7 +443,7 @@ private fun weatherLabel(kind: com.gtarayici.browser.weather.WeatherKind): Int =
 
 /** Büyük arama kutusu: dokununca arama ekranı açılır; sağda sesli arama (cihazda konuşma tanıma varsa). */
 @Composable
-private fun SearchBox(private: Boolean, onClick: () -> Unit, onVoice: (String) -> Unit) {
+private fun SearchBox(private: Boolean, onClick: () -> Unit, onVoice: (String) -> Unit, onScanQr: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val speech = remember {
         android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
@@ -460,7 +467,7 @@ private fun SearchBox(private: Boolean, onClick: () -> Unit, onVoice: (String) -
             .height(56.dp)
             .glass(CircleShape, glass)
             .clickable(onClickLabel = hint, onClick = onClick)
-            .padding(start = 18.dp, end = 6.dp),
+            .padding(start = 18.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Rounded.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
@@ -485,6 +492,9 @@ private fun SearchBox(private: Boolean, onClick: () -> Unit, onVoice: (String) -
             }) {
                 Icon(Icons.Rounded.Mic, stringResource(R.string.home_voice_search), tint = MaterialTheme.colorScheme.primary)
             }
+        }
+        IconButton(onClick = onScanQr) {
+            Icon(Icons.Rounded.QrCodeScanner, stringResource(R.string.menu_tile_qr), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

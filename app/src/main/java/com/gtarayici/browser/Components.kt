@@ -202,6 +202,9 @@ class Components(private val context: Context) {
             blockImages = settings.dataSaverBlockImages,
         )
     }
+    /** Profillere bağlanan Google hesapları (yalnızca ad, e-posta, fotoğraf; bu telefonda). */
+    val googleAccounts by lazy { com.gtarayici.browser.profiles.GoogleAccounts(context, client, applicationScope) }
+
     /** Ana sayfadaki hava durumu çipi (konum izni verilmedikçe istek yapmaz). */
     val weather by lazy { com.gtarayici.browser.weather.WeatherRepository(context, client, applicationScope) }
     val feedImages by lazy { com.gtarayici.browser.feed.FeedImages(context, client) }

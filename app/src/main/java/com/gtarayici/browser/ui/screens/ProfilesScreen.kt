@@ -4,6 +4,9 @@ import androidx.compose.foundation.selection.toggleable
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.asImageBitmap
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -84,6 +87,22 @@ fun profileColor(profile: Profile) = Color(PROFILE_COLORS[profile.colorIndex.mod
 
 @Composable
 fun ProfileAvatar(profile: Profile, size: Dp = 32.dp, selected: Boolean = false) {
+    // Profile bir Google hesabı bağlıysa onun fotoğrafı gösterilir.
+    val accounts by LocalContext.current.components.googleAccounts.accounts.collectAsState()
+    val photo = accounts[profile.id]?.photo
+    if (photo != null) {
+        val image = remember(photo) { photo.asImageBitmap() }
+        androidx.compose.foundation.Image(
+            image,
+            contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            modifier = Modifier
+                .size(size)
+                .clip(CircleShape)
+                .then(if (selected) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier),
+        )
+        return
+    }
     Box(
         Modifier
             .size(size)
@@ -335,6 +354,7 @@ fun ProfileSwitcherSheet(controller: BrowserController) {
         sheetState = com.gtarayici.browser.ui.designsystem.rememberFullSheetState(),
     ) {
         Column(Modifier.navigationBarsPadding().padding(bottom = 12.dp)) {
+            GoogleAccountCard(active)
             Text(
                 stringResource(R.string.profile_switch),
                 style = MaterialTheme.typography.titleMedium,
@@ -363,4 +383,77 @@ fun ProfileSwitcherSheet(controller: BrowserController) {
             )
         }
     }
+}
+
+/**
+ * Etkin profilin Google hesabı: bağlıysa fotoğraf, ad ve e-posta ile "Oturumu kapat"; değilse "Google ile oturum aç".
+ * Uygulama bir OAuth istemci kimliğiyle derlenmediyse ve hesap yoksa hiç görünmez.
+ */
+@Composable
+private fun GoogleAccountCard(profile: Profile) {
+    val context = LocalContext.current
+    val repo = context.components.googleAccounts
+    val accounts by repo.accounts.collectAsState()
+    val account = accounts[profile.id]
+    if (account == null && !repo.available) return
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    val failed = stringResource(R.string.account_sign_in_failed)
+    androidx.compose.material3.Surface(
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            ProfileAvatar(profile, 52.dp)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                if (account != null) {
+                    Text(account.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(
+                        account.email,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                } else {
+                    Text(profile.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                    Text(
+                        stringResource(R.string.account_sign_in_summary),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            if (account != null) {
+                androidx.compose.material3.TextButton(onClick = { repo.signOut(profile.id) }) {
+                    Text(stringResource(R.string.account_sign_out))
+                }
+            } else {
+                androidx.compose.material3.FilledTonalButton(
+                    enabled = !busy,
+                    onClick = {
+                        val activity = context.findActivity() ?: return@FilledTonalButton
+                        busy = true
+                        scope.launch {
+                            val result = repo.signIn(activity, profile.id)
+                            busy = false
+                            if (result is com.gtarayici.browser.profiles.SignInResult.Failed) {
+                                com.gtarayici.browser.diagnostics.Diagnostics.log("Google ile oturum açılamadı: ${result.message ?: "bilinmiyor"}")
+                                android.widget.Toast.makeText(context, failed, android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    },
+                ) { Text(stringResource(R.string.account_sign_in)) }
+            }
+        }
+    }
+}
+
+private tailrec fun android.content.Context.findActivity(): android.app.Activity? = when (this) {
+    is android.app.Activity -> this
+    is android.content.ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

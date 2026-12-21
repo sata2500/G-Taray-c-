@@ -102,6 +102,8 @@ jobs:
           GT_REPORT_RELAY_URL: ${{ vars.GT_REPORT_RELAY_URL }}
           # Eşitleme sunucusunun önerilen adresi (tools/sync-server); tanımlı değilse kurulumda elle yazılır.
           GT_SYNC_URL: ${{ vars.GT_SYNC_URL }}
+          # Google ile oturum açma için OAuth "Web uygulaması" istemci kimliği (gizli değildir; depo değişkeni).
+          GT_GOOGLE_CLIENT_ID: ${{ vars.GT_GOOGLE_CLIENT_ID }}
         run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleRelease :vpn-core:assembleRelease
 
       - name: İmzala
