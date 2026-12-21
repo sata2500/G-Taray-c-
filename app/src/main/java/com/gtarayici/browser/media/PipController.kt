@@ -53,6 +53,12 @@ class PipController(
         videoRect = { view -> components.extensions.videoRectFor(mediaUrl())?.toViewPixels(view.width, view.height) },
     )
 
+    /**
+     * Sayfa görünümünü PiP sırasında tam boyutunda tutan kilit. PiP istenmeden hemen önce kurulur; aksi halde pencere
+     * küçülürken Gecko çizim yüzeyini yeniden boyutlar ve arayüz saniyelerce kilitlenebilir.
+     */
+    var sizeLock: PipSizeLock? = null
+
     /** Küçük pencerede gösterilen, yalnızca videoyu içeren görünüm (arayüz bunu sayfanın üstüne yerleştirir). */
     val pipView: android.view.View get() = native.pipView
 
@@ -147,12 +153,15 @@ class PipController(
                 leaving = false
                 updateParams()
             }
+            if (!activity.isInPictureInPictureMode) sizeLock?.unlock()
             return
         }
         val ownLaunch = android.os.SystemClock.uptimeMillis() - lastOwnLaunch < OWN_LAUNCH_GRACE_MS
         if (ownLaunch || !enabled || media?.playing != true) return
         if (!activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
         leaving = true
+        // Otomatik geçişte pencere her an küçülebilir: sayfa boyutu şimdiden sabitlenir.
+        sizeLock?.lock()
         updateParams()
         if (earlyMode) handler.postDelayed(earlyEntry, EARLY_ENTRY_DELAY_MS)
     }
@@ -178,11 +187,13 @@ class PipController(
     private val lifecycleObserver = object : DefaultLifecycleObserver {
         override fun onResume(owner: LifecycleOwner) {
             leaveHintSeen = false
+            if (!activity.isInPictureInPictureMode) sizeLock?.unlock()
         }
 
         // Ayrılma ipucu hiç gelmeden başka bir uygulama öne geçtiyse son bir deneme yapılır.
         override fun onPause(owner: LifecycleOwner) {
             log("duraklatıldı")
+            if (activity.isInPictureInPictureMode) sizeLock?.lock()
             if (!leaveHintSeen && !activity.isFinishing && !activity.isChangingConfigurations) enterManually("duraklatma")
         }
 
@@ -247,10 +258,12 @@ class PipController(
         // İstek az önce geldi: etkinliğin kısa duraklaması ayrılma değildir.
         if (android.os.SystemClock.uptimeMillis() - lastIntent < INTENT_GRACE_MS) return
         // Otomatik geçiş bayrağı açıkken sistem, duraklatılan etkinliğin elle isteğini reddeder.
-        val entered = runCatching { activity.enterPictureInPictureMode(buildParams(autoEnter = false)) }
+        val params = buildParams(autoEnter = false)
+        sizeLock?.lock()
+        val entered = runCatching { activity.enterPictureInPictureMode(params) }
             .onFailure { Diagnostics.pip("PiP elle istenemedi ($reason): ${it.message}") }
             .getOrDefault(false)
-        if (entered) lastEntry = android.os.SystemClock.uptimeMillis()
+        if (entered) lastEntry = android.os.SystemClock.uptimeMillis() else if (!leaving) sizeLock?.unlock()
         Diagnostics.pip("PiP elle istendi ($reason): ${if (entered) "kabul edildi" else "sistem reddetti"}")
     }
 
@@ -258,6 +271,7 @@ class PipController(
         val tab = mediaTab()
         Diagnostics.pip("PiP ${if (inPip) "başladı" else "bitti"} (yaşam döngüsü=${activity.lifecycle.currentState})")
         if (inPip) {
+            sizeLock?.lock()
             // Geçiş başarıyla PiP'e döndü; sonradan pencere kapatılınca bu "başarısız geçiş" sayılmamalı.
             leaving = false
             if (android.os.SystemClock.uptimeMillis() - lastIntent < INTENT_GRACE_MS) scheduleExpand()
@@ -268,6 +282,7 @@ class PipController(
             // Pencere kapatıldıysa etkinlik artık görünür değildir; büyütüldüyse tarayıcıya dönülür.
             val dismissed = !activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
             native.exit(dismissed)
+            sizeLock?.unlock()
             if (dismissed) tab?.mediaSessionState?.controller?.pause()
             updateParams()
         }

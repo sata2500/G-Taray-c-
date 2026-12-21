@@ -80,6 +80,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Kaydırmayı izleyip adres çubuğunu gizleyen/gösteren en dış kap. */
     private lateinit var scrollContainer: ScrollTrackingLayout
+    private lateinit var pageLock: com.gtarayici.browser.media.PipSizeLock
 
     /** Ekran kapanınca kilitli profiller ve gizli sekmeler hemen kilitlenir (küçük pencere açık olsa bile). */
     private val screenOffReceiver = object : android.content.BroadcastReceiver() {
@@ -123,7 +124,8 @@ class MainActivity : AppCompatActivity() {
             addView(keeperHolder, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             addView(swipeRefresh, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
-        scrollContainer = ScrollTrackingLayout(this, engineView, controller.dynamicToolbar, pageStack, swipeRefresh)
+        pageLock = com.gtarayici.browser.media.PipSizeLock(this, pageStack) { isInPictureInPictureMode }
+        scrollContainer = ScrollTrackingLayout(this, engineView, controller.dynamicToolbar, pageLock, swipeRefresh)
         supportFragmentManager.registerFragmentLifecycleCallbacks(
             com.gtarayici.browser.ui.components.ReadableContextMenuTitle, false,
         )
@@ -140,7 +142,10 @@ class MainActivity : AppCompatActivity() {
             this,
             components,
             engineView = { miniPlayer.backgroundSourceView() ?: engineView.asView() },
-        ).also { it.start() }
+        ).also {
+            it.sizeLock = pageLock
+            it.start()
+        }
         miniPlayer.start()
         // Gizli sekmeden normal sekmeye geçer geçmez gizli sekmeler yeniden kilitlenir.
         lifecycleScope.launch {

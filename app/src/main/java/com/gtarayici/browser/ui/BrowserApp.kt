@@ -54,7 +54,6 @@ import com.gtarayici.browser.translate.TranslateBar
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.gtarayici.browser.ui.components.observe
-import com.gtarayici.browser.ui.components.keepSizeDuringPip
 import com.gtarayici.browser.ui.screens.HomeScreen
 import com.gtarayici.browser.ui.screens.OnboardingScreen
 import com.gtarayici.browser.ui.screens.HomeSite
@@ -311,7 +310,7 @@ fun BrowserApp(
                 Box(Modifier.weight(1f).clipToBounds().onSizeChanged { tabSwipe.width = it.width.toFloat() }) {
                     // Motor görünümü her zaman yerinde kalır; aksi halde bağlı özellikler serbest bırakılır.
                     // PiP sırasında da gizlenmez: sayfa çizilmeye devam etmeli (YouTube oynatıcısı buna bağlı).
-                    AndroidView(factory = { engineView }, modifier = Modifier.keepSizeDuringPip(pictureInPicture))
+                    AndroidView(factory = { engineView }, modifier = Modifier.fillMaxSize())
                     // Açılışta sekmeler geri yüklenirken (eklentiler/VPN beklenirken) ana sayfa bir anlığına görünmesin.
                     if (showHome && !pictureInPicture && tabsRestored) {
                         // Yüzen cam çubuk ana sayfanın üstünde durur: duvar kâğıdı çubuğun arkasına kadar uzanır.

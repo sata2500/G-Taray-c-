@@ -1,4 +1,8 @@
-## G-Tarayıcı 0.35.3 — Shorts küçük pencere düzeltmesi
+## Sürüm 0.35.4
 
-- Küçük pencerede (resim içinde resim) Shorts ve diğer videolar artık tamamen görünüyor. Önceden video büyütülmüş görünüyor, yalnızca sol üst köşesi seçiliyordu; altyazı ve kişiler pencerenin dışında kalıyordu.
-- Neden: küçük pencere oynatıcısı videoyu masaüstü genişliğinde düzenliyor ve pencere çok küçük olduğu için sığdıramıyordu. Oynatıcı artık daha büyük çizilip pencereye küçültülerek gösteriliyor.
+### Düzeltmeler
+- **Ekran içinde ekran (PiP):** Küçük pencereye geçerken sayfa görünümü artık geçiş başlamadan önce tam boyutunda sabitleniyor. Bu sayede:
+  - Geçiş sırasında uygulamanın 5–10 saniye donması,
+  - Küçük pencerenin siyah ya da saydam kalması,
+  - Uygulamaya dönüldüğünde sayfanın sol üst köşede küçük çizilmesi
+  sorunları giderildi. Düzeltme özellikle ana ekrana eklenen web uygulamalarında (ör. YouTube) görülen sorunları hedefliyor; normal tarayıcı penceresi de aynı korumayı kullanıyor.

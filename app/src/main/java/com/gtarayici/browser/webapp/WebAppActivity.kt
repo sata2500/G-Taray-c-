@@ -49,7 +49,6 @@ import com.gtarayici.browser.ui.components.observe
 import com.gtarayici.browser.ui.components.VideoDownloadButton
 import com.gtarayici.browser.ui.components.YouTubeDownloadSheet
 import com.gtarayici.browser.youtube.YouTubeDownloader
-import com.gtarayici.browser.ui.components.keepSizeDuringPip
 import com.gtarayici.browser.ui.theme.GTarayiciTheme
 import mozilla.components.browser.state.selector.findCustomTab
 import mozilla.components.concept.engine.EngineView
@@ -146,7 +145,11 @@ class WebAppActivity : AppCompatActivity() {
         manifest?.let { lifecycle.addObserver(WebAppActivityFeature(this, components.icons, it)) }
         // Tam ekran videoda ekran videonun yönüne döner.
         lifecycle.addObserver(mozilla.components.feature.media.fullscreen.MediaSessionFullscreenFeature(this, components.store, tabId))
-        pip = PipController(this, components, fixedTabId = id, engineView = { view }).also { it.start() }
+        val sizeLock = com.gtarayici.browser.media.PipSizeLock(this, view) { isInPictureInPictureMode }
+        pip = PipController(this, components, fixedTabId = id, engineView = { view }).also {
+            it.sizeLock = sizeLock
+            it.start()
+        }
         com.gtarayici.browser.media.BackgroundPlayGuard(this, components, fixedTabId = id).start()
 
         val scope = manifest?.scope ?: manifest?.startUrl
@@ -175,7 +178,7 @@ class WebAppActivity : AppCompatActivity() {
                                 }
                             }
                         }
-                        AndroidView(factory = { view }, modifier = Modifier.keepSizeDuringPip(inPip))
+                        AndroidView(factory = { sizeLock }, modifier = Modifier.fillMaxSize())
                     }
                     // Adres çubuğu ve menü olmadığından YouTube videolarında küçük bir indirme düğmesi gösterilir.
                     VideoDownloadButton(
