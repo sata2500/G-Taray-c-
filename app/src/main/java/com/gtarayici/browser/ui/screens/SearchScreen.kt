@@ -33,6 +33,10 @@ import kotlinx.coroutines.withContext
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import com.gtarayici.browser.ui.designsystem.ListRow
+import com.gtarayici.browser.ui.designsystem.AppShape
+import com.gtarayici.browser.ui.designsystem.GlassLevel
+import com.gtarayici.browser.ui.designsystem.glass
+import com.gtarayici.browser.ui.designsystem.glassColors
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -193,7 +197,8 @@ fun SearchScreen(
         }
     }
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+    val onBackdrop = com.gtarayici.browser.ui.designsystem.LocalBackdropBehind.current
+    Surface(Modifier.fillMaxSize(), color = if (onBackdrop) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxSize()) {
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), reverseLayout = true) {
                 items(suggestions) { s ->
@@ -218,8 +223,9 @@ fun SearchScreen(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surfaceContainer)
-                    .padding(horizontal = 4.dp, vertical = 8.dp),
+                    .padding(horizontal = 8.dp, vertical = 8.dp)
+                    .glass(AppShape.full, glassColors(GlassLevel.Dense), elevation = 4.dp)
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onDismiss) {

@@ -93,11 +93,15 @@ internal fun TabCard(
     }
 
     val glass = com.gtarayici.browser.ui.designsystem.glassColors(com.gtarayici.browser.ui.designsystem.GlassLevel.OverBackdrop)
+    val scheme = MaterialTheme.colorScheme
+    val site = if (isBlank) stringResource(R.string.app_name) else UrlInput.host(url).removePrefix("www.").removePrefix("m.")
+    // Konsept: büyük köşeli cam kart; üstte site simgesi, adı ve yuvarlak kapat düğmesi, ortada çerçeveli önizleme,
+    // altta sayfa başlığı. Etkin sekme yeşil çerçeve ve "Aktif" etiketiyle belirgin.
     Card(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(containerColor = glass.fill),
         border = when {
-            selected -> BorderStroke(3.dp, MaterialTheme.colorScheme.primary)
+            selected -> BorderStroke(2.dp, scheme.primary)
             groupColor != null -> BorderStroke(2.dp, groupColor)
             else -> BorderStroke(1.dp, glass.edge)
         },
@@ -150,40 +154,54 @@ internal fun TabCard(
                 )
             }
         }
-        Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Favicon(url, size = 18.dp, private = tab.content.private)
+        Row(
+            Modifier.padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.size(26.dp).clip(androidx.compose.foundation.shape.CircleShape).background(scheme.surface),
+                contentAlignment = Alignment.Center,
+            ) {
+                Favicon(url, size = 16.dp, private = tab.content.private)
+            }
             Spacer(Modifier.width(8.dp))
-            // İki satır: benzer başlıklı sekmeler (ör. aynı sitenin sayfaları) ayırt edilebilsin.
             Text(
-                title,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 2,
-                minLines = 2,
+                site,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            if (checked != null) {
-                // Kapat düğmesiyle aynı boyut: seçim kipine geçince kartlar kaymasın.
-                androidx.compose.runtime.CompositionLocalProvider(
-                    androidx.compose.material3.LocalMinimumInteractiveComponentSize provides 0.dp,
-                ) {
-                    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+            // Kapat düğmesiyle seçim kutusu aynı boyutta: seçim kipine geçince kartlar kaymasın.
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.material3.LocalMinimumInteractiveComponentSize provides 0.dp,
+            ) {
+                Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                    if (checked != null) {
                         androidx.compose.material3.Checkbox(checked = checked, onCheckedChange = { onSelect(tab.id) })
+                    } else {
+                        IconButton(
+                            onClick = { onClose(tab.id) },
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(glass.tint),
+                        ) {
+                            Icon(Icons.Rounded.Close, stringResource(R.string.action_close), modifier = Modifier.size(16.dp))
+                        }
                     }
-                }
-            } else {
-                IconButton(onClick = { onClose(tab.id) }, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.Rounded.Close, stringResource(R.string.action_close), modifier = Modifier.size(18.dp))
                 }
             }
         }
         Box(
             Modifier
                 .fillMaxWidth()
-                .aspectRatio(0.78f)
-                .padding(start = 4.dp, end = 4.dp, bottom = 4.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.surface),
+                .aspectRatio(0.86f)
+                .padding(horizontal = 8.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(scheme.surface)
+                .border(1.dp, scheme.outlineVariant.copy(alpha = 0.6f), RoundedCornerShape(20.dp)),
             contentAlignment = Alignment.Center,
         ) {
             val bitmap = thumbnail
@@ -201,7 +219,7 @@ internal fun TabCard(
                         Text(
                             stringResource(R.string.app_name),
                             style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = scheme.primary,
                         )
                     } else {
                         Favicon(url, size = 40.dp, private = tab.content.private)
@@ -209,7 +227,7 @@ internal fun TabCard(
                         Text(
                             UrlInput.host(url),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = scheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(horizontal = 8.dp),
@@ -217,6 +235,30 @@ internal fun TabCard(
                     }
                 }
             }
+            if (selected) {
+                Text(
+                    stringResource(R.string.tabs_active),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                    color = scheme.onPrimary,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(8.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(scheme.primary)
+                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                )
+            }
         }
+        // İki satır: benzer başlıklı sekmeler (ör. aynı sitenin sayfaları) ayırt edilebilsin.
+        Text(
+            title,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+            maxLines = 2,
+            minLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 12.dp),
+        )
     }
 }

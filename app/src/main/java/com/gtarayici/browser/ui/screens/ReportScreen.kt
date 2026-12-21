@@ -327,7 +327,11 @@ private fun ReportPreview(
                     modifier = Modifier.fillMaxWidth(0.5f).clip(AppShape.md).padding(bottom = Spacing.md),
                 )
             }
-            Surface(shape = AppShape.md, color = MaterialTheme.colorScheme.surfaceContainer) {
+            Surface(
+                shape = AppShape.lg,
+                color = com.gtarayici.browser.ui.designsystem.cardFill(),
+                border = com.gtarayici.browser.ui.designsystem.cardBorder(),
+            ) {
                 SelectionContainer {
                     Text(
                         text,
@@ -339,7 +343,7 @@ private fun ReportPreview(
             }
             Spacer(Modifier.height(Spacing.lg))
         }
-        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Surface(color = com.gtarayici.browser.ui.designsystem.cardFill()) {
             Column(Modifier.fillMaxWidth().padding(Spacing.screen), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 if (onSend != null) {
                     Button(onClick = onSend, enabled = !sending, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {

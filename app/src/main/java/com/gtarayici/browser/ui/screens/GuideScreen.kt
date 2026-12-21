@@ -129,8 +129,9 @@ fun GuideScreen(controller: BrowserController, onBack: () -> Unit) {
 @Composable
 private fun GuideCard(item: GuideItem) {
     Surface(
-        shape = AppShape.md,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = AppShape.lg,
+        color = com.gtarayici.browser.ui.designsystem.cardFill(),
+        border = com.gtarayici.browser.ui.designsystem.cardBorder(),
         modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.screen, vertical = Spacing.xxs),
     ) {
         Row(Modifier.padding(Spacing.md), verticalAlignment = Alignment.Top) {

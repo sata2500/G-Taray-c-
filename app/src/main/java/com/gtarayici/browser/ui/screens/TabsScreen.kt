@@ -128,6 +128,7 @@ fun TabsScreen(
         title = stringResource(R.string.action_tabs),
         onBack = onBack,
         backdrop = true,
+        badge = if (locked) null else "(${visible.size})",
         actions = {
             val chosen = picked
             if (chosen != null) {
@@ -189,9 +190,10 @@ fun TabsScreen(
                 privateLabel = if (privateLocked) {
                     stringResource(R.string.tabs_private)
                 } else {
-                    "${stringResource(R.string.tabs_private)} (${tabs.count { it.content.private }})"
+                    val privateCount = tabs.count { it.content.private }
+                    if (privateCount == 0) stringResource(R.string.tabs_private)
+                    else "${stringResource(R.string.tabs_private)} ($privateCount)"
                 },
-                privateLocked = privateLocked,
                 onSelect = { showPrivate = it },
             )
             if (searching && !locked) FilterField(query, autoFocus = true) { query = it }
@@ -208,8 +210,8 @@ fun TabsScreen(
                     EmptyState(stringResource(R.string.tabs_search_empty), icon = Icons.Rounded.SearchOff)
                 } else {
                     LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = 165.dp),
-                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 96.dp),
+                        columns = GridCells.Adaptive(minSize = 160.dp),
+                        contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 104.dp),
                     ) {
                         items(filtered, key = { it.id }) { tab ->
                             TabCard(
@@ -238,7 +240,7 @@ fun TabsScreen(
                 // Yeni oluşturulan grup görünür olsun: başlığına kaydırılır.
                 LaunchedEffect(revealGroup, groups) {
                     val target = revealGroup ?: return@LaunchedEffect
-                    var index = 0
+                    var index = 1 // 0: "Açık sekmeleriniz" satırı
                     for (group in groups) {
                         if (group.id == target) {
                             gridState.animateScrollToItem(index)
@@ -252,7 +254,7 @@ fun TabsScreen(
                 // kalabalık listede kullanıcı kendi sekmesini aramasın.
                 LaunchedEffect(showPrivate) {
                     val target = selectedTabId ?: return@LaunchedEffect
-                    var index = 0
+                    var index = 1
                     for (group in groups) {
                         val members = group.tabIds.filter { it in byId }
                         if (target in members) {
@@ -268,9 +270,30 @@ fun TabsScreen(
                 }
                 LazyVerticalGrid(
                     state = gridState,
-                    columns = GridCells.Adaptive(minSize = 165.dp),
-                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 96.dp),
+                    columns = GridCells.Adaptive(minSize = 160.dp),
+                    contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 0.dp, bottom = 104.dp),
                 ) {
+                    item(key = "summary", span = { GridItemSpan(maxLineSpan) }) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 8.dp, top = 4.dp, bottom = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                stringResource(
+                                    if (showPrivate) R.string.tabs_open_private_count else R.string.tabs_open_count,
+                                    visible.size,
+                                ),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (!selectionMode) {
+                                TextButton(onClick = { onCloseAll(showPrivate) }) {
+                                    Text(stringResource(R.string.tabs_close_all), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                }
+                            }
+                        }
+                    }
                     groups.forEach { group ->
                         val members = group.tabIds.mapNotNull { byId[it] }
                         item(key = "group-" + group.id, span = { GridItemSpan(maxLineSpan) }) {
@@ -379,7 +402,6 @@ private fun SegmentedSwitch(
     showPrivate: Boolean,
     normalLabel: String,
     privateLabel: String,
-    privateLocked: Boolean,
     onSelect: (Boolean) -> Unit,
 ) {
     val glass = glassColors(GlassLevel.OverBackdrop)
@@ -387,9 +409,9 @@ private fun SegmentedSwitch(
         Modifier
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .fillMaxWidth()
-            .height(48.dp)
+            .height(52.dp)
             .glass(CircleShape, glass)
-            .padding(4.dp)
+            .padding(5.dp)
             .selectableGroup(),
     ) {
         listOf(false to normalLabel, true to privateLabel).forEach { (private, label) ->
@@ -405,11 +427,17 @@ private fun SegmentedSwitch(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                if (private && privateLocked) {
+                if (private) {
                     Icon(Icons.Rounded.Lock, null, tint = tint, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                 }
-                Text(label, style = MaterialTheme.typography.labelLarge, color = tint, maxLines = 1)
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else null,
+                    color = tint,
+                    maxLines = 1,
+                )
             }
         }
     }

@@ -95,7 +95,9 @@ internal fun ConnectionCard(
         else -> colors.onSurfaceVariant
     }
     Card(
-        colors = CardDefaults.cardColors(containerColor = if (on) colors.primaryContainer else colors.surfaceContainerHigh),
+        shape = com.gtarayici.browser.ui.designsystem.AppShape.xl,
+        colors = CardDefaults.cardColors(containerColor = if (on) colors.primaryContainer else com.gtarayici.browser.ui.designsystem.cardFill()),
+        border = if (on) null else com.gtarayici.browser.ui.designsystem.cardBorder(),
         modifier = Modifier.fillMaxWidth().padding(16.dp),
     ) {
         Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -264,7 +266,9 @@ internal fun ServerRow(
 @Composable
 internal fun HelpCard(open: Boolean, onToggle: () -> Unit) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        shape = com.gtarayici.browser.ui.designsystem.AppShape.xl,
+        colors = CardDefaults.cardColors(containerColor = com.gtarayici.browser.ui.designsystem.cardFill()),
+        border = com.gtarayici.browser.ui.designsystem.cardBorder(),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clickable(onClick = onToggle),
     ) {
         Column(Modifier.padding(16.dp)) {
@@ -290,6 +294,7 @@ internal fun HelpCard(open: Boolean, onToggle: () -> Unit) {
 @Composable
 internal fun VpnCoreCard(state: VpnCoreState, onInstall: () -> Unit) {
     Card(
+        shape = com.gtarayici.browser.ui.designsystem.AppShape.xl,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
     ) {

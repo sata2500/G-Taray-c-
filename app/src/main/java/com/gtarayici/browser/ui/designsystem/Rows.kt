@@ -41,13 +41,14 @@ import androidx.compose.ui.unit.dp
 import com.gtarayici.browser.ui.theme.GTarayiciTheme
 import com.gtarayici.browser.settings.ThemeMode
 
-/** Bölüm başlığı: kartın üstünde, birincil renkte küçük etiket. */
+/** Bölüm başlığı: kartın üstünde, kalın ve sade başlık (konsept tasarımdaki bölüm başlıkları gibi). */
 @Composable
 fun SectionHeader(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurface,
         modifier = modifier.padding(start = Spacing.lg + Spacing.xs, end = Spacing.lg, top = Spacing.xl, bottom = Spacing.sm),
     )
 }
@@ -63,14 +64,19 @@ fun SectionCard(
 ) {
     val visible = rows.filterNotNull()
     if (visible.isEmpty()) return
+    // Duvar kâğıdının üstünde cam kart; düz zeminde (alt sayfa, kilitli kasa) eskisi gibi ton yüzey.
+    val onBackdrop = LocalBackdropBehind.current
+    val glass = glassColors(GlassLevel.OverBackdrop)
     Column(
         modifier.padding(horizontal = Spacing.screen),
         verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
     ) {
         visible.forEachIndexed { index, row ->
+            val shape = AppShape.segment(index, visible.size)
             Surface(
-                shape = AppShape.segment(index, visible.size),
-                color = MaterialTheme.colorScheme.surfaceContainer,
+                shape = shape,
+                color = if (onBackdrop) glass.fill else MaterialTheme.colorScheme.surfaceContainer,
+                border = if (onBackdrop) androidx.compose.foundation.BorderStroke(1.dp, glass.edge) else null,
             ) { row() }
         }
     }

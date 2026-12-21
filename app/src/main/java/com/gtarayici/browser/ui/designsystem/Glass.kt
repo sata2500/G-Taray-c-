@@ -132,3 +132,16 @@ fun GlassBackdrop(modifier: Modifier = Modifier, content: @Composable BoxScope.(
         content()
     }
 }
+
+/**
+ * Kart dolgusu: duvar kâğıdının üstündeyse yarı saydam cam, düz zeminde (alt sayfa, kasa) ton yüzey.
+ * Elle `surfaceContainer` yazan kartlar bunu kullanır ki tüm sayfalar aynı cam dilinde görünsün.
+ */
+@Composable
+fun cardFill(): Color =
+    if (LocalBackdropBehind.current) glassColors(GlassLevel.OverBackdrop).fill else MaterialTheme.colorScheme.surfaceContainer
+
+/** [cardFill] ile kullanılan ince açık kenar; düz zeminde kenar yok. */
+@Composable
+fun cardBorder(): androidx.compose.foundation.BorderStroke? =
+    if (LocalBackdropBehind.current) androidx.compose.foundation.BorderStroke(1.dp, glassColors(GlassLevel.OverBackdrop).edge) else null

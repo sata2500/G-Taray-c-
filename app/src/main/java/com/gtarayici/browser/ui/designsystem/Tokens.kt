@@ -32,9 +32,9 @@ object AppShape {
 
     /** Bir bölüm kartındaki ardışık satırlar: dış köşeler büyük, iç köşeler küçük ("segmentli" liste). */
     fun segment(index: Int, count: Int) = when {
-        count == 1 -> lg
-        index == 0 -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
-        index == count - 1 -> RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 24.dp, bottomEnd = 24.dp)
+        count == 1 -> xl
+        index == 0 -> RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
+        index == count - 1 -> RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 28.dp, bottomEnd = 28.dp)
         else -> RoundedCornerShape(6.dp)
     }
 

@@ -53,6 +53,9 @@
     <string name="tabs_private_empty">Açık gizli sekme yok. Gizli sekmeler kapanınca geçmiş ve çerez bırakmaz.</string>
     <string name="tabs_empty">Açık sekme yok. Yeni bir sekme açıp aramaya başlayabilirsiniz.</string>
     <string name="tabs_close_all">Tümünü kapat</string>
+    <string name="tabs_open_count">Açık sekmeleriniz (%1$d)</string>
+    <string name="tabs_open_private_count">Gizli sekmeleriniz (%1$d)</string>
+    <string name="tabs_active">Aktif</string>
     <string name="tab_untitled">Yeni sekme</string>
 
     <!-- Geçmiş, yer imleri, indirilenler -->

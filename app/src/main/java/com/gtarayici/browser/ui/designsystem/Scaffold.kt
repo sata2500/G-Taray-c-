@@ -1,6 +1,7 @@
 package com.gtarayici.browser.ui.designsystem
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,19 +51,21 @@ fun OverlayScaffold(
     onBack: () -> Unit,
     actions: @Composable RowScope.() -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
+    /** Başlığın yanındaki küçük sayı hapı ("Sekmeler (24)" gibi); null ise gösterilmez. */
+    badge: String? = null,
     /** true: sayfa ana sayfadaki yumuşak renkli duvar kâğıdının üstünde, cam görünümünde durur. */
     backdrop: Boolean = false,
     content: @Composable (Modifier) -> Unit,
 ) {
-    if (backdrop && LocalBackdropBehind.current) {
+    if (LocalBackdropBehind.current) {
         // Zemin sayfa kabında (durum ve gezinme çubuğunun arkasına uzanarak) çizildi; burada yinelenmez.
-        OverlayScaffoldContent(title, onBack, actions, floatingActionButton, Color.Transparent, content)
+        OverlayScaffoldContent(title, badge, onBack, actions, floatingActionButton, Color.Transparent, content)
     } else if (backdrop) {
         GlassBackdrop(Modifier.fillMaxSize()) {
-            OverlayScaffoldContent(title, onBack, actions, floatingActionButton, Color.Transparent, content)
+            OverlayScaffoldContent(title, badge, onBack, actions, floatingActionButton, Color.Transparent, content)
         }
     } else {
-        OverlayScaffoldContent(title, onBack, actions, floatingActionButton, MaterialTheme.colorScheme.surface, content)
+        OverlayScaffoldContent(title, badge, onBack, actions, floatingActionButton, MaterialTheme.colorScheme.surface, content)
     }
 }
 
@@ -73,6 +76,7 @@ val LocalBackdropBehind = androidx.compose.runtime.staticCompositionLocalOf { fa
 @Composable
 private fun OverlayScaffoldContent(
     title: String,
+    badge: String?,
     onBack: () -> Unit,
     actions: @Composable RowScope.() -> Unit,
     floatingActionButton: @Composable () -> Unit,
@@ -82,7 +86,23 @@ private fun OverlayScaffoldContent(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(title) },
+                title = {
+                    // Konsept tasarımdaki gibi büyük, kalın başlık ve yanında isteğe bağlı sayı hapı.
+                    androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            title,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (badge != null) {
+                            androidx.compose.foundation.layout.Spacer(Modifier.size(Spacing.sm))
+                            CountPill(badge)
+                        }
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back))
@@ -112,15 +132,36 @@ private fun OverlayScaffoldContent(
  */
 @Composable
 fun AddFab(label: String, onClick: () -> Unit) {
+    // Konsept: yüzen cam hap ("+ Yeni sekme"), birincil renkte simge ve yazı.
+    val glass = glassColors(GlassLevel.Dense)
     ExtendedFloatingActionButton(
         onClick = onClick,
         icon = { Icon(Icons.Rounded.Add, null) },
-        text = { Text(label) },
-        shape = AppShape.md,
-        modifier = Modifier.semantics {
-            contentDescription = label
-            role = Role.Button
-        },
+        text = { Text(label, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) },
+        shape = AppShape.full,
+        containerColor = glass.fill,
+        contentColor = MaterialTheme.colorScheme.primary,
+        modifier = Modifier
+            .border(1.dp, glass.edge, AppShape.full)
+            .semantics {
+                contentDescription = label
+                role = Role.Button
+            },
+    )
+}
+
+/** Başlığın yanındaki küçük sayı hapı. */
+@Composable
+fun CountPill(text: String, modifier: Modifier = Modifier) {
+    val glass = glassColors(GlassLevel.OverBackdrop)
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        modifier = modifier
+            .glass(AppShape.full, glass)
+            .padding(horizontal = Spacing.md, vertical = Spacing.xs),
     )
 }
 
