@@ -202,6 +202,8 @@ class Components(private val context: Context) {
             blockImages = settings.dataSaverBlockImages,
         )
     }
+    /** Ana sayfadaki hava durumu çipi (konum izni verilmedikçe istek yapmaz). */
+    val weather by lazy { com.gtarayici.browser.weather.WeatherRepository(context, client, applicationScope) }
     val feedImages by lazy { com.gtarayici.browser.feed.FeedImages(context, client) }
     val articleImages by lazy { com.gtarayici.browser.feed.ArticleImages(context, client) }
 

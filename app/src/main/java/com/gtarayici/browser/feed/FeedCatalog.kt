@@ -75,12 +75,19 @@ object FeedCatalog {
      * Bir konu için okunacak kaynaklar. "Senin için": öne çıkanlar ile kullanıcının haber açtığı kaynaklar.
      * Gizlenen kaynaklar ve açılmamış Google kaynakları hiç okunmaz.
      */
-    fun sourcesFor(topic: FeedTopic, hidden: Set<String>, google: Boolean, clicked: Set<String>): List<FeedSource> =
+    fun sourcesFor(
+        topic: FeedTopic,
+        hidden: Set<String>,
+        google: Boolean,
+        clicked: Set<String>,
+        /** "Senin için" akışının sonuna gelindi: tüm kaynaklar okunur. */
+        wide: Boolean = false,
+    ): List<FeedSource> =
         ALL.filter { source ->
             source.id !in hidden &&
                 (!source.optIn || google) &&
                 when (topic) {
-                    FeedTopic.FOR_YOU -> source.core || source.id in clicked
+                    FeedTopic.FOR_YOU -> wide || source.core || source.id in clicked
                     else -> topic in source.topics
                 }
         }

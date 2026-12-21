@@ -80,6 +80,16 @@ import androidx.compose.ui.unit.dp
 import com.gtarayici.browser.R
 import com.gtarayici.browser.components
 import com.gtarayici.browser.feed.FeedCatalog
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.LocalConfiguration
 import com.gtarayici.browser.feed.FeedImageMode
 import com.gtarayici.browser.feed.FeedItem
 import com.gtarayici.browser.feed.FeedTopic
@@ -99,83 +109,217 @@ import com.gtarayici.browser.ui.designsystem.rememberFullSheetState
  * tasarrufunda ilk haber büyük, diğerleri küçük resimli; görseller kapalıysa yalnızca metin. Görseller kart ekrana
  * yaklaşınca indirilir, akışın altındaki haberler için boşuna veri harcanmaz.
  */
+/** Akışın ekranda gösterilmesi için toplanan durum ([rememberFeedUi]). */
+class FeedUi(
+    val enabled: Boolean,
+    val promptDismissed: Boolean,
+    val state: com.gtarayici.browser.feed.FeedState,
+    val mode: FeedImageMode,
+    val visible: Int,
+)
+
+/**
+ * Akışın durumunu toplar ve sonsuz kaydırmayı yönetir: liste sonuna yaklaşıldıkça bir sonraki parça gösterilir,
+ * gösterilecek haber kalmadıysa akış diğer kaynaklarla genişletilir.
+ */
 @Composable
-fun NewsFeedSection(onOpen: (String) -> Unit, onOpenInNewTab: (String) -> Unit) {
-    val components = LocalContext.current.components
-    val feed = components.feed
+fun rememberFeedUi(list: LazyListState): FeedUi {
+    val feed = LocalContext.current.components.feed
     val enabled by feed.prefs.enabled.collectAsState()
     val promptDismissed by feed.prefs.promptDismissed.collectAsState()
-    var settings by remember { mutableStateOf(false) }
+    val state by feed.state.collectAsState()
+    val mode by feed.imageMode.collectAsState()
+    var visible by rememberSaveable(state.topic) { mutableIntStateOf(PAGE) }
+    LaunchedEffect(enabled) { if (enabled) feed.refresh() }
+    val latestItems by rememberUpdatedState(state.items.size)
+    val latestExpand by rememberUpdatedState(state.canExpand)
+    val latestLoading by rememberUpdatedState(state.loading)
+    LaunchedEffect(list, enabled, state.topic) {
+        if (!enabled) return@LaunchedEffect
+        snapshotFlow {
+            val info = list.layoutInfo
+            (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - PREFETCH_ROWS
+        }.collect { nearEnd ->
+            if (!nearEnd || latestItems == 0) return@collect
+            if (visible < latestItems) {
+                visible = (visible + PAGE).coerceAtMost(latestItems)
+                feed.lookupImages(visible + PAGE / 2)
+            } else if (latestExpand && !latestLoading) {
+                feed.loadMore()
+            }
+        }
+    }
+    // Genişletme yeni haber getirdiyse kullanıcı zaten sondaysa bir parça daha gösterilir.
+    LaunchedEffect(state.items.size) {
+        if (visible >= state.items.size) return@LaunchedEffect
+        val info = list.layoutInfo
+        if ((info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - PREFETCH_ROWS) {
+            visible = (visible + PAGE).coerceAtMost(state.items.size)
+        }
+    }
+    return FeedUi(enabled, promptDismissed, state, mode, visible.coerceAtMost(maxOf(state.items.size, PAGE)))
+}
 
-    if (!enabled) {
-        if (!promptDismissed) FeedPrompt(onEnable = { feed.setEnabled(true) }, onLater = { feed.prefs.dismissPrompt() })
-    } else {
-        val state by feed.state.collectAsState()
-        val mode by feed.imageMode.collectAsState()
-        LaunchedEffect(Unit) { feed.refresh() }
+private const val PAGE = 18
+private const val PREFETCH_ROWS = 4
 
-        Row(Modifier.fillMaxWidth().padding(start = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+/**
+ * Ana sayfanın altındaki isteğe bağlı haber akışı (Google Discover benzeri), tembel listenin parçası olarak.
+ * Kapalıyken bir kez "açılsın mı?" kartı görünür. Konu çipleri kaydırırken üstte kalır. İlk haber görselin
+ * üstünde başlıklı manşettir; sonra iki sütunlu kartlar, büyük kartlar ve küçük resimli kartlar sırayla gelir.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+fun LazyListScope.newsFeed(
+    ui: FeedUi,
+    onOpen: (String) -> Unit,
+    onOpenInNewTab: (String) -> Unit,
+    onSettings: () -> Unit,
+    onEnable: () -> Unit,
+    onDismissPrompt: () -> Unit,
+    onRefresh: () -> Unit,
+    onTopic: (FeedTopic) -> Unit,
+    onOpened: (FeedItem) -> Unit,
+    onHideSource: (String) -> Unit,
+) {
+    if (!ui.enabled) {
+        if (!ui.promptDismissed) item(key = "feed-prompt") { FeedPrompt(onEnable = onEnable, onLater = onDismissPrompt) }
+        return
+    }
+    val state = ui.state
+    item(key = "feed-title") {
+        Row(Modifier.fillMaxWidth().padding(start = Spacing.xs, top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 stringResource(R.string.feed_title),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
             )
             Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                if (state.loading) {
+                if (state.loading && state.items.isNotEmpty()) {
                     CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 } else {
-                    IconButton(onClick = { feed.refresh(force = true) }) {
+                    IconButton(onClick = onRefresh) {
                         Icon(Icons.Rounded.Refresh, stringResource(R.string.feed_refresh), modifier = Modifier.size(20.dp))
                     }
                 }
             }
-            IconButton(onClick = { settings = true }) {
+            IconButton(onClick = onSettings) {
                 Icon(Icons.Rounded.Tune, stringResource(R.string.feed_settings), modifier = Modifier.size(20.dp))
             }
         }
+    }
+    stickyHeader(key = "feed-topics") {
+        val scheme = MaterialTheme.colorScheme
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = Spacing.md),
+            Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        0f to scheme.surface.copy(alpha = 0.96f),
+                        0.8f to scheme.surface.copy(alpha = 0.9f),
+                        1f to scheme.surface.copy(alpha = 0f),
+                    ),
+                )
+                .horizontalScroll(rememberScrollState())
+                .padding(top = Spacing.xs, bottom = Spacing.md),
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             FeedTopic.entries.forEach { topic ->
                 FilterChip(
                     selected = state.topic == topic,
-                    onClick = { feed.select(topic) },
+                    onClick = { onTopic(topic) },
                     label = { Text(topic.label()) },
                     shape = AppShape.full,
                 )
             }
         }
-
-        when {
-            state.items.isEmpty() && state.loading -> FeedSkeleton(mode)
-            state.items.isEmpty() && state.failed -> FeedMessage(stringResource(R.string.feed_failed)) {
-                TextButton(onClick = { feed.refresh(force = true) }) { Text(stringResource(R.string.feed_retry)) }
+    }
+    when {
+        state.items.isEmpty() && state.loading -> item(key = "feed-skeleton") { FeedSkeleton(ui.mode) }
+        state.items.isEmpty() && state.failed -> item(key = "feed-failed") {
+            FeedMessage(stringResource(R.string.feed_failed)) {
+                TextButton(onClick = onRefresh) { Text(stringResource(R.string.feed_retry)) }
             }
-            state.items.isEmpty() -> FeedMessage(stringResource(R.string.feed_empty))
-            else -> Column(verticalArrangement = Arrangement.spacedBy(Spacing.md), modifier = Modifier.fillMaxWidth()) {
-                state.items.forEachIndexed { index, item ->
-                    // Anahtar: konu değişince kartlar (ve görsel durumları) yeniden kurulur.
-                    key(item.link) {
-                        FeedCard(
-                            item = item,
-                            style = cardStyle(mode, index),
-                            onOpen = { feed.opened(item); onOpen(item.link) },
-                            onOpenInNewTab = { feed.opened(item); onOpenInNewTab(item.link) },
-                            onHideSource = { feed.hideSource(item.sourceId) },
-                        )
+        }
+        state.items.isEmpty() -> item(key = "feed-empty") { FeedMessage(stringResource(R.string.feed_empty)) }
+        else -> {
+            val blocks = feedBlocks(state.items.take(ui.visible), ui.mode)
+            items(blocks, key = { "feed:" + it.items.first().link }, contentType = { it.kind }) { block ->
+                val card = @Composable { item: FeedItem, style: CardStyle, modifier: Modifier ->
+                    FeedCard(
+                        item = item,
+                        style = style,
+                        onOpen = { onOpened(item); onOpen(item.link) },
+                        onOpenInNewTab = { onOpened(item); onOpenInNewTab(item.link) },
+                        onHideSource = { onHideSource(item.sourceId) },
+                        modifier = modifier,
+                    )
+                }
+                Box(Modifier.padding(bottom = Spacing.md)) {
+                    if (block.kind == CardStyle.GRID) {
+                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                            block.items.forEach { card(it, CardStyle.GRID, Modifier.weight(1f).fillMaxHeight()) }
+                            if (block.items.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    } else {
+                        card(block.items.first(), block.kind, Modifier.fillMaxWidth())
+                    }
+                }
+            }
+            item(key = "feed-footer") {
+                Box(Modifier.fillMaxWidth().padding(vertical = Spacing.lg), contentAlignment = Alignment.Center) {
+                    if (ui.visible < state.items.size || state.canExpand || state.loading) {
+                        CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp)
+                    } else {
+                        TextButton(onClick = onRefresh) {
+                            Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(Spacing.sm))
+                            Text(stringResource(R.string.feed_end))
+                        }
                     }
                 }
             }
         }
-        Spacer(Modifier.height(Spacing.xl))
     }
-    if (settings) FeedSettingsSheet(onDismiss = { settings = false })
 }
 
-/** Kart biçimleri: büyük görselli (ilki manşet), küçük resimli ve yalnızca metin. */
-private enum class CardStyle { HERO, LARGE, COMPACT, TEXT }
+/** Akışta bir satır: tek kart ya da iki sütunlu kart çifti. */
+private class FeedBlock(val kind: CardStyle, val items: List<FeedItem>)
+
+/**
+ * Haberleri satırlara böler. Tam görsel kipinde ilk haber manşettir; ardından iki sütunlu çift, büyük kart, iki
+ * sütunlu çift ve iki küçük resimli kart sırayla tekrar eder (Discover'daki gibi tekdüze olmayan bir akış).
+ */
+private fun feedBlocks(items: List<FeedItem>, mode: FeedImageMode): List<FeedBlock> {
+    if (items.isEmpty()) return emptyList()
+    return when (mode) {
+        FeedImageMode.OFF -> items.map { FeedBlock(CardStyle.TEXT, listOf(it)) }
+        FeedImageMode.SAVER -> items.mapIndexed { index, item -> FeedBlock(if (index == 0) CardStyle.HERO else CardStyle.COMPACT, listOf(item)) }
+        FeedImageMode.FULL -> {
+            val result = mutableListOf(FeedBlock(CardStyle.HERO, listOf(items.first())))
+            val pattern = listOf(CardStyle.GRID, CardStyle.LARGE, CardStyle.GRID, CardStyle.COMPACT, CardStyle.COMPACT)
+            var index = 1
+            var step = 0
+            while (index < items.size) {
+                val kind = pattern[step % pattern.size]
+                step++
+                // Görseli olmayan haber iki sütunlu karta konmaz: o satır küçük kartla doldurulur.
+                if (kind == CardStyle.GRID && index + 1 < items.size && items[index].image != null && items[index + 1].image != null) {
+                    result += FeedBlock(CardStyle.GRID, items.subList(index, index + 2).toList())
+                    index += 2
+                } else {
+                    val single = if (kind == CardStyle.GRID) CardStyle.COMPACT else kind
+                    result += FeedBlock(single, listOf(items[index]))
+                    index++
+                }
+            }
+            result
+        }
+    }
+}
+
+/** Kart biçimleri: görselin üstünde başlıklı manşet, büyük görselli, iki sütunlu, küçük resimli ve yalnızca metin. */
+private enum class CardStyle { HERO, LARGE, GRID, COMPACT, TEXT }
 
 private fun cardStyle(mode: FeedImageMode, index: Int): CardStyle = when (mode) {
     FeedImageMode.FULL -> if (index == 0) CardStyle.HERO else CardStyle.LARGE
@@ -232,6 +376,7 @@ private fun FeedCard(
     onOpen: () -> Unit,
     onOpenInNewTab: () -> Unit,
     onHideSource: () -> Unit,
+    modifier: Modifier = Modifier.fillMaxWidth(),
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
@@ -247,7 +392,7 @@ private fun FeedCard(
     }
     val onFailed = { imageFailed = true }
 
-    GlassCard(Modifier.fillMaxWidth()) {
+    GlassCard(modifier) {
         Box(
             Modifier.clip(AppShape.lg).combinedClickable(
                 onClick = onOpen,
@@ -258,35 +403,64 @@ private fun FeedCard(
             ),
         ) {
             when (effective) {
-                CardStyle.HERO, CardStyle.LARGE -> Column {
+                CardStyle.HERO -> Box(Modifier.fillMaxWidth().aspectRatio(4f / 3.4f)) {
+                    // Manşet: görsel kartı doldurur, başlık alttaki koyu geçişin üstünde beyaz yazılır.
+                    val width = LocalConfiguration.current.screenWidthDp.dp
+                    FeedImage(url = shown!!, width = width, onFailed = onFailed, modifier = Modifier.fillMaxSize())
+                    Box(
+                        Modifier.fillMaxSize().background(
+                            Brush.verticalGradient(
+                                0.3f to androidx.compose.ui.graphics.Color.Transparent,
+                                1f to androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.78f),
+                            ),
+                        ),
+                    )
+                    Column(Modifier.align(Alignment.BottomStart).padding(start = Spacing.lg, end = Spacing.xs, bottom = Spacing.xs)) {
+                        Text(
+                            item.title,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = androidx.compose.ui.graphics.Color.White,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(end = Spacing.md),
+                        )
+                        SourceRow(item, menu, { menu = it }, onOpenInNewTab, onHideSource, onImage = true)
+                    }
+                }
+                CardStyle.GRID -> Column(Modifier.fillMaxHeight()) {
+                    val width = LocalConfiguration.current.screenWidthDp.dp / 2
+                    FeedImage(url = shown!!, width = width, onFailed = onFailed, modifier = Modifier.fillMaxWidth().aspectRatio(4f / 3f))
+                    Text(
+                        item.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 4,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = Spacing.md, end = Spacing.md, top = Spacing.sm).weight(1f, fill = true),
+                    )
+                    Box(Modifier.padding(start = Spacing.md)) {
+                        SourceRow(item, menu, { menu = it }, onOpenInNewTab, onHideSource, compact = true)
+                    }
+                }
+                CardStyle.LARGE -> Column {
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
                         FeedImage(
                             url = shown!!,
                             width = maxWidth,
                             onFailed = onFailed,
-                            modifier = Modifier.fillMaxWidth().aspectRatio(if (effective == CardStyle.HERO) 16f / 10f else 16f / 9f),
+                            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
                         )
                     }
                     Column(Modifier.padding(start = Spacing.lg, end = Spacing.xs, top = Spacing.md)) {
                         Text(
                             item.title,
-                            style = if (effective == CardStyle.HERO) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 3,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(end = Spacing.md),
                         )
-                        if (effective == CardStyle.HERO && item.summary.isNotEmpty()) {
-                            Spacer(Modifier.height(Spacing.xs))
-                            Text(
-                                item.summary,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(end = Spacing.md),
-                            )
-                        }
                         SourceRow(item, menu, { menu = it }, onOpenInNewTab, onHideSource)
                     }
                 }
@@ -346,17 +520,22 @@ private fun SourceRow(
     setMenu: (Boolean) -> Unit,
     onOpenInNewTab: () -> Unit,
     onHideSource: () -> Unit,
+    /** Manşetteki gibi görselin üstünde: yazılar beyaz. */
+    onImage: Boolean = false,
+    /** İki sütunlu kartta: kaynak adı kısaltılmış, zaman kısa. */
+    compact: Boolean = false,
 ) {
     val context = LocalContext.current
     val source = FeedCatalog.byId(item.sourceId)
+    val secondary = if (onImage) androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
     val name = source?.name.orEmpty()
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Favicon(siteOf(source?.url ?: item.link), size = 16.dp)
         Spacer(Modifier.width(Spacing.sm))
         Text(
-            "$name · ${relativeTime(item.published)}",
+            if (compact) relativeTime(item.published) else "$name · ${relativeTime(item.published)}",
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = secondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -366,7 +545,7 @@ private fun SourceRow(
                 Icon(
                     Icons.Rounded.MoreVert,
                     stringResource(R.string.feed_more),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = secondary,
                     modifier = Modifier.size(18.dp),
                 )
             }
@@ -506,6 +685,8 @@ fun FeedSettingsSheet(onDismiss: () -> Unit) {
     val google by feed.prefs.google.collectAsState()
     val images by feed.prefs.images.collectAsState()
     val hidden by feed.prefs.hidden.collectAsState()
+    val weather = LocalContext.current.components.weather
+    val weatherOn by weather.enabled.collectAsState()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberFullSheetState()) {
         Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState())) {
             Text(
@@ -529,6 +710,11 @@ fun FeedSettingsSheet(onDismiss: () -> Unit) {
                     {
                         SwitchRow(stringResource(R.string.feed_google), stringResource(R.string.feed_google_summary), google) {
                             feed.setGoogle(it)
+                        }
+                    },
+                    {
+                        SwitchRow(stringResource(R.string.weather_setting), stringResource(R.string.weather_setting_summary), weatherOn) {
+                            weather.setEnabled(it)
                         }
                     },
                     {

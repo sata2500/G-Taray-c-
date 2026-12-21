@@ -33,6 +33,8 @@ data class FeedState(
     val loading: Boolean = false,
     /** Hiçbir kaynak okunamadı (çevrimdışı ya da kaynaklar yanıt vermedi). */
     val failed: Boolean = false,
+    /** Akışın sonuna gelinince okunabilecek başka kaynaklar var ("Senin için" henüz tüm kaynakları kapsamıyor). */
+    val canExpand: Boolean = false,
 )
 
 /** Haber görsellerinin nasıl gösterileceği. */
@@ -80,11 +82,15 @@ class FeedRepository(
     @Volatile private var cacheLoaded = false
     private var job: Job? = null
 
+    /** "Senin için" akışının sonuna gelindi: öne çıkanlar dışındaki kaynaklar da okunur (sonsuz akış). */
+    @Volatile private var wide = false
+
     private class Cached(val fetchedAt: Long, val items: List<FeedItem>)
 
     fun select(topic: FeedTopic) {
         if (_state.value.topic == topic) return
-        _state.update { it.copy(topic = topic) }
+        // Önceki konunun kartları yeni konunun sırasına karışmasın.
+        _state.update { it.copy(topic = topic, items = emptyList(), failed = false) }
         refresh()
     }
 
@@ -97,7 +103,7 @@ class FeedRepository(
             loadCacheOnce()
             articles.load()
             show(topic)
-            val sources = FeedCatalog.sourcesFor(topic, prefs.hidden.value, prefs.google.value, prefs.clicks.value.keys)
+            val sources = sourcesFor(topic)
             val now = System.currentTimeMillis()
             val stale = sources.filter { force || (cache[it.id]?.fetchedAt ?: 0L) < now - TTL_MS }
             if (stale.isNotEmpty()) {
@@ -135,6 +141,34 @@ class FeedRepository(
         if (shown.none { it.image == null && !articles.isKnown(it.link) }) return
         if (articles.resolve(shown, limit).isNotEmpty()) show(topic)
     }
+
+    /**
+     * Akışın sonuna yaklaşıldı. Gösterilecek haber kalmadıysa "Senin için" akışı tüm kaynaklara genişletilir;
+     * yeni haberler mevcut sıranın sonuna eklenir (ekrandaki kartların yeri değişmez).
+     */
+    fun loadMore() {
+        if (wide || _state.value.topic != FeedTopic.FOR_YOU || !prefs.enabled.value) return
+        wide = true
+        refresh()
+    }
+
+    /** Ekranda [upTo] habere kadar görsel aranır (akış aşağı kaydırıldıkça). */
+    fun lookupImages(upTo: Int) {
+        val topic = _state.value.topic
+        scope.launch {
+            val limit = when (imageMode.value) {
+                FeedImageMode.FULL -> LOOKUPS_FULL
+                FeedImageMode.SAVER -> LOOKUPS_SAVER
+                FeedImageMode.OFF -> 0
+            }
+            if (limit == 0) return@launch
+            val shown = _state.value.items.take(upTo)
+            if (articles.resolve(shown, limit).isNotEmpty()) show(topic)
+        }
+    }
+
+    private fun sourcesFor(topic: FeedTopic): List<FeedSource> =
+        FeedCatalog.sourcesFor(topic, prefs.hidden.value, prefs.google.value, prefs.clicks.value.keys, wide = wide)
 
     /** Kullanıcı bir haberi açtı: o kaynağın "Senin için" ağırlığı artar. */
     fun opened(item: FeedItem) {
@@ -183,16 +217,29 @@ class FeedRepository(
 
     private fun show(topic: FeedTopic, loading: Boolean? = null, failed: Boolean? = null) {
         if (_state.value.topic != topic) return
-        val sources = FeedCatalog.sourcesFor(topic, prefs.hidden.value, prefs.google.value, prefs.clicks.value.keys)
+        val sources = sourcesFor(topic)
         val items = sources.flatMap { cache[it.id]?.items.orEmpty() }
+        val previous = _state.value.items.takeIf { _state.value.topic == topic }.orEmpty()
+        val fresh = FeedRanker.rank(items, prefs.clicks.value, personal = topic == FeedTopic.FOR_YOU, limit = FEED_LIMIT)
+        // Akış genişletilince ekrandaki sıra korunur, yeni haberler sona eklenir (kaydırırken kartlar yer değiştirmez).
+        val ordered = if (wide && topic == FeedTopic.FOR_YOU && previous.isNotEmpty()) {
+            val byLink = fresh.associateBy { it.link }
+            val kept = previous.mapNotNull { byLink[it.link] }
+            val keptLinks = kept.mapTo(HashSet()) { it.link }
+            kept + fresh.filter { it.link !in keptLinks }
+        } else {
+            fresh
+        }
         // Sayfadan bulunan görseller sıralamadan sonra eklenir: görsel gelince kartların yeri değişmez.
-        val ranked = FeedRanker.rank(items, prefs.clicks.value, personal = topic == FeedTopic.FOR_YOU)
+        val ranked = ordered
             .map { item -> if (item.image == null) articles.knownImage(item.link)?.let { item.copy(image = it) } ?: item else item }
+        val canExpand = topic == FeedTopic.FOR_YOU && !wide
         _state.update {
             it.copy(
                 items = ranked,
                 loading = loading ?: it.loading,
                 failed = (failed ?: it.failed) && ranked.isEmpty(),
+                canExpand = canExpand,
             )
         }
     }
@@ -288,6 +335,9 @@ class FeedRepository(
 
     companion object {
         const val TTL_MS = 30 * 60_000L
+
+        /** Akışta tutulan en fazla haber; ekranda kaydırıldıkça parça parça gösterilir. */
+        private const val FEED_LIMIT = 400
         private const val LOOKUPS_FULL = 30
         private const val LOOKUPS_SAVER = 8
 

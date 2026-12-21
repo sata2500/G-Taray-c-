@@ -63,11 +63,23 @@ class NativeVideoPip(
      * Küçük pencerede gösterilecek görünüm (yalnızca video). Gecko kopya videoyu pencereyi dolduran bir öğede,
      * oranını koruyarak (kırpmadan) çizer; pencere oranı uyuşmazsa kenarlarda siyah kalır.
      */
+    private val host = ScaledPlayerHost(context, player)
+
+    /** Oynatıcı ilk karesini çizene kadar ortada dönen küçük yükleniyor göstergesi. */
+    private val spinner = android.widget.ProgressBar(context).apply {
+        isIndeterminate = true
+        indeterminateTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+        val size = (28 * context.resources.displayMetrics.density).toInt()
+        layoutParams = FrameLayout.LayoutParams(size, size, android.view.Gravity.CENTER)
+        visibility = View.GONE
+    }
+
     val pipView: View = FrameLayout(context).apply {
         setBackgroundColor(Color.BLACK)
         layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        addView(ScaledPlayerHost(context, player))
+        addView(host)
         addView(placeholder)
+        addView(spinner)
         visibility = View.GONE
     }
 
@@ -101,12 +113,23 @@ class NativeVideoPip(
                 // Gecko pencerenin kapanmasını istedi (ör. reklamdan videoya geçiş, sıradaki Shorts: video öğesi
                 // değişti). Pencere açıkken yeni video yeniden istenir; o sırada pencere saydam değil siyah kalır.
                 releasePipSession()
-                if (active && source === session) scheduleRetries(session)
+                if (active && source === session) {
+                    // Sıradaki video kopyalanana kadar siyah yerine yükleniyor göstergesi görünür.
+                    host.animate().cancel()
+                    host.alpha = 0f
+                    if (!placeholder.isVisible) showSpinner()
+                    scheduleRetries(session)
+                }
             }
         })
         active = true
         firstFrameShown = false
         pipView.visibility = View.VISIBLE
+        // Oynatıcı ilk karesini çizene kadar gizli kalır: yarım çizilmiş ya da yanlış ölçekli kareler görünmez,
+        // ilk kare gelince yumuşakça belirir.
+        host.animate().cancel()
+        host.alpha = 0f
+        showSpinner()
         showLastFrame()
         // Gecko videoyu kopyalamayı bazen 10 sn'ye kadar geciktirir (özellikle YouTube'un küçük oynatıcısında) ya da
         // ilk istekte video bulamaz. Video kopyalanana kadar aralıklarla yeniden istenir.
@@ -154,8 +177,8 @@ class NativeVideoPip(
         val session = GeckoSession(settings)
         session.contentDelegate = object : GeckoSession.ContentDelegate {
             override fun onFirstComposite(session: GeckoSession) {
-                // Kopya video ilk karesini çizdi; kısa bir süre sonra son kare görüntüsü kaldırılır.
-                player.postDelayed({ hidePlaceholder() }, PLACEHOLDER_GRACE_MS)
+                // Kopya video ilk karesini çizdi; ölçek oturunca oynatıcı yumuşakça belirir, son kare solar.
+                player.postDelayed({ if (pipSession === session) reveal() }, PLACEHOLDER_GRACE_MS)
             }
         }
         // Gecko oynatıcıyı (kopya video) gömen uygulamanın yüklediği boş belgeye kurar: bu yükleme gereklidir, yoksa
@@ -175,6 +198,7 @@ class NativeVideoPip(
         // videoyu kopyalarsa oynatıcı yine açılır. Son kare yoksa sayfa gösterilir.
         // Pencere hiçbir zaman saydam kalmaz: oynatıcı alanı siyah (ya da son kare) kalır, ses sürer.
         releasePipSession()
+        hideSpinner()
         if (placeholder.isVisible) Diagnostics.pip("küçük pencerede videonun son karesi gösteriliyor")
     }
 
@@ -195,6 +219,9 @@ class NativeVideoPip(
         }
         releasePipSession()
         hidePlaceholder()
+        host.animate().cancel()
+        host.alpha = 1f
+        hideSpinner()
         pipView.visibility = View.GONE
         active = false
     }
@@ -215,16 +242,53 @@ class NativeVideoPip(
             val crop = Rect(rect)
             if (!crop.intersect(0, 0, bitmap.width, bitmap.height)) return@accept
             placeholder.setImageBitmap(Bitmap.createBitmap(bitmap, crop.left, crop.top, crop.width(), crop.height()))
+            placeholder.animate().cancel()
+            placeholder.alpha = 0f
             placeholder.visibility = View.VISIBLE
+            placeholder.animate().alpha(1f).setDuration(FADE_IN_MS).start()
             Diagnostics.pip("son kare gösteriliyor (${crop.width()}x${crop.height()})")
+        }
+    }
+
+    /** Oynatıcı ilk karesini çizdi: oynatıcı belirir, son kare ve yükleniyor göstergesi solar. */
+    private fun reveal() {
+        if (!active) return
+        firstFrameShown = true
+        Diagnostics.pip("PiP oynatıcısı ilk karesini çizdi")
+        host.animate().cancel()
+        host.animate().alpha(1f).setDuration(CROSSFADE_MS).start()
+        hideSpinner()
+        if (placeholder.isVisible) {
+            placeholder.animate().cancel()
+            placeholder.animate().alpha(0f).setDuration(CROSSFADE_MS).withEndAction {
+                if (firstFrameShown) {
+                    placeholder.visibility = View.GONE
+                    placeholder.setImageDrawable(null)
+                }
+                placeholder.alpha = 1f
+            }.start()
         }
     }
 
     private fun hidePlaceholder() {
         firstFrameShown = true
-        if (placeholder.isVisible) Diagnostics.pip("PiP oynatıcısı ilk karesini çizdi")
+        placeholder.animate().cancel()
+        placeholder.alpha = 1f
         placeholder.visibility = View.GONE
         placeholder.setImageDrawable(null)
+    }
+
+    private fun showSpinner() {
+        spinner.animate().cancel()
+        spinner.alpha = 0f
+        spinner.visibility = View.VISIBLE
+        // Hızlı açılışlarda gösterge hiç görünmesin diye kısa bir gecikmeyle belirir.
+        spinner.animate().alpha(1f).setStartDelay(SPINNER_DELAY_MS).setDuration(FADE_IN_MS).start()
+    }
+
+    private fun hideSpinner() {
+        spinner.animate().cancel()
+        spinner.animate().alpha(0f).setStartDelay(0).setDuration(FADE_IN_MS).withEndAction { spinner.visibility = View.GONE }.start()
     }
 
     /**
@@ -274,7 +338,10 @@ class NativeVideoPip(
         private const val MIN_RENDER_ZOOM = 0.32f
         private const val RETRY_INTERVAL_MS = 3_000L
         private const val MAX_RETRIES = 12
-        private const val PLACEHOLDER_GRACE_MS = 120L
+        private const val PLACEHOLDER_GRACE_MS = 180L
+        private const val CROSSFADE_MS = 260L
+        private const val FADE_IN_MS = 150L
+        private const val SPINNER_DELAY_MS = 350L
 
         /** a-c'nin motor görünümünün içindeki GeckoView'ı bulur. */
         fun findGeckoView(view: View?): GeckoView? = when (view) {
