@@ -125,13 +125,14 @@ class PipController(
             androidx.compose.runtime.snapshotFlow { backgroundTab() }.collect { updateParams() }
         }
         activity.lifecycleScope.launch {
-            components.extensions.videoHidden.collect { if (media?.playing == true) updateParams() }
+            components.extensions.videoVisibility.collect { if (media?.playing == true) updateParams() }
         }
     }
 
     fun stop() {
         handler.removeCallbacks(earlyEntry)
         handler.removeCallbacks(expand)
+        handler.removeCallbacks(entryAfterPause)
         if (supported) runCatching { activity.unregisterReceiver(receiver) }
     }
 
@@ -198,6 +199,14 @@ class PipController(
         if (leaving && activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) enterManually("hareket sürerken")
     }
 
+    private val entryAfterPause = Runnable {
+        if (!leaveHintSeen && !activity.isFinishing && !activity.isChangingConfigurations &&
+            !activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        ) {
+            enterManually("duraklatma")
+        }
+    }
+
     private val lifecycleObserver = object : DefaultLifecycleObserver {
         override fun onResume(owner: LifecycleOwner) {
             leaveHintSeen = false
@@ -208,7 +217,10 @@ class PipController(
         override fun onPause(owner: LifecycleOwner) {
             log("duraklatıldı")
             if (activity.isInPictureInPictureMode) sizeLock?.lock()
-            if (!leaveHintSeen && !activity.isFinishing && !activity.isChangingConfigurations) enterManually("duraklatma")
+            // Öndeki uygulamaya istek gelince (bağlantı, kısayol, bildirim) Android etkinliği tek adımda duraklatır, isteği
+            // iletir ve devam ettirir. Hemen istenirse uygulama açıkken küçük pencereye geçip orada takılıyordu; bu adım
+            // bitince hâlâ duraklatılmışsa gerçekten ayrılınıyordur.
+            if (!leaveHintSeen) handler.post(entryAfterPause)
         }
 
         override fun onStop(owner: LifecycleOwner) {

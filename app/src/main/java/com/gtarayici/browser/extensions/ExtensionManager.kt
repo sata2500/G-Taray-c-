@@ -68,16 +68,13 @@ class ExtensionManager(
     /** Oynayan videonun sayfadaki son konumu (CSS pikseli); PiP geçiş animasyonu ve son kare için. */
     val videoRect: StateFlow<VideoRect?> = _videoRect.asStateFlow()
 
-    private val _videoHidden = MutableStateFlow(false)
+    private val _videoVisibility = MutableStateFlow(VideoVisibility())
 
     /**
      * Oynayan video var ama görünmüyor (ör. YouTube Music şarkı modu: yalnızca ses ve kapak resmi). Bu durumda
      * uygulamadan çıkınca küçük pencere (PiP) açılmaz, ses arka planda sürer.
      */
-    val videoHidden: StateFlow<Boolean> = _videoHidden.asStateFlow()
-
-    /** "Yalnızca ses" bildiren sayfa. */
-    @Volatile private var hiddenPage: String? = null
+    val videoVisibility: StateFlow<VideoVisibility> = _videoVisibility.asStateFlow()
 
     /**
      * [url] sayfasındaki videonun konumu. Bilgi başka bir sekmenin sayfasından geldiyse null: video bilgisi tek bir
@@ -96,7 +93,7 @@ class ExtensionManager(
     }
 
     /** [url] sayfasında oynayan video yalnızca ses mi (görüntü gizli)? */
-    fun videoHiddenFor(url: String?): Boolean = _videoHidden.value && samePage(hiddenPage, url)
+    fun videoHiddenFor(url: String?): Boolean = _videoVisibility.value.hidden(url)
 
     /** Yardımcı eklenti kurulunca çağrılır (ör. sayfa taraması için sekme bağlantıları). */
     var onHelperReady: (WebExtension) -> Unit = {}
@@ -253,12 +250,10 @@ class ExtensionManager(
                 val json = message as? JSONObject ?: return
                 val page = json.optString("page").ifEmpty { null }
                 if (json.optString("type") == "video-rect" && json.optBoolean("hidden")) {
-                    hiddenPage = page
-                    _videoHidden.value = true
-                    _videoRect.value = null
+                    _videoVisibility.value = _videoVisibility.value.with(page, hidden = true)
+                    if (samePage(_videoRect.value?.page, page)) _videoRect.value = null
                 } else if (json.optString("type") == "video-rect") {
-                    hiddenPage = null
-                    _videoHidden.value = false
+                    _videoVisibility.value = _videoVisibility.value.with(page, hidden = false)
                     val nw = json.optInt("nw")
                     val nh = json.optInt("nh")
                     if (nw > 0 && nh > 0) lastVideoSize = Triple(nw, nh, page)
@@ -457,6 +452,23 @@ internal fun samePage(a: String?, b: String?): Boolean {
     // amaç yalnızca başka bir sitenin (ör. arka plandaki YouTube Müzik) bilgisinin karışmasını önlemek.
     fun host(url: String) = runCatching { java.net.URI(url).host?.removePrefix("www.")?.removePrefix("m.") }.getOrNull() ?: url
     return host(a) == host(b)
+}
+
+/**
+ * Sayfaların "oynayan medyanın görüntüsü yok" bildirimleri (en yenisi sonda). Sayfa başına tutulur: tek değer
+ * olsaydı arka planda (uygulama içi küçük oynatıcıda) süren bir video, öndeki sayfanın "yalnızca ses" bilgisini silerdi.
+ */
+data class VideoVisibility(private val pages: List<Pair<String?, Boolean>> = emptyList()) {
+    fun with(page: String?, hidden: Boolean): VideoVisibility =
+        VideoVisibility((pages.filter { it.first != page } + (page to hidden)).takeLast(MAX_PAGES))
+
+    /** Önce tam adres; adres değiştiyse (sıradaki şarkı, kaydırılan Shorts) aynı sitenin son bildirimi geçerlidir. */
+    fun hidden(url: String?): Boolean =
+        (pages.lastOrNull { it.first == url } ?: pages.lastOrNull { samePage(it.first, url) })?.second ?: false
+
+    private companion object {
+        const val MAX_PAGES = 20
+    }
 }
 
 /** Videonun görünür alan (viewport) içindeki konumu, CSS pikseli cinsinden. */

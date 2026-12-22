@@ -452,6 +452,13 @@ def pip():
         say("  SELinux: " + sh("setenforce 0; getenforce").strip())
     open_url(f"{SITE}/video.html", r"Video Sayfası")
     tap(r"Oynat", wait=5)
+    # Video öndeyken uygulamaya bağlantı gelmesi ayrılma değildir: küçük pencere açılmamalı.
+    open_url(f"{SITE}/index.html", r"Deneme Sitesi")
+    time.sleep(3)
+    if "pinned" in sh("dumpsys activity activities | grep -iE 'windowingMode=pinned' | head -3"):
+        raise Missing("bağlantı gelince gereksiz küçük pencere açıldı")
+    open_url(f"{SITE}/video.html", r"Video Sayfası")
+    tap(r"Oynat", wait=5)
     shot("video-oynuyor")
     state = next((t for t in s.texts() if t.startswith("durum:")), "durum yok")
     say("  video " + state)

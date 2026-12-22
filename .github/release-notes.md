@@ -21,6 +21,7 @@ Uygulamanın bütün bölümleri gözden geçirildi, Android 14 ve 17 emülatör
 - Ortasında biçim değiştiren video akışları doğru kaydediliyor; akış indirme daha akıcı.
 - Bağlantısı kesilen indirme "yeniden deneniyor" diye gösteriliyor; uygulama kapanıp açıldığında bir an "Başarısız" görünmüyor.
 - Video başka bir sekmede çalarken uygulamadan çıkınca, videosu olmayan sayfa küçük pencereye girmiyor.
+- Video ya da ses çalarken uygulamaya başka yerden bağlantı gelince küçük pencere açılıp ekran takılı kalmıyor.
 - Yalnızca ses çalan sayfalar (radyo, podcast) küçük pencere açmıyor; ses arka planda sürüyor.
 - SponsorBlock, hızlı video geçişlerinde önceki videonun bölümlerini yeni videoda atlamıyor.
 - Ekran kapalıyken Wi-Fi'nin uyanık tutulması eski Android sürümlerinde de çalışıyor.
