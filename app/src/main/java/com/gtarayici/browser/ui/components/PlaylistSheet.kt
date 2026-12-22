@@ -22,7 +22,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import com.gtarayici.browser.ui.designsystem.AppChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -139,7 +139,7 @@ fun PlaylistSheet(url: String, onDismiss: () -> Unit) {
             ) {
                 val choices = if (audioOnlyService) listOf(BatchQuality.AUDIO) else BatchQuality.entries
                 choices.forEach { q ->
-                    FilterChip(
+                    AppChip(
                         selected = quality == q,
                         onClick = { quality = q },
                         label = {

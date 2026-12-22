@@ -1,5 +1,8 @@
 package com.gtarayici.browser.ui.screens
 
+import com.gtarayici.browser.ui.designsystem.NavRow
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.State
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -47,7 +50,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
+import com.gtarayici.browser.ui.designsystem.AppChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -237,7 +240,7 @@ fun LazyListScope.newsFeed(
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             FeedTopic.entries.forEach { topic ->
-                FilterChip(
+                AppChip(
                     selected = state.topic == topic,
                     onClick = { onTopic(topic) },
                     label = { Text(topic.label()) },
@@ -426,8 +429,10 @@ private fun FeedCard(
                     Box(
                         Modifier.fillMaxSize().background(
                             Brush.verticalGradient(
-                                0.3f to androidx.compose.ui.graphics.Color.Transparent,
-                                1f to androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.78f),
+                                // Görselin kendi yazısı (ör. "Son dakika" kartları) başlığa karışmasın diye geçiş erken koyulaşır.
+                                0.25f to androidx.compose.ui.graphics.Color.Transparent,
+                                0.55f to androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.72f),
+                                1f to androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.92f),
                             ),
                         ),
                     )
@@ -724,32 +729,22 @@ fun FeedSettingsSheet(onDismiss: () -> Unit) {
                         }
                     },
                     {
-                        SwitchRow(stringResource(R.string.feed_google), stringResource(R.string.feed_google_summary), google) {
+                        SwitchRow(stringResource(R.string.feed_google), stringResource(R.string.feed_google_summary), google, Icons.Rounded.Public) {
                             feed.setGoogle(it)
                         }
                     },
                     {
-                        SwitchRow(stringResource(R.string.weather_setting), stringResource(R.string.weather_setting_summary), weatherOn) {
+                        SwitchRow(stringResource(R.string.weather_setting), stringResource(R.string.weather_setting_summary), weatherOn, Icons.Rounded.WbSunny) {
                             weather.setEnabled(it)
                         }
                     },
                     {
-                        Row(
-                            Modifier.fillMaxWidth().clickable { feed.clearData() }
-                                .padding(horizontal = Spacing.lg, vertical = Spacing.md),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(Icons.Rounded.DeleteSweep, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Spacer(Modifier.width(Spacing.lg))
-                            Column {
-                                Text(stringResource(R.string.feed_clear), style = MaterialTheme.typography.bodyLarge)
-                                Text(
-                                    stringResource(R.string.feed_clear_summary),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
+                        NavRow(
+                            stringResource(R.string.feed_clear),
+                            stringResource(R.string.feed_clear_summary),
+                            Icons.Rounded.DeleteSweep,
+                            showChevron = false,
+                        ) { feed.clearData() }
                     },
                 ),
             )

@@ -22,8 +22,8 @@ data class NetworkState(val connected: Boolean, val unmetered: Boolean) {
     }
 }
 
-/** Bekleyen indirmenin neyi beklediği. */
-enum class WaitReason { NETWORK, WIFI }
+/** Bekleyen indirmenin neyi beklediği. [RETRY]: internet var ama sunucu bağlantıyı kesti; kısa süre sonra yeniden denenir. */
+enum class WaitReason { NETWORK, WIFI, RETRY }
 
 /** Bağlantı değişikliklerini izler (bağlantı kopunca indirmeler bekler, gelince kendiliğinden sürer). */
 class DownloadNetwork(context: Context) {

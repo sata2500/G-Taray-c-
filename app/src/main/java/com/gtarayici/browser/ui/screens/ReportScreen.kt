@@ -33,8 +33,7 @@ import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Screenshot
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import com.gtarayici.browser.ui.designsystem.AppChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -225,14 +224,13 @@ private fun ReportForm(
         ) {
             IssueCategory.entries.forEach { option ->
                 val selected = option == category
-                FilterChip(
+                AppChip(
                     selected = selected,
                     onClick = { onCategory(option) },
                     label = { Text(stringResource(option.label)) },
                     leadingIcon = if (selected) {
                         { Icon(Icons.Rounded.Check, null, Modifier.padding(0.dp)) }
                     } else null,
-                    colors = FilterChipDefaults.filterChipColors(),
                 )
             }
         }

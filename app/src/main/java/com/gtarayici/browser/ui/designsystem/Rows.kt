@@ -31,6 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -98,6 +100,13 @@ fun RowIcon(
     }
 }
 
+/** Konuya özgü renk ([hue]) için simge ve zemin rengi; koyu temada simge açılır, zemin belirginleşir. */
+@Composable
+fun hueColors(hue: Color): Pair<Color, Color> {
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    return if (dark) lerp(hue, Color.White, 0.3f) to hue.copy(alpha = 0.26f) else hue to hue.copy(alpha = 0.14f)
+}
+
 /** Satır simgesinin biçimi: ayarlarda ton dairesi, menü gibi yoğun listelerde düz simge. */
 enum class RowIconStyle { Tonal, Plain }
 
@@ -108,6 +117,7 @@ private fun RowLayout(
     title: String,
     summary: String?,
     modifier: Modifier,
+    hue: Color? = null,
     trailing: @Composable (() -> Unit)?,
 ) {
     Row(
@@ -119,7 +129,12 @@ private fun RowLayout(
     ) {
         if (icon != null) {
             if (iconStyle == RowIconStyle.Tonal) {
-                RowIcon(icon)
+                if (hue == null) {
+                    RowIcon(icon)
+                } else {
+                    val (tint, container) = hueColors(hue)
+                    RowIcon(icon, tint, container)
+                }
             } else {
                 Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(Size.icon))
             }
@@ -151,9 +166,11 @@ fun NavRow(
     icon: ImageVector? = null,
     showChevron: Boolean = true,
     iconStyle: RowIconStyle = RowIconStyle.Tonal,
+    /** Simgenin konuya özgü rengi; verilmezse temanın ton rengi. */
+    hue: Color? = null,
     onClick: () -> Unit,
 ) {
-    RowLayout(iconStyle, icon, title, summary, Modifier.clickable(onClick = onClick)) {
+    RowLayout(iconStyle, icon, title, summary, Modifier.clickable(onClick = onClick), hue) {
         if (showChevron) {
             Icon(
                 Icons.AutoMirrored.Rounded.KeyboardArrowRight,

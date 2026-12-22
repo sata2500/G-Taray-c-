@@ -10,6 +10,7 @@
     <string name="dlx_cat_app">Uygulamalar</string>
     <string name="dlx_cat_other">Diğer</string>
     <string name="dlx_waiting_network">Bağlantı bekleniyor</string>
+    <string name="dlx_waiting_retry">Bağlantı kesildi, yeniden deneniyor</string>
     <string name="dlx_waiting_wifi">Wi-Fi bekleniyor</string>
     <string name="dlx_pause_all">Tümünü duraklat</string>
     <string name="dlx_resume_all">Tümünü sürdür</string>

@@ -23,7 +23,7 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilterChip
+import com.gtarayici.browser.ui.designsystem.AppChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -130,7 +130,7 @@ internal fun NarrationSettings(narrator: BookNarrator) {
         Slider(value = narrator.rate, onValueChange = { narrator.changeRate((it * 20).toInt() / 20f) }, valueRange = 0.5f..3f, steps = 49)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(0.8f, 1f, 1.25f, 1.5f, 2f).forEach { value ->
-                FilterChip(selected = narrator.rate == value, onClick = { narrator.changeRate(value) }, label = { Text("${value}x".replace(".0x", "x")) })
+                AppChip(selected = narrator.rate == value, onClick = { narrator.changeRate(value) }, label = { Text("${value}x".replace(".0x", "x")) })
             }
         }
 
@@ -140,11 +140,11 @@ internal fun NarrationSettings(narrator: BookNarrator) {
         Text(stringResource(R.string.narration_sleep), style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val off = narrator.sleepAt == null && !narrator.sleepAtChapterEnd
-            FilterChip(selected = off, onClick = { narrator.sleepAfter(0) }, label = { Text(stringResource(R.string.narration_sleep_off)) })
+            AppChip(selected = off, onClick = { narrator.sleepAfter(0) }, label = { Text(stringResource(R.string.narration_sleep_off)) })
             listOf(15, 30, 45, 60).forEach { minutes ->
-                FilterChip(selected = false, onClick = { narrator.sleepAfter(minutes) }, label = { Text(stringResource(R.string.narration_sleep_minutes, minutes)) })
+                AppChip(selected = false, onClick = { narrator.sleepAfter(minutes) }, label = { Text(stringResource(R.string.narration_sleep_minutes, minutes)) })
             }
-            FilterChip(selected = narrator.sleepAtChapterEnd, onClick = { narrator.sleepAtEndOfChapter() }, label = { Text(stringResource(R.string.narration_sleep_chapter)) })
+            AppChip(selected = narrator.sleepAtChapterEnd, onClick = { narrator.sleepAtEndOfChapter() }, label = { Text(stringResource(R.string.narration_sleep_chapter)) })
         }
 
         Text(stringResource(R.string.narration_voice), style = MaterialTheme.typography.labelLarge)

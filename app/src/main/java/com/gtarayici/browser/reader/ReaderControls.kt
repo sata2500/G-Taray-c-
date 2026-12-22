@@ -14,7 +14,7 @@ import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilterChip
+import com.gtarayici.browser.ui.designsystem.AppChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -120,12 +120,12 @@ fun ReaderControlsSheet(controls: ReaderControls) {
 
             SectionLabel(R.string.reader_font)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
+                AppChip(
                     selected = controls.currentFont == FontType.SANSSERIF,
                     onClick = { controls.selectFont(FontType.SANSSERIF) },
                     label = { Text(stringResource(R.string.reader_font_sans)) },
                 )
-                FilterChip(
+                AppChip(
                     selected = controls.currentFont == FontType.SERIF,
                     onClick = { controls.selectFont(FontType.SERIF) },
                     label = { Text(stringResource(R.string.reader_font_serif)) },
@@ -150,7 +150,7 @@ fun ReaderControlsSheet(controls: ReaderControls) {
                     ColorScheme.SEPIA to R.string.reader_sepia,
                     ColorScheme.DARK to R.string.reader_dark,
                 ).forEach { (scheme, label) ->
-                    FilterChip(
+                    AppChip(
                         selected = controls.currentScheme == scheme,
                         onClick = { controls.selectScheme(scheme) },
                         label = { Text(stringResource(label)) },

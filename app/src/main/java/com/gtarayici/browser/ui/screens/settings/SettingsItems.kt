@@ -1,5 +1,9 @@
 package com.gtarayici.browser.ui.screens.settings
 
+import androidx.compose.ui.graphics.Color
+import com.gtarayici.browser.ui.designsystem.glass
+import com.gtarayici.browser.ui.designsystem.glassColors
+import com.gtarayici.browser.ui.designsystem.GlassLevel
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -9,7 +13,8 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -110,7 +115,7 @@ private val SETTINGS_SYNONYMS = mapOf(
 
 @Composable
 fun SettingsSearchField(value: String, onChange: (String) -> Unit) {
-    OutlinedTextField(
+    TextField(
         value = value,
         onValueChange = onChange,
         singleLine = true,
@@ -122,7 +127,16 @@ fun SettingsSearchField(value: String, onChange: (String) -> Unit) {
         },
         placeholder = { Text(stringResource(R.string.settings_search_hint)) },
         shape = AppShape.full,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.screen, vertical = Spacing.sm),
+        colors = TextFieldDefaults.colors(
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+            focusedContainerColor = Color.Transparent,
+            unfocusedContainerColor = Color.Transparent,
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.screen, vertical = Spacing.sm)
+            .glass(AppShape.full, glassColors(GlassLevel.OverBackdrop)),
     )
 }
 

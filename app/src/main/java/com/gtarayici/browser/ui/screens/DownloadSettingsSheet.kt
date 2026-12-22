@@ -14,7 +14,7 @@ import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import com.gtarayici.browser.ui.designsystem.AppChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -64,7 +64,7 @@ fun DownloadSettingsSheet(onDismiss: () -> Unit) {
                         Text(stringResource(R.string.dlx_connections_summary))
                         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             CONNECTION_CHOICES.forEach { n ->
-                                FilterChip(selected = connections == n, onClick = { prefs.setConnections(n) }, label = { Text(n.toString()) })
+                                AppChip(selected = connections == n, onClick = { prefs.setConnections(n) }, label = { Text(n.toString()) })
                             }
                         }
                     }

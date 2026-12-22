@@ -36,7 +36,7 @@ import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import com.gtarayici.browser.ui.designsystem.AppChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
@@ -146,7 +146,7 @@ fun LibraryScreen(onOpen: (Book) -> Unit, onBack: () -> Unit) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Shelf.entries.forEach { s ->
                         val count = books.count(s::matches)
-                        if (s == Shelf.ALL || count > 0) FilterChip(selected = shelf == s, onClick = { shelf = s }, label = { Text("${stringResource(s.label)} · $count") })
+                        if (s == Shelf.ALL || count > 0) AppChip(selected = shelf == s, onClick = { shelf = s }, label = { Text("${stringResource(s.label)} · $count") })
                     }
                 }
             }

@@ -1,5 +1,17 @@
 package com.gtarayici.browser.ui.screens
 
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.content.Context
+import android.os.Build
+import android.view.textclassifier.TextClassifier
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.rounded.ContentPaste
+import com.gtarayici.browser.ui.designsystem.AppChip
+import com.gtarayici.browser.ui.designsystem.RowIcon
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -78,7 +90,24 @@ private data class Suggestion(
     val target: String,
     val tabId: String? = null,
     val fill: String? = null,
+    /** Panodaki bağlantı: içeriği ancak dokununca okunur (Android okumayı kullanıcıya bildirir). */
+    val clipboard: Boolean = false,
 )
+
+/** Panoda bağlantı var mı? İçerik okunmaz; Android'in metin sınıflandırmasına bakılır (Android 12+). */
+private fun clipboardHasLink(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
+    return runCatching {
+        val description = context.getSystemService(ClipboardManager::class.java).primaryClipDescription ?: return false
+        description.classificationStatus == ClipDescription.CLASSIFICATION_COMPLETE &&
+            description.getConfidenceScore(TextClassifier.TYPE_URL) > 0.6f
+    }.getOrDefault(false)
+}
+
+/** Panodaki ilk web adresi. */
+private fun clipboardLink(context: Context): String? = runCatching {
+    context.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()
+}.getOrNull()?.trim()?.split(Regex("\\s+"))?.firstOrNull { URLStringUtils.isURLLike(it) }
 
 /** Bir şey yazılmadan gösterilenler; liste aşağıdan yukarı dizildiği için ilk öğe giriş alanına en yakın olandır. */
 private fun startSuggestions(
@@ -140,7 +169,20 @@ fun SearchScreen(
         val query = value.text.trim()
         if (query.isEmpty() || query == initialUrl) {
             // Henüz bir şey yazılmadı: sık ziyaret edilenler, son aramalar ve son sayfalar (gizli modda gösterilmez).
-            suggestions = if (private) {
+            val clipboard = if (clipboardHasLink(context)) {
+                listOf(
+                    Suggestion(
+                        Icons.Rounded.ContentPaste,
+                        resources.getString(R.string.search_clipboard_link),
+                        resources.getString(R.string.search_clipboard_link_summary),
+                        target = "",
+                        clipboard = true,
+                    ),
+                )
+            } else {
+                emptyList()
+            }
+            suggestions = clipboard + if (private) {
                 emptyList()
             } else {
                 startSuggestions(db.history().recent(profileId, 500).first(), hiddenSites, initialUrl, engine)
@@ -203,7 +245,7 @@ fun SearchScreen(
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), reverseLayout = true) {
                 items(suggestions) { s ->
                     ListRow(
-                        leading = { Icon(s.icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                        leading = { RowIcon(s.icon) },
                         headline = { Text(s.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         supporting = s.subtitle?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
                         trailing = s.fill?.let { text ->
@@ -216,8 +258,34 @@ fun SearchScreen(
                                 }
                             }
                         },
-                        modifier = Modifier.clickable { s.tabId?.let(onSwitchTab) ?: onOpenUrl(s.target) },
+                        modifier = Modifier.clickable {
+                            when {
+                                s.clipboard -> clipboardLink(context)?.let { onOpenUrl(UrlInput.toLoadableUrl(it, engine)) }
+                                s.tabId != null -> onSwitchTab(s.tabId)
+                                else -> onOpenUrl(s.target)
+                            }
+                        },
                     )
+                }
+            }
+            // Henüz bir şey yazılmadıysa: dokununca "yt " gibi kısayolu yazıp o sitede aratan çipler.
+            if (value.text.isBlank() || value.text == initialUrl) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SearchShortcuts.QUICK.forEach { shortcut ->
+                        AppChip(
+                            selected = false,
+                            onClick = {
+                                val filled = shortcut.keyword + " "
+                                value = TextFieldValue(filled, selection = TextRange(filled.length))
+                                focusRequester.requestFocus()
+                            },
+                            label = { Text(shortcut.title) },
+                            leadingIcon = { Icon(Icons.Rounded.Search, null, Modifier.size(16.dp)) },
+                        )
+                    }
                 }
             }
             Row(

@@ -357,8 +357,8 @@ class DownloadQueue(
                     // Geçici ağ/sunucu sorunu: birkaç kez, giderek uzayan aralıklarla kendiliğinden yeniden denenir.
                     transient && canResume(runtime) && runtime.autoRetries < AUTO_RETRIES && (prefs?.autoResume?.value ?: true) -> {
                         runtime.autoRetries++
-                        Diagnostics.log("indirme kesildi, yeniden denenecek (${runtime.autoRetries}/$AUTO_RETRIES)", "indirme")
-                        edit(id) { it.copy(status = TaskStatus.WAITING, waitingFor = WaitReason.NETWORK, speed = 0) }
+                        Diagnostics.log("indirme kesildi, yeniden denenecek (${runtime.autoRetries}/$AUTO_RETRIES): ${DownloadErrors.code(e)}", "indirme")
+                        edit(id) { it.copy(status = TaskStatus.WAITING, waitingFor = WaitReason.RETRY, speed = 0) }
                         report(id)
                         persist(id)
                         scope.launch {

@@ -828,6 +828,8 @@
     <string name="tab_crashed_summary">Sayfanın çalıştığı süreç beklenmedik biçimde durdu (çoğunlukla telefonun belleği azaldığında olur). Diğer sekmeleriniz etkilenmedi.</string>
     <string name="tab_crashed_restore">Yeniden yükle</string>
     <string name="search_switch_to_tab">Sekmeye geç</string>
+    <string name="search_clipboard_link">Kopyaladığınız bağlantıyı aç</string>
+    <string name="search_clipboard_link_summary">Panonuz yalnızca buna dokununca okunur</string>
     <string name="search_on_site">%1$s üzerinde ara</string>
     <string name="search_fill">Öneriyi düzenle</string>
     <string name="settings_search_suggestions">Arama önerileri</string>

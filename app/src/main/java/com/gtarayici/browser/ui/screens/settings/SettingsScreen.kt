@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import com.gtarayici.browser.R
@@ -32,14 +33,14 @@ import com.gtarayici.browser.ui.designsystem.SectionCard
 import com.gtarayici.browser.ui.designsystem.Spacing
 
 /** Ayarlar ana sayfasındaki kategoriler. */
-enum class SettingsPage(val icon: ImageVector, val title: Int, val summary: Int) {
-    GENERAL(Icons.Rounded.Tune, R.string.settings_general, R.string.settings_page_general_summary),
-    APPEARANCE(Icons.Rounded.Palette, R.string.settings_appearance, R.string.settings_page_appearance_summary),
-    PRIVACY(Icons.Rounded.Shield, R.string.settings_privacy, R.string.settings_page_privacy_summary),
-    MEDIA(Icons.Rounded.PlayCircle, R.string.settings_media, R.string.settings_page_media_summary),
+enum class SettingsPage(val icon: ImageVector, val title: Int, val summary: Int, val hue: Long) {
+    GENERAL(Icons.Rounded.Tune, R.string.settings_general, R.string.settings_page_general_summary, 0xFF3F72C9),
+    APPEARANCE(Icons.Rounded.Palette, R.string.settings_appearance, R.string.settings_page_appearance_summary, 0xFF8E52BE),
+    PRIVACY(Icons.Rounded.Shield, R.string.settings_privacy, R.string.settings_page_privacy_summary, 0xFF2F8A52),
+    MEDIA(Icons.Rounded.PlayCircle, R.string.settings_media, R.string.settings_page_media_summary, 0xFFC9524B),
     /** Seyrek değiştirilenler: veri tasarrufu, sayfa önbelleği, tanılama ve sorun bildirme. */
-    ADVANCED(Icons.Rounded.DataSaverOn, R.string.settings_advanced, R.string.settings_page_advanced_summary),
-    ABOUT(Icons.Rounded.Info, R.string.settings_about, R.string.settings_page_about_summary),
+    ADVANCED(Icons.Rounded.DataSaverOn, R.string.settings_advanced, R.string.settings_page_advanced_summary, 0xFF67707C),
+    ABOUT(Icons.Rounded.Info, R.string.settings_about, R.string.settings_page_about_summary, 0xFFD8901C),
 }
 
 /** Açık pencere: her seferinde en fazla biri. */
@@ -88,7 +89,7 @@ fun SettingsScreen(
                     Spacer(Modifier.height(Spacing.sm))
                     SectionCard(
                         SettingsPage.entries.map { entry ->
-                            { NavRow(stringResource(entry.title), stringResource(entry.summary), entry.icon) { page = entry } }
+                            { NavRow(stringResource(entry.title), stringResource(entry.summary), entry.icon, hue = Color(entry.hue)) { page = entry } }
                         },
                     )
                 }

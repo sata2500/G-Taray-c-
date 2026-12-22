@@ -23,6 +23,9 @@ object SearchShortcuts {
         SearchShortcut("eksi", "Ekşi Sözlük", "https://eksisozluk.com/?q=%s"),
     )
 
+    /** Boş arama ekranında çip olarak önerilenler. */
+    val QUICK: List<SearchShortcut> = listOf("yt", "w", "map", "ç", "eksi", "r").mapNotNull { key -> ALL.firstOrNull { it.keyword == key } }
+
     /** "yt kedi videoları" → (YouTube, "kedi videoları"); kısayol değilse null. Büyük/küçük harf fark etmez. */
     fun resolve(input: String): Pair<SearchShortcut, String>? {
         val text = input.trimStart()

@@ -33,7 +33,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
+import com.gtarayici.browser.ui.designsystem.AppChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -324,7 +324,7 @@ private fun QualityChips(qualities: HlsDownloader.Qualities, selected: HlsPlayli
         qualities.variants.forEach { variant ->
             val name = variant.height?.let { "${it}p" } ?: stringResource(R.string.pd_quality_bitrate, variant.bandwidth / 1000)
             val size = variant.estimatedBytes(qualities.seconds)?.let { "~" + Formatter.formatShortFileSize(context, it) }
-            FilterChip(
+            AppChip(
                 selected = variant == selected,
                 onClick = { onPick(variant) },
                 label = { Text(listOfNotNull(name, size).joinToString(" · ")) },

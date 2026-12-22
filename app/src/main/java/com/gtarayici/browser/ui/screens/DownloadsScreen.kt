@@ -72,7 +72,7 @@ import com.gtarayici.browser.downloads.manager.WaitReason
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.FilterChip
+import com.gtarayici.browser.ui.designsystem.AppChip
 import androidx.compose.material.icons.rounded.Settings
 
 /** İndirilenler. [private]: gizli sekmelerdeyken yalnızca gizli sekmelerde indirilenler gösterilir (ve tersi). */
@@ -438,6 +438,7 @@ private fun downloadStatusText(download: DownloadState, remainingMs: Long? = nul
     val left = remainingMs?.let { com.gtarayici.browser.ui.feedback.ProgressEstimator.remainingText(it).resolve(context) }
     val status = when {
         waiting == WaitReason.WIFI -> stringResource(R.string.dlx_waiting_wifi)
+        waiting == WaitReason.RETRY -> stringResource(R.string.dlx_waiting_retry)
         waiting == WaitReason.NETWORK -> stringResource(R.string.dlx_waiting_network)
         stalled -> stringResource(R.string.dm_stalled)
         else -> null
@@ -531,11 +532,11 @@ private fun CategoryChips(downloads: List<DownloadState>, selected: DownloadCate
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        FilterChip(selected = selected == null, onClick = { onSelect(null) }, label = { Text("${stringResource(R.string.dlx_all)} · ${downloads.size}") })
+        AppChip(selected = selected == null, onClick = { onSelect(null) }, label = { Text("${stringResource(R.string.dlx_all)} · ${downloads.size}") })
         DownloadCategory.entries.forEach { category ->
             val count = counts[category] ?: 0
             if (count > 0 || selected == category) {
-                FilterChip(
+                AppChip(
                     selected = selected == category,
                     onClick = { onSelect(if (selected == category) null else category) },
                     label = { Text("${stringResource(category.label())} · $count") },

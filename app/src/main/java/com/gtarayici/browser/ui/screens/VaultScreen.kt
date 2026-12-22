@@ -46,7 +46,7 @@ import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import com.gtarayici.browser.ui.designsystem.AppChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -194,7 +194,7 @@ private fun VaultContent(openId: String?, canLock: Boolean, onBack: () -> Unit) 
                 VaultFilter.entries.forEach { f ->
                     val count = items.count(f::matches)
                     if (f == VaultFilter.ALL || count > 0) {
-                        FilterChip(selected = filter == f, onClick = { filter = f }, label = { Text("${stringResource(f.label)} · $count") })
+                        AppChip(selected = filter == f, onClick = { filter = f }, label = { Text("${stringResource(f.label)} · $count") })
                     }
                 }
             }

@@ -39,7 +39,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import com.gtarayici.browser.ui.designsystem.AppChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -485,11 +485,11 @@ private fun ReaderSettings(style: ReaderStyle, onChange: (ReaderStyle) -> Unit) 
         Text(stringResource(R.string.reader_margin), style = MaterialTheme.typography.labelLarge)
         Slider(value = style.margin.toFloat(), onValueChange = { onChange(style.copy(margin = it.toInt())) }, valueRange = 8f..48f, steps = 9)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = style.serif, onClick = { onChange(style.copy(serif = true)) }, label = { Text(stringResource(R.string.book_font_serif), fontFamily = FontFamily.Serif) })
-            FilterChip(selected = !style.serif, onClick = { onChange(style.copy(serif = false)) }, label = { Text(stringResource(R.string.book_font_sans)) })
-            FilterChip(selected = style.justify, onClick = { onChange(style.copy(justify = !style.justify)) }, label = { Text(stringResource(R.string.reader_justify)) })
+            AppChip(selected = style.serif, onClick = { onChange(style.copy(serif = true)) }, label = { Text(stringResource(R.string.book_font_serif), fontFamily = FontFamily.Serif) })
+            AppChip(selected = !style.serif, onClick = { onChange(style.copy(serif = false)) }, label = { Text(stringResource(R.string.book_font_sans)) })
+            AppChip(selected = style.justify, onClick = { onChange(style.copy(justify = !style.justify)) }, label = { Text(stringResource(R.string.reader_justify)) })
         }
-        FilterChip(selected = style.indent, onClick = { onChange(style.copy(indent = !style.indent)) }, label = { Text(stringResource(R.string.reader_indent)) })
+        AppChip(selected = style.indent, onClick = { onChange(style.copy(indent = !style.indent)) }, label = { Text(stringResource(R.string.reader_indent)) })
         SwitchRow(stringResource(R.string.reader_tap_zones), style.tapZones) { onChange(style.copy(tapZones = it)) }
         SwitchRow(stringResource(R.string.reader_volume_keys), style.volumeKeys) { onChange(style.copy(volumeKeys = it)) }
         SwitchRow(stringResource(R.string.reader_keep_screen_on), style.keepScreenOn) { onChange(style.copy(keepScreenOn = it)) }
