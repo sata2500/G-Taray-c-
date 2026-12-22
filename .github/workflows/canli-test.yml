@@ -6,6 +6,10 @@ name: Canlı test
 on:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      bolumler:
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -46,7 +50,7 @@ jobs:
       fail-fast: false
       matrix:
         imaj: ["android-34;google_apis;x86_64", "android-37.0;google_apis;x86_64"]
-        bolum: [gezinme, dosya, araclar]
+        bolum: ${{ fromJSON(inputs.bolumler || '["gezinme","dosya","araclar"]') }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/cache/restore@v6

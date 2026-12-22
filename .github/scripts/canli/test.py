@@ -443,6 +443,12 @@ def page_files():
 
 @step("Video ve resim içinde resim", False)
 def pip():
+    if s.sdk() >= 37:
+        # Android 17 emülatörünün video çözücüsü (c2.goldfish) güvenlik kuralı yüzünden veriyi okuyamıyor; hata
+        # emülatörün. Yalnız bu adımda kural gevşetilir.
+        s.run("adb", "root")
+        time.sleep(4)
+        say("  SELinux: " + sh("setenforce 0; getenforce").strip())
     open_url(f"{SITE}/video.html", r"Video Sayfası")
     tap(r"Oynat", wait=5)
     shot("video-oynuyor")
@@ -473,6 +479,8 @@ def playing():
 
 @step("Ekran kapalıyken ses", False)
 def background_audio():
+    if s.sdk() >= 37:
+        sh("setenforce 1")
     open_url(f"{SITE}/ses.html", r"Ses Sayfası")
     tap(r"Oynat", wait=5)
     if not playing():
