@@ -19,7 +19,7 @@ def build():
         ("buyuk.bin", "Büyük dosya"), ("yavas.bin", "Yavaş dosya"), ("kitap.epub", "Kitap"), ("turkce.txt", "Metin"), ("ikinci.html", "İkinci sayfa")])
     open(p("index.html"), "w").write(page("Deneme Sitesi", links + text))
     open(p("ikinci.html"), "w").write(page("İkinci Sayfa", "<p>Buraya bağlantıyla gelindi.</p>"))
-    open(p("video.html"), "w").write(page("Video Sayfası", "<video id=v src=video.mp4 controls playsinline loop style='width:100%'></video>"
+    open(p("video.html"), "w").write(page("Video Sayfası", "<video id=v src=video.webm controls playsinline loop style='width:100%'></video>"
         "<p><button onclick='v.play()' style='font-size:28px;padding:20px'>Oynat</button></p>"))
     open(p("ses.html"), "w").write(page("Ses Sayfası", "<audio id=a src=ses.mp3 controls loop></audio>"
         "<p><button onclick='a.play()' style='font-size:28px;padding:20px'>Oynat</button></p>"))
@@ -48,7 +48,9 @@ def build():
     ff = ["ffmpeg", "-y", "-loglevel", "error"]
     src = ["-f", "lavfi", "-i", "testsrc2=size=640x360:rate=24", "-f", "lavfi", "-i", "sine=frequency=440"]
     enc = ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "48", "-c:a", "aac", "-t", "20"]
-    subprocess.run(ff + src + enc + ["-movflags", "+faststart", p("video.mp4")], check=True)
+    # Emülatörün H.264 çözücüsü güvenilir değil; VP9'u motor kendisi çözer.
+    subprocess.run(ff + src + ["-c:v", "libvpx-vp9", "-pix_fmt", "yuv420p", "-deadline", "realtime", "-cpu-used", "8", "-g", "48", "-b:v", "600k",
+                               "-c:a", "libopus", "-t", "20", p("video.webm")], check=True)
     subprocess.run(ff + ["-f", "lavfi", "-i", "sine=frequency=330", "-t", "30", p("ses.mp3")], check=True)
     subprocess.run(ff + src + enc + ["-hls_time", "2", "-hls_playlist_type", "vod", "-hls_segment_filename", p("p%d.ts"), p("akis.m3u8")], check=True)
     open(p("hls.html"), "w").write(page("Akış Sayfası", "<script>fetch('akis.m3u8').then(r=>r.text()).then(()=>{document.title='Akış hazır'})</script><p>HLS</p>"))
@@ -59,7 +61,7 @@ def build():
 class Handler(http.server.SimpleHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".m3u8": "application/vnd.apple.mpegurl",
-                      ".ts": "video/mp2t", ".epub": "application/epub+zip", ".bin": "application/octet-stream"}
+                      ".webm": "video/webm", ".ts": "video/mp2t", ".epub": "application/epub+zip", ".bin": "application/octet-stream"}
 
     def __init__(self, *a, **k):
         super().__init__(*a, directory=ROOT, **k)

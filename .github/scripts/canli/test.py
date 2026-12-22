@@ -327,14 +327,15 @@ def monkey():
 
 # ================= dosya ve medya =================
 def digest(name):
-    return sh(f"sha256sum /sdcard/Download/G-Tarayıcı/{name}").split(" ")[0]
+    """Dosya, türünün alt klasöründedir (Download/G-Tarayıcı/Diğer gibi)."""
+    return sh(f"find /sdcard/Download -name '{name}' -exec sha256sum {{}} +")
 
 
 def expect_digest(name, timeout):
     want = s.run("sha256sum", f"{os.environ['SITE_KOK']}/{name}").split(" ")[0]
     end = time.time() + timeout
     while time.time() < end:
-        if digest(name) == want:
+        if want in digest(name):
             return
         time.sleep(3)
     raise RuntimeError(f"{name} doğru inmedi: {sh('ls -laR /sdcard/Download')}")
@@ -374,7 +375,7 @@ def pause_resume():
 
 @step("İndirirken uygulama ölürse", False)
 def download_kill():
-    sh("rm -f /sdcard/Download/G-Tarayıcı/yavas*.bin")
+    sh("find /sdcard/Download -name 'yavas*' -delete")
     open_url(f"{SITE}/index.html", r"Deneme Sitesi")
     tap(r"Yavaş dosya", wait=3)
     tap(r"(İndir|Yeniden indir)")
@@ -389,7 +390,7 @@ def download_kill():
     want = s.run("sha256sum", f"{os.environ['SITE_KOK']}/yavas.bin").split(" ")[0]
     end = time.time() + 120
     while time.time() < end:
-        if want in sh("sha256sum /sdcard/Download/G-Tarayıcı/yavas*"):
+        if want in digest("yavas*"):
             return
         time.sleep(3)
     raise RuntimeError(sh("ls -laR /sdcard/Download"))
@@ -442,6 +443,7 @@ def pip():
     time.sleep(4)
     shot("video-pip")
     if "pinned" not in sh(f"dumpsys activity activities | grep -iE 'windowingMode=pinned|mode=pinned' | head -3"):
+        say(sh("dumpsys activity activities | grep -iE 'windowingMode|pip' | sort | uniq -c | head -20"))
         raise Missing("resim içinde resim açılmadı")
     start()
     time.sleep(3)
