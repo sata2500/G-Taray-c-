@@ -114,6 +114,7 @@ class Node:
         self.text = e.get("text") or ""
         self.desc = e.get("content-desc") or ""
         self.cls = (e.get("class") or "").split(".")[-1]
+        self.focused = e.get("focused") == "true"
         self.checked = e.get("checked") == "true"
         self.checkable = e.get("checkable") == "true"
         self.box = tuple(map(int, re.findall(r"-?\d+", e.get("bounds") or "0 0 0 0")))
@@ -193,6 +194,14 @@ def tap(pattern, timeout=12, scroll=0, last=False, wait=1.2):
     click(*n.center)
     time.sleep(wait)
     return n
+
+
+def scroll_to(pattern, times):
+    for _ in range(times):
+        swipe(0.7, 0.35)
+        if n := find(pattern, 1):
+            return n
+    return None
 
 
 def hold(pattern, timeout=12):
@@ -290,9 +299,10 @@ def home():
 
 
 def menu(item, wait=2):
-    tap(r"Menü")
-    if not find(item, 1):
-        tap(r"Daha fazla", scroll=4)
+    tap(r"Menü", 25)
+    if not find(item, 1) and (more := find(r"Daha fazla", 0) or scroll_to(r"Daha fazla", 4)):
+        click(*more.center)
+        time.sleep(1.2)
     tap(item, 3, scroll=5, wait=wait)
 
 
@@ -333,7 +343,7 @@ def setup(apk):
     global log, W, H
     log = Log()
     W, H = size()
-    sh("settings put global hide_error_dialogs 0; settings put secure show_ime_with_hard_keyboard 0; settings put global window_animation_scale 0.5")
+    sh("settings put global hide_error_dialogs 1; settings put secure show_ime_with_hard_keyboard 0; settings put global window_animation_scale 0.5")
     run("adb", "uninstall", PKG)
     say(run("adb", "install", "-g", apk, timeout=240).strip())
     sh(f"cmd locale set-app-locales {PKG} --locales tr-TR")

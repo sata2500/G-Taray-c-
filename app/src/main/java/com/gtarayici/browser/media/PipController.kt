@@ -45,6 +45,8 @@ class PipController(
     private val fixedTabId: String? = null,
     /** Sekmenin gösterildiği motor görünümü. */
     private val engineView: () -> android.view.View? = { null },
+    /** Seçili olmadığı hâlde uygulama içi küçük pencerede çizilmeye devam eden sekme (yoksa null). */
+    private val backgroundTab: () -> String? = { null },
 ) {
     private val native = NativeVideoPip(
         activity,
@@ -70,13 +72,22 @@ class PipController(
         val height: Long,
         /** Bu sitede küçük pencere açılabilir mi (müzik sitelerinde varsayılan olarak hayır; site ayarı). */
         val pipAllowed: Boolean = true,
+        /** Sekme şu an ekranda mı (seçili sekme ya da web uygulamasının kendi sekmesi). */
+        val shown: Boolean = true,
     )
 
     private var media: MediaInfo? = null
     private val supported = activity.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
     /** Küçük pencere yalnızca görünür bir video oynarken anlamlıdır; yalnızca ses varsa arka planda çalmak yeterli. */
     private val enabled get() = supported && components.settings.autoPictureInPicture.value &&
-        !components.extensions.videoHiddenFor(mediaUrl()) && media?.pipAllowed != false
+        !components.extensions.videoHiddenFor(mediaUrl()) && media?.pipAllowed != false && videoDrawn()
+
+    /**
+     * Videonun sekmesi ekranda çiziliyor mu? Video başka bir sekmede çalarken uygulamadan çıkılınca küçük pencere
+     * açılmaz: Gecko çizilmeyen sayfadan video kopyalayamadığı için pencerede öndeki sayfa sıkışmış görünüyordu. Ses
+     * arka planda sürer.
+     */
+    private fun videoDrawn(): Boolean = media?.let { it.shown || it.tabId == backgroundTab() } ?: false
 
     /** Küçük penceredeki önceki / oynat-duraklat / sonraki düğmeleri. */
     private val receiver = object : BroadcastReceiver() {
@@ -109,6 +120,9 @@ class PipController(
             components.extensions.videoRect.collect {
                 if (media?.playing == true || activity.isInPictureInPictureMode) updateParams()
             }
+        }
+        activity.lifecycleScope.launch {
+            androidx.compose.runtime.snapshotFlow { backgroundTab() }.collect { updateParams() }
         }
         activity.lifecycleScope.launch {
             components.extensions.videoHidden.collect { if (media?.playing == true) updateParams() }
@@ -392,6 +406,7 @@ class PipController(
             width = state.elementMetadata?.width ?: 0,
             height = state.elementMetadata?.height ?: 0,
             pipAllowed = components.siteSettings.pipAllowed(tab.content.url),
+            shown = fixedTabId != null || tab.id == selectedTabId,
         )
     }
 

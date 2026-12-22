@@ -653,8 +653,9 @@ object DocumentReader {
         return String(bytes, charset).removePrefix("\uFEFF")
     }
 
+    /** Büyük dosyanın yalnızca başı okunduğunda son harf yarım kalabilir; yarım kalan son harf hata sayılmaz. */
     private fun isUtf8(bytes: ByteArray): Boolean =
-        runCatching { Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)) }.isSuccess
+        !Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes), java.nio.CharBuffer.allocate(bytes.size + 1), false).isError
 
     private val TURKISH = runCatching { charset("windows-1254") }.getOrDefault(Charsets.UTF_8)
 

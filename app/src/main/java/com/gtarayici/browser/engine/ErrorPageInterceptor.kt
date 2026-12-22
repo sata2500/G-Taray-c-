@@ -59,8 +59,13 @@ class ErrorPageInterceptor(
         if (uri != null) failed.update { (it + uri).toList().takeLast(MAX_TRACKED).toSet() }
         // Yalnızca hata türü yazılır; adres (gizli sekme olabilir) kayda girmez.
         com.gtarayici.browser.diagnostics.Diagnostics.log("yüklenemedi (${errorType.name})", "sayfa")
-        return RequestInterceptor.ErrorResponse(page(session, errorType, uri.orEmpty()))
+        // Bağlantı yokken motor "alan adı bulunamadı" der; kullanıcı adresi yanlış yazdığını sanmasın.
+        val type = if (errorType == ErrorType.ERROR_UNKNOWN_HOST && !online()) ErrorType.ERROR_OFFLINE else errorType
+        return RequestInterceptor.ErrorResponse(page(session, type, uri.orEmpty()))
     }
+
+    private fun online(): Boolean =
+        context.getSystemService(android.net.ConnectivityManager::class.java)?.activeNetwork != null
 
     private fun page(session: EngineSession, type: ErrorType, uri: String): String {
         val text = ErrorPageText.of(type)

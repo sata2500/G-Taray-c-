@@ -501,12 +501,12 @@ private fun DocumentPage(source: FileSource) {
                     FileKind.WORD -> DocumentReader.word(source.open().use { ZipEntries.read(it, keep = ::officeEntry) })
                     FileKind.SLIDES -> DocumentReader.slides(source.open().use { ZipEntries.read(it, keep = ::officeEntry) })
                     FileKind.SHEET -> if (source.name.endsWith(".csv", true) || source.name.endsWith(".tsv", true)) {
-                        DocumentReader.csv(source.open().use { String(readUpTo(it, 8 * 1024 * 1024)) })
+                        DocumentReader.csv(DocumentReader.text(source.open().use { readUpTo(it, 8 * 1024 * 1024) }))
                     } else {
                         DocumentReader.sheet(source.open().use { ZipEntries.read(it, keep = ::officeEntry) })
                     }
                     else -> {
-                        val text = source.open().use { String(readUpTo(it, 2 * 1024 * 1024), Charsets.UTF_8) }
+                        val text = DocumentReader.text(source.open().use { readUpTo(it, 2 * 1024 * 1024) })
                         Document(null, null, listOf(com.gtarayici.browser.viewer.Chapter(null, listOf(Block.Preformatted(text)))))
                     }
                 }

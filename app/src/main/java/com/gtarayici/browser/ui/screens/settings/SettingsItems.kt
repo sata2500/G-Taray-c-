@@ -126,6 +126,7 @@ fun SettingsSearchField(value: String, onChange: (String) -> Unit) {
             }
         },
         placeholder = { Text(stringResource(R.string.settings_search_hint)) },
+        keyboardOptions = com.gtarayici.browser.ui.designsystem.Keyboards.search,
         shape = AppShape.full,
         colors = TextFieldDefaults.colors(
             focusedIndicatorColor = Color.Transparent,

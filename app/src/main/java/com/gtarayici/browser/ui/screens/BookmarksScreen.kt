@@ -210,6 +210,7 @@ private fun BookmarkEditDialog(bookmark: Bookmark, folders: List<String>, onSave
                     value = url,
                     onValueChange = { url = it },
                     label = { Text(stringResource(R.string.bookmark_url)) },
+                    keyboardOptions = com.gtarayici.browser.ui.designsystem.Keyboards.link,
                     singleLine = true,
                     isError = urlProblem != null,
                     supportingText = urlProblem?.let { { Text(stringResource(it)) } },

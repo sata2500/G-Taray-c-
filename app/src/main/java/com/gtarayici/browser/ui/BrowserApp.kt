@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -241,6 +242,17 @@ fun BrowserApp(
             }
             // Sayfa değişince veya yüklenmeye başlayınca çubuk yeniden görünür.
             LaunchedEffect(pageUrl, current?.loading, barsVisibleOnly) { dynamic.show() }
+            // Sayfada bul, arandığı sayfaya aittir: başka sekmeye geçince ya da yeni sayfa yüklenince kapanır. Yoksa eski
+            // metinle açık kalıyor, sayfaya her dönüşte odağı alıp klavyeyi açıyordu.
+            DisposableEffect(selectedTabId, current?.loading == true) {
+                val session = components.store.state.selectedTab?.engineState?.engineSession
+                onDispose {
+                    if (controller.findInPageOpen) {
+                        controller.findInPageOpen = false
+                        session?.clearFindMatches()
+                    }
+                }
+            }
             val bars: @Composable () -> Unit = {
                 com.gtarayici.browser.ui.components.LoginPickerBar(controller.loginPicker)
                 com.gtarayici.browser.ui.components.SpeakerBar(components.speaker)
@@ -302,6 +314,9 @@ fun BrowserApp(
                 }
             }
             // Tanıtım veya tam ekran bir pencere açıkken arkadaki tarayıcı arayüzü ekran okuyucuya görünmesin.
+            // Üstüne bir ekran açılınca alttaki alanın (ör. sayfada bul) klavyesi kapanır.
+            val focus = androidx.compose.ui.platform.LocalFocusManager.current
+            LaunchedEffect(controller.overlay) { if (controller.overlay != Overlay.NONE) focus.clearFocus() }
             val covered = controller.onboarding || controller.overlay != Overlay.NONE || lockKey != null
             Column(
                 Modifier.fillMaxSize().then(chrome).imePadding()

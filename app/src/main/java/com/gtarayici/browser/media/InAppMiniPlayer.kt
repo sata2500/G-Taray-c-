@@ -59,7 +59,7 @@ class InAppMiniPlayer(
 ) {
     private var keeper: EngineView? = null
     private var keeperSession: EngineSession? = null
-    private var keeperTabId: String? = null
+    private var keeperTabId by mutableStateOf<String?>(null)
 
     private val native = NativeVideoPip(
         activity,
@@ -134,6 +134,9 @@ class InAppMiniPlayer(
 
     /** Arka plandaki sekmenin videosu için sistem penceresinin kaynağı (yoksa null: seçili sekme kullanılır). */
     fun backgroundSourceView(): View? = if (keeperTabId != null) keeper?.asView() else null
+
+    /** Arka planda çizilmeye devam eden sekme (yoksa null). */
+    val backgroundTabId: String? get() = keeperTabId
 
     /** Kullanıcı pencereyi kapattı: video duraklatılır. */
     fun close() {

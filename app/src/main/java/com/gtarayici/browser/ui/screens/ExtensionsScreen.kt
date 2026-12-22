@@ -373,7 +373,7 @@ private fun AddonLinkDialog(onDismiss: () -> Unit, onFind: (String) -> Unit) {
                 onValueChange = { text = it },
                 singleLine = true,
                 placeholder = { Text(stringResource(R.string.addon_link_hint)) },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                keyboardOptions = com.gtarayici.browser.ui.designsystem.Keyboards.link.copy(imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions(onGo = { if (text.isNotBlank()) onFind(text) }),
                 modifier = Modifier.fillMaxWidth(),
             )

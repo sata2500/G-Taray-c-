@@ -76,6 +76,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if os.path.isdir(path):
             path = os.path.join(path, "index.html")
         if not os.path.isfile(path):
+            if "favicon" not in self.path and "icon" not in self.path:
+                print(f"  site: bulunamadı {self.path}", flush=True)
             self.send_error(404)
             return
         size = os.path.getsize(path)

@@ -142,6 +142,7 @@ class MainActivity : AppCompatActivity() {
             this,
             components,
             engineView = { miniPlayer.backgroundSourceView() ?: engineView.asView() },
+            backgroundTab = { miniPlayer.backgroundTabId },
         ).also {
             it.sizeLock = pageLock
             it.start()

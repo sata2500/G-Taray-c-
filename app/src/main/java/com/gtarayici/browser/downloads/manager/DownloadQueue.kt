@@ -669,6 +669,19 @@ class DownloadQueue(
      * sunucudaki dosya değiştiyse indirme baştan başlar. [markInterrupted]'dan önce çağrılmalı.
      */
     fun restore() {
+        try {
+            restoreFromJournal()
+        } finally {
+            _restored.value = true
+        }
+    }
+
+    private val _restored = kotlinx.coroutines.flow.MutableStateFlow(false)
+
+    /** Yarım kalan indirmeler kayıttan yüklendi mi? Yüklenene kadar kayıttaki "başarısız" durumu kesin değildir. */
+    val restored: kotlinx.coroutines.flow.StateFlow<Boolean> get() = _restored
+
+    private fun restoreFromJournal() {
         val journal = journal ?: return
         val entries = journal.load()
         val autoResume = prefs?.autoResume?.value ?: true

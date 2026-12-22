@@ -18,8 +18,12 @@ def fill_fields(text, count):
         fields = [n for n in s.nodes() if n.cls == "EditText"]
         if len(fields) < count:
             raise Missing(f"metin alanı {len(fields)}/{count}")
-        s.click(*fields[i].center)
-        time.sleep(1.5)
+        for _ in range(4):
+            s.click(*fields[i].center)
+            time.sleep(2)
+            fields = [n for n in s.nodes() if n.cls == "EditText"]
+            if len(fields) >= count and fields[i].focused:
+                break
         type_text(text)
 
 
@@ -160,14 +164,13 @@ def permission():
 @step("Parola kaydetme")
 def login():
     open_url(f"{SITE}/giris.html", r"Giriş Sayfası")
-    x, y = see(r"Kullanici.*").center
-    s.click(x, y)
-    time.sleep(1.5)
-    type_text("ayse")
-    x, y = see(r"Sifre.*").center
-    s.click(x, y)
-    time.sleep(1)
-    type_text("Gizli123x")
+    for i, text in enumerate(("ayse", "Gizli123x")):
+        fields = [n for n in s.nodes() if n.cls == "EditText" and n.box[1] < s.H * 0.8]
+        if len(fields) < 2:
+            raise Missing(f"form alanı {len(fields)}/2")
+        s.click(*fields[i].center)
+        time.sleep(2)
+        type_text(text)
     back()
     tap(r"Oturum ac")
     see(r"Parola kaydedilsin mi\?", 15)
@@ -178,7 +181,7 @@ def login():
 
 @step("Sekmeler, arama ve seçme")
 def tabs():
-    start(action="NEW_TAB")
+    home()
     tap(r"Sekmeler: \d+")
     see(r"Açık sekmeleriniz.*")
     shot("sekmeler")
@@ -203,8 +206,8 @@ def groups():
 @step("Gizli sekme")
 def private():
     start(action="NEW_PRIVATE_TAB")
-    see(r"Gizli sekmedesiniz")
-    tap(r"(Gizli arama yap veya adres gir|Ara veya adres gir…?)")
+    see(r"Gizli arama yap veya adres gir", 25)
+    tap(r"Gizli arama yap veya adres gir")
     type_text("10.0.2.2:8099/ikinci.html", enter=True)
     see(r"Buraya bağlantıyla.*", 25)
     tap(r"Sekmeler: \d+")
@@ -216,14 +219,14 @@ def profiles():
     menu(r"Profiller")
     tap(r"Profil ekle")
     tap(r"Profil adı")
-    type_text("Isyeri")
+    type_text("Zeta9")
     shot("profil-ekle")
     tap(r"Kaydet")
-    tap(r"Isyeri", wait=4)
+    tap(r"Zeta9.*", wait=4)
     home()
     tap(r"Menü")
-    see(r"Isyeri")
-    tap(r"Isyeri")
+    see(r"Zeta9.*")
+    tap(r"Zeta9.*")
     see(r"Kişisel")
     tap(r"Kişisel", last=True, wait=4)
 
@@ -250,6 +253,7 @@ def accessibility():
     time.sleep(4)
     start(action="NEW_TAB")
     time.sleep(2)
+    home()
     shot("buyuk-yazi-ana-sayfa")
     tap(r"Menü")
     shot("buyuk-yazi-menu")
@@ -323,7 +327,7 @@ def monkey():
 
 # ================= dosya ve medya =================
 def digest(name):
-    return sh(f"sha256sum /sdcard/Download/{name}").split(" ")[0]
+    return sh(f"sha256sum /sdcard/Download/G-Tarayıcı/{name}").split(" ")[0]
 
 
 def expect_digest(name, timeout):
@@ -333,7 +337,7 @@ def expect_digest(name, timeout):
         if digest(name) == want:
             return
         time.sleep(3)
-    raise RuntimeError(f"{name} doğru inmedi: {sh('ls -la /sdcard/Download')}")
+    raise RuntimeError(f"{name} doğru inmedi: {sh('ls -laR /sdcard/Download')}")
 
 
 def ask_download(link):
@@ -370,7 +374,7 @@ def pause_resume():
 
 @step("İndirirken uygulama ölürse", False)
 def download_kill():
-    sh("rm -f /sdcard/Download/yavas*.bin")
+    sh("rm -f /sdcard/Download/G-Tarayıcı/yavas*.bin")
     open_url(f"{SITE}/index.html", r"Deneme Sitesi")
     tap(r"Yavaş dosya", wait=3)
     tap(r"(İndir|Yeniden indir)")
@@ -385,10 +389,10 @@ def download_kill():
     want = s.run("sha256sum", f"{os.environ['SITE_KOK']}/yavas.bin").split(" ")[0]
     end = time.time() + 120
     while time.time() < end:
-        if want in sh("sha256sum /sdcard/Download/yavas*"):
+        if want in sh("sha256sum /sdcard/Download/G-Tarayıcı/yavas*"):
             return
         time.sleep(3)
-    raise RuntimeError(sh("ls -la /sdcard/Download"))
+    raise RuntimeError(sh("ls -laR /sdcard/Download"))
 
 
 @step("Kitap: kitaplık, içindekiler, dinleme")
@@ -548,7 +552,7 @@ def password():
     for _ in range(4):
         sh("input keyevent KEYCODE_DEL")
     type_text("2468", enter=True)
-    see(r"Gizli sekmedesiniz", 15)
+    see(r"(Gizli sekmedesiniz|Gizli arama yap veya adres gir)", 15)
 
 
 @step("Yedek oluşturma")
@@ -619,7 +623,7 @@ def page_tools():
 def menu_edit():
     tap(r"Menü")
     tap(r"Menüyü düzenle", scroll=3)
-    see(r"Bitti", 5)
+    see(r"Ana menüye ekle", 8)
 
 
 @step("Dış uygulamadan zararlı adres", False)
@@ -653,6 +657,7 @@ def vpn():
     back()
     tap(r"Devam")
     shot("vpn-bulundu")
+    see(r"Deneme", 5)
     tap(r"Ekle ve bağlan", wait=5)
     see(r"Bağlı.*", 40)
     shot("vpn-bagli")

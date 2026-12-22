@@ -94,6 +94,7 @@ fun DownloadsScreen(
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val queue = components.downloadQueue
     val tasks by queue.tasks.collectAsState()
+    val restored by queue.restored.collectAsState()
     var filter by remember { mutableStateOf<DownloadCategory?>(null) }
     var showSettings by remember { mutableStateOf(false) }
     var menuFor by remember { mutableStateOf<String?>(null) }
@@ -310,7 +311,9 @@ fun DownloadsScreen(
                                 val failure = task?.error?.takeIf { download.status == DownloadState.Status.FAILED }
                                 val yt = youtubeLive[download.id]?.takeIf { download.status == DownloadState.Status.DOWNLOADING }
                                 Text(
-                                    if (yt != null) youtubeStatusText(yt, download.url) else listOfNotNull(
+                                    if (download.status == DownloadState.Status.FAILED && !restored) {
+                                        stringResource(R.string.dm_preparing)
+                                    } else if (yt != null) youtubeStatusText(yt, download.url) else listOfNotNull(
                                         downloadStatusText(download, live?.remainingMs ?: remaining, waiting, live?.stalled == true),
                                         live?.speed?.takeIf { it > 0 }?.let {
                                             stringResource(R.string.dm_speed, android.text.format.Formatter.formatShortFileSize(context, it))
@@ -368,6 +371,8 @@ fun DownloadsScreen(
                                     owned && download.status == DownloadState.Status.PAUSED -> IconButton(onClick = { queue.resume(download.id) }) {
                                         Icon(Icons.Rounded.PlayArrow, stringResource(R.string.dm_resume))
                                     }
+                                    // Açılışta yarım kalan indirme kendiliğinden sürecekken düğme ikinci bir kopya başlatmasın.
+                                    download.status == DownloadState.Status.FAILED && !restored -> Unit
                                     download.status == DownloadState.Status.FAILED || download.status == DownloadState.Status.CANCELLED ->
                                         IconButton(onClick = { queue.retryFromState(download) }) {
                                             Icon(Icons.Rounded.Refresh, stringResource(R.string.dm_retry))

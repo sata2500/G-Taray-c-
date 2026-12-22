@@ -101,6 +101,7 @@ internal fun ManualDialog(onDismiss: () -> Unit, onNext: (String) -> Unit) {
                 value = text,
                 onValueChange = { text = it },
                 placeholder = { Text(stringResource(R.string.vpn_add_hint)) },
+                keyboardOptions = com.gtarayici.browser.ui.designsystem.Keyboards.link,
                 minLines = 4,
                 maxLines = 10,
                 isError = problem != null,
@@ -133,6 +134,7 @@ internal fun SubscriptionDialog(onDismiss: () -> Unit, onFetch: (String, () -> U
                     onValueChange = { url = it },
                     singleLine = true,
                     placeholder = { Text("https://…") },
+                    keyboardOptions = com.gtarayici.browser.ui.designsystem.Keyboards.link,
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                 )
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp))
@@ -193,6 +195,7 @@ internal fun PreviewDialog(servers: List<VpnServer>, onDismiss: () -> Unit, onAd
                         onValueChange = { username = it },
                         singleLine = true,
                         label = { Text(stringResource(R.string.vpn_username)) },
+                        keyboardOptions = com.gtarayici.browser.ui.designsystem.Keyboards.username,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     OutlinedTextField(
@@ -200,6 +203,7 @@ internal fun PreviewDialog(servers: List<VpnServer>, onDismiss: () -> Unit, onAd
                         onValueChange = { password = it },
                         singleLine = true,
                         label = { Text(stringResource(R.string.vpn_password)) },
+                        keyboardOptions = com.gtarayici.browser.ui.designsystem.Keyboards.password,
                         visualTransformation = PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth(),
                     )

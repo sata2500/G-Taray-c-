@@ -94,6 +94,9 @@ class DocumentsTest {
         assertEquals(turkish, DocumentReader.text(turkish.toByteArray(charset("windows-1254"))))
         assertEquals(turkish, DocumentReader.text(turkish.toByteArray()))
         assertEquals(turkish, DocumentReader.text(turkish.toByteArray(Charsets.UTF_16)))
+        // Başı okunan büyük dosyada son harf yarım kalsa da metin UTF-8 sayılır.
+        val cut = "şarkı ş".toByteArray().dropLast(1).toByteArray()
+        assertEquals("şarkı ", DocumentReader.text(cut).trimEnd('\uFFFD'))
     }
 
     @Test

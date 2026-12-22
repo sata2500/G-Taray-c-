@@ -73,7 +73,7 @@ fun FindInPageBar(onClose: () -> Unit) {
                 singleLine = true,
                 placeholder = { Text(stringResource(R.string.find_hint)) },
                 suffix = { results?.let { (current, total) -> if (query.isNotEmpty()) Text("$current/$total") } },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardOptions = com.gtarayici.browser.ui.designsystem.Keyboards.search,
                 keyboardActions = KeyboardActions(onSearch = { session()?.findNext(true) }),
                 shape = RoundedCornerShape(24.dp),
                 colors = TextFieldDefaults.colors(

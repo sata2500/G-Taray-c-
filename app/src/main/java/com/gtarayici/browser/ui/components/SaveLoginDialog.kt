@@ -67,6 +67,7 @@ fun SaveLoginSheet() {
                 onValueChange = { username = it },
                 singleLine = true,
                 label = { Text(stringResource(R.string.passwords_username)) },
+                keyboardOptions = com.gtarayici.browser.ui.designsystem.Keyboards.username,
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
