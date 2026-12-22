@@ -89,7 +89,12 @@ data class PageScan(
                         durationSeconds = o.optInt("duration"),
                         referer = o.optString("ref").takeIf { it.startsWith("http") },
                         size = o.optLong("size"),
-                        mime = o.optString("mime").substringBefore(';').trim().takeIf { it.isNotEmpty() },
+                        // Adı ve türü gizlenmiş akışta sunucunun dediği tür (ör. text/plain) dosyaya ad verirken yanıltır.
+                        mime = when {
+                            kind != MediaKind.STREAM -> o.optString("mime").substringBefore(';').trim().takeIf { it.isNotEmpty() }
+                            o.optString("type") == "dash" -> "application/dash+xml"
+                            else -> "application/vnd.apple.mpegurl"
+                        },
                         headers = strings(o.optJSONObject("headers")),
                     )
                     // Aynı adres birden çok yoldan bulunduysa daha fazla bilgi içeren kayıt kalır.

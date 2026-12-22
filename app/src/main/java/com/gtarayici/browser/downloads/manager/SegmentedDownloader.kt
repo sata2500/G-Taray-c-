@@ -350,6 +350,8 @@ class SegmentedDownloader(
             redirect = Request.Redirect.FOLLOW,
             cookiePolicy = context.cookiePolicy,
             private = context.private,
+            // Motor "Referer" başlığını yok sayar, sayfa adresini yalnızca bu alandan alır.
+            referrerUrl = headers["Referer"],
         )
         return client.fetch(request)
     }

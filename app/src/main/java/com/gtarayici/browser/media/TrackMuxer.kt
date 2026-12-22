@@ -54,6 +54,32 @@ object TrackMuxer {
 
     private class Track(val extractor: MediaExtractor, var output: Int = -1, var duration: Long = 0, var done: Boolean = false)
 
+    /** İzin ilk örneklerinin zamanları (dosya sırasıyla). */
+    private fun firstTimes(file: File, index: Int): List<Long> {
+        val extractor = MediaExtractor()
+        return try {
+            extractor.setDataSource(file.absolutePath)
+            extractor.selectTrack(index)
+            buildList {
+                while (size < 8 && extractor.sampleTime >= 0) {
+                    add(extractor.sampleTime)
+                    if (!extractor.advance()) break
+                }
+            }
+        } finally {
+            extractor.release()
+        }
+    }
+
+    /**
+     * Baştaki kaç örnek atlanmalı? Parçalı MP4'lerde sesin sıfırdan önceki hazırlık karelerini Android eksi zaman yerine
+     * çok büyük bir sayı (2³² tik, 44,1 kHz'de 27 saat) olarak verir; bunlar yazılırsa dosyanın süresi 27 saat görünür.
+     */
+    internal fun primingSamples(times: List<Long>): Int {
+        val real = times.minOrNull() ?: return 0
+        return times.takeWhile { it - real > 3_600_000_000L }.size
+    }
+
     private fun run(muxer: MediaMuxer, videoFile: File, audioFile: File, onProgress: (Float) -> Unit, isActive: () -> Boolean) {
         run(muxer, listOf(videoFile to "video/", audioFile to "audio/"), onProgress, isActive)
     }
@@ -71,6 +97,8 @@ object TrackMuxer {
                     track.extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME).orEmpty().startsWith(prefix)
                 } ?: error("Dosyada ${prefix.trimEnd('/')} izi yok")
                 track.extractor.selectTrack(index)
+                // Sesin eksi zamanlı hazırlık kareleri atlanır (bkz. primingSamples).
+                repeat(primingSamples(firstTimes(file, index))) { track.extractor.advance() }
                 val format = track.extractor.getTrackFormat(index)
                 if (format.containsKey(MediaFormat.KEY_DURATION)) track.duration = format.getLong(MediaFormat.KEY_DURATION)
                 if (format.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) {

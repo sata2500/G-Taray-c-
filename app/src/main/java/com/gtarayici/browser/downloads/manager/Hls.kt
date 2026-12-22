@@ -456,6 +456,8 @@ class HlsDownloader(private val client: Client) {
                 readTimeout = 30L to TimeUnit.SECONDS,
                 cookiePolicy = context.cookiePolicy,
                 private = context.private,
+                // Motor "Referer" başlığını yok sayar, sayfa adresini yalnızca bu alandan alır.
+                referrerUrl = headers["Referer"],
             ),
         )
         return response.use {

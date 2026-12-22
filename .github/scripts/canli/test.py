@@ -495,6 +495,7 @@ def detect_stream():
 @step("DASH akışı (ses ve görüntü ayrı)")
 def detect_dash():
     open_url(f"{SITE}/dash.html", r"akış yüklendi")
+    shot("dash-dugmesi")
     tap(r"Videoyu indir", timeout=10, wait=3)
     shot("dash-secenekleri")
     tap(r"İndir")

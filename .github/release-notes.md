@@ -5,7 +5,7 @@
 ### Video algılama
 - Sayfada video oynatınca kenarda "Videoyu indir" düğmesi beliriyor. Dokununca kalite ve boyut seçip indiriyorsunuz. Düğme parmakla taşınabilir, Ayarlar'dan kapatılabilir.
 - Video artık yalnızca adresine bakılarak aranmıyor: sayfanın oynatıcısının yüklediği dosyaya ve sunucunun bildirdiği türe bakılıyor. Adresinde ".mp4" yazmayan videolar ve adı gizlenmiş akışlar da bulunuyor.
-- Dosya, oynatıcının kullandığı sayfa adresi, çerez ve başlıklarla isteniyor; "izin yok" hataları azalıyor. Çerezler yalnızca ait oldukları sunucuya gidiyor.
+- Dosya, oynatıcının kullandığı sayfa adresi, çerez ve başlıklarla isteniyor. Önceki sürümlerde sayfa adresi sunucuya ulaşmıyordu; tarayıcıda oynayıp "izin yok" diye inmeyen videoların bir nedeni buydu. Çerezler yalnızca ait oldukları sunucuya gidiyor.
 - Aynı videonun kaliteleri listede ayrı ayrı görünmüyor, tek satırda seçiliyor.
 
 ### Daha sağlam indirme
