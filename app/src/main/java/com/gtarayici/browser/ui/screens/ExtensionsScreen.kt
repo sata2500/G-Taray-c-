@@ -1,5 +1,11 @@
 package com.gtarayici.browser.ui.screens
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.Spacer
+import com.gtarayici.browser.ui.designsystem.NavRow
+import com.gtarayici.browser.ui.designsystem.SectionCard
+import com.gtarayici.browser.ui.designsystem.SectionHeader
+import com.gtarayici.browser.ui.designsystem.Spacing
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Extension
@@ -17,7 +23,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -40,7 +45,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import com.gtarayici.browser.ui.designsystem.ListRow
 import androidx.compose.material3.MaterialTheme
@@ -97,35 +101,33 @@ fun ExtensionsScreen(controller: BrowserController, onBack: () -> Unit) {
     OverlayScaffold(title = stringResource(R.string.extensions_title), onBack = onBack) { modifier ->
         LazyColumn(modifier) {
             item {
-                ListRow(
-                    leading = { Icon(Icons.Rounded.Search, null, tint = MaterialTheme.colorScheme.primary) },
-                    headline = { Text(stringResource(R.string.extensions_get_more)) },
-                    supporting = { Text(stringResource(R.string.extensions_get_more_summary)) },
-                    modifier = Modifier.clickable { controller.loadUrl(ExtensionManager.AMO_ANDROID_URL, inNewTab = true) },
-                )
                 // Masaüstü eklentileri: sitede Android için kurma düğmesi çıkmaz; menüdeki "Eklentiyi kur" ya da
-                // aşağıdaki iki yol onları da kurar (bkz. DesktopAddonInstaller).
-                ListRow(
-                    leading = { Icon(Icons.Rounded.Public, null, tint = MaterialTheme.colorScheme.primary) },
-                    headline = { Text(stringResource(R.string.extensions_all)) },
-                    supporting = { Text(stringResource(R.string.extensions_all_summary)) },
-                    modifier = Modifier.clickable { controller.loadUrl(AmoLink.ALL_EXTENSIONS_URL, inNewTab = true) },
+                // son iki yol onları da kurar (bkz. DesktopAddonInstaller).
+                SectionCard(
+                    listOf(
+                        {
+                            NavRow(stringResource(R.string.extensions_get_more), stringResource(R.string.extensions_get_more_summary), Icons.Rounded.Search, hue = Color(0xFF3F72C9)) {
+                                controller.loadUrl(ExtensionManager.AMO_ANDROID_URL, inNewTab = true)
+                            }
+                        },
+                        {
+                            NavRow(stringResource(R.string.extensions_all), stringResource(R.string.extensions_all_summary), Icons.Rounded.Public, hue = Color(0xFF8E52BE)) {
+                                controller.loadUrl(AmoLink.ALL_EXTENSIONS_URL, inNewTab = true)
+                            }
+                        },
+                        {
+                            NavRow(stringResource(R.string.extensions_from_link), stringResource(R.string.extensions_from_link_summary), Icons.Rounded.Link, hue = Color(0xFF23917F)) {
+                                askLink = true
+                            }
+                        },
+                        {
+                            NavRow(stringResource(R.string.extensions_from_file), stringResource(R.string.extensions_from_file_summary), Icons.Rounded.FolderOpen, hue = Color(0xFFD8901C)) {
+                                pickFile.launch(arrayOf("application/x-xpinstall", "application/zip", "application/octet-stream"))
+                            }
+                        },
+                    ),
                 )
-                ListRow(
-                    leading = { Icon(Icons.Rounded.Link, null, tint = MaterialTheme.colorScheme.primary) },
-                    headline = { Text(stringResource(R.string.extensions_from_link)) },
-                    supporting = { Text(stringResource(R.string.extensions_from_link_summary)) },
-                    modifier = Modifier.clickable { askLink = true },
-                )
-                ListRow(
-                    leading = { Icon(Icons.Rounded.FolderOpen, null, tint = MaterialTheme.colorScheme.primary) },
-                    headline = { Text(stringResource(R.string.extensions_from_file)) },
-                    supporting = { Text(stringResource(R.string.extensions_from_file_summary)) },
-                    modifier = Modifier.clickable {
-                        pickFile.launch(arrayOf("application/x-xpinstall", "application/zip", "application/octet-stream"))
-                    },
-                )
-                HorizontalDivider()
+                if (extensions.isNotEmpty()) SectionHeader(stringResource(R.string.extensions_installed))
             }
             if (extensions.isEmpty()) {
                 item {
@@ -136,7 +138,10 @@ fun ExtensionsScreen(controller: BrowserController, onBack: () -> Unit) {
                     )
                 }
             }
-            items(extensions, key = { it.id }) { extension -> ExtensionRow(extension, controller) }
+            if (extensions.isNotEmpty()) {
+                item { SectionCard(extensions.map { extension -> { ExtensionRow(extension, controller) } }) }
+                item { Spacer(Modifier.height(Spacing.xl)) }
+            }
         }
     }
 }

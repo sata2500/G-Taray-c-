@@ -305,6 +305,7 @@ class ExtensionManager(
                     ublockInstalling.set(false)
                     // Reklam engelleme gizli sekmelerde de çalışsın.
                     setAllowedInPrivate(extension, true)
+                    checkAdBlocker(mayEnable = true)
                 }.onFailure {
                     logger.warn("Gömülü uBlock Origin kurulamadı, AMO'dan deneniyor", it)
                     autoApprove += UBLOCK_ID
@@ -334,9 +335,18 @@ class ExtensionManager(
     fun ensureAdBlocker() = checkAdBlocker(mayEnable = true)
 
     private fun checkAdBlocker(mayEnable: Boolean) {
+        val installingBefore = ublockInstalling.get()
+        val installedBefore = prefs.getBoolean(KEY_UBLOCK_INSTALLED, false)
         engine.listInstalledWebExtensions(onSuccess = { list ->
             val ublock = list.firstOrNull { it.id == UBLOCK_ID }
             when {
+                // İlk açılıştaki kurulum sürerken alınan liste eskidir: yeniden kurmak yeni kurulan uBlock'u ayarlarını
+                // yüklerken kapatıp baştan başlatıyordu. Kurulum bitince durum yeniden sorulur.
+                ublock == null && (installingBefore || ublockInstalling.get()) -> return@listInstalledWebExtensions
+                ublock == null && !installedBefore && prefs.getBoolean(KEY_UBLOCK_INSTALLED, false) -> {
+                    checkAdBlocker(mayEnable)
+                    return@listInstalledWebExtensions
+                }
                 ublock == null -> {
                     Diagnostics.log("reklam engelleyici kurulu değil; yeniden kuruluyor", "reklam")
                     prefs.edit { putBoolean(KEY_UBLOCK_INSTALLED, false) }

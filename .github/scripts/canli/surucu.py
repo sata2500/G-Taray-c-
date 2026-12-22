@@ -30,7 +30,7 @@ def sh(cmd, timeout=60):
 
 
 # ---- logcat dinleyicisi ----
-FATAL = re.compile(r"FATAL EXCEPTION|ANR in com\.gtarayici|Fatal signal|>>> com\.gtarayici|Process com\.gtarayici\S* .*has died|Input dispatching timed out|"
+FATAL = re.compile(r"FATAL EXCEPTION|ANR in com\.gtarayici|Fatal signal|>>> com\.gtarayici|Process com\.gtarayici\.browser\.debug \(pid \d+\) has died|Input dispatching timed out|"
                    r"ForegroundService\w*Exception|JNI DETECTED ERROR|OutOfMemoryError")
 JS = re.compile(r"(moz-extension|JavaScript Error|resource://android/assets)", re.I)
 
@@ -79,7 +79,7 @@ class Log:
             self.trace = 45
             say(f"!!! [{step_name}] {line}")
             return
-        if self.trace and tag in ("AndroidRuntime", "DEBUG", "ActivityManager"):
+        if self.trace and tag in ("AndroidRuntime", "DEBUG") and "RuntimeInit" not in msg:
             self.trace -= 1
             print("    " + msg[:260], flush=True)
             return
@@ -292,7 +292,7 @@ def home():
 def menu(item, wait=2):
     tap(r"Menü")
     if not find(item, 1):
-        tap(r"Daha fazla", 6)
+        tap(r"Daha fazla", scroll=4)
     tap(item, 3, scroll=5, wait=wait)
 
 

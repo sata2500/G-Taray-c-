@@ -140,6 +140,7 @@
     <!-- Eklentiler -->
     <string name="menu_extensions">Eklentiler</string>
     <string name="extensions_title">Eklentiler</string>
+    <string name="extensions_installed">Kurulu eklentiler</string>
     <string name="extensions_get_more">Daha fazla eklenti bul</string>
     <string name="extensions_get_more_summary">Android için hazırlanmış eklentiler</string>
     <string name="extensions_empty">Kurulu eklenti yok. Yukarıdaki yollardan biriyle eklenti kurabilirsiniz.</string>

@@ -12,6 +12,17 @@ def onboarding():
     see(r"(Günaydın|İyi günler|İyi akşamlar|İyi geceler).*")
 
 
+def fill_fields(text, count):
+    """Penceredeki metin alanlarını doldurur; klavye açılınca pencere kaydığı için yerler her seferinde yeniden okunur."""
+    for i in range(count):
+        fields = [n for n in s.nodes() if n.cls == "EditText"]
+        if len(fields) < count:
+            raise Missing(f"metin alanı {len(fields)}/{count}")
+        s.click(*fields[i].center)
+        time.sleep(1.5)
+        type_text(text)
+
+
 # ================= gezinme =================
 @step("Haber akışı")
 def feed():
@@ -514,13 +525,7 @@ def password():
     menu(r"Ayarlar")
     tap(r"Gizlilik ve güvenlik")
     tap(r"Uygulama parolası", scroll=6)
-    fields = [n for n in s.nodes() if n.cls == "EditText"]
-    if len(fields) < 2:
-        raise Missing(f"parola alanı {len(fields)}")
-    for f in fields[:2]:
-        s.click(*f.center)
-        time.sleep(0.8)
-        type_text("2468")
+    fill_fields("2468", 2)
     shot("parola-belirle")
     tap(r"(Kaydet|Tamam)", wait=4)
     tap(r"Gizli sekmeleri kilitle", scroll=4, wait=2)
@@ -551,12 +556,7 @@ def backup():
     menu(r"Ayarlar")
     tap(r"Genel")
     tap(r"Yedek oluştur", scroll=8)
-    fields = [n for n in s.nodes() if n.cls == "EditText"]
-    for f in fields[:2]:
-        s.click(*f.center)
-        time.sleep(0.8)
-        type_text("yedekparola")
-    back()
+    fill_fields("yedekparola", 2)
     shot("yedek")
     tap(r"Kaydedilecek yeri seç", wait=4)
     tap(r"(SAVE|Save|Kaydet|KAYDET)", wait=6)
@@ -662,6 +662,13 @@ def vpn():
     time.sleep(8)
     through = open("ss.log").read()[mark:] if os.path.exists("ss.log") else ""
     ok = "example.com" in through
+    if not ok:
+        print(open("ss.log").read()[-3000:] if os.path.exists("ss.log") else "ss.log yok", flush=True)
+        start(action="OPEN_VPN")
+        tap(r"Günlük")
+        say(str(s.texts())[:4000])
+        shot("vpn-gunluk")
+        home()
     start(action="OPEN_VPN")
     tap(r"(Bağlantıyı kes|VPN.*kapat.*)", wait=3)
     see(r"VPN kapalı", 10)
