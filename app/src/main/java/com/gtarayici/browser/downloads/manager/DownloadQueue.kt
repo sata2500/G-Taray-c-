@@ -445,12 +445,14 @@ class DownloadQueue(
                         edit(id) { it.copy(status = TaskStatus.FAILED, speed = 0, error = reasonFor(runtime, e), waitingFor = null) }
                         report(id)
                         // Kalıcı hata (izin yok, bağlantının süresi dolmuş…): sürdürme kaydı tutulmaz.
-                        runtime.resumableFailure = transient
+                        // Yer kalmadıysa da inen kısım durur: yer açılıp "Yeniden dene"ye basılınca oradan sürer.
+                        val full = DownloadErrors.classify(e).first == DownloadErrors.Kind.STORAGE
+                        runtime.resumableFailure = transient || full
                         // Bağlantının süresi dolduysa inen kısım saklanır: sayfadan yeni adres alınınca oradan sürer.
                         runtime.linkExpired = !transient && canResume(runtime) && DownloadErrors.classify(e).first.let {
                             it == DownloadErrors.Kind.EXPIRED || it == DownloadErrors.Kind.FORBIDDEN || it == DownloadErrors.Kind.PAGE_INSTEAD
                         }
-                        if (transient || runtime.linkExpired) persist(id) else forget(id)
+                        if (runtime.resumableFailure || runtime.linkExpired) persist(id) else forget(id)
                     }
                 }
             } finally {
