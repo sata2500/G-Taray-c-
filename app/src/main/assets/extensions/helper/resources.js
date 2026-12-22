@@ -12,6 +12,7 @@
   const MEDIA_EXT = /\.(mp4|m4v|webm|mkv|mov|mp3|m4a|aac|ogg|opus|wav|flac)(?:$|[?#])/i;
   // Akış listesi: adı .m3u8 ile bitmese de (ör. /master.m3u8/index veya ?format=m3u8) adresinde m3u8 geçer.
   const STREAM_EXT = /\.m3u8|[?&=\/]m3u8\b|mpegurl/i;
+  const DASH_EXT = /\.mpd(?:$|[?#\/])/i;
   // Uzun oynatmada tarayıcının kaynak kaydı (varsayılan 250 kayıt) dolar ve akış listesi kaydedilmeyebilir.
   try { performance.setResourceTimingBufferSize(2000); } catch (e) {}
   const MAX_ITEMS = 300;
@@ -86,10 +87,11 @@
       for (const entry of entries) {
         const url = entry.name;
         if (usable(url) && STREAM_EXT.test(url)) { add(url, { type: "stream" }); streamFound = true; }
+        else if (usable(url) && DASH_EXT.test(url)) { add(url, { type: "dash" }); streamFound = true; }
       }
       for (const entry of entries) {
         const url = entry.name;
-        if (!usable(url) || STREAM_EXT.test(url) || !MEDIA_EXT.test(url)) continue;
+        if (!usable(url) || STREAM_EXT.test(url) || DASH_EXT.test(url) || !MEDIA_EXT.test(url)) continue;
         const media = entry.initiatorType === "video" || entry.initiatorType === "audio";
         // Oynatıcının kendisinin (fetch/XHR) indirdiği medya dosyaları da alınır; ancak sayfada akış listesi varsa
         // bunlar çoğu zaman listenin küçük parçalarıdır ve tek tek listelenmez.
@@ -212,13 +214,36 @@
 
   // Ana çerçeve: uygulamayla bağlantı. Uygulama "collect" ister, sonuç "resources" olarak döner.
   let attempts = 0;
+  let port = null;
+  // Ağdan algılananlar (bkz. sniffer.js). Tek sayfalık sitelerde adres değişince eski videolar gösterilmesin diye her
+  // birinin hangi adreste görüldüğü tutulur.
+  const seenAt = new Map();
+  const here = () => location.href.split("#")[0];
+  async function sniffed(deep) {
+    try {
+      const found = await browser.runtime.sendMessage({ type: "gt-media-list", deep: deep });
+      const items = (found && found.items) || [];
+      for (const item of items) if (!seenAt.has(item.url)) seenAt.set(item.url, here());
+      const current = items.filter((item) => seenAt.get(item.url) === here());
+      return { items: current.length ? current : items, fresh: current.length, cookies: (found && found.cookies) || {} };
+    } catch (e) {
+      return { items: [], fresh: 0, cookies: {} };
+    }
+  }
+  async function announce() {
+    const found = await sniffed(false);
+    try { if (port) port.postMessage({ type: "media-found", count: found.fresh, page: location.href }); } catch (e) {}
+  }
+  browser.runtime.onMessage.addListener((message) => {
+    if (message && message.type === "gt-media-found") announce();
+  });
   function connect() {
-    let port;
     try {
       port = browser.runtime.connectNative("gtResources");
     } catch (e) {
       return;
     }
+    announce();
     port.onMessage.addListener((message) => {
       if (message && message.type === "article") {
         let article = null;
@@ -227,9 +252,13 @@
         return;
       }
       if (!message || message.type !== "collect") return;
-      collectWithFrames(message.id, 800).then((result) => {
+      Promise.all([collectWithFrames(message.id, 800), sniffed(true)]).then(([result, network]) => {
+        // Ağdan gelenler önce: oynatıcının gerçekten kullandığı adres ve başlıklar bunlardır.
+        const finals = new Set(network.items.map((item) => item.final));
+        const known = new Set(network.items.map((item) => item.url));
+        result.items = network.items.concat(result.items.filter((item) => known.has(item.url) || !finals.has(item.url)));
         try {
-          port.postMessage({ type: "resources", id: message.id, items: result.items.slice(0, MAX_ITEMS), blob: result.blob, title: document.title });
+          port.postMessage({ type: "resources", id: message.id, items: result.items.slice(0, MAX_ITEMS), blob: result.blob, title: document.title, cookies: network.cookies });
         } catch (e) {}
       });
     });

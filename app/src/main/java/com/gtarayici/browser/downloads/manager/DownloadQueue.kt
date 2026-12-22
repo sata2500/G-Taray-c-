@@ -42,7 +42,14 @@ data class NewDownload(
     val id: String = UUID.randomUUID().toString(),
     /** Yayında (HLS) seçilen kalitenin adresi; yoksa en yüksek kalite. */
     val variant: String? = null,
-)
+    /** Seçilen kalitenin yüksekliği; akışın adresleri yenilenince aynı kalite bununla bulunur. */
+    val variantHeight: Int? = null,
+    /** Dosyanın bulunduğu sayfa. */
+    val page: String? = null,
+) {
+    /** Parça parça gelen yayın (HLS veya DASH) mı? */
+    val isStream: Boolean get() = kind == MediaKind.STREAM || DownloadNames.kind(url, mime) == MediaKind.STREAM
+}
 
 /** [WAITING]: bağlantı kesildi veya yalnızca Wi-Fi seçiliyken mobil veride; bağlantı gelince kendiliğinden sürer. */
 enum class TaskStatus { QUEUED, RUNNING, PAUSED, WAITING, COMPLETED, FAILED }
@@ -71,7 +78,13 @@ data class DownloadTask(
     val stalled: Boolean = false,
 ) {
     val progress: Float? get() = fraction ?: if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else null
-    val remainingMs: Long? get() = if (speed > 0 && total > 0) (total - done) * 1000 / speed else null
+    val remainingMs: Long? get() = when {
+        speed <= 0 -> null
+        total > 0 -> (total - done) * 1000 / speed
+        // Yayının boyutu bilinmez; şimdiye kadar inen parçalardan kestirilir.
+        fraction != null && fraction > 0.02f && fraction < 1f && done > 0 -> (done / fraction * (1 - fraction) * 1000 / speed).toLong()
+        else -> null
+    }
 }
 
 /**
@@ -125,7 +138,7 @@ class DownloadQueue(
         }
 
     /** Çalışma zamanı bilgisi: kayıt, dosya, parçalar (duraklatınca korunur). */
-    private class Runtime(val request: NewDownload, val encrypt: Boolean = false) {
+    private class Runtime(@Volatile var request: NewDownload, val encrypt: Boolean = false) {
         var job: Job? = null
         var file: PublicFile? = null
         /** Dinamik bölmeyle indirme sırasında yeni parça eklenebilir; bu yüzden eşzamanlı güvenli liste. */
@@ -144,7 +157,28 @@ class DownloadQueue(
         var resumableFailure = false
         /** Motorun verdiği hazır bağlantı okundu; ikinci kez okunamaz, sonraki deneme adresten yapılır. */
         var responseUsed = false
+        /** Sunucu artık izin vermiyor (bağlantının süresi doldu); sayfadan alınan yeni adresle sürdürülebilir. */
+        var linkExpired = false
+        /** Adres yenilenmeden önceki yoklama: yeni adresteki dosyanın aynı dosya olduğu bununla denetlenir. */
+        var stale: Probe? = null
+        /** İndirme bitti, dosya hazırlanıyor (ses ve görüntü birleştiriliyor): veri gelmemesi olağan. */
+        @Volatile var finishing = false
         val createdAt = System.currentTimeMillis()
+    }
+
+    /** Akış indirmelerinin yarım dosyaları (telefonun yedeğine girmez, diğer uygulamalara görünmez). */
+    private val streamsDir = java.io.File(context.noBackupFilesDir, "akislar")
+
+    private fun workOf(id: String) = StreamWork(java.io.File(streamsDir, id.filter { it.isLetterOrDigit() || it == '-' }))
+
+    /** Çalışan iş durunca akışın yarım dosyalarını siler. */
+    private fun discardStream(id: String, runtime: Runtime) {
+        if (!runtime.request.isStream) return
+        val job = runtime.job
+        scope.launch(Dispatchers.IO) {
+            job?.join()
+            workOf(id).clear()
+        }
     }
 
     private val runtimes = ConcurrentHashMap<String, Runtime>()
@@ -166,7 +200,37 @@ class DownloadQueue(
         }
     }
 
+    /**
+     * Bağlantısının süresi dolduğu için yarım kalan indirmeyi, aynı sayfadan yeni alınan adresle kaldığı yerden sürdürür
+     * (IDM'deki "indirme adresini yenile"). Böyle bir indirme yoksa null.
+     */
+    private fun renew(request: NewDownload): String? {
+        val page = request.page ?: return null
+        val (id, runtime) = runtimes.entries.firstOrNull { (id, runtime) ->
+            val old = runtime.request
+            runtime.linkExpired && task(id)?.status == TaskStatus.FAILED && old.page == page && old.isStream == request.isStream &&
+                old.kind == request.kind && plainName(old.suggestedName) == plainName(request.suggestedName) && old.context.private == request.context.private &&
+                old.variantHeight == request.variantHeight
+        } ?: return null
+        Diagnostics.log("yarım indirme yeni adresle sürüyor", "indirme")
+        runtime.request = request.copy(id = id)
+        runtime.linkExpired = false
+        // Yeni adres yeniden yoklanır; dosya aynı değilse (boyut, ETag) baştan başlanır.
+        runtime.stale = runtime.probe ?: runtime.stale
+        runtime.probe = null
+        forgotten.remove(id)
+        edit(id) { it.copy(url = request.url) }
+        resume(id)
+        return id
+    }
+
+    /** Uzantısız ad: yeniden açılan uygulamada kayıtlı ad "Başlık.mp4", sayfadan gelen "Başlık"tır. */
+    private fun plainName(name: String?): String? = name?.let(DownloadNames::sanitize)?.let {
+        if (DownloadNames.kindOfName(it) == MediaKind.OTHER) it else it.substringBeforeLast('.')
+    }
+
     fun enqueue(request: NewDownload): String {
+        renew(request)?.let { return it }
         // Aynı indirme ikinci kez bildirilirse (ör. etkinlik yeniden oluşturulunca) süren iş bozulmasın.
         if (runtimes[request.id]?.job?.isActive == true) return request.id
         val name = DownloadNames.finalName(
@@ -225,8 +289,10 @@ class DownloadQueue(
     /** Hatalı indirmeyi baştan dener. */
     fun retry(id: String) {
         val runtime = runtimes[id] ?: return
-        if (runtime.resumableFailure && canResume(runtime)) {
+        if ((runtime.resumableFailure || runtime.linkExpired) && canResume(runtime)) {
             runtime.resumableFailure = false
+            runtime.linkExpired = false
+            forgotten.remove(id)
             resume(id)
             return
         }
@@ -237,8 +303,11 @@ class DownloadQueue(
         runtime.probe = null
         runtime.bytes.set(0)
         runtime.restored = null
+        runtime.stale = null
+        runtime.linkExpired = false
         runtime.userPaused = false
         runtime.autoRetries = 0
+        if (runtime.request.isStream) workOf(id).clear()
         forget(id)
         forgotten.remove(id)
         edit(id) { it.copy(status = TaskStatus.QUEUED, done = 0, error = null, fraction = null, waitingFor = null) }
@@ -250,6 +319,7 @@ class DownloadQueue(
         runtime.job?.cancel()
         if (runtime.file == null) runtime.restored?.let { discardRestored(it) }
         runtime.file?.discard()
+        discardStream(id, runtime)
         forget(id)
         _tasks.update { list -> list.filterNot { it.id == id } }
         store.dispatch(DownloadAction.RemoveDownloadAction(id))
@@ -332,6 +402,7 @@ class DownloadQueue(
                 }
                 runtimes.remove(id)
                 forget(id)
+                if (runtime.request.isStream) workOf(id).clear()
                 edit(id) {
                     it.copy(
                         status = TaskStatus.COMPLETED, name = savedName, speed = 0, done = runtime.bytes.get(), fraction = null,
@@ -371,11 +442,15 @@ class DownloadQueue(
                     }
                     else -> {
                         Diagnostics.log("indirme başarısız: ${DownloadErrors.code(e)}", "indirme")
-                        edit(id) { it.copy(status = TaskStatus.FAILED, speed = 0, error = DownloadErrors.reason(context, e), waitingFor = null) }
+                        edit(id) { it.copy(status = TaskStatus.FAILED, speed = 0, error = reasonFor(runtime, e), waitingFor = null) }
                         report(id)
                         // Kalıcı hata (izin yok, bağlantının süresi dolmuş…): sürdürme kaydı tutulmaz.
                         runtime.resumableFailure = transient
-                        if (!transient) forget(id) else persist(id)
+                        // Bağlantının süresi dolduysa inen kısım saklanır: sayfadan yeni adres alınınca oradan sürer.
+                        runtime.linkExpired = !transient && canResume(runtime) && DownloadErrors.classify(e).first.let {
+                            it == DownloadErrors.Kind.EXPIRED || it == DownloadErrors.Kind.FORBIDDEN || it == DownloadErrors.Kind.PAGE_INSTEAD
+                        }
+                        if (transient || runtime.linkExpired) persist(id) else forget(id)
                     }
                 }
             } finally {
@@ -384,13 +459,22 @@ class DownloadQueue(
         }
     }
 
+    private fun reasonFor(runtime: Runtime, error: Exception): String {
+        val kind = DownloadErrors.classify(error).first
+        val expired = kind == DownloadErrors.Kind.EXPIRED || kind == DownloadErrors.Kind.FORBIDDEN || kind == DownloadErrors.Kind.PAGE_INSTEAD
+        // Yarım kısım duruyorsa kullanıcıya kaybolmadığı ve nasıl süreceği söylenir.
+        return if (expired && runtime.request.page != null && canResume(runtime) && (task(runtime.request.id)?.done ?: 0) > 0) {
+            context.getString(com.gtarayici.browser.R.string.dl_err_renew)
+        } else {
+            DownloadErrors.reason(context, error)
+        }
+    }
+
     private suspend fun run(id: String, runtime: Runtime) {
         val request = runtime.request
         val ctx = request.context
-        val isStream = request.kind == MediaKind.STREAM || DownloadNames.extension(request.url) == "m3u8" ||
-            request.mime?.contains("mpegurl", ignoreCase = true) == true
         when {
-            isStream -> downloadStream(id, runtime)
+            request.isStream -> downloadStream(id, runtime)
             request.response != null && !runtime.responseUsed && runtime.parts == null && !worthSplitting(runtime) -> {
                 runtime.responseUsed = true
                 val file = runtime.file ?: createFile(runtime, runtime.name!!, runtime.mime).also { runtime.file = it }
@@ -426,6 +510,15 @@ class DownloadQueue(
                 runtime.restored?.let { saved ->
                     runtime.restored = null
                     reopen(runtime, saved, probe)
+                }
+                runtime.stale?.let { old ->
+                    runtime.stale = null
+                    if (runtime.file != null && (!probe.rangesSupported || !probe.sameFileAs(old.total, null, null))) {
+                        runtime.file?.discard()
+                        runtime.file = null
+                        runtime.parts = null
+                        runtime.bytes.set(0)
+                    }
                 }
                 // Adres beklenen dosya yerine bir web sayfası döndürüyorsa (ör. süresi dolmuş bağlantı, oturum
                 // gerektiren dosya, "PDF olarak kaydet") sayfanın HTML'i dosya diye kaydedilmez.
@@ -484,78 +577,78 @@ class DownloadQueue(
     }
 
     /**
-     * HLS akışı: parçalar sırayla tek dosyaya yazılır. Ses ayrı bir listedeyse (birçok sitede kaliteler sessiz gelir,
-     * ses ayrı akar) ikisi de indirilip yeniden kodlamadan tek bir MP4'te birleştirilir.
+     * HLS veya DASH akışı: parçalar uygulamanın kendi alanında birikir ([StreamWork]), bitince ses ve görüntü yeniden
+     * kodlanmadan tek bir MP4'te birleştirilip İndirilenler'e taşınır.
      */
     private suspend fun downloadStream(id: String, runtime: Runtime) {
         val request = runtime.request
         val ctx = request.context
-        val hls = hlsFor(ctx)
-        val resolved = hls.resolve(request.url, ctx, request.variant)
-        val media = resolved.media
         val parallel = connections().coerceIn(4, 12)
-        val baseName = runtime.name?.substringBeforeLast('.')
-        fun nameFor(ext: String) = DownloadNames.finalName(baseName?.let { "$it.$ext" }, request.url, null, MediaKind.VIDEO)
-        val videoExt = if (media.initUrl != null) "mp4" else "ts"
-        // HLS kaldığı yerden sürdürülemez; her başlangıçta dosya baştan yazılır.
+        val work = workOf(id)
+        runtime.finishing = false
+        runtime.restored = null
         runtime.file?.discard()
         runtime.file = null
         runtime.bytes.set(0)
-        edit(id) { it.copy(connections = parallel, fraction = 0f) }
-        val audio = resolved.audio
-        if (audio == null) {
-            val name = nameFor(videoExt)
-            runtime.name = name
-            runtime.mime = if (media.initUrl != null) "video/mp4" else "video/mp2t"
-            val file = createFile(runtime, name, runtime.mime).also { runtime.file = it }
-            edit(id) { it.copy(name = name) }
-            val count = media.segments.size
-            hls.download(media, ctx, file.outputStream(), parallel = parallel) { done, bytes ->
-                runtime.bytes.set(bytes)
-                edit(id) { it.copy(fraction = done.toFloat() / count) }
-            }
-            return
+        edit(id) { it.copy(connections = parallel, fraction = it.fraction ?: 0f) }
+        persist(id)
+        val result = work.fetch(hlsFor(ctx), request.url, ctx, request.variant, request.variantHeight, parallel) { fraction, bytes ->
+            runtime.bytes.set(bytes)
+            edit(id) { it.copy(fraction = fraction) }
         }
-        val work = java.io.File(context.cacheDir, "hls-$id").apply { deleteRecursively(); mkdirs() }
-        try {
-            val videoFile = java.io.File(work, "video.$videoExt")
-            val audioFile = java.io.File(work, "audio.${if (audio.initUrl != null) "mp4" else "ts"}")
-            val count = media.segments.size + audio.segments.size
-            var videoBytes = 0L
-            videoFile.outputStream().buffered().use { out ->
-                hls.download(media, ctx, out, parallel = parallel) { done, bytes ->
-                    videoBytes = bytes
-                    runtime.bytes.set(bytes)
-                    edit(id) { it.copy(fraction = done.toFloat() / count) }
-                }
-            }
-            audioFile.outputStream().buffered().use { out ->
-                hls.download(audio, ctx, out, parallel = parallel) { done, bytes ->
-                    runtime.bytes.set(videoBytes + bytes)
-                    edit(id) { it.copy(fraction = (media.segments.size + done).toFloat() / count) }
-                }
-            }
-            val merged = java.io.File(work, "out.mp4")
-            val (source, ext) = runCatching {
-                com.gtarayici.browser.media.TrackMuxer.mux(videoFile, audioFile, merged)
-                merged to "mp4"
-            }.getOrElse {
+        runtime.finishing = true
+        val job = kotlin.coroutines.coroutineContext
+        val (source, ext) = assemble(work, result) { job.isActive }
+        job.ensureActive()
+        val baseName = runtime.name?.let { name -> if (DownloadNames.kindOfName(name) == MediaKind.OTHER) name else name.substringBeforeLast('.') }
+        val name = DownloadNames.finalName(baseName?.let { "$it.$ext" }, request.url, null, MediaKind.VIDEO)
+        runtime.name = name
+        runtime.mime = when (ext) {
+            "mp4" -> "video/mp4"
+            "m4a" -> "audio/mp4"
+            "webm" -> "video/webm"
+            else -> "video/mp2t"
+        }
+        val file = createFile(runtime, name, runtime.mime).also { runtime.file = it }
+        edit(id) { it.copy(name = name) }
+        file.copyFrom(source, isActive = { job.isActive })
+        job.ensureActive()
+        runtime.bytes.set(source.length())
+    }
+
+    /** Ses ve görüntüyü birleştirir ya da tek dosyayı düzgün bir MP4'e çevirir; olmazsa inen dosya olduğu gibi kalır. */
+    private fun assemble(work: StreamWork, result: StreamWork.Result, isActive: () -> Boolean): Pair<java.io.File, String> {
+        val muxer = com.gtarayici.browser.media.TrackMuxer
+        val (video, audio, resolved) = result
+        val webm = resolved.webm
+        if (audio != null) {
+            val merged = java.io.File(work.dir, if (webm) "sonuc.webm" else "sonuc.mp4")
+            return try {
+                if (webm) muxer.muxWebm(video, audio, merged, isActive = isActive) else muxer.mux(video, audio, merged, isActive = isActive)
+                merged to merged.extension
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
                 // Birleştirilemedi: en azından görüntü kaydedilir.
                 Diagnostics.log("ses ve görüntü birleştirilemedi; yalnızca görüntü kaydedildi", "indirme")
-                videoFile to videoExt
+                merged.delete()
+                video to video.extension
             }
-            val name = nameFor(ext)
-            runtime.name = name
-            runtime.mime = if (ext == "mp4") "video/mp4" else "video/mp2t"
-            val file = createFile(runtime, name, runtime.mime).also { runtime.file = it }
-            edit(id) { it.copy(name = name) }
-            // Akış kapatılmaz: dosya kanalı tamamlama (commit) için açık kalmalı.
-            val out = file.outputStream()
-            source.inputStream().use { it.copyTo(out, 256 * 1024) }
-            out.flush()
-            runtime.bytes.set(source.length())
-        } finally {
-            work.deleteRecursively()
+        }
+        if (webm) return video to "webm"
+        val clean = java.io.File(work.dir, "sonuc.mp4")
+        return try {
+            val info = muxer.remux(video, clean, isActive)
+            // Zaman damgaları akışın ortasında baştan başlıyorsa (araya giren bölüm) çıktı eksik kalabilir.
+            val expected = resolved.media.duration
+            if (expected > 0 && info.seconds < expected * 0.9 - 2) error("Süre eksik")
+            clean to if (info.hasVideo) "mp4" else "m4a"
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Diagnostics.log("akış MP4'e çevrilemedi, indiği gibi kaydedildi", "indirme")
+            clean.delete()
+            video to video.extension
         }
     }
 
@@ -590,7 +683,7 @@ class DownloadQueue(
             val speed = if (samples.size >= 2) (samples.last() - samples.first()) / (samples.size - 1) else 0
             silent = if (now == last) silent + 1 else 0
             last = now
-            edit(id) { it.copy(done = now, speed = speed.coerceAtLeast(0), stalled = silent >= STALLED_SECONDS) }
+            edit(id) { it.copy(done = now, speed = speed.coerceAtLeast(0), stalled = silent >= STALLED_SECONDS && !runtime.finishing) }
             report(id)
         }
     }
@@ -684,6 +777,9 @@ class DownloadQueue(
     private fun restoreFromJournal() {
         val journal = journal ?: return
         val entries = journal.load()
+        // Kaydı olmayan (iptal edilmiş, gizli sekmeden kalan) yarım akışlar yer kaplamasın.
+        val kept = entries.map { workOf(it.id).dir.name } + runtimes.keys.map { workOf(it).dir.name }
+        streamsDir.listFiles()?.filterNot { it.name in kept }?.forEach { it.deleteRecursively() }
         val autoResume = prefs?.autoResume?.value ?: true
         entries.filterNot { runtimes.containsKey(it.id) }.forEach { saved ->
             val request = NewDownload(
@@ -691,8 +787,11 @@ class DownloadQueue(
                 suggestedName = saved.name,
                 mime = saved.mime,
                 kind = saved.kind,
-                context = RequestContext(userAgent = saved.userAgent, referer = saved.referer, contextId = saved.contextId),
+                context = RequestContext(userAgent = saved.userAgent, referer = saved.referer, contextId = saved.contextId, headers = saved.headers, headersHost = saved.headersHost),
                 id = saved.id,
+                variant = saved.variant,
+                variantHeight = saved.variantHeight,
+                page = saved.page,
             )
             val runtime = Runtime(request).also {
                 it.name = saved.name
@@ -708,6 +807,7 @@ class DownloadQueue(
                     saved.id, saved.name, saved.url, saved.kind, status,
                     total = saved.total, done = saved.doneBytes,
                     connections = saved.parts.size.coerceAtLeast(1),
+                    fraction = saved.streamFraction,
                     category = DownloadCategories.of(saved.name, saved.mime).orKind(saved.kind),
                 )
             }
@@ -748,7 +848,8 @@ class DownloadQueue(
 
     /** Kaldığı yerden sürdürülebilir mi (parçalı, kayıtlı dosya)? */
     private fun canResume(runtime: Runtime): Boolean =
-        runtime.parts != null && runtime.probe?.rangesSupported == true && runtime.file != null
+        runtime.request.isStream || runtime.restored != null ||
+            runtime.parts != null && (runtime.probe ?: runtime.stale)?.rangesSupported == true && runtime.file != null
 
     /** Sürdürme kaydını yazar (gizli sekme, kasaya giden ve sürdürülemeyen indirmeler yazılmaz). */
     private fun persist(id: String) {
@@ -756,6 +857,21 @@ class DownloadQueue(
         val runtime = runtimes[id] ?: return
         val request = runtime.request
         if (request.context.private || runtime.encrypt || !canResume(runtime)) return
+        if (request.isStream) {
+            val task = task(id) ?: return
+            journal.put(
+                JournalEntry(
+                    id = id, url = request.url, name = runtime.name ?: task.name, mime = request.mime, kind = MediaKind.STREAM,
+                    userAgent = request.context.userAgent, referer = request.context.referer, contextId = request.context.contextId,
+                    uri = null, path = null, folder = null, total = -1, etag = null, lastModified = null, finalUrl = null, parts = emptyList(),
+                    paused = runtime.userPaused, createdAt = runtime.createdAt, page = request.page,
+                    variant = request.variant, variantHeight = request.variantHeight, streamFraction = task.fraction ?: 0f,
+                    headers = request.context.headers, headersHost = request.context.headersHost,
+                ),
+                onlyIf = { id !in forgotten },
+            )
+            return
+        }
         val file = runtime.file ?: return
         val probe = runtime.probe ?: return
         val parts = runtime.parts ?: return
@@ -779,6 +895,9 @@ class DownloadQueue(
                 parts = parts.sortedBy { it.start }.map { JournalEntry.SavedPart(it.index, it.start, it.end, it.done.get()) },
                 paused = runtime.userPaused,
                 createdAt = runtime.createdAt,
+                page = request.page,
+                headers = request.context.headers,
+                headersHost = request.context.headersHost,
             ),
             // İptal edilen veya biten indirmenin kaydı, o sırada süren bir yazmayla geri gelmesin.
             onlyIf = { id !in forgotten },

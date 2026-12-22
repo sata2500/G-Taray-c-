@@ -4,8 +4,12 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import mozilla.components.browser.state.store.BrowserStore
@@ -27,6 +31,10 @@ data class PageResource(
     val durationSeconds: Int = 0,
     /** Öğenin bulunduğu çerçevenin adresi (gömülü oynatıcılarda sayfanın değil, oynatıcının adresi). */
     val referer: String? = null,
+    /** Oynatıcının isteğinde görülen boyut (bayt), tür ve başlıklar; öğe ağdan algılanmadıysa boş. */
+    val size: Long = 0,
+    val mime: String? = null,
+    val headers: Map<String, String> = emptyMap(),
 )
 
 /** Bir sayfanın tarama sonucu. */
@@ -35,7 +43,18 @@ data class PageScan(
     val title: String,
     /** Sayfada parça parça akıtılan (MSE/blob) bir video var; çoğu zaman doğrudan indirilemez. */
     val hasStreamingVideo: Boolean,
+    /** Sunucu → çerez başlığı (medya dosyalarının geldiği sunucular için). */
+    val cookies: Map<String, String> = emptyMap(),
 ) {
+    /** [resource] indirilirken gönderilecek başlıklar: oynatıcının gönderdikleriyle aynı. */
+    fun contextFor(resource: PageResource, base: RequestContext): RequestContext = base.copy(
+        // Gömülü oynatıcıdaki dosya, oynatıcının adresiyle istenir.
+        referer = resource.referer ?: base.referer,
+        headers = resource.headers,
+        headersHost = RequestContext.hostOf(resource.url),
+        cookies = cookies,
+    )
+
     val groups: Map<MediaKind, List<PageResource>> get() =
         resources.groupBy { it.kind }.toSortedMap(compareBy { ORDER.indexOf(it) })
 
@@ -55,9 +74,9 @@ data class PageScan(
                     val o = array.optJSONObject(i) ?: continue
                     val url = o.optString("url").takeIf { it.startsWith("http") } ?: continue
                     val kind = when (o.optString("type")) {
-                        "video" -> if (DownloadNames.extension(url) == "m3u8") MediaKind.STREAM else MediaKind.VIDEO
+                        "video" -> if (DownloadNames.kind(url) == MediaKind.STREAM) MediaKind.STREAM else MediaKind.VIDEO
                         "audio" -> MediaKind.AUDIO
-                        "stream" -> MediaKind.STREAM
+                        "stream", "dash" -> MediaKind.STREAM
                         "image" -> MediaKind.IMAGE
                         else -> DownloadNames.kind(url)
                     }
@@ -69,6 +88,9 @@ data class PageScan(
                         height = o.optInt("h"),
                         durationSeconds = o.optInt("duration"),
                         referer = o.optString("ref").takeIf { it.startsWith("http") },
+                        size = o.optLong("size"),
+                        mime = o.optString("mime").substringBefore(';').trim().takeIf { it.isNotEmpty() },
+                        headers = strings(o.optJSONObject("headers")),
                     )
                     // Aynı adres birden çok yoldan bulunduysa daha fazla bilgi içeren kayıt kalır.
                     val before = seen[url]
@@ -78,12 +100,18 @@ data class PageScan(
                         height = maxOf(before.height, resource.height),
                         durationSeconds = maxOf(before.durationSeconds, resource.durationSeconds),
                         referer = before.referer ?: resource.referer,
+                        size = maxOf(before.size, resource.size),
+                        mime = before.mime ?: resource.mime,
+                        headers = before.headers.ifEmpty { resource.headers },
                         kind = if (before.kind == MediaKind.OTHER) resource.kind else before.kind,
                     )
                 }
             }
-            return PageScan(seen.values.toList(), json.optString("title"), json.optBoolean("blob"))
+            return PageScan(seen.values.toList(), json.optString("title"), json.optBoolean("blob"), strings(json.optJSONObject("cookies")))
         }
+
+        private fun strings(o: JSONObject?): Map<String, String> =
+            o?.keys()?.asSequence()?.associateWith { o.optString(it) }?.filterValues { it.isNotEmpty() }.orEmpty()
     }
 }
 
@@ -98,11 +126,22 @@ class ResourceScanner(private val store: BrowserStore, private val scope: Corout
 
     private val articles = ConcurrentHashMap<Int, CompletableDeferred<JSONObject?>>()
 
+    /** Oynatılırken algılanan videolar. */
+    data class Detected(val count: Int, val page: String)
+
+    private val _detected = MutableStateFlow<Map<EngineSession, Detected>>(emptyMap())
+
+    /** Sekme → o sayfada oynatıcının yüklediği video/ses sayısı (indirme düğmesi için). */
+    val detected: StateFlow<Map<EngineSession, Detected>> = _detected.asStateFlow()
+
     private val handler = object : MessageHandler {
         override fun onPortMessage(message: Any, port: Port) {
             val json = message as? JSONObject ?: return
             when (json.optString("type")) {
                 "resources" -> pending.remove(json.optInt("id"))?.complete(PageScan.parse(json))
+                "media-found" -> port.engineSession?.let { session ->
+                    _detected.update { it + (session to Detected(json.optInt("count"), json.optString("page"))) }
+                }
                 "article" -> articles.remove(json.optInt("id"))?.complete(json.optJSONObject("article"))
             }
         }
@@ -127,7 +166,10 @@ class ResourceScanner(private val store: BrowserStore, private val scope: Corout
             store.flow()
                 .map { state -> (state.tabs + state.customTabs).mapNotNull { it.engineState.engineSession } }
                 .distinctUntilChanged()
-                .collect { sessions -> sessions.forEach(::register) }
+                .collect { sessions ->
+                    sessions.forEach(::register)
+                    _detected.update { known -> known.filterKeys { it in sessions } }
+                }
         }
     }
 
@@ -150,6 +192,6 @@ class ResourceScanner(private val store: BrowserStore, private val scope: Corout
 
     private companion object {
         const val APP = "gtResources"
-        const val TIMEOUT_MS = 4_000L
+        const val TIMEOUT_MS = 5_000L
     }
 }

@@ -1,5 +1,8 @@
 package com.gtarayici.browser.ui
 
+import mozilla.components.lib.state.ext.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import android.app.Activity
 import android.view.View
 import androidx.compose.foundation.background
@@ -358,6 +361,20 @@ fun BrowserApp(
                         )
                     }
                     if (!pictureInPicture) TabSwipeLayer(tabSwipe)
+                    if (!pictureInPicture && !fullscreen && pageUrl != null) {
+                        val visible = rememberVideoOnPage(selectedTabId, pageUrl)
+                        com.gtarayici.browser.ui.components.VideoDownloadButton(
+                            visible = visible && current?.crashed != true && !controller.findInPageOpen,
+                            onClick = {
+                                if (YouTubeDownloader.isVideoPage(pageUrl)) controller.openYouTubeDownload() else controller.openPlayingVideoDownload()
+                            },
+                            resetKey = pageUrl,
+                            modifier = Modifier.padding(
+                                top = 24.dp,
+                                bottom = 24.dp + if (floatingBars) with(LocalDensity.current) { toolbarHeight.toDp() } else 0.dp,
+                            ),
+                        )
+                    }
                     if (floatingBars && !pictureInPicture && pageUrl != null) {
                         // Çubuk kaydırılıp gizlenince yerinde küçük bir alan adı hapı kalır; dokununca çubuk geri gelir.
                         val collapsed by remember(dynamic) {
@@ -475,6 +492,32 @@ fun BrowserApp(
             }
         }
     }
+}
+
+/**
+ * Sayfada indirilebilecek bir video var mı: oynatıcının yüklediği bir video ağdan algılandıysa, video o anda oynuyorsa
+ * ya da YouTube video sayfasıysa. Düğme ayarlardan kapatılabilir.
+ */
+@Composable
+private fun rememberVideoOnPage(tabId: String?, pageUrl: String): Boolean {
+    val components = LocalContext.current.components
+    val enabled by components.settings.videoDownloadButton.collectAsState()
+    val detected by components.resourceScanner.detected.collectAsState()
+    if (!enabled || tabId == null) return false
+    if (YouTubeDownloader.isVideoPage(pageUrl)) return true
+    val tab by remember(tabId) {
+        components.store.flow().map { state ->
+            state.tabs.firstOrNull { it.id == tabId }?.let { tab ->
+                val media = tab.mediaSessionState
+                val playing = media?.playbackState == mozilla.components.concept.engine.mediasession.MediaSession.PlaybackState.PLAYING &&
+                    (media.elementMetadata?.height ?: 0) > 0
+                tab.engineState.engineSession to playing
+            }
+        }.distinctUntilChanged()
+    }.collectAsState(initial = null)
+    val (session, playing) = tab ?: return false
+    val found = session?.let { detected[it] }
+    return playing || (found != null && found.count > 0 && found.page.substringBefore('#') == pageUrl.substringBefore('#'))
 }
 
 /** Yüzen eylem düğmesi (AddFab) olan tam ekran sayfalar. */

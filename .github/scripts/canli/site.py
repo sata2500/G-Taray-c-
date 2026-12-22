@@ -60,13 +60,22 @@ def build():
     subprocess.run(ff + ["-f", "lavfi", "-i", "sine=frequency=330", "-t", "30", p("ses.mp3")], check=True)
     subprocess.run(ff + src + enc + ["-hls_time", "2", "-hls_playlist_type", "vod", "-hls_segment_filename", p("p%d.ts"), p("akis.m3u8")], check=True)
     open(p("hls.html"), "w").write(page("Akış Sayfası", "<script>fetch('akis.m3u8').then(r=>r.text()).then(()=>{document.title='Akış hazır'})</script><p>HLS</p>"))
+    # Algılama sayfaları: adresinden video olduğu anlaşılmayan, çerez ve sayfa adresi isteyen dosya; türü ve adı gizli,
+    # parça adresleri birkaç saniyede eskiyen akış; ses ve görüntüsü ayrı DASH.
+    open(p("korumali.html"), "w").write(page("Korumalı Video", "<video id=v src=medya/7 controls playsinline loop style='width:100%'></video>"
+        "<p><button onclick='v.play()' style='font-size:28px;padding:20px'>Oynat</button></p>"))
+    open(p("gizli.html"), "w").write(page("Gizli Akış", "<script>fetch('liste/9').then(r=>r.text()).then(()=>{d.textContent='akış yüklendi'})</script><p id=d>bekliyor</p>"))
+    open(p("dash.html"), "w").write(page("Dash Yayını", "<script>fetch('akis.mpd').then(r=>r.text()).then(()=>{d.textContent='akış yüklendi'})</script><p id=d>bekliyor</p>"))
+    subprocess.run(ff + src + ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "24", "-c:a", "aac", "-t", "20", "-hls_time", "1", "-hls_playlist_type", "vod",
+                               "-hls_segment_filename", p("g%d.ts"), p("gizli.m3u8")], check=True)
+    subprocess.run(ff + src + enc + ["-f", "dash", "-seg_duration", "2", p("akis.mpd")], check=True, cwd=ROOT)
     for n in ("buyuk.bin", "yavas.bin"):
         print(n, hashlib.sha256(open(p(n), "rb").read()).hexdigest())
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
-    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".m3u8": "application/vnd.apple.mpegurl",
+    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".m3u8": "application/vnd.apple.mpegurl", ".mpd": "application/dash+xml",
                       ".webm": "video/webm", ".ts": "video/mp2t", ".epub": "application/epub+zip", ".bin": "application/octet-stream"}
 
     def __init__(self, *a, **k):
@@ -79,8 +88,38 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.rfile.read(int(self.headers.get("Content-Length", 0)))
         self.do_GET()
 
+    def special(self):
+        """Algılama sayfalarının adresleri: (dosya, tür) ya da yanıt zaten verildiyse None."""
+        if self.path == "/medya/7":
+            if "izle=1" not in self.headers.get("Cookie", "") or "korumali.html" not in self.headers.get("Referer", ""):
+                print(f"  site: korumalı dosya reddedildi (çerez: {'Cookie' in self.headers}, sayfa: {self.headers.get('Referer')})", flush=True)
+                self.send_error(403)
+                return None
+            return os.path.join(ROOT, "video.webm"), "video/webm"
+        if self.path == "/liste/9":
+            text = open(os.path.join(ROOT, "gizli.m3u8")).read()
+            text = re.sub(r"g(\d+)\.ts", lambda m: f"parca/{m[1]}?z={int(time.time())}", text).encode()
+            print("  site: gizli liste verildi", flush=True)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Length", str(len(text)))
+            self.end_headers()
+            self.wfile.write(text)
+            return None
+        m = re.match(r"/liste/parca/(\d+)\?z=(\d+)$", self.path)
+        if m:
+            if time.time() - int(m[2]) > 5:
+                self.send_error(403)
+                return None
+            time.sleep(3)
+            return os.path.join(ROOT, f"g{m[1]}.ts"), "application/octet-stream"
+        return self.translate_path(self.path), None
+
     def do_GET(self):
-        path = self.translate_path(self.path)
+        found = self.special()
+        if found is None:
+            return
+        path, forced = found
         if os.path.isdir(path):
             path = os.path.join(path, "index.html")
         if not os.path.isfile(path):
@@ -95,11 +134,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             start, code = int(m[1]), 206
             end = min(int(m[2]), size - 1) if m[2] else size - 1
         self.send_response(code)
-        self.send_header("Content-Type", self.guess_type(path))
+        self.send_header("Content-Type", forced or self.guess_type(path))
         self.send_header("Content-Length", str(end - start + 1))
         self.send_header("Accept-Ranges", "bytes")
         if code == 206:
             self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        if path.endswith("korumali.html"):
+            self.send_header("Set-Cookie", "izle=1; Path=/")
         if path.endswith((".bin", ".epub", ".txt")):
             self.send_header("Content-Disposition", f'attachment; filename="{os.path.basename(path)}"')
         self.end_headers()

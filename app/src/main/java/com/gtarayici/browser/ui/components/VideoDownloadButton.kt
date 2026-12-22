@@ -11,14 +11,17 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,6 +35,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
@@ -40,9 +44,9 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 /**
- * Adres çubuğu olmayan pencerelerde (yüklü YouTube uygulaması gibi) video sayfasında beliren küçük indirme düğmesi.
+ * Sayfada video oynatılınca beliren indirme düğmesi (tarayıcıda ve yüklü web uygulamalarında).
  *
- * Sağ kenarda durur, parmakla yukarı-aşağı taşınabilir (yeri hatırlanır) ve birkaç saniye dokunulmazsa
+ * İlk belirdiğinde ne işe yaradığını yazar, sonra yalnızca simgesi kalır. Sağ kenarda durur, parmakla yukarı-aşağı taşınabilir (yeri hatırlanır) ve birkaç saniye dokunulmazsa
  * içeriği kapatmamak için soluklaşır.
  */
 @Composable
@@ -61,6 +65,7 @@ fun VideoDownloadButton(
     var idle by remember { mutableIntStateOf(0) }
     LaunchedEffect(visible, touches, resetKey) {
         idle = 0
+        if (!visible) return@LaunchedEffect
         delay(FADE_DELAY_MS)
         idle = 1
     }
@@ -89,7 +94,8 @@ fun VideoDownloadButton(
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 shadowElevation = 6.dp,
                 modifier = Modifier
-                    .size(size)
+                    .height(size)
+                    .widthIn(min = size)
                     .alpha(alpha)
                     .draggable(
                         orientation = Orientation.Vertical,
@@ -103,11 +109,22 @@ fun VideoDownloadButton(
                         },
                     ),
             ) {
-                Icon(
-                    Icons.Rounded.Download,
-                    contentDescription = stringResource(R.string.menu_download_video),
-                    modifier = Modifier.padding(12.dp),
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Rounded.Download,
+                        contentDescription = stringResource(R.string.menu_download_video),
+                        modifier = Modifier.padding(12.dp),
+                    )
+                    AnimatedVisibility(visible = idle == 0 && touches == 0) {
+                        Text(
+                            stringResource(R.string.menu_download_video),
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            // Aynı metin simgenin açıklamasında var; ekran okuyucu iki kez okumasın.
+                            modifier = Modifier.padding(end = 18.dp).clearAndSetSemantics {},
+                        )
+                    }
+                }
             }
         }
     }

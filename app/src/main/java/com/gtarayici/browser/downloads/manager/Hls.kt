@@ -10,9 +10,9 @@ import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import mozilla.components.concept.fetch.Client
-import mozilla.components.concept.fetch.MutableHeaders
 import mozilla.components.concept.fetch.Request
 
 /** HLS (.m3u8) oynatma listesinin çözümlenmiş hali. */
@@ -30,6 +30,8 @@ sealed interface HlsPlaylist {
         val unsupportedEncryption: String?,
         /** Parçaların toplam süresi (saniye); listede yazmıyorsa 0. */
         val duration: Double = 0.0,
+        /** Tek parça hâlinde duran dosya (DASH SegmentBase): indirmeden önce aralıklara bölünür. */
+        val whole: Boolean = false,
     ) : HlsPlaylist
 
     /** [audioGroup]: görüntünün sesi ayrı bir listedeyse o ses grubunun adı. */
@@ -115,6 +117,9 @@ object HlsParser {
                 line.startsWith("#EXT-X-BYTERANGE:") -> pendingRange = parseRange(line.substringAfter(':'))
                 line.startsWith("#EXT-X-KEY") -> {
                     val attrs = attributes(line.substringAfter(':'))
+                    // Anahtarı bir DRM sistemi veriyorsa (Widevine, FairPlay…) akış korumalıdır.
+                    val format = attrs["KEYFORMAT"]
+                    if (attrs["METHOD"] != "NONE" && format != null && format != "identity") unsupported = format
                     key = when (val method = attrs["METHOD"]?.uppercase()) {
                         null, "NONE" -> null
                         "AES-128" -> HlsKey(resolve(baseUrl, attrs["URI"] ?: ""), attrs["IV"]?.let(::hex))
@@ -187,25 +192,53 @@ object HlsParser {
     }
 }
 
-/** HLS akışını tek dosyaya indirir (.ts veya fMP4 ise .mp4). */
+/** HLS ve DASH akışını tek dosyaya indirir (.ts veya fMP4 ise .mp4). Akışın türü adresten değil, içeriğinden anlaşılır. */
 class HlsDownloader(private val client: Client) {
     /** Çözümlenmiş akış: görüntü listesi ve (ses ayrı bir listedeyse) ses listesi. */
-    data class Resolved(val url: String, val media: HlsPlaylist.Media, val audio: HlsPlaylist.Media? = null)
+    data class Resolved(
+        val url: String,
+        val media: HlsPlaylist.Media,
+        val audio: HlsPlaylist.Media? = null,
+        /** Seçilen kalite (tek kaliteli akışta null); adresi değişen akış yenilenince aynı kalite bununla bulunur. */
+        val variant: HlsPlaylist.Variant? = null,
+        /** İzler WebM (VP9/Opus) mi? */
+        val webm: Boolean = false,
+    )
 
     /** Akışın sunduğu kaliteler ve süresi (saniye). Tek kalite varsa liste boştur. */
-    data class Qualities(val variants: List<HlsPlaylist.Variant>, val seconds: Double)
+    data class Qualities(
+        val variants: List<HlsPlaylist.Variant>,
+        val seconds: Double,
+        /** Bu akışın alt listeleri (kaliteler, sesler); sayfada ayrı ayrı görülmüşlerse yinelenen kayıtlardır. */
+        val children: Set<String> = emptySet(),
+        val live: Boolean = false,
+        val protected: Boolean = false,
+    )
 
     /** İndirmeden önce kalite seçtirmek için; akış okunamazsa null. */
     suspend fun qualities(url: String, context: RequestContext): Qualities? = withContext(Dispatchers.IO) {
         runCatching {
-            when (val playlist = HlsParser.parse(text(url, context), url)) {
-                is HlsPlaylist.Media -> Qualities(emptyList(), playlist.duration)
+            val (body, base) = text(url, context)
+            if (DashParser.looksLike(body)) {
+                val manifest = DashParser.parse(body, base)
+                val choices = manifest.choices()
+                return@runCatching Qualities(
+                    choices.takeIf { it.size > 1 }.orEmpty(), manifest.seconds,
+                    live = manifest.live, protected = manifest.protectedOnly,
+                )
+            }
+            when (val playlist = HlsParser.parse(body, base)) {
+                is HlsPlaylist.Media -> Qualities(emptyList(), playlist.duration, live = playlist.live, protected = playlist.unsupportedEncryption != null)
                 is HlsPlaylist.Master -> {
                     val choices = HlsParser.choices(playlist)
-                    val seconds = choices.lastOrNull()?.let { smallest ->
-                        runCatching { HlsParser.parse(text(smallest.url, context), smallest.url) as? HlsPlaylist.Media }.getOrNull()?.duration
+                    val smallest = choices.lastOrNull()?.let { variant ->
+                        runCatching { playlist(variant.url, context) as? HlsPlaylist.Media }.getOrNull()
                     }
-                    Qualities(choices.takeIf { it.size > 1 }.orEmpty(), seconds ?: 0.0)
+                    Qualities(
+                        choices.takeIf { it.size > 1 }.orEmpty(), smallest?.duration ?: 0.0,
+                        children = (playlist.variants.map { it.url } + playlist.audio.values.flatten().map { it.url }).toSet(),
+                        live = smallest?.live == true, protected = smallest?.unsupportedEncryption != null,
+                    )
                 }
             }
         }.getOrNull()
@@ -213,30 +246,66 @@ class HlsDownloader(private val client: Client) {
 
     /**
      * Medya listesini bulur ve gerekirse kaliteyi (ve onun ayrı ses listesini) seçer: [wanted] kullanıcının seçtiği
-     * kalitenin adresi; yoksa ya da artık sunulmuyorsa en yüksek kalite.
+     * kalitenin adresi; adres değiştiyse aynı yükseklikteki ([wantedHeight]) kalite, o da yoksa en yüksek kalite.
      */
-    suspend fun resolve(url: String, context: RequestContext, wanted: String? = null): Resolved = withContext(Dispatchers.IO) {
+    suspend fun resolve(url: String, context: RequestContext, wanted: String? = null, wantedHeight: Int? = null): Resolved = withContext(Dispatchers.IO) {
         var current = url
         var audioUrl: String? = null
+        var chosen: HlsPlaylist.Variant? = null
         repeat(3) {
-            when (val playlist = HlsParser.parse(text(current, context), current)) {
+            val (body, base) = text(current, context)
+            if (DashParser.looksLike(body)) return@withContext resolveDash(DashParser.parse(body, base), current, context, wanted, wantedHeight)
+            when (val playlist = HlsParser.parse(body, base)) {
                 is HlsPlaylist.Master -> {
-                    val best = playlist.variants.firstOrNull { it.url == wanted } ?: HlsParser.best(playlist) ?: throw IOException("Akışta oynatılabilir kalite yok")
+                    val best = pick(HlsParser.choices(playlist), playlist.variants, wanted, wantedHeight)
+                        ?: HlsParser.best(playlist) ?: throw IOException("Akışta oynatılabilir kalite yok")
+                    chosen = best
                     current = best.url
                     audioUrl = HlsParser.audioFor(playlist, best)?.url
                 }
                 is HlsPlaylist.Media -> {
                     checkPlayable(playlist)
-                    // Ayrı ses alınamazsa video yine indirilir (sessiz olmaktansa hata vermek yerine).
-                    val audio = audioUrl?.let { address ->
-                        runCatching { HlsParser.parse(text(address, context), address) as? HlsPlaylist.Media }
-                            .getOrNull()?.takeIf { it.segments.isNotEmpty() && !it.live && it.unsupportedEncryption == null }
+                    // Ses ayrı bir listedeyse alınması şarttır: alınamıyorsa sessiz bir video yerine hata verilir.
+                    val audio = audioUrl?.takeIf { it != current }?.let { address ->
+                        (playlist(address, context) as? HlsPlaylist.Media)?.also(::checkPlayable)
                     }
-                    return@withContext Resolved(current, playlist, audio)
+                    return@withContext Resolved(current, playlist, audio, chosen)
                 }
             }
         }
         throw IOException("Akış çözümlenemedi")
+    }
+
+    private fun pick(choices: List<HlsPlaylist.Variant>, all: List<HlsPlaylist.Variant>, wanted: String?, height: Int?): HlsPlaylist.Variant? {
+        if (wanted == null && height == null) return null
+        return all.firstOrNull { it.url == wanted }
+            ?: all.firstOrNull { wanted != null && it.url.substringBefore('?') == wanted.substringBefore('?') }
+            ?: choices.firstOrNull { height != null && it.height == height }
+    }
+
+    private suspend fun resolveDash(manifest: DashManifest, url: String, context: RequestContext, wanted: String?, height: Int?): Resolved {
+        if (manifest.live) throw UnsupportedStreamException(UnsupportedStreamException.Reason.LIVE)
+        if (manifest.protectedOnly) throw UnsupportedStreamException(UnsupportedStreamException.Reason.ENCRYPTED)
+        val choices = manifest.choices()
+        val variant = pick(choices, choices, wanted, height) ?: choices.firstOrNull()
+        val video = manifest.video.firstOrNull { it.variant == variant }
+        val audio = manifest.audioFor(video)
+        val main = video ?: audio ?: throw IOException("Akışta oynatılabilir kalite yok")
+        return Resolved(
+            url, expand(main.media, context), audio.takeIf { video != null }?.let { expand(it.media, context) },
+            variant, webm = main.mime.endsWith("webm"),
+        )
+    }
+
+    /** Tek dosya hâlindeki izi, kopunca baştan başlamasın ve hızlı insin diye aralıklara böler. */
+    private suspend fun expand(media: HlsPlaylist.Media, context: RequestContext): HlsPlaylist.Media {
+        val single = media.segments.singleOrNull()?.takeIf { media.whole } ?: return media
+        val probe = SegmentedDownloader(client).probe(single.url, context)
+        if (!probe.rangesSupported) return media
+        val parts = (0 until probe.total step PIECE_BYTES).mapIndexed { i, start ->
+            HlsSegment(single.url, i.toLong(), null, ByteRange(start, minOf(PIECE_BYTES, probe.total - start)))
+        }
+        return media.copy(segments = parts, whole = false)
     }
 
     private fun checkPlayable(playlist: HlsPlaylist.Media) {
@@ -247,23 +316,32 @@ class HlsDownloader(private val client: Client) {
 
     /**
      * Parçaları [parallel] adet eşzamanlı indirir ve sırayla [output]'a yazar. [onSegment] tamamlanan parça
-     * sayısını ve o ana kadar yazılan baytı bildirir.
+     * sayısını ve o ana kadar yazılan baytı bildirir. [from]: daha önce yazılmış parça sayısı ([already] bayt); indirme
+     * oradan sürer.
      */
     suspend fun download(
         media: HlsPlaylist.Media,
         context: RequestContext,
         output: OutputStream,
         parallel: Int = 6,
+        from: Int = 0,
+        already: Long = 0,
         onSegment: (done: Int, bytes: Long) -> Unit,
     ) = coroutineScope {
         val keys = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
-        var written = 0L
-        var init: HlsInit? = null
+        var written = already
         val segments = media.segments
+        // Sürdürülürken önceki parçanın başlatma bölümü zaten dosyadadır.
+        var init: HlsInit? = if (from > 0) segments[from - 1].init else null
+        // Aralık desteklemeyen sunucudaki tek büyük dosya belleğe alınmaz, doğrudan diske akar.
+        segments.singleOrNull()?.takeIf { it.range == null && it.key == null && it.init == null }?.let { only ->
+            withContext(Dispatchers.IO) { copy(only.url, context, output) { onSegment(0, it) } }.also { onSegment(1, it) }
+            return@coroutineScope
+        }
         // Kayan pencere: bir parça yavaş inerken diğer bağlantılar boş beklemez; yine de en fazla [parallel] parça
         // bellekte durur ve dosyaya sırayla yazılır.
         val running = ArrayDeque<kotlinx.coroutines.Deferred<ByteArray>>()
-        var next = 0
+        var next = from
         fun startNext() {
             val segment = segments.getOrNull(next++) ?: return
             running += async(Dispatchers.IO) {
@@ -274,7 +352,8 @@ class HlsDownloader(private val client: Client) {
             }
         }
         repeat(parallel.coerceAtLeast(1)) { startNext() }
-        segments.forEachIndexed { index, segment ->
+        for (index in from until segments.size) {
+            val segment = segments[index]
             val wanted = segment.init
             if (wanted != null && wanted != init) {
                 val data = withRetry { bytes(wanted.url, context, wanted.range) }
@@ -315,19 +394,60 @@ class HlsDownloader(private val client: Client) {
         for (i in 0 until 8) iv[15 - i] = (sequence shr (8 * i)).toByte()
     }
 
-    private fun text(url: String, context: RequestContext): String = String(bytes(url, context))
+    private suspend fun playlist(url: String, context: RequestContext): HlsPlaylist = text(url, context).let { (body, base) -> HlsParser.parse(body, base) }
 
-    private fun bytes(url: String, context: RequestContext, range: ByteRange? = null): ByteArray {
-        val headers = MutableHeaders()
-        context.userAgent?.let { headers.set("User-Agent", it) }
-        context.referer?.takeIf { it.startsWith("http") }?.let { referer ->
-            headers.set("Referer", referer)
-            // Oynatıcılar listeyi ve parçaları betikle (XHR) ister; tarayıcı bu isteklerde Origin de gönderir ve bazı
-            // sunucular onu bekler.
-            originOf(referer)?.let { headers.set("Origin", it) }
+    /** Listenin metni ve yönlendirmelerden sonraki adresi (göreli parça adresleri buna göredir). */
+    private suspend fun text(url: String, context: RequestContext): Pair<String, String> = withRetry {
+        fetch(url, context, null) { response ->
+            val body = response.body.useStream { String(it.readBytes()) }.removePrefix("\uFEFF").trimStart()
+            if (body.startsWith("<!doctype html", ignoreCase = true) || body.startsWith("<html", ignoreCase = true)) throw PageInsteadOfFileException()
+            body to response.url.ifBlank { url }
         }
-        range?.let { headers.set("Range", it.header) }
-        context.cookie?.takeIf { it.isNotBlank() }?.let { headers.set("Cookie", it) }
+    }
+
+    private fun bytes(url: String, context: RequestContext, range: ByteRange? = null): ByteArray = fetch(url, context, range) { response ->
+        val data = response.body.useStream { it.readBytes() }
+        // Bağlantı erken kapandıysa eksik parça dosyaya yazılmaz, yeniden istenir.
+        val expected = response.headers["Content-Length"]?.trim()?.toLongOrNull()
+        if (expected != null && response.headers["Content-Encoding"].isNullOrBlank() && data.size < expected) throw IOException("Bağlantı erken kapandı")
+        when {
+            range == null || data.size.toLong() == range.length -> data
+            // Sunucu aralığı yok sayıp dosyanın tamamını gönderdi: istenen bölüm kesilip alınır.
+            response.status == 200 && data.size >= range.offset + range.length ->
+                data.copyOfRange(range.offset.toInt(), (range.offset + range.length).toInt())
+            else -> throw IOException("Parça eksik geldi")
+        }
+    }
+
+    /** Yanıtı doğrudan [output]'a yazar; yazılan baytı döndürür. */
+    private suspend fun copy(url: String, context: RequestContext, output: OutputStream, onBytes: (Long) -> Unit): Long {
+        val work = kotlin.coroutines.coroutineContext
+        return fetch(url, context, null) { response ->
+            var total = 0L
+            response.body.useStream { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    work.ensureActive()
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    output.write(buffer, 0, read)
+                    total += read
+                    onBytes(total)
+                }
+            }
+            val expected = response.headers["Content-Length"]?.trim()?.toLongOrNull()
+            if (expected != null && response.headers["Content-Encoding"].isNullOrBlank() && total < expected) throw IOException("Bağlantı erken kapandı")
+            total
+        }
+    }
+
+    private fun <T> fetch(url: String, context: RequestContext, range: ByteRange?, use: (mozilla.components.concept.fetch.Response) -> T): T {
+        val headers = context.headersFor(url, script = true)
+        range?.let {
+            headers.set("Range", it.header)
+            // Aralıklar dosyanın ham baytlarıdır; sıkıştırılmış yanıt istenmez.
+            headers.set("Accept-Encoding", "identity")
+        }
         val response = client.fetch(
             Request(
                 url = url,
@@ -340,8 +460,12 @@ class HlsDownloader(private val client: Client) {
         )
         return response.use {
             if (it.status !in 200..299) throw SegmentedDownloader.HttpStatusException(it.status)
-            it.body.useStream { stream -> stream.readBytes() }
+            use(it)
         }
+    }
+
+    private companion object {
+        const val PIECE_BYTES = 2L * 1024 * 1024
     }
 }
 

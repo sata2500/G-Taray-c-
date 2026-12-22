@@ -31,6 +31,16 @@ data class JournalEntry(
     /** Kullanıcı duraklattıysa uygulama açılınca kendiliğinden başlamaz. */
     val paused: Boolean,
     val createdAt: Long,
+    /** Videonun oynatıldığı sayfa: bağlantının süresi dolarsa indirme bu sayfadan alınan yeni adresle sürer. */
+    val page: String? = null,
+    /** Akışta seçilen kalitenin adresi ve yüksekliği. */
+    val variant: String? = null,
+    val variantHeight: Int? = null,
+    /** Akış indirmesinin ilerlemesi (0..1); akış değilse null. */
+    val streamFraction: Float? = null,
+    /** Oynatıcının başlıkları ve ait oldukları sunucu (çerezler hiç yazılmaz). */
+    val headers: Map<String, String> = emptyMap(),
+    val headersHost: String? = null,
 ) {
     data class SavedPart(val index: Int, val start: Long, val end: Long, val done: Long)
 
@@ -99,6 +109,12 @@ class DownloadJournal(private val file: File) {
                         putOpt("finalUrl", e.finalUrl)
                         put("paused", e.paused)
                         put("createdAt", e.createdAt)
+                        putOpt("page", e.page)
+                        putOpt("variant", e.variant)
+                        putOpt("variantHeight", e.variantHeight)
+                        putOpt("streamFraction", e.streamFraction?.toDouble())
+                        if (e.headers.isNotEmpty()) put("headers", JSONObject().apply { e.headers.forEach { (name, value) -> put(name, value) } })
+                        putOpt("headersHost", e.headersHost)
                         put(
                             "parts",
                             JSONArray().apply {
@@ -138,6 +154,12 @@ class DownloadJournal(private val file: File) {
                         },
                         paused = o.optBoolean("paused", false),
                         createdAt = o.optLong("createdAt", 0),
+                        page = o.optStringOrNull("page"),
+                        variant = o.optStringOrNull("variant"),
+                        variantHeight = o.optInt("variantHeight").takeIf { it > 0 },
+                        streamFraction = if (o.has("streamFraction")) o.getDouble("streamFraction").toFloat() else null,
+                        headers = o.optJSONObject("headers")?.let { h -> h.keys().asSequence().associateWith { h.getString(it) } }.orEmpty(),
+                        headersHost = o.optStringOrNull("headersHost"),
                     )
                 }.getOrNull()
             }

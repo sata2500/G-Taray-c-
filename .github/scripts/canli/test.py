@@ -442,6 +442,65 @@ def page_files():
     see(r"(Video akışları|akis.*|Videolar).*", 15)
 
 
+def saved_media(name, timeout, streams):
+    """İnen videoyu bilgisayara alıp ffprobe ile denetler: izler tam ve süresi doğru olmalı."""
+    end = time.time() + timeout
+    problem = "dosya yok"
+    while time.time() < end:
+        path = sh(f"find /sdcard/Download -name '{name}' ! -name '.pending*' | head -1").strip()
+        if path:
+            data = s.run("adb", "exec-out", f"cat '{path}'", binary=True)
+            open("inen.medya", "wb").write(data)
+            info = s.run("ffprobe", "-v", "error", "-show_entries", "format=duration:stream=codec_type", "-of", "default=nw=1", "inen.medya")
+            kinds = sorted(re.findall(r"codec_type=(\w+)", info))
+            length = re.search(r"duration=([\d.]+)", info)
+            if kinds == streams and length and abs(float(length[1]) - 20) < 1.5:
+                return f"{path.split('/')[-1]}: {len(data)} bayt, {length[1]} sn"
+            problem = f"{path}: {kinds} {length and length[1]}"
+        time.sleep(3)
+    raise RuntimeError(f"{name} doğru inmedi ({problem}): {sh('ls -laR /sdcard/Download')}")
+
+
+@step("Oynayan videoyu algılama (gizli adres, çerez)")
+def detect_video():
+    open_url(f"{SITE}/korumali.html", r"Korumalı Video")
+    tap(r"Oynat", wait=3)
+    shot("video-dugmesi")
+    tap(r"Videoyu indir", timeout=10, wait=3)
+    see(r".*WEBM.*", 10)
+    shot("video-secenekleri")
+    tap(r"İndir")
+    return saved_media("Korumal*.webm", 60, ["audio", "video"])
+
+
+@step("Gizli akış: ölüm ve süresi dolan adresler")
+def detect_stream():
+    s.killing = True
+    open_url(f"{SITE}/gizli.html", r"akış yüklendi")
+    time.sleep(2)
+    menu(r"Sayfadaki dosyalar", 5)
+    see(r"Video akışları.*", 15)
+    tap(r"İndir")
+    time.sleep(5)
+    sh(f"run-as {PKG} kill -9 {s.pid()}")
+    time.sleep(2)
+    start(action="OPEN_DOWNLOADS")
+    time.sleep(3)
+    shot("akis-olumden-sonra")
+    if find(r"(Sürdür|Tümünü sürdür|Yeniden dene)", 2):
+        tap(r"(Sürdür|Tümünü sürdür|Yeniden dene)")
+    return saved_media("Gizli*.mp4", 90, ["audio", "video"])
+
+
+@step("DASH akışı (ses ve görüntü ayrı)")
+def detect_dash():
+    open_url(f"{SITE}/dash.html", r"akış yüklendi")
+    tap(r"Videoyu indir", timeout=10, wait=3)
+    shot("dash-secenekleri")
+    tap(r"İndir")
+    return saved_media("Dash*.mp4", 60, ["audio", "video"])
+
+
 @step("Video ve resim içinde resim", False)
 def pip():
     if s.sdk() >= 37:
@@ -715,7 +774,7 @@ def vpn():
 PARTS = {
     "gezinme": [feed, address, suggestions, links, toolbar, find_in_page, desktop, bookmarks, history, reading, reader, read_aloud,
                 site_info, permission, login, tabs, groups, profiles, private, rotate, accessibility, process_death, activity_death, offline],
-    "dosya": [download, pause_resume, download_kill, book, text_file, page_files, pip, background_audio, vault],
+    "dosya": [download, pause_resume, download_kill, book, text_file, page_files, detect_video, detect_stream, detect_dash, pip, background_audio, vault],
     "araclar": [settings, theme, settings_search, extensions, adblock, translate, qr, guide, report, page_tools, menu_edit, hostile_intents,
                 backup, vpn, password, monkey],
 }

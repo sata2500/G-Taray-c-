@@ -58,6 +58,8 @@ class BrowserUiState {
     var translateOpen by mutableStateOf(false)
     var siteInfoOpen by mutableStateOf(false)
     var pageDownloadsOpen by mutableStateOf(false)
+    /** Liste, videonun üstündeki düğmeden açıldı: yalnızca video ve sesler gösterilir. */
+    var pageDownloadsMediaOnly by mutableStateOf(false)
     /** Onay bekleyen indirme. */
     var downloadPrompt by mutableStateOf<com.gtarayici.browser.ui.components.DownloadPrompt?>(null)
 

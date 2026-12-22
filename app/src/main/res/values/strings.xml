@@ -372,7 +372,7 @@
     <string name="update_invalid">İndirilen dosya geçerli bir G-Tarayıcı güncellemesi değil.</string>
     <string name="update_signature">İndirilen güncelleme farklı bir anahtarla imzalanmış; güvenlik nedeniyle kurulmadı.</string>
     <string name="settings_video_download_button">Video indirme düğmesi</string>
-    <string name="settings_video_download_button_summary">Yüklü web uygulamalarında (ör. YouTube) video açıkken kenarda küçük bir indirme düğmesi gösterir; parmakla taşınabilir</string>
+    <string name="settings_video_download_button_summary">Sayfada video oynatılınca kenarda bir indirme düğmesi gösterir; parmakla yukarı aşağı taşınabilir</string>
     <string name="menu_tile_new_tab">Yeni sekme</string>
     <string name="menu_tile_private_tab">Gizli sekme</string>
     <string name="toolbar_paste_and_go">Yapıştır ve git</string>
@@ -607,6 +607,10 @@
     <string name="dm_speed">%1$s/sn</string>
     <string name="dm_done">İndirildi · %1$s</string>
     <string name="pd_title">Sayfadaki dosyalar</string>
+    <string name="pd_title_media">Videoyu indir</string>
+    <string name="pd_all_files">Sayfadaki tüm dosyalar (%1$d)</string>
+    <string name="pd_live">Canlı yayın, indirilemez</string>
+    <string name="pd_protected">Korumalı (DRM), indirilemez</string>
     <string name="pd_scanning">Sayfa taranıyor…</string>
     <string name="pd_empty">İndirilebilir bir şey bulunamadı</string>
     <string name="pd_empty_body">Sayfada video, ses, belge, arşiv, uygulama dosyası veya büyük görsel yok. Video henüz başlamadıysa oynatıp yeniden deneyin.</string>
@@ -975,6 +979,7 @@
     <string name="lock_switch_profile">Başka profile geç</string>
     <string name="dl_err_expired">Dosya bulunamadı (HTTP %1$d). Bağlantının süresi dolmuş olabilir: sayfayı yenileyip videoyu yeniden oynatın, sonra tekrar deneyin.</string>
     <string name="dl_err_forbidden">Sunucu indirmeye izin vermedi (HTTP %1$d). Sayfayı yenileyip tekrar deneyin; bazı siteler dosyayı yalnızca kendi oynatıcısında açar.</string>
+    <string name="dl_err_renew">Bağlantının süresi doldu; inen kısım duruyor. Videonun sayfasını açıp aynı videoyu yeniden indirin, kaldığı yerden sürer.</string>
     <string name="dl_err_rate">Sunucu çok fazla istek aldı. Biraz bekleyip tekrar deneyin.</string>
     <string name="dl_err_server">Sunucu hatası (HTTP %1$d). Biraz sonra tekrar deneyin.</string>
     <string name="dl_err_live">Canlı yayınlar indirilemez.</string>

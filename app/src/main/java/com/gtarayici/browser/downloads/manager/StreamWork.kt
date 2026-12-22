@@ -1,0 +1,116 @@
+package com.gtarayici.browser.downloads.manager
+
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.io.RandomAccessFile
+
+/**
+ * Bir akış indirmesinin çalışma klasörü. Parçalar geldikçe izin dosyasına eklenir ve nereye kadar yazıldığı yanına not
+ * edilir; duraklatma, bağlantı kopması ya da uygulamanın kapanması yalnızca o an inmekte olan parçaları kaybettirir.
+ *
+ * Akışların adresleri çoğu zaman imzalıdır ve bir süre sonra geçersiz olur. Parça "izin yok/bulunamadı" derse liste
+ * asıl adresinden yeniden alınır ve taze parça adresleriyle kaldığı yerden sürülür.
+ */
+class StreamWork(val dir: File) {
+    data class Result(val video: File, val audio: File?, val resolved: HlsDownloader.Resolved)
+
+    private data class Mark(val signature: String, val segments: Int, val bytes: Long)
+
+    /** Sürdürülecek bir şey var mı? */
+    val started: Boolean get() = File(dir, "video.durum").exists()
+
+    fun clear() {
+        dir.deleteRecursively()
+    }
+
+    suspend fun fetch(
+        hls: HlsDownloader,
+        url: String,
+        context: RequestContext,
+        wanted: String?,
+        wantedHeight: Int?,
+        parallel: Int,
+        onProgress: (fraction: Float, bytes: Long) -> Unit,
+    ): Result {
+        dir.mkdirs()
+        var last = -1L
+        while (true) {
+            val resolved = hls.resolve(url, context, wanted, wantedHeight)
+            val video = File(dir, "video.${extension(resolved.media, resolved.webm)}")
+            val audio = resolved.audio?.let { File(dir, "audio.${extension(it, resolved.webm)}") }
+            val total = resolved.media.segments.size + (resolved.audio?.segments?.size ?: 0)
+            var bytes = 0L
+            try {
+                val videoBytes = track(hls, resolved.media, resolved.variant, context, video, "video", parallel) { done, size ->
+                    bytes = size
+                    onProgress(done.toFloat() / total, size)
+                }
+                val sound = resolved.audio
+                if (audio != null && sound != null) {
+                    track(hls, sound, null, context, audio, "audio", parallel) { done, size ->
+                        bytes = videoBytes + size
+                        onProgress((resolved.media.segments.size + done).toFloat() / total, bytes)
+                    }
+                }
+                return Result(video, audio, resolved)
+            } catch (e: SegmentedDownloader.HttpStatusException) {
+                // Son yenilemeden beri hiç ilerlenmediyse sorun adresin süresi değildir.
+                if (e.status !in EXPIRED || bytes <= last) throw e
+                last = bytes
+            }
+        }
+    }
+
+    private suspend fun track(
+        hls: HlsDownloader,
+        media: HlsPlaylist.Media,
+        variant: HlsPlaylist.Variant?,
+        context: RequestContext,
+        file: File,
+        name: String,
+        parallel: Int,
+        onSegment: (Int, Long) -> Unit,
+    ): Long {
+        val note = File(dir, "$name.durum")
+        val signature = "${media.segments.size}/${media.duration.toLong()}/${variant?.height}/${variant?.bandwidth}/${file.name}"
+        val saved = read(note)?.takeIf { it.signature == signature && it.segments <= media.segments.size && file.length() >= it.bytes }
+        if (saved == null) note.delete()
+        RandomAccessFile(file, "rw").use { it.setLength(saved?.bytes ?: 0) }
+        val from = saved?.segments ?: 0
+        var bytes = saved?.bytes ?: 0
+        onSegment(from, bytes)
+        if (from >= media.segments.size) return bytes
+        FileOutputStream(file, true).use { out ->
+            hls.download(media, context, out, parallel, from, bytes) { done, size ->
+                bytes = size
+                // Tek büyük dosya akarken (done = 0) yarım parça sürdürülemez; not yalnızca biten parçalar içindir.
+                if (done > 0) write(note, Mark(signature, done, size))
+                onSegment(done, size)
+            }
+        }
+        return bytes
+    }
+
+    private fun read(note: File): Mark? = runCatching {
+        val lines = note.readLines()
+        Mark(lines[0], lines[1].toInt(), lines[2].toLong())
+    }.getOrNull()
+
+    /** Not önce geçici dosyaya yazılır; yarıda kesilen yazma eski notu bozmaz. */
+    private fun write(note: File, mark: Mark) {
+        val temp = File(dir, note.name + ".tmp")
+        temp.writeText("${mark.signature}\n${mark.segments}\n${mark.bytes}")
+        if (!temp.renameTo(note)) throw IOException("Akışın durumu kaydedilemedi")
+    }
+
+    private fun extension(media: HlsPlaylist.Media, webm: Boolean) = when {
+        webm -> "webm"
+        media.initUrl != null || media.segments.any { it.range != null } && !media.segments.first().url.substringBefore('?').endsWith(".ts") || media.whole -> "mp4"
+        else -> "ts"
+    }
+
+    private companion object {
+        val EXPIRED = setOf(401, 403, 404, 410)
+    }
+}

@@ -109,7 +109,18 @@ class BrowserController private constructor(
         set(value) { ctx.ui.siteInfoOpen = value }
     var pageDownloadsOpen: Boolean
         get() = ctx.ui.pageDownloadsOpen
-        set(value) { ctx.ui.pageDownloadsOpen = value }
+        set(value) {
+            ctx.ui.pageDownloadsOpen = value
+            if (!value) ctx.ui.pageDownloadsMediaOnly = false
+        }
+
+    val pageDownloadsMediaOnly: Boolean get() = ctx.ui.pageDownloadsMediaOnly
+
+    /** Sayfada oynayan videonun indirme seçeneklerini açar. */
+    fun openPlayingVideoDownload() {
+        ctx.ui.pageDownloadsMediaOnly = true
+        ctx.ui.pageDownloadsOpen = true
+    }
     var downloadPrompt: com.gtarayici.browser.ui.components.DownloadPrompt?
         get() = ctx.ui.downloadPrompt
         set(value) { ctx.ui.downloadPrompt = value }

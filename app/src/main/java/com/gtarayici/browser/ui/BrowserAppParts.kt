@@ -290,6 +290,7 @@ internal fun BrowserSheets(controller: BrowserController, menuState: () -> MenuS
         selectedTabId?.let { id ->
             PageDownloadsSheet(
                 tabId = id,
+                mediaOnly = controller.pageDownloadsMediaOnly,
                 onDismiss = { controller.pageDownloadsOpen = false },
                 onYouTube = {
                     controller.pageDownloadsOpen = false

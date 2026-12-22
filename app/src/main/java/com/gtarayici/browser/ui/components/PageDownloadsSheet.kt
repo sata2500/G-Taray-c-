@@ -85,6 +85,8 @@ import mozilla.components.browser.state.selector.findTabOrCustomTab
 /** Bir grupta varsayılan olarak gösterilen en fazla öğe (görseller çok olabilir). */
 private const val COLLAPSED_LIMIT = 6
 
+private val MEDIA_KINDS = setOf(MediaKind.VIDEO, MediaKind.STREAM, MediaKind.AUDIO)
+
 /**
  * "Sayfadaki indirilebilirler": sayfadaki video, ses, akış, belge, arşiv, uygulama ve görselleri bulur, türüne göre
  * gruplar; seçilenler çok bağlantılı indirme yöneticisiyle indirilir.
@@ -96,6 +98,8 @@ fun PageDownloadsSheet(
     onDismiss: () -> Unit,
     onYouTube: () -> Unit,
     onOpenDownloads: () -> Unit,
+    /** Videonun üstündeki düğmeden açıldı: önce yalnızca video ve sesler gösterilir. */
+    mediaOnly: Boolean = false,
 ) {
     val context = LocalContext.current
     val components = context.components
@@ -104,13 +108,14 @@ fun PageDownloadsSheet(
     val isYouTube = YouTubeDownloader.isVideoPage(pageUrl)
     var scan by remember { mutableStateOf<PageScan?>(null) }
     var loading by remember { mutableStateOf(true) }
+    var allFiles by remember { mutableStateOf(!mediaOnly) }
     val sizes = remember { mutableStateMapOf<String, Long>() }
     val selected = remember { mutableStateMapOf<String, Boolean>() }
     val expanded = remember { mutableStateMapOf<MediaKind, Boolean>() }
     // Yayınların kaliteleri ve seçilen kalite (seçilmemişse en yüksek).
     val qualities = remember { mutableStateMapOf<String, HlsDownloader.Qualities>() }
     val picked = remember { mutableStateMapOf<String, HlsPlaylist.Variant>() }
-    fun sizeOf(resource: PageResource): Long? = sizes[resource.url] ?: qualities[resource.url]?.let { q ->
+    fun sizeOf(resource: PageResource): Long? = sizes[resource.url] ?: resource.size.takeIf { it > 0 } ?: qualities[resource.url]?.let { q ->
         (picked[resource.url] ?: q.variants.firstOrNull())?.estimatedBytes(q.seconds)
     }
 
@@ -118,22 +123,35 @@ fun PageDownloadsSheet(
         val session = tab?.engineState?.engineSession
         scan = session?.let { components.resourceScanner.scan(it) } ?: PageScan(emptyList(), tab?.content?.title.orEmpty(), false)
         loading = false
-        scan?.resources?.singleOrNull { it.kind == MediaKind.VIDEO || it.kind == MediaKind.STREAM }?.let { selected[it.url] = true }
+        val found = scan ?: return@LaunchedEffect
+        val playable = found.resources.filter { it.kind == MediaKind.VIDEO || it.kind == MediaKind.STREAM }
+        // Düğmeden açıldıysa oynatıcının yüklediği ilk video seçili gelir; tek dokunuşla iner.
+        (playable.singleOrNull() ?: playable.firstOrNull()?.takeIf { mediaOnly })?.let { selected[it.url] = true }
         // Boyutlar sunucuya sorulur (görseller hariç, en fazla 40 öğe, aynı anda 4 istek).
         val downloader = SegmentedDownloader(components.downloadQueue.clientFor(tab?.content?.private == true), retries = 0)
         val gate = Semaphore(4)
         val ctx = RequestContext(referer = pageUrl, private = tab?.content?.private == true, contextId = tab?.contextId)
         val hls = HlsDownloader(components.downloadQueue.clientFor(ctx.private))
-        scan?.resources.orEmpty().filter { it.kind == MediaKind.STREAM }.take(10).forEach { stream ->
+        found.resources.filter { it.kind == MediaKind.STREAM }.take(10).forEach { stream ->
             launch {
-                hls.qualities(stream.url, ctx.copy(referer = stream.referer ?: pageUrl))?.let { qualities[stream.url] = it }
+                val info = hls.qualities(stream.url, found.contextFor(stream, ctx)) ?: return@launch
+                qualities[stream.url] = info
+                // Oynatıcı ana listenin yanında seçtiği kalitenin listesini de yükler; aynı video iki kez görünmesin.
+                val current = scan ?: return@launch
+                val copies = current.resources.filter { it.kind == MediaKind.STREAM && it.url != stream.url && it.url in info.children }
+                if (copies.isNotEmpty()) {
+                    val wasSelected = copies.count { selected.remove(it.url) == true } > 0
+                    scan = current.copy(resources = current.resources - copies.toSet())
+                    if (wasSelected) selected[stream.url] = true
+                }
+                if (info.live || info.protected) selected.remove(stream.url)
             }
         }
         withContext(Dispatchers.IO) {
-            scan?.resources.orEmpty().filter { it.kind != MediaKind.IMAGE && it.kind != MediaKind.STREAM }.take(40).map { resource ->
+            found.resources.filter { it.kind != MediaKind.IMAGE && it.kind != MediaKind.STREAM && it.size <= 0 }.take(40).map { resource ->
                 async {
                     gate.withPermit {
-                        runCatching { downloader.probe(resource.url, ctx.copy(referer = resource.referer ?: pageUrl)) }.getOrNull()?.total?.takeIf { it > 0 }?.let { sizes[resource.url] = it }
+                        runCatching { downloader.probe(resource.url, found.contextFor(resource, ctx)) }.getOrNull()?.total?.takeIf { it > 0 }?.let { sizes[resource.url] = it }
                     }
                 }
             }.awaitAll()
@@ -145,7 +163,7 @@ fun PageDownloadsSheet(
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberFullSheetState()) {
         Column(Modifier.navigationBarsPadding()) {
             Text(
-                stringResource(R.string.pd_title),
+                stringResource(if (allFiles) R.string.pd_title else R.string.pd_title_media),
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(horizontal = 24.dp),
             )
@@ -155,8 +173,10 @@ fun PageDownloadsSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
             )
-            // Oynatıcıdan kayıt: adresi çözülemeyen (parça parça akan) videolar için en sağlam yol.
-            RecordFromPlayerCard(tabId, onStarted = onDismiss)
+            val media = scan?.resources.orEmpty().count { it.kind in MEDIA_KINDS }
+            // Oynatıcıdan kayıt: adresi çözülemeyen (parça parça akan) videolar için en sağlam yol. Video zaten
+            // indirilebiliyorsa düğmeden açılan sade listede yer kaplamaz.
+            if (allFiles || (!loading && media == 0)) RecordFromPlayerCard(tabId, onStarted = onDismiss)
             if (isYouTube) {
                 Surface(
                     color = MaterialTheme.colorScheme.primaryContainer,
@@ -173,7 +193,7 @@ fun PageDownloadsSheet(
                     }
                 }
             }
-            val result = scan
+            val result = scan?.let { full -> if (allFiles) full else full.copy(resources = full.resources.filter { it.kind in MEDIA_KINDS }) }
             when {
                 loading -> LoadingState(stringResource(R.string.pd_scanning))
                 result == null || result.resources.isEmpty() -> EmptyNotice(result?.hasStreamingVideo == true && !isYouTube)
@@ -199,6 +219,11 @@ fun PageDownloadsSheet(
                                     title = displayName(resource, result.title),
                                     size = sizeOf(resource),
                                     estimated = resource.kind == MediaKind.STREAM,
+                                    blocked = when {
+                                        qualities[resource.url]?.live == true -> R.string.pd_live
+                                        qualities[resource.url]?.protected == true -> R.string.pd_protected
+                                        else -> null
+                                    },
                                     checked = selected[resource.url] == true,
                                     onToggle = { selected[resource.url] = !(selected[resource.url] ?: false) },
                                 )
@@ -213,6 +238,12 @@ fun PageDownloadsSheet(
                                     }
                                 }
                             }
+                        }
+                    }
+                    val hidden = scan?.resources.orEmpty().size - result.resources.size
+                    if (!allFiles && hidden > 0) {
+                        TextButton(onClick = { allFiles = true }, modifier = Modifier.padding(start = 12.dp)) {
+                            Text(stringResource(R.string.pd_all_files, scan?.resources.orEmpty().size))
                         }
                     }
                     HorizontalDivider()
@@ -241,9 +272,11 @@ fun PageDownloadsSheet(
                                             url = resource.url,
                                             suggestedName = suggestedName(resource, result.title),
                                             kind = resource.kind,
-                                            // Gömülü oynatıcıdaki dosya, oynatıcının adresiyle istenir.
-                                            context = ctx.copy(referer = resource.referer ?: pageUrl),
+                                            mime = resource.mime,
+                                            context = scan?.contextFor(resource, ctx) ?: ctx,
                                             variant = picked[resource.url]?.url,
+                                            variantHeight = picked[resource.url]?.height,
+                                            page = pageUrl.substringBefore('#'),
                                         ),
                                     )
                                 }
@@ -286,17 +319,18 @@ private fun GroupHeader(kind: MediaKind, count: Int, allSelected: Boolean, onTog
 }
 
 @Composable
-private fun ResourceRow(resource: PageResource, title: String, size: Long?, estimated: Boolean, checked: Boolean, onToggle: () -> Unit) {
+private fun ResourceRow(resource: PageResource, title: String, size: Long?, estimated: Boolean, blocked: Int?, checked: Boolean, onToggle: () -> Unit) {
     val context = LocalContext.current
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 12.dp, vertical = 4.dp),
+        Modifier.fillMaxWidth().clickable(enabled = blocked == null, onClick = onToggle).padding(horizontal = 12.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Checkbox(checked = checked, onCheckedChange = { onToggle() })
+        Checkbox(checked = checked && blocked == null, onCheckedChange = { onToggle() }, enabled = blocked == null)
         Column(Modifier.weight(1f).padding(start = 4.dp, end = 12.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val details = listOfNotNull(
-                DownloadNames.extension(resource.url).uppercase().takeIf { it.isNotEmpty() },
+                blocked?.let { stringResource(it) },
+                DownloadNames.extensionForMime(resource.mime).orEmpty().ifEmpty { DownloadNames.extension(resource.url) }.uppercase().takeIf { it.isNotEmpty() },
                 if (resource.width > 0 && resource.height > 0) "${resource.width}×${resource.height}" else null,
                 resource.durationSeconds.takeIf { it > 0 }?.let(::duration),
                 size?.let { (if (estimated) "~" else "") + Formatter.formatShortFileSize(context, it) },

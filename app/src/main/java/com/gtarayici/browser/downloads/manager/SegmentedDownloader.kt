@@ -36,10 +36,57 @@ data class RequestContext(
      * çerezleri eklenmez; yalnızca o profilden gelen [cookie] başlığı gönderilir. Böylece profiller birbirine sızmaz.
      */
     val contextId: String? = null,
+    /** Oynatıcının bu dosyayı isterken gönderdiği başlıklar (Referer, Origin, yetki…); yalnızca [headersHost] sitesine tam gider. */
+    val headers: Map<String, String> = emptyMap(),
+    /** [headers]'ın görüldüğü sunucu. */
+    val headersHost: String? = null,
+    /** Sunucu → oynatıcının o sunucuya gönderdiği çerez başlığı. Her çerez yalnızca kendi sunucusuna gönderilir. */
+    val cookies: Map<String, String> = emptyMap(),
 ) {
+    /**
+     * [url] için gönderilecek başlıklar. Yetki ve siteye özel başlıklar başka bir siteye verilmez; akışın parçaları başka
+     * bir siteden geliyorsa oraya yalnızca sayfa adresi ve tarayıcı kimliği gider.
+     */
+    fun headersFor(url: String, script: Boolean = false): MutableHeaders {
+        val result = MutableHeaders()
+        val host = hostOf(url)
+        val sameSite = headersHost != null && host != null && siteOf(host) == siteOf(headersHost)
+        headers.forEach { (name, value) ->
+            if (sameSite || name.lowercase() in PUBLIC_HEADERS) result.set(name, value)
+        }
+        userAgent?.let { result.set("User-Agent", it) }
+        val page = headers.entries.firstOrNull { it.key.equals("Referer", ignoreCase = true) }?.value ?: referer
+        page?.takeIf { it.startsWith("http") }?.let {
+            result.set("Referer", it)
+            // Oynatıcılar listeyi ve parçaları betikle (XHR) ister; tarayıcı bu isteklerde Origin de gönderir ve bazı
+            // sunucular onu bekler.
+            if (script && headers.isEmpty()) originOf(it)?.let { origin -> result.set("Origin", origin) }
+        }
+        val own = cookies[host]?.takeIf { it.isNotBlank() } ?: cookie?.takeIf { it.isNotBlank() }
+        own?.let { result.set("Cookie", it) }
+        return result
+    }
+
     /** Motorun kendi çerezleri isteğe eklensin mi? */
     val cookiePolicy: Request.CookiePolicy
         get() = if (contextId != null && !private) Request.CookiePolicy.OMIT else Request.CookiePolicy.INCLUDE
+
+    companion object {
+        private val PUBLIC_HEADERS = setOf("referer", "origin", "user-agent", "accept", "accept-language")
+
+        /** "cdn.ornek.com:8080" biçiminde sunucu (varsayılan olmayan bağlantı noktasıyla). */
+        fun hostOf(url: String): String? = originOf(url)?.substringAfter("://")
+
+        /** Sunucunun sitesi: IP adresinde kendisi, "a.b.ornek.com" için "ornek.com", "x.ornek.com.tr" için "ornek.com.tr". */
+        internal fun siteOf(host: String): String {
+            val name = host.substringBefore(':').lowercase()
+            val parts = name.split('.')
+            if (parts.size <= 2 || parts.all { it.toIntOrNull() != null }) return name
+            // "com.tr", "co.uk" gibi iki parçalı uzantılar.
+            val count = if (parts.last().length == 2 && parts[parts.size - 2].length <= 3) 3 else 2
+            return parts.takeLast(count).joinToString(".")
+        }
+    }
 }
 
 /** Sunucunun dosya hakkında söyledikleri. */
@@ -291,11 +338,8 @@ class SegmentedDownloader(
     }
 
     private fun fetch(url: String, context: RequestContext, range: String?): Response {
-        val headers = MutableHeaders()
+        val headers = context.headersFor(url)
         range?.let { headers.set("Range", it) }
-        context.userAgent?.let { headers.set("User-Agent", it) }
-        context.referer?.takeIf { it.startsWith("http") }?.let { headers.set("Referer", it) }
-        context.cookie?.takeIf { it.isNotBlank() }?.let { headers.set("Cookie", it) }
         // Sıkıştırma kapalı: parça uzunlukları ve dosya konumları bayt bayt doğru olmalı.
         headers.set("Accept-Encoding", "identity")
         val request = Request(

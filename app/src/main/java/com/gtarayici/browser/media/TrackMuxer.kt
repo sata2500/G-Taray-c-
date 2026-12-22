@@ -31,14 +31,40 @@ object TrackMuxer {
     fun muxWebm(videoFile: File, audioFile: File, output: File, onProgress: (Float) -> Unit = {}, isActive: () -> Boolean = { true }) =
         run(MediaMuxer(output.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_WEBM), videoFile, audioFile, onProgress, isActive)
 
+    /** Yeniden paketlenen dosya: görüntüsü var mı, süresi kaç saniye. */
+    data class Remuxed(val hasVideo: Boolean, val seconds: Double)
+
+    /**
+     * Tek dosyadaki görüntü ve sesi yeniden kodlamadan düzgün bir MP4'e aktarır (parça parça birleştirilmiş .ts ya da
+     * fMP4 dosyaları oynatıcılarda ileri sarılamayabilir). Desteklenmeyen bir iz varsa hata verir.
+     */
+    fun remux(input: File, output: File, isActive: () -> Boolean = { true }): Remuxed {
+        val probe = MediaExtractor()
+        val sources = try {
+            probe.setDataSource(input.absolutePath)
+            val types = (0 until probe.trackCount).map { probe.getTrackFormat(it).getString(MediaFormat.KEY_MIME).orEmpty() }
+            listOf("video/", "audio/").filter { prefix -> types.any { it.startsWith(prefix) } }.map { input to it }
+        } finally {
+            probe.release()
+        }
+        if (sources.isEmpty()) error("Dosyada görüntü ya da ses yok")
+        val end = run(MediaMuxer(output.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4), sources, {}, isActive)
+        return Remuxed(sources.any { it.second == "video/" }, end / 1_000_000.0)
+    }
+
     private class Track(val extractor: MediaExtractor, var output: Int = -1, var duration: Long = 0, var done: Boolean = false)
 
-    @SuppressLint("WrongConstant")
     private fun run(muxer: MediaMuxer, videoFile: File, audioFile: File, onProgress: (Float) -> Unit, isActive: () -> Boolean) {
+        run(muxer, listOf(videoFile to "video/", audioFile to "audio/"), onProgress, isActive)
+    }
+
+    /** Yazılan izlerin uzunluğunu (mikrosaniye) döndürür. */
+    @SuppressLint("WrongConstant")
+    private fun run(muxer: MediaMuxer, sources: List<Pair<File, String>>, onProgress: (Float) -> Unit, isActive: () -> Boolean): Long {
         val tracks = mutableListOf<Track>()
         try {
             var bufferSize = 4 * 1024 * 1024
-            listOf(videoFile to "video/", audioFile to "audio/").forEach { (file, prefix) ->
+            sources.forEach { (file, prefix) ->
                 val track = Track(MediaExtractor()).also { tracks += it }
                 track.extractor.setDataSource(file.absolutePath)
                 val index = (0 until track.extractor.trackCount).firstOrNull {
@@ -58,6 +84,8 @@ object TrackMuxer {
             val info = MediaCodec.BufferInfo()
             var reported = -1
             var samples = 0
+            var firstTime = Long.MAX_VALUE
+            var lastTime = 0L
             while (true) {
                 // Sıradaki örnek, zamanı en erken olan izden alınır.
                 val next = tracks.filterNot { it.done }.minByOrNull { it.extractor.sampleTime } ?: break
@@ -70,6 +98,8 @@ object TrackMuxer {
                 val flags = if (next.extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
                 info.set(0, size, time, flags)
                 muxer.writeSampleData(next.output, buffer, info)
+                firstTime = minOf(firstTime, time)
+                lastTime = maxOf(lastTime, time)
                 next.extractor.advance()
                 if (++samples % 200 == 0) {
                     if (!isActive()) throw CancellationException("Birleştirme durduruldu")
@@ -82,6 +112,7 @@ object TrackMuxer {
             }
             muxer.stop()
             onProgress(1f)
+            return (lastTime - firstTime).coerceAtLeast(0)
         } finally {
             tracks.forEach { runCatching { it.extractor.release() } }
             runCatching { muxer.release() }

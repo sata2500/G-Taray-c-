@@ -11,7 +11,7 @@ enum class MediaKind { VIDEO, AUDIO, STREAM, DOCUMENT, ARCHIVE, APP, IMAGE, OTHE
 object DownloadNames {
     private val VIDEO = setOf("mp4", "m4v", "webm", "mkv", "mov", "avi", "3gp", "flv", "ts", "mpg", "mpeg", "wmv", "ogv")
     private val AUDIO = setOf("mp3", "m4a", "aac", "ogg", "oga", "opus", "wav", "flac", "wma", "weba", "mid", "midi", "amr")
-    private val STREAM = setOf("m3u8")
+    private val STREAM = setOf("m3u8", "mpd")
     private val DOCUMENT = setOf("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "rtf", "txt", "csv", "tsv", "md", "epub", "mobi", "azw3", "fb2", "djvu", "cbz", "cbr", "odg", "srt", "vtt", "ass", "ssa")
     private val ARCHIVE = setOf("zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz", "zst", "lz", "lzma", "cab", "iso", "img")
     private val APP = setOf("apk", "apks", "xapk", "aab", "obb", "exe", "msi", "dmg", "pkg", "deb", "rpm", "appimage", "jar", "ipa")
@@ -24,7 +24,7 @@ object DownloadNames {
         "application/pdf" to "pdf", "application/zip" to "zip", "application/vnd.android.package-archive" to "apk",
         "image/jpeg" to "jpg", "image/png" to "png", "image/gif" to "gif", "image/webp" to "webp", "image/avif" to "avif",
         "image/svg+xml" to "svg", "text/plain" to "txt", "application/epub+zip" to "epub",
-        "application/vnd.apple.mpegurl" to "m3u8", "application/x-mpegurl" to "m3u8",
+        "application/vnd.apple.mpegurl" to "m3u8", "application/x-mpegurl" to "m3u8", "application/dash+xml" to "mpd",
         "application/x-rar-compressed" to "rar", "application/vnd.rar" to "rar", "application/x-7z-compressed" to "7z",
         "application/gzip" to "gz", "application/x-tar" to "tar", "application/json" to "json", "text/csv" to "csv",
         "application/msword" to "doc", "application/vnd.openxmlformats-officedocument.wordprocessingml.document" to "docx",
@@ -48,7 +48,7 @@ object DownloadNames {
         val type = mime?.substringBefore(';')?.trim()?.lowercase(Locale.ROOT).orEmpty()
         val ext = extension(url).ifEmpty { extensionForMime(type).orEmpty() }
         return when {
-            ext in STREAM || type.contains("mpegurl") -> MediaKind.STREAM
+            ext in STREAM || type.contains("mpegurl") || type == "application/dash+xml" -> MediaKind.STREAM
             ext in VIDEO || type.startsWith("video/") -> MediaKind.VIDEO
             ext in AUDIO || type.startsWith("audio/") -> MediaKind.AUDIO
             ext in IMAGE || type.startsWith("image/") -> MediaKind.IMAGE
@@ -136,8 +136,8 @@ object DownloadNames {
         var name = suggested?.let(::sanitize)?.takeIf { it.isNotBlank() } ?: fromUrl(url)
         val hasExtension = name.substringAfterLast('.', "").let { it.isNotEmpty() && it.length <= 5 && it != name }
         if (!hasExtension) {
-            val ext = extensionForMime(mime)?.takeUnless { it == "m3u8" }
-                ?: extension(url).takeIf { it.isNotEmpty() && it != "m3u8" }
+            val ext = extensionForMime(mime)?.takeUnless { it in STREAM }
+                ?: extension(url).takeIf { it.isNotEmpty() && it !in STREAM }
                 ?: when (kind) {
                     MediaKind.STREAM, MediaKind.VIDEO -> "mp4"
                     MediaKind.AUDIO -> "m4a"
