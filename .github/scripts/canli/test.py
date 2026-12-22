@@ -806,7 +806,7 @@ PARTS = {
 if __name__ == "__main__":
     s.setup(sys.argv[1])
     onboarding()
-    if sys.argv[2] != "gezinme" and find(r"Şimdi değil", 3):
+    if sys.argv[2] not in ("gezinme", "haber") and find(r"Şimdi değil", 3):
         tap(r"Şimdi değil")
     for fn in PARTS[sys.argv[2]]:
         fn()
