@@ -5,6 +5,7 @@ set -uo pipefail
 APK="$1"; PART="$2"; IMAGE="system-images;$3"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
 export SITE_KOK="$PWD/canli-site" CIKTI="$PWD/canli"
 
 python3 "$HERE/site.py" "$SITE_KOK" --build || exit 1
@@ -19,10 +20,10 @@ if [ "$PART" = araclar ] && [ -n "${GH_TOKEN:-}" ]; then
 fi
 
 echo no | avdmanager create avd -f -n canli -k "$IMAGE" -d pixel_6 >/dev/null || exit 1
-sed -i '/^hw.ramSize/d;/^disk.dataPartition.size/d;/^hw.keyboard/d' ~/.android/avd/canli.avd/config.ini
-printf 'hw.ramSize=4096\ndisk.dataPartition.size=6000M\nhw.keyboard=yes\n' >> ~/.android/avd/canli.avd/config.ini
+sed -i '/^hw.ramSize/d;/^disk.dataPartition.size/d;/^hw.keyboard/d' "$ANDROID_AVD_HOME"/canli.avd/config.ini
+printf 'hw.ramSize=4096\ndisk.dataPartition.size=6000M\nhw.keyboard=yes\n' >> "$ANDROID_AVD_HOME"/canli.avd/config.ini
 emulator -avd canli -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back virtualscene > emulator.log 2>&1 & EMU_PID=$!
-timeout 420 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 2; done' || { echo "Emülatör açılmadı"; tail -40 emulator.log; exit 1; }
+timeout 300 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 2; done' || { echo "Emülatör açılmadı"; tail -40 emulator.log; exit 1; }
 adb shell input keyevent 82; sleep 8
 echo "Emülatör hazır: Android $(adb shell getprop ro.build.version.release) (API $(adb shell getprop ro.build.version.sdk))"
 
