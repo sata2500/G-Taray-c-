@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       senaryo:
-        description: "arayuz: ana ekranlar · eklenti: masaüstü eklentisi kurulumu"
+        description: "arayuz: ana ekranlar · eklenti: masaüstü eklentisi kurulumu · canli: tüm özelliklerin canlı testi"
         required: false
         default: arayuz
   push:
@@ -26,7 +26,12 @@ permissions:
   contents: read
 
 jobs:
+  canli:
+    if: github.event.inputs.senaryo == 'canli'
+    uses: ./.github/workflows/canli-test.yml
+
   shots:
+    if: github.event.inputs.senaryo != 'canli'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:

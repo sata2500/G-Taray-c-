@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Canlı emülatör testinin yerel sitesi: video, HLS, form, kitap, büyük dosya. Emülatörden http://10.0.2.2:8099."""
+import hashlib, http.server, os, random, re, subprocess, sys, time, zipfile
+
+ROOT = sys.argv[1]
+PORT = 8099
+
+
+def page(title, body):
+    return (f"<!doctype html><html lang=tr><meta charset=utf-8><meta name=viewport content='width=device-width'>"
+            f"<title>{title}</title><body style='font:18px sans-serif;padding:16px'><h1>{title}</h1>{body}</body></html>")
+
+
+def build():
+    os.makedirs(ROOT, exist_ok=True)
+    p = lambda n: os.path.join(ROOT, n)
+    text = "".join(f"<p>Paragraf {i}. Bu, kaydırma ve arama denemesi için yazılmış bir cümledir.</p>" for i in range(80))
+    links = "".join(f"<p><a href='{h}'>{t}</a></p>" for h, t in [
+        ("buyuk.bin", "Büyük dosya"), ("yavas.bin", "Yavaş dosya"), ("kitap.epub", "Kitap"), ("turkce.txt", "Metin"), ("ikinci.html", "İkinci sayfa")])
+    open(p("index.html"), "w").write(page("Deneme Sitesi", links + text))
+    open(p("ikinci.html"), "w").write(page("İkinci Sayfa", "<p>Buraya bağlantıyla gelindi.</p>"))
+    open(p("video.html"), "w").write(page("Video Sayfası", "<video id=v src=video.mp4 controls playsinline loop style='width:100%'></video>"
+        "<p><button onclick='v.play()' style='font-size:28px;padding:20px'>Oynat</button></p>"))
+    open(p("ses.html"), "w").write(page("Ses Sayfası", "<audio id=a src=ses.mp3 controls loop></audio>"
+        "<p><button onclick='a.play()' style='font-size:28px;padding:20px'>Oynat</button></p>"))
+    open(p("giris.html"), "w").write(page("Giriş Sayfası", "<form method=post action=giris-tamam.html>"
+        "<p><input name=username autocomplete=username placeholder='Kullanici' style='font-size:24px;width:90%'></p>"
+        "<p><input name=password type=password autocomplete=current-password placeholder='Sifre' style='font-size:24px;width:90%'></p>"
+        "<p><button style='font-size:28px;padding:20px'>Oturum ac</button></p></form>"))
+    open(p("giris-tamam.html"), "w").write(page("Giriş Tamam", "<p>Hoş geldiniz.</p>"))
+    open(p("izin.html"), "w").write(page("İzin Sayfası", "<button onclick=\"navigator.geolocation.getCurrentPosition(()=>{d.textContent='konum-tamam'},()=>{d.textContent='konum-yok'})\" "
+        "style='font-size:28px;padding:20px'>Konum</button><button onclick=\"alert('Uyari-metni')\" style='font-size:28px;padding:20px'>Uyari</button><p id=d></p>"))
+    open(p("turkce.txt"), "wb").write("Şarkı, ığdır, çağrı ve göğüs.\n".encode("cp1254") * 5)
+    random.seed(7)
+    open(p("buyuk.bin"), "wb").write(random.randbytes(24 * 1024 * 1024))
+    open(p("yavas.bin"), "wb").write(random.randbytes(12 * 1024 * 1024))
+    with zipfile.ZipFile(p("kitap.epub"), "w") as z:
+        z.writestr("mimetype", "application/epub+zip")
+        z.writestr("META-INF/container.xml", '<container><rootfiles><rootfile full-path="O/c.opf"/></rootfiles></container>')
+        n = range(1, 4)
+        z.writestr("O/c.opf", '<package xmlns:dc="d"><metadata><dc:title>Deneme Kitabı</dc:title><dc:creator>Yazar</dc:creator><dc:language>tr</dc:language></metadata>'
+            '<manifest><item id="nav" href="nav.xhtml" properties="nav" media-type="application/xhtml+xml"/>'
+            + "".join(f'<item id="b{i}" href="b{i}.xhtml" media-type="application/xhtml+xml"/>' for i in n)
+            + "</manifest><spine>" + "".join(f'<itemref idref="b{i}"/>' for i in n) + "</spine></package>")
+        z.writestr("O/nav.xhtml", "<html><body><nav><ol>" + "".join(f'<li><a href="b{i}.xhtml">Kısım {i}</a></li>' for i in n) + "</ol></nav></body></html>")
+        for i in n:
+            z.writestr(f"O/b{i}.xhtml", "<html><body>" + "".join(f"<p>Kısım {i}, cümle {j}. Kitap okuma denemesi.</p>" for j in range(40)) + "</body></html>")
+    ff = ["ffmpeg", "-y", "-loglevel", "error"]
+    src = ["-f", "lavfi", "-i", "testsrc2=size=640x360:rate=24", "-f", "lavfi", "-i", "sine=frequency=440"]
+    enc = ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "48", "-c:a", "aac", "-t", "20"]
+    subprocess.run(ff + src + enc + ["-movflags", "+faststart", p("video.mp4")], check=True)
+    subprocess.run(ff + ["-f", "lavfi", "-i", "sine=frequency=330", "-t", "30", p("ses.mp3")], check=True)
+    subprocess.run(ff + src + enc + ["-hls_time", "2", "-hls_playlist_type", "vod", "-hls_segment_filename", p("p%d.ts"), p("akis.m3u8")], check=True)
+    open(p("hls.html"), "w").write(page("Akış Sayfası", "<script>fetch('akis.m3u8').then(r=>r.text()).then(()=>{document.title='Akış hazır'})</script><p>HLS</p>"))
+    for n in ("buyuk.bin", "yavas.bin"):
+        print(n, hashlib.sha256(open(p(n), "rb").read()).hexdigest())
+
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".m3u8": "application/vnd.apple.mpegurl",
+                      ".ts": "video/mp2t", ".epub": "application/epub+zip", ".bin": "application/octet-stream"}
+
+    def __init__(self, *a, **k):
+        super().__init__(*a, directory=ROOT, **k)
+
+    def log_message(self, *a):
+        pass
+
+    def do_POST(self):
+        self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        self.do_GET()
+
+    def do_GET(self):
+        path = self.translate_path(self.path)
+        if os.path.isdir(path):
+            path = os.path.join(path, "index.html")
+        if not os.path.isfile(path):
+            self.send_error(404)
+            return
+        size = os.path.getsize(path)
+        start, end, code = 0, size - 1, 200
+        m = re.match(r"bytes=(\d+)-(\d*)", self.headers.get("Range", ""))
+        if m:
+            start, code = int(m[1]), 206
+            end = min(int(m[2]), size - 1) if m[2] else size - 1
+        self.send_response(code)
+        self.send_header("Content-Type", self.guess_type(path))
+        self.send_header("Content-Length", str(end - start + 1))
+        self.send_header("Accept-Ranges", "bytes")
+        if code == 206:
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        if path.endswith((".bin", ".epub", ".txt")):
+            self.send_header("Content-Disposition", f'attachment; filename="{os.path.basename(path)}"')
+        self.end_headers()
+        slow = path.endswith("yavas.bin")
+        with open(path, "rb") as f:
+            f.seek(start)
+            left = end - start + 1
+            while left > 0:
+                data = f.read(min(32768 if slow else 262144, left))
+                try:
+                    self.wfile.write(data)
+                except OSError:
+                    self.close_connection = True
+                    return
+                left -= len(data)
+                if slow:
+                    time.sleep(0.15)
+
+
+if __name__ == "__main__":
+    if "--build" in sys.argv:
+        build()
+    else:
+        http.server.ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

@@ -1,0 +1,688 @@
+#!/usr/bin/env python3
+"""Uygulamanın özelliklerini sırayla deneyen canlı test. Kullanım: test.py <apk> <gezinme|dosya|araclar>"""
+import base64, os, re, subprocess, sys, time
+import surucu as s
+from surucu import SITE, PKG, Missing, back, find, gone, hold, home, key, menu, open_url, say, see, sh, shot, start, step, swipe, tap, type_text
+
+
+@step("Tanıtım ve ana sayfa")
+def onboarding():
+    tap(r"Başla")
+    see(r"Ara veya adres gir…?")
+    see(r"(Günaydın|İyi günler|İyi akşamlar|İyi geceler).*")
+
+
+# ================= gezinme =================
+@step("Haber akışı")
+def feed():
+    tap(r"Aç")
+    see(r"Gündem", 40)
+    tap(r"Ekonomi")
+    time.sleep(6)
+    swipe(0.75, 0.25)
+    shot("haber-kaydirinca")
+    swipe(0.3, 0.85)
+    tap(r"Haber ayarları")
+    see(r"Ana sayfada haber akışı")
+
+
+@step("Adres yazıp sayfa açma")
+def address():
+    tap(r"Ara veya adres gir…?")
+    type_text("10.0.2.2:8099/index.html", enter=True)
+    time.sleep(2)
+    s.allow_if_asked()
+    see(r"Deneme Sitesi", 40)
+
+
+@step("Arama önerileri", False)
+def suggestions():
+    start(action="NEW_TAB")
+    tap(r"Ara veya adres gir…?")
+    type_text("istanbul")
+    time.sleep(3)
+    shot("arama-onerileri")
+    hits = [t for t in s.texts() if "istanbul" in t.lower()]
+    if len(hits) < 2:
+        raise Missing(f"öneri yok: {hits}")
+    return f"{len(hits)} öneri"
+
+
+@step("Bağlantı, geri ve ileri", False)
+def links():
+    open_url(f"{SITE}/index.html", r"İkinci sayfa")
+    tap(r"İkinci sayfa")
+    see(r"Buraya bağlantıyla gelindi\.", 20)
+    back()
+    see(r"İkinci sayfa", 20)
+
+
+@step("Kaydırınca adres çubuğu", False)
+def toolbar():
+    open_url(f"{SITE}/index.html", r"Deneme Sitesi")
+    swipe(0.8, 0.3)
+    swipe(0.8, 0.3)
+    shot("cubuk-kaydirinca")
+    swipe(0.4, 0.7)
+    see(r"Menü", 8)
+
+
+@step("Sayfada bul")
+def find_in_page():
+    open_url(f"{SITE}/index.html", r"Deneme Sitesi")
+    menu(r"Sayfada bul")
+    type_text("Paragraf 40")
+    see(r"1 ?/ ?1", 10)
+
+
+@step("Masaüstü görünümü", False)
+def desktop():
+    open_url(f"{SITE}/index.html", r"Deneme Sitesi")
+    menu(r"Masaüstü", 4)
+    home()
+    shot("masaustu")
+    menu(r"Masaüstü", 3)
+
+
+@step("Yer imi ekle ve listele")
+def bookmarks():
+    open_url(f"{SITE}/ikinci.html", r"Buraya bağlantıyla.*")
+    tap(r"Menü")
+    tap(r"(Kaydet|Yer imlerine ekle)")
+    home()
+    menu(r"Yer imleri")
+    see(r"İkinci Sayfa")
+
+
+@step("Geçmiş")
+def history():
+    menu(r"Geçmiş")
+    see(r"Bugün")
+    see(r"(Deneme Sitesi|İkinci Sayfa)")
+
+
+@step("Sonra oku ve okuma listesi")
+def reading():
+    open_url("https://tr.wikipedia.org/wiki/Ankara", r"Menü")
+    time.sleep(12)
+    menu(r"Sonra oku", 6)
+    home()
+    menu(r"Okuma listesi")
+    see(r".*Ankara.*", 10)
+    tap(r".*Ankara.*")
+    time.sleep(3)
+
+
+@step("Okuma görünümü")
+def reader():
+    open_url("https://tr.wikipedia.org/wiki/Ankara", r"Menü")
+    tap(r"Okuma görünümünü aç", 30, wait=4)
+    menu(r"Okuma ayarı")
+    see(r"Yazı tipi")
+    tap(r"Sepya")
+
+
+@step("Sesli oku")
+def read_aloud():
+    open_url("https://tr.wikipedia.org/wiki/Ankara", r"Menü")
+    time.sleep(6)
+    menu(r"Sesli oku", 6)
+
+
+@step("Site bilgisi ve yazı boyutu")
+def site_info():
+    open_url("https://example.com/", r"Menü")
+    tap(r"Site bilgisi")
+    see(r"Güvenli")
+    tap(r"Yazıyı büyüt", scroll=3)
+    see(r"%1[01]\d", 5)
+
+
+@step("Konum izni ve uyarı penceresi")
+def permission():
+    open_url(f"{SITE}/izin.html", r"İzin Sayfası")
+    tap(r"Uyari", wait=2)
+    see(r"Uyari-metni")
+    tap(r"(Tamam|OK)")
+
+
+@step("Parola kaydetme")
+def login():
+    open_url(f"{SITE}/giris.html", r"Giriş Sayfası")
+    x, y = see(r"Kullanici.*").center
+    s.click(x, y)
+    time.sleep(1.5)
+    type_text("ayse")
+    x, y = see(r"Sifre.*").center
+    s.click(x, y)
+    time.sleep(1)
+    type_text("Gizli123x")
+    back()
+    tap(r"Oturum ac")
+    see(r"Parola kaydedilsin mi\?", 15)
+    shot("parola-kaydet")
+    tap(r"Kaydet")
+    open_url(f"{SITE}/giris.html", r"Giriş Sayfası")
+
+
+@step("Sekmeler, arama ve seçme")
+def tabs():
+    start(action="NEW_TAB")
+    tap(r"Sekmeler: \d+")
+    see(r"Açık sekmeleriniz.*")
+    shot("sekmeler")
+    tap(r"Sekmelerde ara")
+    type_text("Deneme")
+    see(r".*Deneme Sitesi.*", 6)
+
+
+@step("Sekme grubu")
+def groups():
+    open_url(f"{SITE}/index.html", r"Deneme Sitesi")
+    tap(r"Sekmeler: \d+")
+    hold(r".*Deneme Sitesi.*")
+    tap(r"Gruba ekle", 6)
+    shot("grup-penceresi")
+    tap(r"Yeni grup")
+    type_text("Is")
+    tap(r"(Kaydet|Tamam|Oluştur)")
+    see(r".*Is.*", 6)
+
+
+@step("Gizli sekme")
+def private():
+    start(action="NEW_PRIVATE_TAB")
+    see(r"Gizli sekmedesiniz")
+    tap(r"(Gizli arama yap veya adres gir|Ara veya adres gir…?)")
+    type_text("10.0.2.2:8099/ikinci.html", enter=True)
+    see(r"Buraya bağlantıyla.*", 25)
+    tap(r"Sekmeler: \d+")
+    see(r"Gizli sekmeleriniz.*")
+
+
+@step("Profil ekle ve değiştir")
+def profiles():
+    menu(r"Profiller")
+    tap(r"Profil ekle")
+    tap(r"Profil adı")
+    type_text("Isyeri")
+    shot("profil-ekle")
+    tap(r"Kaydet")
+    tap(r"Isyeri", wait=4)
+    home()
+    tap(r"Menü")
+    see(r"Isyeri")
+    tap(r"Isyeri")
+    see(r"Kişisel")
+    tap(r"Kişisel", last=True, wait=4)
+
+
+@step("Yatay ekran", False)
+def rotate():
+    open_url(f"{SITE}/index.html", r"Deneme Sitesi")
+    sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1")
+    time.sleep(3)
+    shot("yatay-sayfa")
+    tap(r"Menü")
+    shot("yatay-menu")
+    back()
+    start(action="NEW_TAB")
+    time.sleep(2)
+    shot("yatay-ana-sayfa")
+    sh("settings put system user_rotation 0")
+    time.sleep(2)
+
+
+@step("Büyük yazı ve koyu tema", False)
+def accessibility():
+    sh("settings put system font_scale 1.6; cmd uimode night yes")
+    time.sleep(4)
+    start(action="NEW_TAB")
+    time.sleep(2)
+    shot("buyuk-yazi-ana-sayfa")
+    tap(r"Menü")
+    shot("buyuk-yazi-menu")
+    tap(r"Ayarlar")
+    shot("buyuk-yazi-ayarlar")
+    home()
+    tap(r"Sekmeler: \d+")
+    shot("buyuk-yazi-sekmeler")
+    sh("settings put system font_scale 1.0; cmd uimode night no")
+    time.sleep(3)
+
+
+@step("Süreç öldürülünce geri yükleme", False)
+def process_death():
+    open_url(f"{SITE}/ikinci.html", r"Buraya bağlantıyla.*")
+    time.sleep(4)
+    before = see(r"Sekmeler: \d+").desc
+    key("KEYCODE_HOME")
+    time.sleep(3)
+    old = s.pid()
+    sh(f"am kill {PKG}")
+    time.sleep(2)
+    if s.pid() == old:
+        sh(f"run-as {PKG} kill -9 {old}")
+        time.sleep(1)
+    began = time.time()
+    start()
+    see(r"Buraya bağlantıyla.*", 40)
+    after = see(r"Sekmeler: \d+").desc
+    if before != after:
+        raise Missing(f"sekme sayısı değişti: {before} → {after}")
+    return f"geri yükleme {time.time() - began:.0f} sn"
+
+
+@step("Etkinlik yok edilince geri dönüş", False)
+def activity_death():
+    open_url(f"{SITE}/ikinci.html", r"Buraya bağlantıyla.*")
+    sh("settings put global always_finish_activities 1")
+    try:
+        for _ in range(3):
+            key("KEYCODE_HOME")
+            time.sleep(2)
+            start()
+            time.sleep(2)
+        see(r"Buraya bağlantıyla.*", 20)
+    finally:
+        sh("settings put global always_finish_activities 0")
+
+
+@step("Çevrimdışı sayfa", False)
+def offline():
+    sh("cmd connectivity airplane-mode enable")
+    time.sleep(3)
+    try:
+        start(url="https://www.iana.org/")
+        time.sleep(8)
+        shot("cevrimdisi")
+    finally:
+        sh("cmd connectivity airplane-mode disable")
+    time.sleep(8)
+
+
+@step("Rastgele dokunma (monkey)", False)
+def monkey():
+    out = sh(f"monkey -p {PKG} -s 42 --throttle 60 --pct-syskeys 0 --pct-appswitch 2 --ignore-security-exceptions 2500", 420)
+    sh("settings put system user_rotation 0; cmd statusbar collapse")
+    if "CRASH" in out or "NOT RESPONDING" in out:
+        raise RuntimeError(out[-1500:])
+    return "2500 olay"
+
+
+# ================= dosya ve medya =================
+def digest(name):
+    return sh(f"sha256sum /sdcard/Download/{name}").split(" ")[0]
+
+
+def expect_digest(name, timeout):
+    want = s.run("sha256sum", f"{os.environ['SITE_KOK']}/{name}").split(" ")[0]
+    end = time.time() + timeout
+    while time.time() < end:
+        if digest(name) == want:
+            return
+        time.sleep(3)
+    raise RuntimeError(f"{name} doğru inmedi: {sh('ls -la /sdcard/Download')}")
+
+
+def ask_download(link):
+    open_url(f"{SITE}/index.html", r"Deneme Sitesi")
+    tap(link)
+    see(r"Dosya indirilsin mi\?", 15)
+    tap(r"İndir")
+
+
+@step("Dosya indirme ve bütünlük")
+def download():
+    ask_download(r"Büyük dosya")
+    expect_digest("buyuk.bin", 90)
+    start(action="OPEN_DOWNLOADS")
+    see(r"buyuk\.bin")
+
+
+@step("Duraklat, sürdür, ağ kesintisi")
+def pause_resume():
+    ask_download(r"Yavaş dosya")
+    start(action="OPEN_DOWNLOADS")
+    time.sleep(3)
+    shot("indirme-suruyor")
+    tap(r"(Duraklat|Tümünü duraklat)")
+    see(r".*Duraklatıldı.*", 8)
+    tap(r"(Sürdür|Tümünü sürdür)")
+    time.sleep(3)
+    sh("cmd connectivity airplane-mode enable")
+    time.sleep(6)
+    shot("indirme-ag-yok")
+    sh("cmd connectivity airplane-mode disable")
+    expect_digest("yavas.bin", 150)
+
+
+@step("İndirirken uygulama ölürse", False)
+def download_kill():
+    sh("rm -f /sdcard/Download/yavas*.bin")
+    open_url(f"{SITE}/index.html", r"Deneme Sitesi")
+    tap(r"Yavaş dosya", wait=3)
+    tap(r"(İndir|Yeniden indir)")
+    time.sleep(5)
+    sh(f"run-as {PKG} kill -9 {s.pid()}")
+    time.sleep(3)
+    start(action="OPEN_DOWNLOADS")
+    time.sleep(3)
+    shot("indirme-olumden-sonra")
+    if find(r"(Sürdür|Tümünü sürdür|Yeniden dene)", 2):
+        tap(r"(Sürdür|Tümünü sürdür|Yeniden dene)")
+    want = s.run("sha256sum", f"{os.environ['SITE_KOK']}/yavas.bin").split(" ")[0]
+    end = time.time() + 120
+    while time.time() < end:
+        if want in sh("sha256sum /sdcard/Download/yavas*"):
+            return
+        time.sleep(3)
+    raise RuntimeError(sh("ls -la /sdcard/Download"))
+
+
+@step("Kitap: kitaplık, içindekiler, dinleme")
+def book():
+    ask_download(r"Kitap")
+    time.sleep(5)
+    home()
+    menu(r"Kitaplık", 3)
+    see(r".*(Deneme Kitabı|kitap).*", 10)
+    shot("kitaplik")
+    tap(r".*(Deneme Kitabı|kitap)\S*")
+    see(r"Kısım 1, cümle 1\. .*", 15)
+    shot("kitap")
+    s.click(s.W // 2, s.H // 2)
+    time.sleep(1)
+    tap(r"İçindekiler")
+    tap(r"Kısım 3")
+    see(r"Kısım 3, cümle.*", 8)
+    if not find(r"Dinle", 1):
+        s.click(s.W // 2, s.H // 2)
+    tap(r"Dinle", wait=4)
+
+
+@step("Türkçe metin dosyası")
+def text_file():
+    ask_download(r"Metin")
+    time.sleep(3)
+    start(action="OPEN_DOWNLOADS")
+    tap(r"turkce\.txt", wait=3)
+    see(r"(?s).*Şarkı, ığdır, çağrı ve göğüs.*", 10)
+
+
+@step("Sayfadaki dosyalar ve akış")
+def page_files():
+    open_url(f"{SITE}/hls.html", r"(Akış Sayfası|HLS)")
+    time.sleep(3)
+    menu(r"(Sayfadaki dosyalar|Videoyu indir)", 5)
+    see(r"(Video akışları|akis.*|Videolar).*", 15)
+
+
+@step("Video ve resim içinde resim", False)
+def pip():
+    open_url(f"{SITE}/video.html", r"Video Sayfası")
+    tap(r"Oynat", wait=5)
+    shot("video-oynuyor")
+    key("KEYCODE_HOME")
+    time.sleep(4)
+    shot("video-pip")
+    if "pinned" not in sh(f"dumpsys activity activities | grep -iE 'windowingMode=pinned|mode=pinned' | head -3"):
+        raise Missing("resim içinde resim açılmadı")
+    start()
+    time.sleep(3)
+    shot("video-pip-donus")
+    if "pinned" in sh("dumpsys activity activities | grep -iE 'windowingMode=pinned' | head -3"):
+        raise Missing("resim içinde resimden çıkılmadı")
+
+
+def playing():
+    return re.search(rf"package={re.escape(PKG)}[\s\S]{{0,900}}?state=PlaybackState {{state=(?:PLAYING\()?3", sh("dumpsys media_session"))
+
+
+@step("Ekran kapalıyken ses", False)
+def background_audio():
+    open_url(f"{SITE}/ses.html", r"Ses Sayfası")
+    tap(r"Oynat", wait=5)
+    if not playing():
+        raise Missing("medya oturumu çalmıyor: " + sh("dumpsys media_session | grep -A3 -iE 'gtarayici' | head -20"))
+    key("KEYCODE_HOME")
+    key("KEYCODE_SLEEP")
+    time.sleep(20)
+    ok = playing()
+    key("KEYCODE_WAKEUP")
+    sh("wm dismiss-keyguard")
+    start()
+    if not ok:
+        raise Missing("ekran kapanınca ses durdu")
+    open_url(f"{SITE}/index.html", r"Deneme Sitesi")
+
+
+@step("Gizli kasa")
+def vault():
+    menu(r"Gizli kasa", 3)
+    shot("kasa-giris")
+    if find(r"Devam", 1):
+        tap(r"Devam", wait=3)
+    see(r"Dosya ekle")
+    tap(r"Dosya ekle", wait=4)
+    shot("kasa-secici")
+    tap(r"(turkce\.txt|buyuk\.bin|kitap\.epub)", 10, wait=4)
+    if find(r"(Select|Seç|Open|Aç)", 1):
+        tap(r"(Select|Seç|Open|Aç)", wait=4)
+    see(r"Tümü · 1", 15)
+
+
+# ================= araçlar ve ayarlar =================
+@step("Ayar sayfaları", False)
+def settings():
+    menu(r"Ayarlar")
+    shot("ayarlar")
+    for page in ("Genel", "Görünüm ve hareketler", "Gizlilik ve güvenlik", "Medya ve YouTube", "Gelişmiş", "Hakkında"):
+        tap(re.escape(page), scroll=3, wait=2)
+        slug = page.lower().split()[0].translate(str.maketrans("çğıöşü", "cgiosu"))
+        shot(f"ayar-{slug}-1")
+        for i in range(2, 6):
+            before = s.texts()
+            swipe(0.8, 0.25)
+            if s.texts() == before:
+                break
+            shot(f"ayar-{slug}-{i}")
+        back()
+
+
+@step("Tema değiştirme")
+def theme():
+    menu(r"Ayarlar")
+    tap(r"Görünüm ve hareketler")
+    tap(r"Tema")
+    tap(r"(Koyu|Karanlık)", wait=3)
+    shot("tema-koyu")
+    tap(r"Tema")
+    tap(r"(Sistem.*|Telefon.*)", wait=3)
+
+
+@step("Ayarlarda arama")
+def settings_search():
+    menu(r"Ayarlar")
+    tap(r"Ayarlarda ara")
+    type_text("dns")
+    see(r"Güvenli DNS.*", 6)
+
+
+@step("Uygulama parolası ve kilit")
+def password():
+    menu(r"Ayarlar")
+    tap(r"Gizlilik ve güvenlik")
+    tap(r"Uygulama parolası", scroll=6)
+    fields = [n for n in s.nodes() if n.cls == "EditText"]
+    if len(fields) < 2:
+        raise Missing(f"parola alanı {len(fields)}")
+    for f in fields[:2]:
+        s.click(*f.center)
+        time.sleep(0.8)
+        type_text("2468")
+    shot("parola-belirle")
+    tap(r"(Kaydet|Tamam)", wait=4)
+    tap(r"Gizli sekmeleri kilitle", scroll=4, wait=2)
+    start(action="NEW_PRIVATE_TAB")
+    time.sleep(2)
+    key("KEYCODE_HOME")
+    time.sleep(2)
+    start()
+    time.sleep(2)
+    shot("kilit")
+    field = next((n for n in s.nodes() if n.cls == "EditText"), None)
+    if not field:
+        tap(r"Kilidi aç")
+        field = see(r".*Parola.*")
+    s.click(*field.center)
+    type_text("1111", enter=True)
+    see(r"Parola yanlış", 10)
+    s.click(*field.center)
+    key("KEYCODE_MOVE_END")
+    for _ in range(4):
+        sh("input keyevent KEYCODE_DEL")
+    type_text("2468", enter=True)
+    see(r"Gizli sekmedesiniz", 15)
+
+
+@step("Yedek oluşturma")
+def backup():
+    menu(r"Ayarlar")
+    tap(r"Genel")
+    tap(r"Yedek oluştur", scroll=8)
+    fields = [n for n in s.nodes() if n.cls == "EditText"]
+    for f in fields[:2]:
+        s.click(*f.center)
+        time.sleep(0.8)
+        type_text("yedekparola")
+    back()
+    shot("yedek")
+    tap(r"Kaydedilecek yeri seç", wait=4)
+    tap(r"(SAVE|Save|Kaydet|KAYDET)", wait=6)
+    if ".gt" not in (files := sh("ls /sdcard/Download /sdcard/Documents")) and "edek" not in files:
+        raise Missing(f"yedek dosyası yok: {files}")
+
+
+@step("Eklentiler ve reklam engelleyici")
+def extensions():
+    menu(r"Eklentiler", 3)
+    see(r".*uBlock.*", 40)
+
+
+@step("Reklam engelleme çalışıyor mu", False)
+def adblock():
+    open_url("https://adblock-tester.com/", r"Menü")
+    time.sleep(20)
+    shot("reklam-testi")
+    return str([t for t in s.texts() if re.search(r"\d+ (points|out)", t)][:3])
+
+
+@step("Çeviri penceresi")
+def translate():
+    open_url("https://example.com/", r"Menü")
+    time.sleep(4)
+    menu(r"Çevir", 3)
+    see(r"(Sayfayı çevir|Bu cihaz sayfa çevirisini desteklemiyor\.)")
+
+
+@step("QR tarayıcı")
+def qr():
+    start(action="SCAN_QR")
+    time.sleep(4)
+
+
+@step("Rehber")
+def guide():
+    menu(r"Rehber")
+    see(r"Neler yapabilirsiniz\?")
+
+
+@step("Sorun bildir")
+def report():
+    menu(r"Sorun bildir")
+    see(r"Ne ile ilgili\?")
+    tap(r"Önizle", scroll=6)
+    see(r"Gönderilecek metin")
+
+
+@step("Yazdır, PDF, ekran görüntüsü, yükle", False)
+def page_tools():
+    for item in ("Yazdır", "PDF kaydet", "Ekran görüntüsü", "Bağlantıyı kopyala", "Uygulamayı yükle"):
+        open_url(f"{SITE}/ikinci.html", r"Buraya bağlantıyla.*")
+        menu(re.escape(item), 5)
+        shot("arac-" + item.lower().split()[0].translate(str.maketrans("çğıöşü", "cgiosu")))
+        home()
+
+
+@step("Menüyü düzenleme")
+def menu_edit():
+    tap(r"Menü")
+    tap(r"Menüyü düzenle", scroll=3)
+    see(r"Bitti", 5)
+
+
+@step("Dış uygulamadan zararlı adres", False)
+def hostile_intents():
+    for url in ("javascript:alert(1)", "file:///data/data/x", "about:config", "intent://x#Intent;end", "content://x/y", "http://", "https://\u0131stanbul.example/%zz"):
+        start(url=url)
+        time.sleep(1)
+        if not s.pid():
+            raise RuntimeError(f"uygulama kapandı: {url}")
+    sh(f"am start -n {s.ACT} -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'about:config'")
+    time.sleep(2)
+    sh(f"am start -n {s.ACT} -a android.intent.action.WEB_SEARCH --es query 'hava durumu'")
+    time.sleep(3)
+
+
+@step("VPN: sunucu ekle, bağlan, çıkışı doğrula")
+def vpn():
+    core = os.environ.get("VPN_APK")
+    if core and os.path.exists(core):
+        say(s.run("adb", "install", core, timeout=200).strip())
+    start(action="OPEN_VPN")
+    time.sleep(2)
+    shot("vpn-bos")
+    tap(r"Sunucu ekle")
+    shot("vpn-ekle")
+    tap(r"Elle yaz", scroll=3)
+    link = "ss://" + base64.urlsafe_b64encode(b"aes-256-gcm:denemeparola").decode().rstrip("=") + "@10.0.2.2:8388#Deneme"
+    field = next((n for n in s.nodes() if n.cls == "EditText"), None) or see(r".*vless.*")
+    s.click(*field.center)
+    type_text(link)
+    back()
+    tap(r"Devam")
+    shot("vpn-bulundu")
+    tap(r"Ekle ve bağlan", wait=5)
+    see(r"Bağlı.*", 40)
+    shot("vpn-bagli")
+    home()
+    mark = os.path.getsize("ss.log") if os.path.exists("ss.log") else 0
+    open_url("https://example.com/?vpn", r"Menü")
+    time.sleep(8)
+    through = open("ss.log").read()[mark:] if os.path.exists("ss.log") else ""
+    ok = "example.com" in through
+    start(action="OPEN_VPN")
+    tap(r"(Bağlantıyı kes|VPN.*kapat.*)", wait=3)
+    see(r"VPN kapalı", 10)
+    if not ok:
+        raise RuntimeError(f"trafik sunucudan geçmedi: {through[-600:]}")
+    return "trafik sunucudan geçti"
+
+
+PARTS = {
+    "gezinme": [feed, address, suggestions, links, toolbar, find_in_page, desktop, bookmarks, history, reading, reader, read_aloud,
+                site_info, permission, login, tabs, groups, private, profiles, rotate, accessibility, process_death, activity_death, offline],
+    "dosya": [download, pause_resume, download_kill, book, text_file, page_files, pip, background_audio, vault],
+    "araclar": [settings, theme, settings_search, extensions, adblock, translate, qr, guide, report, page_tools, menu_edit, hostile_intents,
+                backup, vpn, password, monkey],
+}
+
+if __name__ == "__main__":
+    s.setup(sys.argv[1])
+    onboarding()
+    if sys.argv[2] != "gezinme" and find(r"Şimdi değil", 3):
+        tap(r"Şimdi değil")
+    for fn in PARTS[sys.argv[2]]:
+        fn()
+    sys.exit(s.finish())
