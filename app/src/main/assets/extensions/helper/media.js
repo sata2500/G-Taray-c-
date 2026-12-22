@@ -125,8 +125,16 @@
     return { x: x, y: y, w: w, h: h, nw: nw, nh: nh };
   }
 
+  // Sayfada yalnızca ses oynatıcısı (<audio>) çalıyor: gösterilecek görüntü yoktur, küçük pencere açılmaz.
+  function playingAudio() {
+    for (const audio of document.querySelectorAll("audio")) {
+      if (!audio.paused && !audio.ended && audio.readyState >= 2) return true;
+    }
+    return false;
+  }
+
   function report() {
-    const own = measure();
+    const own = measure() || (!(Date.now() - childReportAt < 5000 && childReport) && playingAudio() ? { hidden: true } : null);
     if (!isTop) {
       if (own) forward(own);
       return;
@@ -152,7 +160,7 @@
     clearTimeout(pending);
     pending = setTimeout(report, delay);
   }
-  document.addEventListener("playing", (e) => { if (e.target instanceof HTMLVideoElement) schedule(300); }, true);
+  document.addEventListener("playing", (e) => { if (e.target instanceof HTMLMediaElement) schedule(300); }, true);
   // Aynı öğede yeni video (ör. sıradaki Shorts) başlayınca boyutu değişir.
   document.addEventListener("resize", (e) => { if (e.target instanceof HTMLVideoElement) schedule(100); }, true);
   document.addEventListener("loadedmetadata", (e) => { if (e.target instanceof HTMLVideoElement) schedule(200); }, true);
