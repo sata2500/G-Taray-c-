@@ -22,12 +22,17 @@ fi
 echo no | avdmanager create avd -f -n canli -k "$IMAGE" -d pixel_6 >/dev/null || exit 1
 sed -i '/^hw.ramSize/d;/^disk.dataPartition.size/d;/^hw.keyboard/d' "$ANDROID_AVD_HOME"/canli.avd/config.ini
 printf 'hw.ramSize=4096\ndisk.dataPartition.size=6000M\nhw.keyboard=yes\n' >> "$ANDROID_AVD_HOME"/canli.avd/config.ini
-emulator -avd canli -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back virtualscene > emulator.log 2>&1 & EMU_PID=$!
+GPU="swiftshader_indirect"
+case "$PART" in *-angle) GPU="swangle_indirect";; *-gl) GPU="swiftshader_indirect -feature -Vulkan";; esac
+PART="${PART%%-*}"
+# shellcheck disable=SC2086
+emulator -avd canli -no-window -gpu $GPU -noaudio -no-boot-anim -no-snapshot -camera-back virtualscene > emulator.log 2>&1 & EMU_PID=$!
 timeout 300 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 2; done' || { echo "Emülatör açılmadı"; tail -40 emulator.log; exit 1; }
 adb shell input keyevent 82; sleep 8
 echo "Emülatör hazır: Android $(adb shell getprop ro.build.version.release) (API $(adb shell getprop ro.build.version.sdk))"
 
 
 PYTHONPATH="$HERE" timeout 2700 python3 "$HERE/test.py" "$APK" "$PART"; CODE=$?
+kill -0 "$EMU_PID" 2>/dev/null || { echo "EMÜLATÖR ÇÖKTÜ (-gpu $GPU)"; tail -60 emulator.log; }
 adb emu kill >/dev/null 2>&1; kill "$SITE_PID" "$EMU_PID" 2>/dev/null
 exit $CODE

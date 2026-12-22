@@ -797,6 +797,7 @@ PARTS = {
     "gezinme": [feed, address, suggestions, links, toolbar, find_in_page, desktop, bookmarks, history, reading, reader, read_aloud,
                 site_info, permission, login, tabs, groups, profiles, private, rotate, accessibility, process_death, activity_death, offline],
     "dosya": [download, pause_resume, download_kill, book, text_file, page_files, detect_video, detect_stream, detect_dash, pip, background_audio, vault],
+    "haber": [feed],
     "indirme": [download, detect_video, detect_stream, detect_dash],
     "araclar": [settings, theme, settings_search, extensions, adblock, translate, qr, guide, report, page_tools, menu_edit, hostile_intents,
                 backup, vpn, password, monkey],
@@ -809,4 +810,7 @@ if __name__ == "__main__":
         tap(r"Şimdi değil")
     for fn in PARTS[sys.argv[2]]:
         fn()
+        if "\tdevice" not in s.run("adb", "devices"):
+            s.say("emülatör kapandı; kalan adımlar denenemez")
+            sys.exit(3)
     sys.exit(s.finish())
