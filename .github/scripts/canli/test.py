@@ -457,6 +457,9 @@ def saved_media(name, timeout, streams):
             if kinds == streams and length and abs(float(length[1]) - 20) < 1.5:
                 return f"{path.split('/')[-1]}: {len(data)} bayt, {length[1]} sn"
             problem = f"{path}: {kinds} {length and length[1]}"
+            print(s.run("ffprobe", "-v", "error", "-show_entries", "stream=index,codec_type,start_time,duration,nb_frames,time_base:format=start_time,duration", "inen.medya"), flush=True)
+            print(sh("logcat -d | grep GTMUX | tail -60"), flush=True)
+            break
         time.sleep(3)
     raise RuntimeError(f"{name} doğru inmedi ({problem}): {sh('ls -laR /sdcard/Download')}")
 
@@ -776,6 +779,7 @@ PARTS = {
     "gezinme": [feed, address, suggestions, links, toolbar, find_in_page, desktop, bookmarks, history, reading, reader, read_aloud,
                 site_info, permission, login, tabs, groups, profiles, private, rotate, accessibility, process_death, activity_death, offline],
     "dosya": [download, pause_resume, download_kill, book, text_file, page_files, detect_video, detect_stream, detect_dash, pip, background_audio, vault],
+    "indirme": [download, detect_video, detect_stream, detect_dash],
     "araclar": [settings, theme, settings_search, extensions, adblock, translate, qr, guide, report, page_tools, menu_edit, hostile_intents,
                 backup, vpn, password, monkey],
 }

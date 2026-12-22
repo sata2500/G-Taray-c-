@@ -331,6 +331,8 @@ class Components(private val context: Context) {
             encryptPrivate = { settings.encryptPrivateDownloads.value },
             // VPN yalnızca gizli sekmelerdeyse gizli sekme indirmeleri VPN'den, diğerleri doğrudan gider.
             privateProxy = { vpn.privateProxyPort.value },
+            direct = { private -> com.gtarayici.browser.downloads.manager.ProxiedClient { vpn.javaProxy(private = private) } },
+            userAgent = { runCatching { org.mozilla.geckoview.GeckoSession.getDefaultUserAgent() }.getOrNull() },
             prefs = downloadPrefs,
             journal = com.gtarayici.browser.downloads.manager.DownloadJournal(java.io.File(context.filesDir, "downloads/resume.json")),
             network = downloadNetwork.state,

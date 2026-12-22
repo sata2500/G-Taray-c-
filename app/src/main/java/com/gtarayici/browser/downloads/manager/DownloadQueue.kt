@@ -107,9 +107,16 @@ class DownloadQueue(
     private val prefs: DownloadPrefs? = null,
     /** Yarım indirmelerin kaydı (uygulama kapanınca kaldığı yerden sürmek için); yoksa kaydedilmez. */
     private val journal: DownloadJournal? = null,
+    /** Başlıkları olduğu gibi gönderen bağlantı (bkz. [RefererClient]); yoksa yalnızca motor kullanılır. */
+    direct: ((private: Boolean) -> Client)? = null,
+    userAgent: () -> String? = { null },
     /** Bağlantı durumu; yoksa her zaman bağlı sayılır. */
     private val network: StateFlow<NetworkState>? = null,
 ) {
+    // Gizli ve normal sekmelerin hangi sunucuda ne gerektiğine dair bilgisi karışmasın diye ayrı.
+    private val normalClient: Client = direct?.let { RefererClient(client, it(false), userAgent) } ?: client
+    private val privateClient: Client = direct?.let { RefererClient(client, it(true), userAgent) } ?: client
+
     private val _tasks = MutableStateFlow<List<DownloadTask>>(emptyList())
     val tasks: StateFlow<List<DownloadTask>> = _tasks.asStateFlow()
 
@@ -120,7 +127,7 @@ class DownloadQueue(
      */
     fun clientFor(private: Boolean): Client {
         val port = privateProxy()
-        return if (private && port != null) ProxiedClient(port) else client
+        return if (private && port != null) ProxiedClient(port) else if (private) privateClient else normalClient
     }
 
     private fun segmentedFor(ctx: RequestContext) = SegmentedDownloader(clientFor(ctx.private))

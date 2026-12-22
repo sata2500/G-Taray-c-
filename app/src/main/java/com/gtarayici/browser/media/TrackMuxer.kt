@@ -54,6 +54,8 @@ object TrackMuxer {
 
     private class Track(val extractor: MediaExtractor, var output: Int = -1, var duration: Long = 0, var done: Boolean = false)
 
+    private fun format0(e: MediaExtractor, i: Int) = e.getTrackFormat(i).toString().take(400)
+
     /** İzin ilk örneklerinin zamanları (dosya sırasıyla). */
     private fun firstTimes(file: File, index: Int): List<Long> {
         val extractor = MediaExtractor()
@@ -98,6 +100,7 @@ object TrackMuxer {
                 } ?: error("Dosyada ${prefix.trimEnd('/')} izi yok")
                 track.extractor.selectTrack(index)
                 // Sesin eksi zamanlı hazırlık kareleri atlanır (bkz. primingSamples).
+                android.util.Log.i("GTMUX", "$prefix ilk=${firstTimes(file, index)} ${format0(track.extractor, index)}")
                 repeat(primingSamples(firstTimes(file, index))) { track.extractor.advance() }
                 val format = track.extractor.getTrackFormat(index)
                 if (format.containsKey(MediaFormat.KEY_DURATION)) track.duration = format.getLong(MediaFormat.KEY_DURATION)
@@ -128,6 +131,7 @@ object TrackMuxer {
                 muxer.writeSampleData(next.output, buffer, info)
                 firstTime = minOf(firstTime, time)
                 lastTime = maxOf(lastTime, time)
+                if (samples < 12 || time > 19_500_000) android.util.Log.i("GTMUX", "iz ${next.output} t=$time boy=$size")
                 next.extractor.advance()
                 if (++samples % 200 == 0) {
                     if (!isActive()) throw CancellationException("Birleştirme durduruldu")
