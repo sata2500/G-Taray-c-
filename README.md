@@ -5,7 +5,7 @@
 G-Tarayıcı, Mozilla'nın **GeckoView** motoru üzerine kuruludur. Amacı, kurduğunuz anda hiçbir ayar yapmadan
 sizi koruyan, reklamsız ve hızlı bir tarama deneyimi sunmaktır.
 
-> Durum: **v0.33.0** — yol haritasındaki özelliklerin neredeyse tamamı hazır; sürümler kalıcı anahtarla imzalanır ve
+> Durum: **v0.39.0** — yol haritasındaki özelliklerin neredeyse tamamı hazır; sürümler kalıcı anahtarla imzalanır ve
 > uygulama içinden güncellenir.
 
 ## Özellikler
@@ -23,7 +23,7 @@ sizi koruyan, reklamsız ve hızlı bir tarama deneyimi sunmaktır.
 - **Kullanıcı profilleri:** her profilin çerezleri, oturumları, sekmeleri, geçmişi ve yer imleri tamamen ayrıdır
 - Araç çubuğundan tek dokunuşla profil değiştirme
 - **Kilitli profiller:** parmak izi, yüz, cihaz ekran kilidi veya **uygulamaya özel parola/PIN**
-  (PBKDF2 ile özetlenir; 5 hatalı denemede 30 sn bekleme)
+  (PBKDF2-SHA256, 600.000 tur; 5 hatalı denemede 30 sn, sonrasında katlanarak artan bekleme)
 - İsteğe bağlı **kilitli gizli sekmeler**; gizli sekmelerde ekran görüntüsü engeli
 
 ### Eklentiler
@@ -40,6 +40,18 @@ sizi koruyan, reklamsız ve hızlı bir tarama deneyimi sunmaktır.
 - **SponsorBlock:** sponsor ve tanıtım bölümlerini otomatik atlar (video kimliği gizlilik korumalı sorgulanır)
 - **YouTube video/ses indirme:** 1080p'ye kadar MP4 (görüntü + ses cihazda birleştirilir), M4A veya Opus ses; görüntü ve ses
   çok bağlantıyla aynı anda iner, aynı anda 3 indirme sürer, kopan bağlantı ve süresi dolan adres kendiliğinden toparlanır
+
+### Kasa ve kütüphane
+- **Şifreli kasa:** dosyalar telefonda şifreli saklanır, parmak izi ya da parolayla açılır; gizli sekme indirmeleri
+  doğrudan kasaya gidebilir
+- **Görüntüleyici:** PDF, EPUB, FB2, çizgi roman (CBZ), Word/Excel/PowerPoint ve OpenDocument metni, video, ses, görsel
+- **Kütüphane ve sesli okuma:** kaldığın yeri hatırlar; kitapları telefonun konuşma motoruyla, ekran kapalıyken de okur
+
+### Ana sayfa ve hesaplar
+- İsteğe bağlı **haber akışı**: Türkçe kaynaklar, konu seçimi; neyi okuduğun yalnızca telefonda kalır
+- Hava durumu, sık ziyaret edilen siteler
+- **Google ile oturum açma** (profil adı ve resmi) ve kendi sunucunda **uçtan uca şifreli eşitleme**
+  ([`tools/sync-server`](tools/sync-server))
 
 ### Web uygulamaları (PWA)
 - **Gerçek uygulama olarak yükleme (WebAPK):** Chrome'daki gibi, site cihazda üretilen ve cihaza özel anahtarla
@@ -105,20 +117,22 @@ sizi koruyan, reklamsız ve hızlı bir tarama deneyimi sunmaktır.
 | 8. Dağıtım | Kalıcı imza anahtarı (anahtar döndürmeli), GitHub Actions ile otomatik sürüm | ✅ |
 
 **Bilinen sınırlamalar:** VPN ve DNS ayarları tüm profiller için ortaktır (GeckoView tek bir ağ yapılandırması kullanır).
+VPN açıkken telefondaki başka bir uygulama da tarayıcının yerel vekil kapısını kullanabilir (GeckoView, SOCKS vekilinde
+parola desteklemez); güvenmediğiniz uygulamalar varsa VPN'i yalnızca gerektiğinde açın.
 WebAPK yüklemek için G-Tarayıcı'ya bir kez "bilinmeyen uygulamaları yükleme" izni verilmelidir.
 
 ## Teknoloji
 
 | Bileşen | Sürüm |
 |---|---|
-| Tarayıcı motoru | GeckoView 160 |
-| Mozilla Android Components | 160.0.1 |
-| Dil | Kotlin 2.4 |
-| Arayüz | Jetpack Compose (BOM 2026.11) + Material 3 Expressive (1.5) |
+| Tarayıcı motoru | GeckoView 162 |
+| Mozilla Android Components | 162.0.2 |
+| Dil | Kotlin 2.5 |
+| Arayüz | Jetpack Compose (BOM 2026.12) + Material 3 Expressive (1.5) |
 | Veritabanı | Room 2.8 |
-| VPN çekirdeği | sing-box 1.14, OpenVPN 2.7.8 (OpenSSL 3.5 LTS) + Go/gVisor köprüsü |
-| YouTube çözümleme | NewPipe Extractor 0.26 |
-| Reklam engelleme | uBlock Origin (hazır kurulu) |
+| VPN çekirdeği | sing-box 1.14, OpenVPN 2.7.10 (OpenSSL 3.5 LTS) + Go/gVisor köprüsü |
+| YouTube çözümleme | NewPipe Extractor 0.27 |
+| Reklam engelleme | uBlock Origin 1.78 (hazır kurulu) |
 | Derleme | Gradle 9.9, Android Gradle Plugin 9.5 |
 | Android | En az Android 9 (API 28), hedef Android 17 (API 37) |
 
@@ -131,7 +145,13 @@ app/src/main/java/com/gtarayici/browser/
 ├── MainActivity.kt           # Tarayıcı özellikleri (oturum, indirme, istemler, izinler…)
 ├── data/                     # Room veritabanı: profiller, geçmiş, yer imleri
 ├── diagnostics/              # Tanılama kaydı, gizlilik filtresi, çökme raporu, sorun bildirme
-├── downloads/                # Arka plan indirme servisi
+├── downloads/                # Çok bağlantılı indirme yöneticisi, HLS
+├── feed/                     # Haber akışı
+├── passwords/                # Parola yöneticisi
+├── reading/                  # Kütüphane ve sesli okuma
+├── sync/                     # Uçtan uca şifreli eşitleme
+├── vault/                    # Şifreli kasa
+├── viewer/                   # Belge ve medya görüntüleyici
 ├── engine/                   # Gecko tercihleri
 ├── extensions/               # Eklenti yönetimi (uBlock Origin, AMO)
 ├── media/                    # Medya bildirimi ve arka planda oynatma servisi
@@ -139,7 +159,7 @@ app/src/main/java/com/gtarayici/browser/
 ├── qr/                       # QR kod tarayıcı (CameraX + ZXing)
 ├── reader/                   # Okuma görünümü ayarları
 ├── search/                   # Arama motorları ve adres çubuğu girdisi
-├── security/                 # Biyometrik kilit
+├── security/                 # Uygulama, profil ve gizli sekme kilidi
 ├── settings/                 # Uygulama ayarları
 ├── tabs/                     # Sekme grupları
 ├── thumbnails/               # Sekme önizlemeleri

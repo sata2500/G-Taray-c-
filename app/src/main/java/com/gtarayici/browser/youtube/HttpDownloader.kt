@@ -1,5 +1,6 @@
 package com.gtarayici.browser.youtube
 
+import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 import java.net.HttpURLConnection
 import java.net.Proxy
 import java.net.URL
@@ -23,6 +24,11 @@ class HttpDownloader(private val proxy: () -> Proxy?) : Downloader() {
             connection.outputStream.use { it.write(body) }
         }
         val code = connection.responseCode
+        if (code == 429) {
+            // Sınırı aşan istek: NewPipe bunu ayrı hata olarak bekler, sayfayı ayrıştırmaya çalışmaz.
+            connection.disconnect()
+            throw ReCaptchaException("reCaptcha Challenge requested (429)", request.url())
+        }
         val stream = if (code >= 400) connection.errorStream else connection.inputStream
         val body = stream?.bufferedReader()?.use { it.readText() }
         val headers = connection.headerFields.filterKeys { it != null }

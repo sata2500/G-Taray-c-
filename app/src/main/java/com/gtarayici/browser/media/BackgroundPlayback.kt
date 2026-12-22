@@ -130,7 +130,9 @@ class BackgroundPlaybackService : Service() {
         }
         if (wifiLock?.isHeld != true) {
             @Suppress("DEPRECATION")
-            val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) WifiManager.WIFI_MODE_FULL_LOW_LATENCY else WifiManager.WIFI_MODE_FULL_HIGH_PERF
+            // LOW_LATENCY yalnızca ekran açıkken ve uygulama öndeyken çalışır; burada gereken ekran kapalıyken bağlantının
+            // sürmesi. Android 14'ten beri sistem HIGH_PERF'i kendisi eşler.
+            val mode = WifiManager.WIFI_MODE_FULL_HIGH_PERF
             wifiLock = runCatching {
                 applicationContext.getSystemService(WifiManager::class.java)?.createWifiLock(mode, "gtarayici:playback")
                     ?.apply {

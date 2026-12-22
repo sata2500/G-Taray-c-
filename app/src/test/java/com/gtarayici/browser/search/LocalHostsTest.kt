@@ -46,4 +46,10 @@ class LocalHostsTest {
         assertNull(SearchEngine.queryOf("https://example.com/?q=kedi"))
         assertNull(SearchEngine.queryOf("https://duckduckgo.com/?q="))
     }
+
+    @Test
+    fun lanAddressesNeedPermissionButThePhoneItselfDoesNot() {
+        listOf("192.168.1.1", "10.0.0.5", "yazici.local", "[fd00::1]", "[fe80::1]").forEach { assertTrue(it, LocalHosts.isLan(it)) }
+        listOf("localhost", "127.0.0.1", "[::1]", "example.com", "fdroid.org", "8.8.8.8", "").forEach { assertFalse(it, LocalHosts.isLan(it)) }
+    }
 }

@@ -18,6 +18,7 @@ object PrivacyFilter {
         out = EMAIL.replace(out, "<e-posta>")
         out = UUID.replace(out, "<kimlik>")
         out = IPV6.replace(out, "<ip>")
+        out = IPV6_SHORT.replace(out, "<ip>")
         out = IPV4.replace(out, "<ip>")
         out = PATH.replace(out, "<yol>")
         out = TOKEN.replace(out, "<gizli>")
@@ -44,6 +45,8 @@ object PrivacyFilter {
     private val UUID = Regex("""\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b""")
     private val IPV4 = Regex("""\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b""")
     private val IPV6 = Regex("""\b(?:[0-9a-fA-F]{1,4}:){3,7}[0-9a-fA-F]{1,4}\b""")
+    /** Kısaltılmış biçim: "2a02:e0::1". */
+    private val IPV6_SHORT = Regex("""(?<![\w:])(?:[0-9a-fA-F]{1,4}:){1,6}(?::[0-9a-fA-F]{1,4}){1,6}(?![\w:])""")
     private val PATH = Regex("""(?:/storage|/sdcard|/data/(?:user|data|media))/[^\s"':]+""")
     // "=" yalnızca base64 dolgusu olarak sonda kabul edilir; "anahtar=<değer>" gibi adın kendisi korunur.
     private val TOKEN = Regex("""\b(?=[A-Za-z0-9_\-+/]*\d)(?=[A-Za-z0-9_\-+/]*[A-Za-z])[A-Za-z0-9_\-+/]{32,}={0,2}""")

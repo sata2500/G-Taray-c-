@@ -51,6 +51,8 @@ import com.gtarayici.browser.ui.components.YouTubeDownloadSheet
 import com.gtarayici.browser.youtube.YouTubeDownloader
 import com.gtarayici.browser.ui.theme.GTarayiciTheme
 import mozilla.components.browser.state.selector.findCustomTab
+import mozilla.components.lib.state.ext.flow
+import kotlinx.coroutines.flow.map
 import mozilla.components.concept.engine.EngineView
 import mozilla.components.feature.intent.ext.getSessionId
 import mozilla.components.feature.prompts.PromptFeature
@@ -113,6 +115,8 @@ class WebAppActivity : AppCompatActivity() {
             this,
             view,
         )
+        com.gtarayici.browser.engine.LocalNetworkPermission(this) { components.sessionUseCases.reload(id) }
+            .watch(components.store.flow().map { it.findCustomTab(id)?.content?.url })
         promptFeature.set(
             PromptFeature(
                 activity = this,

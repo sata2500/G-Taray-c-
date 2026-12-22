@@ -261,11 +261,13 @@
     }
   }
 
-  async function check() {
+  function check() {
     const id = videoIdFrom(location.href);
     if (id !== currentVideoId) {
       currentVideoId = id;
-      segments = id ? await loadSegments(id) : [];
+      segments = [];
+      // Yanıt gelene kadar başka videoya geçildiyse eski videonun bölümleri yeni videoya uygulanmaz.
+      if (id) loadSegments(id).then((list) => { if (id === currentVideoId) segments = list; });
     }
     const video = document.querySelector("video");
     if (video && video !== attachedVideo) {

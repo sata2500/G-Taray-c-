@@ -1,5 +1,7 @@
 package com.gtarayici.browser.ui.screens
 
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.State
 import androidx.compose.ui.platform.LocalWindowInfo
 import android.content.Intent
 import androidx.compose.animation.core.RepeatMode
@@ -116,6 +118,8 @@ class FeedUi(
     val state: com.gtarayici.browser.feed.FeedState,
     val mode: FeedImageMode,
     val visible: Int,
+    /** Konu çipleri ekranın üstüne yapıştı mı (başlık kaydırılıp çıktı)? */
+    val pinned: State<Boolean>,
 )
 
 /**
@@ -129,6 +133,9 @@ fun rememberFeedUi(list: LazyListState): FeedUi {
     val promptDismissed by feed.prefs.promptDismissed.collectAsState()
     val state by feed.state.collectAsState()
     val mode by feed.imageMode.collectAsState()
+    val pinned = remember(list) {
+        derivedStateOf { list.layoutInfo.visibleItemsInfo.let { items -> items.none { it.key == FEED_TITLE } && items.any { it.key == FEED_TOPICS } } }
+    }
     var visible by rememberSaveable(state.topic) { mutableIntStateOf(PAGE) }
     LaunchedEffect(enabled) { if (enabled) feed.refresh() }
     val latestItems by rememberUpdatedState(state.items.size)
@@ -157,8 +164,11 @@ fun rememberFeedUi(list: LazyListState): FeedUi {
             visible = (visible + PAGE).coerceAtMost(state.items.size)
         }
     }
-    return FeedUi(enabled, promptDismissed, state, mode, visible.coerceAtMost(maxOf(state.items.size, PAGE)))
+    return FeedUi(enabled, promptDismissed, state, mode, visible.coerceAtMost(maxOf(state.items.size, PAGE)), pinned)
 }
+
+private const val FEED_TITLE = "feed-title"
+private const val FEED_TOPICS = "feed-topics"
 
 private const val PAGE = 18
 private const val PREFETCH_ROWS = 4
@@ -186,7 +196,7 @@ fun LazyListScope.newsFeed(
         return
     }
     val state = ui.state
-    item(key = "feed-title") {
+    item(key = FEED_TITLE) {
         Row(Modifier.fillMaxWidth().padding(start = Spacing.xs, top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 stringResource(R.string.feed_title),
@@ -208,15 +218,17 @@ fun LazyListScope.newsFeed(
             }
         }
     }
-    stickyHeader(key = "feed-topics") {
+    stickyHeader(key = FEED_TOPICS) {
+        // Zemin yalnızca çipler üste yapışınca belirir; yoksa sayfanın renkli zemininde köşeli bir kutu görünür.
+        val backing by animateFloatAsState(if (ui.pinned.value) 1f else 0f, label = "feed-topics")
         val scheme = MaterialTheme.colorScheme
         Row(
             Modifier
                 .fillMaxWidth()
                 .background(
                     Brush.verticalGradient(
-                        0f to scheme.surface.copy(alpha = 0.96f),
-                        0.8f to scheme.surface.copy(alpha = 0.9f),
+                        0f to scheme.surface.copy(alpha = 0.96f * backing),
+                        0.8f to scheme.surface.copy(alpha = 0.9f * backing),
                         1f to scheme.surface.copy(alpha = 0f),
                     ),
                 )

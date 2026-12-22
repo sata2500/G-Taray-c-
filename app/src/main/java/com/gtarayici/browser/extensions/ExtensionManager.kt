@@ -331,7 +331,9 @@ class ExtensionManager(
      * uBlock Origin'in sağlık denetimi: kaldırılmış ya da kurulumu yarım kalmışsa yeniden kurulur, kullanıcı kapatmadığı
      * hâlde kapalıysa açılır, gizli sekmelerde izni yoksa verilir. Durum tanılama kaydına yazılır.
      */
-    fun ensureAdBlocker() {
+    fun ensureAdBlocker() = checkAdBlocker(mayEnable = true)
+
+    private fun checkAdBlocker(mayEnable: Boolean) {
         engine.listInstalledWebExtensions(onSuccess = { list ->
             val ublock = list.firstOrNull { it.id == UBLOCK_ID }
             when {
@@ -340,9 +342,10 @@ class ExtensionManager(
                     prefs.edit { putBoolean(KEY_UBLOCK_INSTALLED, false) }
                     installBundledUBlockOnce()
                 }
-                !ublock.isEnabled() && !prefs.getBoolean(KEY_UBLOCK_USER_DISABLED, false) -> {
+                // Motor eklentiyi kendisi kapattıysa açma isteği başarılı dönse de kapalı kalır; yalnızca bir kez denenir.
+                mayEnable && !ublock.isEnabled() && !prefs.getBoolean(KEY_UBLOCK_USER_DISABLED, false) -> {
                     Diagnostics.log("reklam engelleyici kapalıydı; açılıyor", "reklam")
-                    engine.enableWebExtension(ublock, onSuccess = { refresh(); ensureAdBlocker() }, onError = { refresh() })
+                    engine.enableWebExtension(ublock, onSuccess = { refresh(); checkAdBlocker(mayEnable = false) }, onError = { refresh() })
                 }
                 else -> {
                     if (!ublock.isAllowedInPrivateBrowsing()) setAllowedInPrivate(ublock, true)

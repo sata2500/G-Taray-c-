@@ -136,13 +136,18 @@ object Markup {
         "bull" to "•", "times" to "×", "euro" to "€", "pound" to "£", "sect" to "§", "para" to "¶", "iexcl" to "¡", "iquest" to "¿",
     )
 
+    private val ENTITY = Regex("""&(#x[0-9a-fA-F]+|#\d+|\w+);""")
+
+    /** Geçersiz kod (ör. "&#x110000;") belgeyi açılmaz yapmasın: null döner, metin olduğu gibi kalır. */
+    private fun codePoint(cp: Int): String? = if (Character.isValidCodePoint(cp)) String(Character.toChars(cp)) else null
+
     fun decode(text: String): String {
         if ('&' !in text) return text
-        return Regex("""&(#x[0-9a-fA-F]+|#\d+|\w+);""").replace(text) { m ->
+        return ENTITY.replace(text) { m ->
             val v = m.groupValues[1]
             when {
-                v.startsWith("#x") || v.startsWith("#X") -> v.substring(2).toIntOrNull(16)?.let { String(Character.toChars(it)) } ?: m.value
-                v.startsWith("#") -> v.substring(1).toIntOrNull()?.let { String(Character.toChars(it)) } ?: m.value
+                v.startsWith("#x") || v.startsWith("#X") -> v.substring(2).toIntOrNull(16)?.let(::codePoint) ?: m.value
+                v.startsWith("#") -> v.substring(1).toIntOrNull()?.let(::codePoint) ?: m.value
                 else -> ENTITIES[v] ?: m.value
             }
         }
@@ -273,13 +278,25 @@ object ZipEntries {
             while (true) {
                 val entry = zip.nextEntry ?: break
                 if (entry.isDirectory || !keep(entry.name)) continue
-                val bytes = zip.readBytes()
+                // Sınır okurken denetlenir: küçücük görünüp gigabaytlara açılan bir dosya belleği doldurmasın.
+                val bytes = readUpTo(zip, limit - total) ?: break
                 total += bytes.size
-                if (total > limit) break
                 out[entry.name] = bytes
             }
         }
         return out
+    }
+}
+
+/** Akışı sonuna kadar okur; [max] bayttan uzunsa null. */
+private fun readUpTo(input: InputStream, max: Long): ByteArray? {
+    val out = java.io.ByteArrayOutputStream()
+    val buffer = ByteArray(16 * 1024)
+    while (true) {
+        val read = input.read(buffer)
+        if (read < 0) return out.toByteArray()
+        if (out.size() + read > max) return null
+        out.write(buffer, 0, read)
     }
 }
 
@@ -298,6 +315,7 @@ object DocumentReader {
         var coverId: String? = null
         var coverHref: String? = null
         var tocId: String? = null
+        var navHref: String? = null
         var field: String? = null
         for (t in Markup.tokens(opf)) {
             when (t) {
@@ -307,6 +325,7 @@ object DocumentReader {
                         val href = HtmlBlocks.resolve(opfPath, t.attrs["href"] ?: continue)
                         manifest[id] = href to t.attrs["media-type"].orEmpty()
                         if (t.attrs["properties"]?.contains("cover-image") == true) coverHref = href
+                        if (t.attrs["properties"]?.split(' ')?.contains("nav") == true) navHref = href
                     }
                     "itemref" -> t.attrs["idref"]?.let { spine += it }
                     "spine" -> tocId = t.attrs["toc"]
@@ -321,7 +340,7 @@ object DocumentReader {
                 is Markup.Token.Close -> if (t.name == field) field = null
             }
         }
-        val tocTitles = tocTitles(files, manifest, tocId)
+        val tocTitles = tocTitles(files, manifest, tocId).ifEmpty { navTitles(files, navHref) }
         val chapters = spine.mapNotNull { id -> manifest[id]?.first }.mapNotNull { path ->
             val html = files[path]?.let(::text) ?: return@mapNotNull null
             val chapter = HtmlBlocks.parse(html, path)
@@ -349,6 +368,29 @@ object DocumentReader {
                 }
                 is Markup.Token.Close -> if (t.name == "text") inText = false
                 is Markup.Token.Text -> if (inText) label = t.text.trim().ifEmpty { label }
+            }
+        }
+        return result
+    }
+
+    /** EPUB 3'ün içindekiler sayfası (nav): bağlantı adresi → bağlantı metni. NCX'i olmayan yeni kitaplarda kullanılır. */
+    private fun navTitles(files: Map<String, ByteArray>, path: String?): Map<String, String> {
+        val source = path?.let { files[it] }?.let(::text) ?: return emptyMap()
+        val result = HashMap<String, String>()
+        var href: String? = null
+        val label = StringBuilder()
+        for (t in Markup.tokens(source)) {
+            when (t) {
+                is Markup.Token.Open -> if (t.name == "a") {
+                    href = t.attrs["href"]
+                    label.clear()
+                }
+                is Markup.Token.Text -> if (href != null) label.append(t.text)
+                is Markup.Token.Close -> if (t.name == "a") {
+                    val title = label.toString().replace(Regex("\\s+"), " ").trim()
+                    href?.takeIf { title.isNotEmpty() }?.let { result.putIfAbsent(HtmlBlocks.resolve(path, it), title) }
+                    href = null
+                }
             }
         }
         return result
@@ -596,13 +638,25 @@ object DocumentReader {
         return (index - 1).coerceAtLeast(0)
     }
 
-    /** Metin kodlaması: XML başlığındaki ya da UTF-8 (BOM atlanır). */
+    /**
+     * Metin kodlaması: BOM, XML başlığındaki ya da UTF-8. Bildirimi olmayan ve geçerli UTF-8 de olmayan dosyalar
+     * (eski Türkçe altyazı, metin ve Excel CSV'leri) Windows-1254 sayılır; yoksa ş, ğ, ı harfleri bozuk görünür.
+     */
     fun text(bytes: ByteArray): String {
+        if (bytes.size >= 2) {
+            val bom = (bytes[0].toInt() and 0xFF shl 8) or (bytes[1].toInt() and 0xFF)
+            if (bom == 0xFFFE || bom == 0xFEFF) return String(bytes, Charsets.UTF_16)
+        }
         val head = String(bytes, 0, minOf(bytes.size, 200), Charsets.ISO_8859_1)
         val charset = Regex("""encoding=["']([\w-]+)["']""").find(head)?.groupValues?.get(1)
-            ?.let { runCatching { charset(it) }.getOrNull() } ?: Charsets.UTF_8
+            ?.let { runCatching { charset(it) }.getOrNull() } ?: if (isUtf8(bytes)) Charsets.UTF_8 else TURKISH
         return String(bytes, charset).removePrefix("\uFEFF")
     }
+
+    private fun isUtf8(bytes: ByteArray): Boolean =
+        runCatching { Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)) }.isSuccess
+
+    private val TURKISH = runCatching { charset("windows-1254") }.getOrDefault(Charsets.UTF_8)
 
     private const val MAX_ROWS = 5000
 }

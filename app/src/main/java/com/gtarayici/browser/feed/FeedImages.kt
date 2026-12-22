@@ -30,7 +30,8 @@ class FeedImages(context: Context, private val client: Client) {
     private val memory = object : LruCache<String, ImageBitmap>(24 * 1024 * 1024) {
         override fun sizeOf(key: String, value: ImageBitmap): Int = value.width * value.height * 4
     }
-    private val failed = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
+    /** İndirilemeyen görsel → ne zaman denendi. Bağlantı kopukken başarısız olanlar bir süre sonra yeniden denenir. */
+    private val failed = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private val dir = File(context.cacheDir, "feed-images")
     private val gate = Semaphore(PARALLEL)
     @Volatile private var writes = 0
@@ -38,12 +39,17 @@ class FeedImages(context: Context, private val client: Client) {
     /** Bellekte hazır görsel (ekrana ilk çizimde boş kutu görünmesin diye). */
     fun cached(url: String, targetPx: Int): ImageBitmap? = memory.get(key(url, targetPx))
 
-    fun hasFailed(url: String): Boolean = url in failed
+    fun hasFailed(url: String): Boolean {
+        val at = failed[url] ?: return false
+        if (android.os.SystemClock.elapsedRealtime() - at < RETRY_MS) return true
+        failed.remove(url)
+        return false
+    }
 
     suspend fun load(url: String, targetPx: Int): ImageBitmap? {
         val key = key(url, targetPx)
         memory.get(key)?.let { return it }
-        if (url in failed) return null
+        if (hasFailed(url)) return null
         return withContext(Dispatchers.IO) {
             val file = File(dir, hash(key) + ".webp")
             val fromDisk = if (file.isFile) runCatching { BitmapFactory.decodeFile(file.path) }.getOrNull() else null
@@ -53,7 +59,7 @@ class FeedImages(context: Context, private val client: Client) {
             }
             val bitmap = gate.withPermit { download(url, bucket(targetPx)) }
             if (bitmap == null) {
-                failed += url
+                failed[url] = android.os.SystemClock.elapsedRealtime()
                 return@withContext null
             }
             store(file, bitmap)
@@ -136,6 +142,7 @@ class FeedImages(context: Context, private val client: Client) {
 
     private companion object {
         const val PARALLEL = 4
+        const val RETRY_MS = 2 * 60_000L
         const val MAX_BYTES = 6 * 1024 * 1024
         const val DISK_BYTES = 30L * 1024 * 1024
         const val MIN_SIDE = 48

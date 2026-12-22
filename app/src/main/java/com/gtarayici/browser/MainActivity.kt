@@ -148,6 +148,8 @@ class MainActivity : AppCompatActivity() {
         }
         miniPlayer.start()
         // Gizli sekmeden normal sekmeye geçer geçmez gizli sekmeler yeniden kilitlenir.
+        com.gtarayici.browser.engine.LocalNetworkPermission(this) { components.sessionUseCases.reload() }
+            .watch(components.store.flow().map { it.selectedTab?.content?.url })
         lifecycleScope.launch {
             components.store.flow()
                 .map { state -> state.selectedTab?.content?.private == true }

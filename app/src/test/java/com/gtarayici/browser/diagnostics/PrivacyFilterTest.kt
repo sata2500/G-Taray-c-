@@ -62,4 +62,10 @@ class PrivacyFilterTest {
         assertFalse(once.contains("ali@"))
         assertTrue(once.contains("https://ornek.com/…"))
     }
+
+    @Test
+    fun masksShortenedIpv6ButNotTimes() {
+        assertEquals("sunucu <ip> yok", PrivacyFilter.mask("sunucu 2a02:e0::1 yok"))
+        assertEquals("12:30:45 bağlandı", PrivacyFilter.mask("12:30:45 bağlandı"))
+    }
 }

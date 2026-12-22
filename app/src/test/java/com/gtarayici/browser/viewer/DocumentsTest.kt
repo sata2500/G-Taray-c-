@@ -87,4 +87,43 @@ class DocumentsTest {
         assertEquals(FileKind.SHEET, FileKind.of("t.csv"))
         assertEquals(FileKind.OTHER, FileKind.of("a.svg", "image/svg+xml"))
     }
+
+    @Test
+    fun oldTurkishFilesWithoutEncodingAreReadable() {
+        val turkish = "Şarkı,ığdır\nçağrı,göğüs"
+        assertEquals(turkish, DocumentReader.text(turkish.toByteArray(charset("windows-1254"))))
+        assertEquals(turkish, DocumentReader.text(turkish.toByteArray()))
+        assertEquals(turkish, DocumentReader.text(turkish.toByteArray(Charsets.UTF_16)))
+    }
+
+    @Test
+    fun invalidCharacterCodeDoesNotBreakTheBook() {
+        assertEquals("a&#x110000;b&#99999999;", Markup.decode("a&#x110000;b&#99999999;"))
+        assertEquals("ş", Markup.decode("&#351;"))
+    }
+
+    @Test
+    fun archiveBombStopsAtTheLimit() {
+        val out = java.io.ByteArrayOutputStream()
+        java.util.zip.ZipOutputStream(out).use { zip ->
+            listOf("a.txt" to 10, "bomba.txt" to 5_000_000, "c.txt" to 10).forEach { (name, size) ->
+                zip.putNextEntry(java.util.zip.ZipEntry(name))
+                zip.write(ByteArray(size))
+                zip.closeEntry()
+            }
+        }
+        assertEquals(setOf("a.txt"), ZipEntries.read(out.toByteArray().inputStream(), limit = 1000).keys)
+    }
+
+    @Test
+    fun epub3ContentsPageGivesChapterTitles() {
+        val files = mapOf(
+            "META-INF/container.xml" to """<container><rootfiles><rootfile full-path="O/c.opf"/></rootfiles></container>""",
+            "O/c.opf" to """<package><manifest><item id="n" href="nav.xhtml" properties="nav" media-type="application/xhtml+xml"/>
+                <item id="b1" href="b1.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="b1"/></spine></package>""",
+            "O/nav.xhtml" to """<html><body><nav><ol><li><a href="b1.xhtml#x">Birinci <b>Bölüm</b></a></li></ol></nav></body></html>""",
+            "O/b1.xhtml" to "<html><body><p>Metin</p></body></html>",
+        ).mapValues { it.value.toByteArray() }
+        assertEquals("Birinci Bölüm", DocumentReader.epub(files).chapters.single().title)
+    }
 }
