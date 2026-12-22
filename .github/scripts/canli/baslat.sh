@@ -22,11 +22,10 @@ fi
 echo no | avdmanager create avd -f -n canli -k "$IMAGE" -d pixel_6 >/dev/null || exit 1
 sed -i '/^hw.ramSize/d;/^disk.dataPartition.size/d;/^hw.keyboard/d' "$ANDROID_AVD_HOME"/canli.avd/config.ini
 printf 'hw.ramSize=4096\ndisk.dataPartition.size=6000M\nhw.keyboard=yes\n' >> "$ANDROID_AVD_HOME"/canli.avd/config.ini
+# Android 14 imajında eski SwiftShader GLES sürücüsü haber akışı kaydırılırken emülatörü çökertiyor; ANGLE sağlam.
 GPU="swiftshader_indirect"
-case "$PART" in *-angle) GPU="swangle_indirect";; *-gl) GPU="swiftshader_indirect -feature -Vulkan";; esac
-PART="${PART%%-*}"
-# shellcheck disable=SC2086
-emulator -avd canli -no-window -gpu $GPU -noaudio -no-boot-anim -no-snapshot -camera-back virtualscene > emulator.log 2>&1 & EMU_PID=$!
+case "$IMAGE" in *android-34*) GPU="swangle_indirect";; esac
+emulator -avd canli -no-window -gpu "$GPU" -noaudio -no-boot-anim -no-snapshot -camera-back virtualscene > emulator.log 2>&1 & EMU_PID=$!
 timeout 300 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 2; done' || { echo "Emülatör açılmadı"; tail -40 emulator.log; exit 1; }
 adb shell input keyevent 82; sleep 8
 echo "Emülatör hazır: Android $(adb shell getprop ro.build.version.release) (API $(adb shell getprop ro.build.version.sdk))"
