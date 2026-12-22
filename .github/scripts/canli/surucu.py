@@ -354,7 +354,17 @@ def setup(apk):
         sh(f"pm revoke {PKG} android.permission.ACCESS_LOCAL_NETWORK")
     began = time.time()
     say(start())
-    see(r"Başla", 90)
+    try:
+        see(r"Başla", 45)
+    except Missing as e:
+        # Yeni açılan emülatör ana ekranı uygulamanın önüne getirebiliyor. Çökme varsa gizlenmez, test düşer.
+        crash = sh("logcat -b crash -d | tail -40").strip()
+        say(f"ilk ekran gelmedi: {e}\nsüreç: {pid()}\nçökme kaydı: {crash or 'yok'}")
+        say(sh("logcat -b events -d | grep -E 'wm_|am_(proc|kill|crash|anr)' | grep -iE 'gtarayici|launcher' | tail -25"))
+        if PKG in crash or not pid():
+            raise
+        say(start())
+        see(r"Başla", 60)
     say(f"ilk açılış {time.time() - began:.1f} sn")
 
 
