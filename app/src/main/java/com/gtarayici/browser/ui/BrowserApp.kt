@@ -314,9 +314,10 @@ fun BrowserApp(
                 }
             }
             // Tanıtım veya tam ekran bir pencere açıkken arkadaki tarayıcı arayüzü ekran okuyucuya görünmesin.
-            // Üstüne bir ekran açılınca alttaki alanın (ör. sayfada bul) klavyesi kapanır.
+            // Üstüne menü ya da bir ekran açılınca alttaki alanın (ör. sayfada bul) klavyesi kapanır.
             val focus = androidx.compose.ui.platform.LocalFocusManager.current
-            LaunchedEffect(controller.overlay) { if (controller.overlay != Overlay.NONE) focus.clearFocus() }
+            val covering = controller.overlay != Overlay.NONE || controller.menuOpen
+            LaunchedEffect(covering) { if (covering) focus.clearFocus() }
             val covered = controller.onboarding || controller.overlay != Overlay.NONE || lockKey != null
             Column(
                 Modifier.fillMaxSize().then(chrome).imePadding()
