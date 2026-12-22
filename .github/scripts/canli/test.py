@@ -442,7 +442,7 @@ def page_files():
     see(r"(Video akışları|akis.*|Videolar).*", 15)
 
 
-def saved_media(name, timeout, streams):
+def saved_media(name, timeout, streams, original=None):
     """İnen videoyu bilgisayara alıp ffprobe ile denetler: izler tam ve süresi doğru olmalı."""
     end = time.time() + timeout
     problem = "dosya yok"
@@ -458,7 +458,10 @@ def saved_media(name, timeout, streams):
             broken = s.run("ffmpeg", "-v", "error", "-xerror", "-i", "inen.medya", "-f", "null", "-").strip()
             sound = s.run("ffmpeg", "-v", "error", "-i", "inen.medya", "-map", "0:a", "-ac", "1", "-ar", "8000", "-f", "s16le", "-", binary=True)
             heard = len(sound) / 16000
-            if broken or heard < 18.5:
+            # Olduğu gibi inen dosya sunucudakiyle bayt bayt aynı olmalı (ffmpeg'in kaynağa dair uyarısı önemsiz).
+            if original and data != open(f"{os.environ['SITE_KOK']}/{original}", "rb").read():
+                print(f"  dosya sunucudakinden farklı: {len(data)} bayt", flush=True)
+            elif (broken and not original) or heard < 18.5:
                 print(f"  çözme: {broken[:600]} · ses {heard:.1f} sn", flush=True)
             elif kinds == streams and length and abs(float(length[1]) - 20) < 1.5:
                 return f"{path.split('/')[-1]}: {len(data)} bayt, {length[1]} sn"
@@ -479,7 +482,7 @@ def detect_video():
     see(r".*WEBM.*", 10)
     shot("video-secenekleri")
     tap(r"İndir")
-    return saved_media("Korumal*.webm", 60, ["audio", "video"])
+    return saved_media("Korumal*.webm", 60, ["audio", "video"], original="video.webm")
 
 
 @step("Gizli akış: ölüm ve süresi dolan adresler")
