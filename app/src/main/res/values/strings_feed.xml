@@ -15,7 +15,6 @@
     <string name="feed_prompt_later">Şimdi değil</string>
     <string name="feed_refresh">Haberleri yenile</string>
     <string name="feed_settings">Haber ayarları</string>
-    <string name="feed_loading">Haberler yükleniyor…</string>
     <string name="feed_failed">Haberlere şu an ulaşılamadı.</string>
     <string name="feed_retry">Tekrar dene</string>
     <string name="feed_empty">Bu konuda gösterilecek haber yok.</string>

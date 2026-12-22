@@ -1,5 +1,7 @@
 package com.gtarayici.browser.ui.components
 
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.core.content.edit
 import android.view.ViewGroup
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -90,11 +92,11 @@ fun MiniPlayerWindow(mini: InAppMiniPlayer, onExpand: (tabId: String) -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     // Kullanıcının seçtiği boyut (iki parmakla ya da köşedeki tutamaçla); saklanır.
     val prefs = remember { context.getSharedPreferences("gtarayici_state", android.content.Context.MODE_PRIVATE) }
-    var sizeScale by remember { mutableStateOf(prefs.getFloat(KEY_SCALE, 1f).coerceIn(MIN_SCALE, MAX_SCALE)) }
+    var sizeScale by remember { mutableFloatStateOf(prefs.getFloat(KEY_SCALE, 1f).coerceIn(MIN_SCALE, MAX_SCALE)) }
     var resizing by remember { mutableStateOf(false) }
     LaunchedEffect(sizeScale) {
         delay(400)
-        prefs.edit().putFloat(KEY_SCALE, sizeScale).apply()
+        prefs.edit { putFloat(KEY_SCALE, sizeScale) }
         resizing = false
     }
     // Açılış: pencere köşesinden büyüyerek ve belirerek gelir (her yeni videoda yeniden).

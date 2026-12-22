@@ -32,6 +32,8 @@ data class Release(
     val apkName: String,
     val apkUrl: String,
     val apkSize: Long,
+    /** GitHub'ın bildirdiği SHA-256 (küçük harf onaltılık); eski sürümlerde yoktur. */
+    val sha256: String? = null,
 )
 
 sealed interface UpdateState {
@@ -66,7 +68,8 @@ class Updater(private val context: Context, private val settings: AppSettings, p
     fun checkIfDue() {
         if (BuildConfig.DEBUG || !settings.autoUpdateCheck.value) return
         val last = prefs.getLong(KEY_LAST_CHECK, 0)
-        if (System.currentTimeMillis() - last < TimeUnit.HOURS.toMillis(CHECK_INTERVAL_HOURS)) return
+        // Saat geri alındıysa (son denetim gelecekte görünüyor) denetim atlanmaz.
+        if (System.currentTimeMillis() - last in 0 until TimeUnit.HOURS.toMillis(CHECK_INTERVAL_HOURS)) return
         check(userInitiated = false)
     }
 
@@ -75,7 +78,9 @@ class Updater(private val context: Context, private val settings: AppSettings, p
         job = scope.launch {
             _state.value = UpdateState.Checking
             val result = runCatching { withContext(Dispatchers.IO) { fetchLatest() } }
-            prefs.edit { putLong(KEY_LAST_CHECK, System.currentTimeMillis()) }
+            // Başarısız denetim bir günü harcamaz: bağlantı yokken açılan uygulama birkaç saat sonra yeniden dener.
+            val now = System.currentTimeMillis()
+            prefs.edit { putLong(KEY_LAST_CHECK, if (result.isSuccess) now else now - FAILED_CHECK_CREDIT_MS) }
             result.fold(
                 onSuccess = { release ->
                     if (release != null && isNewer(release.version, currentVersion)) {
@@ -147,6 +152,11 @@ class Updater(private val context: Context, private val settings: AppSettings, p
         Apks.download(release.apkUrl, file, release.apkSize) { progress ->
             _state.value = UpdateState.Downloading(release, progress)
         }
+        // Yarım ya da bozuk inen dosya yükleyiciye verilmez.
+        if (release.sha256 != null && !Apks.sha256(file).equals(release.sha256, ignoreCase = true)) {
+            file.delete()
+            throw UpdateException(context.getString(R.string.update_invalid))
+        }
         return file
     }
 
@@ -159,9 +169,7 @@ class Updater(private val context: Context, private val settings: AppSettings, p
         if (archive.packageName != context.packageName || archive.longVersionCode <= installed.longVersionCode) {
             throw UpdateException(context.getString(R.string.update_invalid))
         }
-        val archiveCerts = archive.signingInfo?.signingCertificateHistory.orEmpty().toSet()
-        val ownCerts = installed.signingInfo?.signingCertificateHistory.orEmpty()
-        if (ownCerts.none { it in archiveCerts }) {
+        if (!trustedSigner(Apks.currentSignerDigests(installed), Apks.certificateDigests(archive))) {
             throw UpdateException(context.getString(R.string.update_signature))
         }
     }
@@ -192,6 +200,9 @@ class Updater(private val context: Context, private val settings: AppSettings, p
         private const val KEY_LAST_CHECK = "update_last_check"
         private const val KEY_SKIPPED = "update_skipped_version"
         private const val CHECK_INTERVAL_HOURS = 24L
+
+        /** Başarısız denetimden sonra beklemenin kısaltıldığı süre (yeniden deneme 2 saat sonra). */
+        private val FAILED_CHECK_CREDIT_MS = TimeUnit.HOURS.toMillis(CHECK_INTERVAL_HOURS - 2)
         private val ABIS = listOf("arm64-v8a", "armeabi-v7a", "x86_64")
 
         fun preferredAbi(): String = Build.SUPPORTED_ABIS.firstOrNull { it in ABIS } ?: ABIS.first()
@@ -211,11 +222,19 @@ class Updater(private val context: Context, private val settings: AppSettings, p
                         apkName = name,
                         apkUrl = asset.getString("browser_download_url"),
                         apkSize = asset.optLong("size"),
+                        sha256 = asset.optString("digest").takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:")?.lowercase(),
                     )
                 }
             }
             return null
         }
+
+        /**
+         * Güncellemenin imzası güvenilir mi: yüklü uygulamayı **şu an** imzalayan anahtarların hepsi güncellemenin
+         * imzasında (ya da döndürme geçmişinde) olmalı. Yüklü uygulamanın geçmişindeki eski anahtar tek başına yetmez.
+         */
+        internal fun trustedSigner(installedSigners: Set<String>, archiveCertificates: Set<String>): Boolean =
+            installedSigners.isNotEmpty() && archiveCertificates.containsAll(installedSigners)
 
         /** "0.10.1" > "0.9.3" gibi sayısal karşılaştırma. */
         internal fun isNewer(candidate: String, current: String): Boolean {

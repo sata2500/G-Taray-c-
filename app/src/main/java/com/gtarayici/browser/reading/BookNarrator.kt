@@ -354,15 +354,7 @@ class BookNarrator(private val context: Context) {
             handler.post {
                 val (gen, index) = parse(utteranceId) ?: return@post
                 if (gen != generation) return@post
-                if (index >= segments.lastIndex) {
-                    // Kitap bitti.
-                    playing = false
-                    audio?.abandonAudioFocusRequest(focusRequest)
-                    NarrationService.update(context)
-                    onChanged()
-                    return@post
-                }
-                tts?.let { enqueue(it) }
+                advance(index)
             }
         }
 
@@ -375,13 +367,26 @@ class BookNarrator(private val context: Context) {
 
         override fun onError(utteranceId: String?, errorCode: Int) {
             handler.post {
-                val (gen, _) = parse(utteranceId) ?: return@post
+                val (gen, index) = parse(utteranceId) ?: return@post
                 if (gen != generation) return@post
                 Diagnostics.log("sesli okuma hatası ($errorCode)", "sesli okuma")
                 // Tek bir parça okunamadıysa (ör. motorun sevmediği karakterler) sıradakine geçilir.
-                tts?.let { enqueue(it) }
+                position = maxOf(position, index)
+                advance(index)
             }
         }
+    }
+
+    /** [index]. parça bitti (ya da okunamadı): sıradakiler motora verilir, kitap bittiyse durulur. */
+    private fun advance(index: Int) {
+        if (index < segments.lastIndex) {
+            tts?.let { enqueue(it) }
+            return
+        }
+        playing = false
+        audio?.abandonAudioFocusRequest(focusRequest)
+        NarrationService.update(context)
+        onChanged()
     }
 
     private fun showPosition() {

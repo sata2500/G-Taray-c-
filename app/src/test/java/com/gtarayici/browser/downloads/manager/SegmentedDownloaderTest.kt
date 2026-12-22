@@ -71,4 +71,13 @@ class SegmentedDownloaderTest {
         parts.zipWithNext().forEach { (a, b) -> assertEquals(a.end + 1, b.start) }
         assertFalse(SegmentPlanner.plan(-1, 8, true).first().end >= 0)
     }
+
+    @Test
+    fun rejectsPiecesFromAnotherPlaceOrFile() {
+        assertTrue(SegmentedDownloader.matchesRange("bytes 100-199/1000", 100, 1000))
+        assertTrue(SegmentedDownloader.matchesRange("bytes 100-199/*", 100, 1000))
+        assertTrue(SegmentedDownloader.matchesRange(null, 100, 1000))
+        assertFalse(SegmentedDownloader.matchesRange("bytes 0-99/1000", 100, 1000))
+        assertFalse(SegmentedDownloader.matchesRange("bytes 100-199/2000", 100, 1000))
+    }
 }

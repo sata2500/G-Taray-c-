@@ -160,6 +160,8 @@ class SegmentedDownloader(
         val canSplit = dynamic && parts.size > 0 && parts.all { it.end >= 0 }
         val nextIndex = java.util.concurrent.atomic.AtomicInteger((parts.maxOfOrNull { it.index } ?: 0) + 1)
         val single = parts.size == 1 && !canSplit
+        // Parçalar dosyanın tamamını kapladığından en sondaki parçanın bitişi dosyanın boyutunu verir.
+        val total = if (parts.isNotEmpty() && parts.all { it.end >= 0 }) parts.maxOf { it.end } + 1 else -1
         val workers = if (canSplit) parallel.coerceAtLeast(1) else parallel.coerceIn(1, pending.size.coerceAtLeast(1))
         /** Bağlantı başına sıradaki iş: önce bekleyen parça, yoksa en yavaş parçanın kalanından pay. */
         fun next(): SegmentProgress? {
@@ -178,7 +180,7 @@ class SegmentedDownloader(
                 while (true) {
                     coroutineContext.ensureActive()
                     val part = next() ?: break
-                    downloadPart(url, context, part, sink, onBytes, single = single)
+                    downloadPart(url, context, part, sink, onBytes, single = single, total = total)
                 }
             }
         }.awaitAll()
@@ -192,6 +194,8 @@ class SegmentedDownloader(
         sink: DownloadSink,
         onBytes: (Long) -> Unit,
         single: Boolean,
+        /** Dosyanın yoklamada bildirilen boyutu; bilinmiyorsa -1. */
+        total: Long,
     ) {
         var attempt = 0
         // İlerleme kaydedildikçe deneme sayacı sıfırlanır: saatlerce süren bir indirmede ara ara kopan bağlantı
@@ -220,7 +224,9 @@ class SegmentedDownloader(
                 }
                 fetch(url, context, range).use { response ->
                     when {
-                        response.status == 206 -> Unit
+                        response.status == 206 ->
+                            // Yanlış yerden başlayan ya da başka boyutta bir dosyadan gelen parça dosyayı bozar.
+                            if (!matchesRange(response.headers["Content-Range"], from, total)) throw RangeNotHonoredException()
                         response.status == 200 && from == 0L -> Unit
                         // Sunucu aralığı yok sayıp tüm dosyayı gönderdiyse ve bu parça baştan başlamıyorsa kullanılamaz.
                         response.status == 200 -> if (single) part.done.set(0) else throw RangeNotHonoredException()
@@ -309,9 +315,17 @@ class SegmentedDownloader(
     class HttpStatusException(val status: Int) : IOException("HTTP $status")
     class RangeNotHonoredException : IOException("Sunucu parçalı indirmeyi desteklemiyor")
 
-    private companion object {
-        const val BUFFER = 64 * 1024
+    internal companion object {
+        /** "bytes 100-199/1000" istenen yerden başlıyor ve aynı dosyaya mı ait? Başlık yoksa sunucuya güvenilir. */
+        fun matchesRange(header: String?, from: Long, total: Long): Boolean {
+            val match = header?.let { Regex("""bytes\s+(\d+)-(\d+)/(\d+|\*)""", RegexOption.IGNORE_CASE).find(it) } ?: return true
+            if (match.groupValues[1].toLongOrNull() != from) return false
+            val size = match.groupValues[3].toLongOrNull() ?: return true
+            return total < 0 || size == total
+        }
+
+        private const val BUFFER = 64 * 1024
         /** Kalanı bundan küçük parçalar bölünmez (yeni bağlantının kurulması kazandırdığından pahalıya gelir). */
-        const val MIN_SPLIT_BYTES = 1L * 1024 * 1024
+        private const val MIN_SPLIT_BYTES = 1L * 1024 * 1024
     }
 }

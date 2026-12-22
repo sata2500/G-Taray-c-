@@ -203,6 +203,7 @@ class Vault(private val context: Context) {
         load()
         // Kasa açılamıyorsa kaynak dosyayı silmeyelim; kullanıcı dosyasını kaybetmesin.
         check(loaded) { "Kasa şu an açılamıyor; dosya eklenmedi" }
+        // Şifresiz gizli dosya, ekleme başarısız olsa bile diskte bırakılmaz.
         try {
             source.inputStream().use { importStream(it, name, mime) }
         } finally {
@@ -216,7 +217,13 @@ class Vault(private val context: Context) {
         check(loaded) { "Kasa şu an açılamıyor; dosya eklenmedi" }
         val id = UUID.randomUUID().toString()
         val target = File(dir, id + DATA)
-        val size = target.outputStream().buffered(256 * 1024).use { VaultFormat.encrypt(input, it, master()) }
+        val size = try {
+            target.outputStream().buffered(256 * 1024).use { VaultFormat.encrypt(input, it, master()) }
+        } catch (e: Throwable) {
+            // Yer kalmadı ya da akış koptu: yarım şifreli dosya yer kaplamasın.
+            target.delete()
+            throw e
+        }
         val type = mime?.substringBefore(';')?.trim()?.takeIf { it.contains('/') && it != "application/octet-stream" }
             ?: android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(DownloadNames.extension("x/$name"))
         var item = VaultItem(id, DownloadNames.sanitize(name).ifBlank { "dosya" }, type, size, System.currentTimeMillis(), DownloadNames.kind("x/$name", type))

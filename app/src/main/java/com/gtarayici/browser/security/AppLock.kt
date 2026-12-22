@@ -5,6 +5,8 @@ import com.gtarayici.browser.ui.feedback.UiText
 import android.app.KeyguardManager
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
+import android.provider.Settings
 import android.util.Base64
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
@@ -18,10 +20,10 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.fragment.app.FragmentActivity
 import com.gtarayici.browser.R
-import java.security.MessageDigest
-import java.security.SecureRandom
-import javax.crypto.SecretKeyFactory
-import javax.crypto.spec.PBEKeySpec
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Uygulama kilidi. Kilitli profiller ve (isteğe bağlı) gizli sekmeler, uygulama her arka plana
@@ -31,10 +33,14 @@ import javax.crypto.spec.PBEKeySpec
  * - Uygulama parolası/PIN'i ayarlıysa: parola veya (varsa) parmak izi / yüz tanıma.
  * - Ayarlı değilse: parmak izi / yüz tanıma veya cihazın ekran kilidi (PIN, desen, şifre).
  *
- * Parola hiçbir zaman düz metin saklanmaz; PBKDF2 (SHA-256, 210.000 tur, rastgele tuz) özeti tutulur.
+ * Parola hiçbir zaman düz metin saklanmaz; PBKDF2 özeti tutulur (bkz. [PasswordHash]).
  */
 class AppLock(context: Context) {
     private val prefs = context.getSharedPreferences("gtarayici_lock", Context.MODE_PRIVATE)
+    private val resolver = context.contentResolver
+
+    /** Parola denemeleri sırayla yapılır; aynı anda birden çok deneme sınırı aşamaz. */
+    private val attempts = Mutex()
 
     /** Bu oturumda kilidi açılmış alanlar ("profile:<id>" veya "private"). */
     private val unlocked = mutableStateMapOf<String, Boolean>()
@@ -70,69 +76,81 @@ class AppLock(context: Context) {
 
     // --- Parola -------------------------------------------------------------------------
 
-    fun setPassword(password: String) {
-        val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
-        prefs.edit {
-            putString(KEY_SALT, salt.b64())
-            putString(KEY_HASH, hash(password, salt).b64())
-        }
+    /** Özet hesaplamak bilerek yavaştır; ana iş parçacığında yapılmaz. */
+    suspend fun setPassword(password: String) {
+        store(withContext(Dispatchers.Default) { PasswordHash.create(password) })
         hasPassword = true
     }
 
+    private fun store(hash: PasswordHash) = prefs.edit {
+        putString(KEY_SALT, hash.salt.b64())
+        putString(KEY_HASH, hash.hash.b64())
+        putInt(KEY_ITERATIONS, hash.iterations)
+    }
+
     fun removePassword() {
-        prefs.edit { remove(KEY_HASH).remove(KEY_SALT) }
+        prefs.edit { remove(KEY_HASH).remove(KEY_SALT).remove(KEY_ITERATIONS) }
         hasPassword = false
     }
 
-    private fun verifyPassword(password: String): Boolean {
-        val salt = prefs.getString(KEY_SALT, null)?.unb64() ?: return false
-        val expected = prefs.getString(KEY_HASH, null)?.unb64() ?: return false
-        return MessageDigest.isEqual(hash(password, salt), expected)
+    private fun stored(): PasswordHash? {
+        val salt = prefs.getString(KEY_SALT, null)?.unb64() ?: return null
+        val hash = prefs.getString(KEY_HASH, null)?.unb64() ?: return null
+        return PasswordHash(salt, hash, prefs.getInt(KEY_ITERATIONS, PasswordHash.LEGACY_ITERATIONS))
     }
+
+    private fun clock() = Lockout.Clock(
+        elapsed = SystemClock.elapsedRealtime(),
+        bootCount = Settings.Global.getInt(resolver, Settings.Global.BOOT_COUNT, 0),
+    )
 
     /**
      * Kalan bekleme süresi (sn). Art arda 5 hatalı denemeden sonra 30 sn beklenir; her yeni 5 hatada süre ikiye
-     * katlanır (en çok 1 saat). Saat geri alınırsa bekleme yeniden başlar (kısalmaz).
+     * katlanır (en çok 1 saat). Telefonun saatini değiştirmek süreyi etkilemez (bkz. [Lockout]).
      */
     fun lockoutSeconds(): Int {
-        val until = prefs.getLong(KEY_UNTIL, 0L)
-        if (until == 0L) return 0
-        val now = System.currentTimeMillis()
-        val started = prefs.getLong(KEY_STARTED, 0L)
-        if (now < started) {
-            // Saat geri alınmış: beklemeyi şimdiden yeniden başlat.
-            val length = until - started
-            prefs.edit { putLong(KEY_STARTED, now).putLong(KEY_UNTIL, now + length) }
-            return (length / 1000).toInt()
-        }
-        return ((until - now) / 1000).toInt().coerceAtLeast(0)
+        val length = prefs.getLong(KEY_LOCK_LENGTH, 0L)
+        if (length <= 0L) return 0
+        val lockout = Lockout(length, prefs.getLong(KEY_LOCK_ELAPSED, 0L), prefs.getInt(KEY_LOCK_BOOT, -1))
+        val now = clock()
+        if (!lockout.sameBoot(now)) save(lockout.restartedAt(now))
+        // Yukarı yuvarlanır: "0 saniye bekleyin" denip deneme reddedilmesin.
+        return ((lockout.remaining(now) + 999) / 1000).toInt()
     }
 
-    fun unlockWithPassword(key: String, password: String): Boolean =
+    private fun save(lockout: Lockout) = prefs.edit(commit = true) {
+        putLong(KEY_LOCK_LENGTH, lockout.lengthMs)
+        putLong(KEY_LOCK_ELAPSED, lockout.startedElapsed)
+        putInt(KEY_LOCK_BOOT, lockout.bootCount)
+    }
+
+    suspend fun unlockWithPassword(key: String, password: String): Boolean =
         tryPassword(password).also { if (it) unlocked[key] = true }
 
     /** Parolayı deneme sınırıyla denetler; uygulama parolası sorulan her yer (ayarlar dahil) bunu kullanır. */
-    fun tryPassword(password: String): Boolean {
+    suspend fun tryPassword(password: String): Boolean = attempts.withLock {
         if (lockoutSeconds() > 0) return false
-        return if (verifyPassword(password)) {
+        val stored = stored() ?: return false
+        // Deneme, sonucu beklenmeden sayılır: hesap sürerken uygulamayı kapatmak hakkı geri vermez.
+        failedAttempts++
+        prefs.edit(commit = true) { putInt(KEY_FAILED, failedAttempts) }
+        if (withContext(Dispatchers.Default) { stored.matches(password) }) {
             failedAttempts = 0
             lockoutRound = 0
-            prefs.edit { remove(KEY_FAILED).remove(KEY_ROUND).remove(KEY_UNTIL).remove(KEY_STARTED) }
-            true
-        } else {
-            failedAttempts++
-            if (failedAttempts >= MAX_ATTEMPTS) {
-                failedAttempts = 0
-                val length = (LOCKOUT_MS shl lockoutRound.coerceAtMost(7)).coerceAtMost(MAX_LOCKOUT_MS)
-                lockoutRound++
-                val now = System.currentTimeMillis()
-                prefs.edit(commit = true) {
-                    putInt(KEY_ROUND, lockoutRound).putLong(KEY_STARTED, now).putLong(KEY_UNTIL, now + length)
-                }
+            prefs.edit {
+                remove(KEY_FAILED).remove(KEY_ROUND).remove(KEY_LOCK_LENGTH).remove(KEY_LOCK_ELAPSED).remove(KEY_LOCK_BOOT)
             }
-            prefs.edit(commit = true) { putInt(KEY_FAILED, failedAttempts) }
-            false
+            if (stored.outdated) store(withContext(Dispatchers.Default) { PasswordHash.create(password) })
+            return true
         }
+        if (failedAttempts >= MAX_ATTEMPTS) {
+            failedAttempts = 0
+            val now = clock()
+            save(Lockout(Lockout.length(lockoutRound), now.elapsed, now.bootCount))
+            lockoutRound++
+            prefs.edit(commit = true) { putInt(KEY_ROUND, lockoutRound).putInt(KEY_FAILED, 0) }
+        }
+        false
     }
 
     // --- Biyometri ----------------------------------------------------------------------
@@ -210,11 +228,6 @@ class AppLock(context: Context) {
     private fun deviceSecure(context: Context) =
         context.getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true
 
-    private fun hash(password: String, salt: ByteArray): ByteArray =
-        SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-            .generateSecret(PBEKeySpec(password.toCharArray(), salt, ITERATIONS, 256))
-            .encoded
-
     private fun ByteArray.b64() = Base64.encodeToString(this, Base64.NO_WRAP)
 
     private fun String.unb64() = Base64.decode(this, Base64.NO_WRAP)
@@ -233,14 +246,13 @@ class AppLock(context: Context) {
         )
         private const val KEY_HASH = "password_hash"
         private const val KEY_SALT = "password_salt"
-        private const val ITERATIONS = 210_000
+        private const val KEY_ITERATIONS = "password_iterations"
         private const val MAX_ATTEMPTS = 5
-        private const val LOCKOUT_MS = 30_000L
-        private const val MAX_LOCKOUT_MS = 60 * 60_000L
         private const val KEY_FAILED = "failed_attempts"
         private const val KEY_ROUND = "lockout_round"
-        private const val KEY_UNTIL = "lockout_until"
-        private const val KEY_STARTED = "lockout_started"
+        private const val KEY_LOCK_LENGTH = "lockout_length"
+        private const val KEY_LOCK_ELAPSED = "lockout_elapsed"
+        private const val KEY_LOCK_BOOT = "lockout_boot"
         const val MIN_PASSWORD_LENGTH = 4
 
         fun profileKey(id: String) = "profile:$id"

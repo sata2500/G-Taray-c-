@@ -2,7 +2,7 @@
 # sing-box VPN çekirdeğini Android için derler ve vpn-core/src/main/jniLibs altına koyar.
 # Gereksinim: Go (1.25+). Kaynak kod Go modül vekil sunucusundan indirilir.
 set -euo pipefail
-VERSION="${SING_BOX_VERSION:-v1.14.4}"
+VERSION="${SING_BOX_VERSION:-v1.14.10}"
 TAGS="with_quic,with_wireguard,with_utls,with_gvisor"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="$(mktemp -d)"

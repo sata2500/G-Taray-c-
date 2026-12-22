@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">G-Tarayıcı</string>
-    <string name="app_tagline">Gizli. Hızlı. Sade.</string>
 
     <!-- Araç çubuğu -->
     <string name="search_hint">Ara veya adres gir</string>
@@ -382,22 +381,16 @@
     <string name="menu_save_short">Kaydet</string>
     <string name="site_info">Site bilgisi</string>
     <string name="toolbar_clipboard_empty">Panoda metin yok</string>
-    <string name="site_secure">Bağlantı güvenli</string>
     <string name="site_secure_summary">Bu siteyle aranızdaki veriler şifrelenir</string>
-    <string name="site_insecure">Bağlantı güvenli değil</string>
     <string name="site_insecure_summary">Parola veya kart bilgisi girmeyin; veriler şifrelenmeden gönderilir</string>
-    <string name="site_tracking_protection">İzleyici koruması</string>
     <string name="site_tracking_on">Açık. Site bozuk görünüyorsa yalnızca bu site için kapatabilirsiniz.</string>
     <string name="site_tracking_off">Bu sitede kapalı</string>
     <plurals name="site_trackers_blocked">
         <item quantity="one">Bu sayfada %d izleyici engellendi</item>
         <item quantity="other">Bu sayfada %d izleyici engellendi</item>
     </plurals>
-    <string name="site_clear_data">Çerezleri ve site verilerini temizle</string>
     <string name="site_clear_data_summary">Bu sitedeki oturumunuz kapanabilir</string>
     <string name="site_data_cleared">Site verileri temizlendi</string>
-    <string name="site_reset_permissions">Site izinlerini sıfırla</string>
-    <string name="site_reset_permissions_summary">Kamera, mikrofon, konum, bildirim ve otomatik oynatma izinleri yeniden sorulur</string>
     <string name="site_permissions_reset">Site izinleri sıfırlandı</string>
     <string name="action_undo">Geri al</string>
     <string name="action_not_now">Şimdi değil</string>
@@ -564,7 +557,6 @@
     <string name="crash_prompt_text">Bildirirseniz sorunu bulup düzeltmemize yardımcı olur. Gönderilecek metni önce görürsünüz; kişisel bilgiler maskelenir.</string>
     <string name="crash_prompt_report">Bildir</string>
     <string name="crash_prompt_dismiss">Şimdi değil</string>
-    <string name="menu_report">Sorun bildir</string>
     <string name="tabs_private_locked_body">Gizli sekmelerinizi görmek için parmak izinizi kullanın veya uygulama parolanızı girin.</string>
     <string name="vpn_my_servers">Sunucularım</string>
     <string name="vpn_state_off">VPN kapalı</string>
@@ -962,7 +954,6 @@
     <string name="menu_more">Daha fazla</string>
     <string name="menu_less">Daha az</string>
     <string name="menu_group_page">Bu sayfa</string>
-    <string name="menu_group_app">Uygulama</string>
     <string name="menu_edit">Menüyü düzenle</string>
     <string name="menu_edit_done">Bitti</string>
     <string name="menu_edit_reset">Varsayılana dön</string>
@@ -1027,7 +1018,6 @@
     <string name="settings_encrypt_private_downloads">Gizli indirmeleri şifrele</string>
     <string name="settings_encrypt_private_downloads_summary">Gizli sekmelerde indirilenler telefonun İndirilenler klasörü yerine gizli kasaya şifreli kaydedilir ve uygulamanın içinde açılır</string>
     <string name="menu_tile_vault">Gizli kasa</string>
-    <string name="downloads_in_vault">Kasada şifreli</string>
     <string name="vault_filter_books">Kitaplar</string>
     <string name="menu_tile_library">Kitaplık</string>
     <string name="library_title">Kitaplık</string>
@@ -1098,6 +1088,7 @@
     <string name="home_search_hint">Ara veya adres gir…</string>
     <string name="home_voice_search">Sesli arama</string>
     <string name="home_voice_prompt">Ne aramak istersiniz?</string>
+    <string name="account_none_on_device">Telefonda Google hesabı bulunamadı. Önce telefon ayarlarından bir hesap ekleyin.</string>
     <string name="account_sign_in">Google ile oturum aç</string>
     <string name="account_sign_out">Oturumu kapat</string>
     <string name="account_sign_in_summary">Adınız ve fotoğrafınız bu profilde görünür</string>
@@ -1110,7 +1101,6 @@
     <string name="menu_private_browsing">Gizli gezinme</string>
     <string name="weather_title">Hava durumu</string>
     <string name="weather_hide">Hava durumunu gizle</string>
-    <string name="weather_refresh">Yenile</string>
     <string name="weather_setting">Ana sayfada hava durumu</string>
     <string name="weather_setting_summary">Yaklaşık konumunuz (~1 km) Open-Meteo\'ya gönderilir</string>
     <string name="weather_clear">Açık</string>
@@ -1122,7 +1112,6 @@
     <string name="weather_snow">Karlı</string>
     <string name="weather_storm">Fırtınalı</string>
     <string name="feed_end">Şimdilik bu kadar</string>
-    <string name="feed_loading_more">Daha fazla haber yükleniyor</string>
     <string name="mini_player_resize">Boyutlandır</string>
     <string name="adblock_title">Reklam engelleyici</string>
     <string name="adblock_checking">Denetleniyor…</string>

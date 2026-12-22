@@ -50,4 +50,33 @@ class ShareLinkParserTest {
         assertEquals("5.6.7.8", ShareLinkParser.parse(samples.getValue("ss-legacy")).json.getString("server"))
         assertEquals("/ws", ShareLinkParser.parse(samples.getValue("vless-ws")).json.getJSONObject("transport").getString("path"))
     }
+
+    @Test
+    fun plusSignInPasswordsIsKept() {
+        assertEquals("a+b c", ShareLinkParser.parse("trojan://a+b%20c@a.com:443#X").json.getString("password"))
+    }
+
+    @Test
+    fun webSocketEarlyDataIsSeparateFromPath() {
+        val ws = ShareLinkParser.parse("vless://$uuid@a.com:443?security=tls&type=ws&path=%2Fws%3Fed%3D2048#X").json.getJSONObject("transport")
+        assertEquals("/ws", ws.getString("path"))
+        assertEquals(2048, ws.getInt("max_early_data"))
+    }
+
+    @Test
+    fun shadowsocksPluginIsPassedOn() {
+        val link = "ss://aes-256-gcm:pw@1.2.3.4:8388/?plugin=obfs-local%3Bobfs%3Dhttp%3Bobfs-host%3Da.com#X"
+        val json = ShareLinkParser.parse(link).json
+        assertEquals("obfs-local", json.getString("plugin"))
+        assertEquals("obfs=http;obfs-host=a.com", json.getString("plugin_opts"))
+    }
+
+    @Test
+    fun wireGuardKeepaliveAndBareAddress() {
+        val config = samples.getValue("wireguard").replace("10.0.0.2/32", "10.0.0.2, fd00::2") + "\nPersistentKeepalive = 25"
+        val json = ShareLinkParser.parse(config).json
+        assertEquals("10.0.0.2/32", json.getJSONArray("address").getString(0))
+        assertEquals("fd00::2/128", json.getJSONArray("address").getString(1))
+        assertEquals(25, json.getJSONArray("peers").getJSONObject(0).getInt("persistent_keepalive_interval"))
+    }
 }

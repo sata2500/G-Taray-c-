@@ -90,4 +90,36 @@ class HlsTest {
         HlsDownloader(FakeServer(files, ranges = false)).resolve("https://e.org/live.m3u8", RequestContext())
         Unit
     }
+
+    @Test
+    fun writesEachInitSegmentWhenItChanges() = runBlocking {
+        val base = "https://example.org/f/"
+        val playlist = """
+            #EXTM3U
+            #EXT-X-MAP:URI="a-init.mp4"
+            #EXTINF:2,
+            a1.m4s
+            #EXTINF:2,
+            a2.m4s
+            #EXT-X-DISCONTINUITY
+            #EXT-X-MAP:URI="b-init.mp4"
+            #EXTINF:2,
+            b1.m4s
+            #EXT-X-ENDLIST
+        """.trimIndent()
+        val files = mapOf(
+            "${base}i.m3u8" to playlist.toByteArray(),
+            "${base}a-init.mp4" to "[A]".toByteArray(),
+            "${base}b-init.mp4" to "[B]".toByteArray(),
+            "${base}a1.m4s" to "a1".toByteArray(),
+            "${base}a2.m4s" to "a2".toByteArray(),
+            "${base}b1.m4s" to "b1".toByteArray(),
+        )
+        val hls = HlsDownloader(FakeServer(files, ranges = false))
+        val (_, media) = hls.resolve("${base}i.m3u8", RequestContext())
+        assertEquals("${base}a-init.mp4", media.initUrl)
+        val out = ByteArrayOutputStream()
+        hls.download(media, RequestContext(), out, parallel = 2) { _, _ -> }
+        assertEquals("[A]a1a2[B]b1", out.toString())
+    }
 }

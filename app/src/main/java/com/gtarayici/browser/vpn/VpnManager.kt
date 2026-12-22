@@ -105,6 +105,47 @@ class VpnManager(private val context: Context, private val scope: CoroutineScope
     }
 
     @Volatile private var process: Process? = null
+    private val processLock = Any()
+
+    init {
+        // Önceki oturum beklenmedik biçimde kapandıysa kalmış olabilecek giriş bilgileri.
+        clearCredentials()
+        watchNetwork()
+    }
+
+    /**
+     * Wi-Fi ile mobil veri arasında geçilince sunucunun adını çözen DNS (bağlanırken o ağdan alınır) artık
+     * erişilemez olabilir. Varsayılan ağ değişince VPN sınanır; geçmiyorsa aynı sunucuya yeniden bağlanılır.
+     */
+    private fun watchNetwork() {
+        val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            private var current: android.net.Network? = null
+
+            override fun onAvailable(network: android.net.Network) {
+                val changed = current != null && current != network
+                current = network
+                if (changed) onNetworkChanged()
+            }
+        }
+        runCatching { connectivity.registerDefaultNetworkCallback(callback) }
+            .onFailure { logger.warn("Ağ değişimi izlenemiyor", it) }
+    }
+
+    private var networkJob: kotlinx.coroutines.Job? = null
+
+    private fun onNetworkChanged() {
+        networkJob?.cancel()
+        networkJob = scope.launch {
+            delay(NETWORK_SETTLE_MS)
+            val server = (status.value as? VpnStatus.Connected)?.server ?: return@launch
+            val result = test()
+            if (result.isSuccess) return@launch markReachable(result)
+            if ((status.value as? VpnStatus.Connected)?.server?.id != server.id || targetServerId != server.id) return@launch
+            com.gtarayici.browser.diagnostics.Diagnostics.log("ağ değişti, VPN yeniden bağlanıyor", "vpn")
+            connect(server, retries = RESTORE_RETRIES, persist = false)
+        }
+    }
 
     /**
      * Şu an bağlanılan ya da bağlı olunan sunucu. Genel ayardan ([activeServerId]) farklı olabilir: profilin kendi VPN
@@ -290,6 +331,8 @@ class VpnManager(private val context: Context, private val scope: CoroutineScope
                     return@onFailure
                 }
                 if (targetServerId != server.id) return@onFailure
+                // Zaman aşımına uğrayan çekirdek arkada çalışmaya devam etmesin.
+                stopProcess()
                 // Kapalı başarısızlık: vekil ayarı ölü bir porta yönlendirilir, trafik sızmaz.
                 applyProxy(DEAD_PORT)
                 _status.value = VpnStatus.Error(com.gtarayici.browser.ui.feedback.HumanErrors.detail(error))
@@ -366,7 +409,7 @@ class VpnManager(private val context: Context, private val scope: CoroutineScope
             add("-socks"); add("127.0.0.1:$port")
             if (auth.exists()) { add("-auth"); add(auth.absolutePath) }
         }
-        launch(command) { line ->
+        launch(server, command) { line ->
             when {
                 line.startsWith("GTOVPN READY") -> ready.complete(Result.success(port))
                 line.startsWith("GTOVPN AUTH_FAILED") -> ready.complete(Result.failure(IllegalStateException("Kullanıcı adı veya parola hatalı")))
@@ -382,9 +425,13 @@ class VpnManager(private val context: Context, private val scope: CoroutineScope
         log.value.lastOrNull { it.contains("AUTH_FAILED") || it.contains("FATAL") || it.contains("ERROR") || it.contains("error", true) }
 
     /** Süreci başlatır, çıktısını günlüğe yazar ve beklenmedik şekilde durursa sızıntıyı engeller. */
-    private fun launch(command: List<String>, onLine: (String) -> Unit = {}): Process {
-        val started = ProcessBuilder(command).redirectErrorStream(true).start()
-        process = started
+    private fun launch(server: VpnServer, command: List<String>, onLine: (String) -> Unit = {}): Process {
+        val started = synchronized(processLock) {
+            // Hazırlık sürerken başka sunucuya geçildi ya da VPN kapatıldı: sahipsiz bir çekirdek başlatılmaz.
+            check(targetServerId == server.id) { "Bağlantı iptal edildi" }
+            process?.destroy()
+            ProcessBuilder(command).redirectErrorStream(true).start().also { process = it }
+        }
         Thread {
             // Bağlantı kesilirken süreç kapatılınca okuma "read interrupted by close()" ile biter; bu beklenen bir
             // durumdur. Yakalanmazsa bu iş parçacığı uygulamayı çökertiyordu ("Bağlantıyı kes").
@@ -414,22 +461,34 @@ class VpnManager(private val context: Context, private val scope: CoroutineScope
         val config = File(workDir, "config.json")
         config.writeText(buildConfig(server, port, systemDns()).toString(2))
 
-        val started = launch(listOf(binary.absolutePath, "run", "-c", config.absolutePath, "-D", workDir.absolutePath))
+        val started = launch(server, listOf(binary.absolutePath, "run", "-c", config.absolutePath, "-D", workDir.absolutePath))
 
         // Yerel port dinlemeye başlayana kadar bekle.
         repeat(50) {
             if (!started.isAlive) error(log.value.lastOrNull() ?: "VPN çekirdeği başlatılamadı")
-            if (runCatching { Socket("127.0.0.1", port).close() }.isSuccess) return port
+            if (runCatching { Socket("127.0.0.1", port).close() }.isSuccess) {
+                // Çekirdek yapılandırmayı okudu; sunucu bilgileri şifresiz dosyada beklemesin.
+                config.delete()
+                return port
+            }
             delay(100)
         }
         error("VPN çekirdeği yanıt vermedi")
     }
 
     private fun stopProcess() {
-        val current = process ?: return
-        process = null
-        current.destroy()
+        synchronized(processLock) {
+            process?.destroy()
+            process = null
+        }
+        clearCredentials()
+    }
+
+    /** Çekirdeğe verilen yapılandırma giriş bilgilerini şifresiz içerir; iş bitince diskte bırakılmaz. */
+    private fun clearCredentials() {
+        File(workDir, "config.json").delete()
         File(workDir, "openvpn/auth.txt").delete()
+        File(workDir, "openvpn/config.ovpn").delete()
     }
 
     private fun appendLog(line: String) {
@@ -536,6 +595,8 @@ class VpnManager(private val context: Context, private val scope: CoroutineScope
     }
 
     companion object {
+        /** Ağ değişince yeni bağlantının oturması için beklenen süre. */
+        private const val NETWORK_SETTLE_MS = 2_000L
         private const val RECHECK_MS = 20_000L
         private const val KEY_SERVERS = "servers"
         private const val KEY_SERVERS_SEALED = "servers_sealed"

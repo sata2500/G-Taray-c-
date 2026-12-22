@@ -1,5 +1,6 @@
 package com.gtarayici.browser.ui.screens
 
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -110,7 +111,7 @@ fun ReadingListScreen(onOpenUrl: (String) -> Unit, onSpeak: (Article, Int) -> Un
 @Composable
 private fun ArticleView(article: Article?, onOpenUrl: (String) -> Unit, onSpeak: (Article, Int) -> Unit, onBack: () -> Unit) {
     val components = LocalContext.current.components
-    var scale by rememberSaveable { mutableStateOf(1f) }
+    var scale by rememberSaveable { mutableFloatStateOf(1f) }
     OverlayScaffold(
         title = article?.site.orEmpty(),
         onBack = onBack,

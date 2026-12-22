@@ -1,5 +1,6 @@
 package com.gtarayici.browser.ui.controller
 
+import androidx.core.content.edit
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -184,7 +185,7 @@ class PageController(private val ctx: ControllerContext, private val tabs: TabAc
             else -> ReaderViewFeature.ColorScheme.LIGHT
         }
         ctx.readerControls.onSchemeChosen = {
-            prefs.edit().putBoolean(KEY_READER_SCHEME, true).apply()
+            prefs.edit { putBoolean(KEY_READER_SCHEME, true) }
             // Bileşene önce seçilen renk yazılsın diye üstünlük sonradan kaldırılır.
             ctx.readerControls.post { feature.colorSchemeOverride = null }
         }

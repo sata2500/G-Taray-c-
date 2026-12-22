@@ -1,5 +1,7 @@
 package com.gtarayici.browser.profiles
 
+import androidx.credentials.exceptions.NoCredentialException
+import androidx.core.content.edit
 import android.app.Activity
 import android.content.Context
 import android.graphics.Bitmap
@@ -38,6 +40,8 @@ data class GoogleAccount(
 sealed interface SignInResult {
     data class Success(val account: GoogleAccount) : SignInResult
     data object Cancelled : SignInResult
+    /** Telefonda oturum açmış Google hesabı yok. */
+    data object NoAccount : SignInResult
     data class Failed(val message: String?) : SignInResult
 }
 
@@ -90,6 +94,9 @@ class GoogleAccounts(
             CredentialManager.create(activity).getCredential(activity, request).credential
         } catch (_: GetCredentialCancellationException) {
             return SignInResult.Cancelled
+        } catch (_: NoCredentialException) {
+            // Telefonda Google hesabı yok ya da Play Hizmetleri kullanılamıyor.
+            return SignInResult.NoAccount
         } catch (e: Exception) {
             return SignInResult.Failed(e.message)
         }
@@ -117,7 +124,7 @@ class GoogleAccounts(
 
     /** Profildeki Google oturumunu kapatır ve kayıtlı bilgileri siler. */
     fun signOut(profileId: String) {
-        prefs.edit().remove(profileId).apply()
+        prefs.edit { remove(profileId) }
         _accounts.update { it - profileId }
         scope.launch {
             withContext(Dispatchers.IO) { photoFile(profileId).delete() }

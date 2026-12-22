@@ -1,5 +1,6 @@
 package com.gtarayici.browser.ui.screens
 
+import androidx.compose.ui.platform.LocalWindowInfo
 import android.content.Intent
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -89,7 +90,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.platform.LocalConfiguration
 import com.gtarayici.browser.feed.FeedImageMode
 import com.gtarayici.browser.feed.FeedItem
 import com.gtarayici.browser.feed.FeedTopic
@@ -368,6 +368,10 @@ private fun FeedMessage(text: String, action: (@Composable () -> Unit)? = null) 
     }
 }
 
+/** Uygulama penceresinin genişliği (bölünmüş ekranda telefonunkinden küçüktür). */
+@Composable
+private fun windowWidth(): Dp = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FeedCard(
@@ -376,7 +380,7 @@ private fun FeedCard(
     onOpen: () -> Unit,
     onOpenInNewTab: () -> Unit,
     onHideSource: () -> Unit,
-    modifier: Modifier = Modifier.fillMaxWidth(),
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
@@ -405,7 +409,7 @@ private fun FeedCard(
             when (effective) {
                 CardStyle.HERO -> Box(Modifier.fillMaxWidth().aspectRatio(4f / 3.4f)) {
                     // Manşet: görsel kartı doldurur, başlık alttaki koyu geçişin üstünde beyaz yazılır.
-                    val width = LocalConfiguration.current.screenWidthDp.dp
+                    val width = windowWidth()
                     FeedImage(url = shown!!, width = width, onFailed = onFailed, modifier = Modifier.fillMaxSize())
                     Box(
                         Modifier.fillMaxSize().background(
@@ -429,7 +433,7 @@ private fun FeedCard(
                     }
                 }
                 CardStyle.GRID -> Column(Modifier.fillMaxHeight()) {
-                    val width = LocalConfiguration.current.screenWidthDp.dp / 2
+                    val width = windowWidth() / 2
                     FeedImage(url = shown!!, width = width, onFailed = onFailed, modifier = Modifier.fillMaxWidth().aspectRatio(4f / 3f))
                     Text(
                         item.title,

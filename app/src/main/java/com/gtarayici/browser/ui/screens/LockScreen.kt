@@ -27,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,12 +47,18 @@ import com.gtarayici.browser.components
 import com.gtarayici.browser.security.AppLock
 import com.gtarayici.browser.ui.designsystem.RowIcon
 import com.gtarayici.browser.ui.designsystem.Spacing
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 /** Parola alanının durumu: yazılan parola, hata metni ve "Kilidi aç" işlemi (deneme sınırı dahil). */
-private class PasswordEntry(private val submitPassword: (String) -> String?) {
+private class PasswordEntry(private val scope: CoroutineScope, private val submitPassword: suspend (String) -> String?) {
     var text by mutableStateOf("")
         private set
     var error by mutableStateOf<String?>(null)
+        private set
+
+    /** Parola denetleniyor (özet hesabı bir saniye kadar sürebilir). */
+    var busy by mutableStateOf(false)
         private set
 
     fun change(value: String) {
@@ -60,9 +67,16 @@ private class PasswordEntry(private val submitPassword: (String) -> String?) {
     }
 
     fun submit() {
-        if (text.isEmpty()) return
-        error = submitPassword(text)
-        if (error != null) text = ""
+        if (text.isEmpty() || busy) return
+        busy = true
+        scope.launch {
+            try {
+                error = submitPassword(text)
+                if (error != null) text = ""
+            } finally {
+                busy = false
+            }
+        }
     }
 }
 
@@ -71,8 +85,9 @@ private class PasswordEntry(private val submitPassword: (String) -> String?) {
 private fun rememberPasswordEntry(key: String, onUnlocked: () -> Unit = {}): PasswordEntry {
     val lock = LocalContext.current.components.appLock
     val resources = LocalResources.current
+    val scope = rememberCoroutineScope()
     return remember(key) {
-        PasswordEntry { password ->
+        PasswordEntry(scope) { password ->
             if (lock.unlockWithPassword(key, password)) {
                 onUnlocked()
                 null
@@ -95,6 +110,7 @@ private fun PasswordField(entry: PasswordEntry, modifier: Modifier = Modifier) {
         value = entry.text,
         onValueChange = entry::change,
         singleLine = true,
+        readOnly = entry.busy,
         label = { Text(stringResource(R.string.lock_password)) },
         visualTransformation = PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
@@ -152,7 +168,7 @@ fun LockScreen(
             )
             if (lock.hasPassword) {
                 PasswordField(entry)
-                FilledTonalButton(onClick = entry::submit, enabled = entry.text.isNotEmpty()) {
+                FilledTonalButton(onClick = entry::submit, enabled = entry.text.isNotEmpty() && !entry.busy) {
                     Text(stringResource(R.string.lock_unlock))
                 }
             }
@@ -191,7 +207,7 @@ fun UnlockDialog() {
             LaunchedEffect(Unit) { focus.requestFocus() }
         },
         confirmButton = {
-            TextButton(onClick = entry::submit, enabled = entry.text.isNotEmpty()) { Text(stringResource(R.string.lock_unlock)) }
+            TextButton(onClick = entry::submit, enabled = entry.text.isNotEmpty() && !entry.busy) { Text(stringResource(R.string.lock_unlock)) }
         },
         dismissButton = {
             TextButton(onClick = { lock.finishPasswordRequest(false) }) { Text(stringResource(R.string.action_cancel)) }

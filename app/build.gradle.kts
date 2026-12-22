@@ -115,7 +115,7 @@ android {
     }
 
     // Veritabanı göç testleri, şema geçmişini (app/schemas) test APK'sının içinden okur.
-    sourceSets.getByName("androidTest").assets.srcDir("$projectDir/schemas")
+    sourceSets.getByName("androidTest").assets.directories.add("$projectDir/schemas")
 
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -139,7 +139,7 @@ ksp {
 dependencies {
     // Güvenlik: geçişli Guava (media3/camera) GHSA-xxph-c9ww-hj94 düzeltmesini içeren sürüme yükseltilir.
     constraints {
-        implementation("com.google.guava:guava:33.7.2-android") {
+        implementation("com.google.guava:guava:33.8.0-android") {
             because("GHSA-xxph-c9ww-hj94")
         }
     }

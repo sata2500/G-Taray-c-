@@ -1,5 +1,6 @@
 package com.gtarayici.browser.weather
 
+import androidx.core.content.edit
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -53,7 +54,7 @@ class WeatherRepository(
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
     fun setEnabled(on: Boolean) {
-        prefs.edit().putBoolean(KEY_ENABLED, on).apply()
+        prefs.edit { putBoolean(KEY_ENABLED, on) }
         _enabled.value = on
         if (on) refresh() else job?.cancel()
     }

@@ -1,5 +1,6 @@
 package com.gtarayici.browser.ui.viewer
 
+import androidx.compose.runtime.derivedStateOf
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -353,18 +354,20 @@ internal fun BookReader(source: FileSource, onClose: () -> Unit) {
                 }
             }
         }
+        // Kaydırırken her karede değil, yalnızca baştaki öğe değişince yeniden çizilir.
+        val first by remember(list) { derivedStateOf { list.firstVisibleItemIndex } }
         // Alt bilgi: bölüm ve ilerleme (her zaman ince, dokununca kaydırıcıyla). Sesli okumada oynatma çubuğu.
         // Alt bilgi metnin üstüne binmesin: zemini her zaman sayfanın rengindedir.
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(style.theme.background.copy(alpha = 0.96f)).navigationBarsPadding()) {
             if (chrome) {
                 Slider(
-                    value = list.firstVisibleItemIndex.toFloat() / items.lastIndex.coerceAtLeast(1),
+                    value = first.toFloat() / items.lastIndex.coerceAtLeast(1),
                     onValueChange = { v -> scope.launch { list.scrollToItem((v * items.lastIndex).toInt()) } },
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
             if (listening) {
-                val away = list.layoutInfo.visibleItemsInfo.none { it.index == narrator.item }
+                val away by remember(list) { derivedStateOf { list.layoutInfo.visibleItemsInfo.none { it.index == narrator.item } } }
                 NarrationBar(
                     narrator = narrator,
                     color = style.theme.text,
@@ -383,7 +386,7 @@ internal fun BookReader(source: FileSource, onClose: () -> Unit) {
                     modifier = Modifier.weight(1f),
                 )
                 // Bölümün kalanı: okurken ~1300, dinlerken ~850 karakter/dk (hızla orantılı).
-                val from = if (listening) narrator.item.coerceAtLeast(0) else list.firstVisibleItemIndex
+                val from = if (listening) narrator.item.coerceAtLeast(0) else first
                 val end = chapterStarts.firstOrNull { it > from } ?: items.size
                 val left = (from until end).sumOf { lengths.getOrElse(it) { 0 } }
                 val perMinute = if (listening) 850f * narrator.rate else 1300f
@@ -395,7 +398,7 @@ internal fun BookReader(source: FileSource, onClose: () -> Unit) {
                         style = MaterialTheme.typography.labelSmall,
                     )
                 }
-                Text("%${((list.firstVisibleItemIndex + 1) * 100 / items.size.coerceAtLeast(1))}", color = style.theme.text.copy(alpha = 0.55f), style = MaterialTheme.typography.labelSmall)
+                Text("%${((first + 1) * 100 / items.size.coerceAtLeast(1))}", color = style.theme.text.copy(alpha = 0.55f), style = MaterialTheme.typography.labelSmall)
             }
         }
     }

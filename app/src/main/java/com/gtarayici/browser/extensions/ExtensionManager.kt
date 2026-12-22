@@ -420,7 +420,7 @@ class ExtensionManager(
         private const val KEY_UBLOCK_INSTALLED = "ublock_installed"
         private const val KEY_UBLOCK_USER_DISABLED = "ublock_user_disabled"
         /** assets/extensions/ublock_origin.xpi içindeki sürüm. */
-        const val BUNDLED_UBLOCK_VERSION = "1.77.4"
+        const val BUNDLED_UBLOCK_VERSION = "1.78.0"
 
         /** "1.76.4" < "1.77.4" gibi sürüm karşılaştırması (sayısal parçalar). */
         internal fun olderThan(version: String, other: String): Boolean {

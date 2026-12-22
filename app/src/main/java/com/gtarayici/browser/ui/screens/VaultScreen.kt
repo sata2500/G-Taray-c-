@@ -1,5 +1,6 @@
 package com.gtarayici.browser.ui.screens
 
+import androidx.compose.runtime.mutableIntStateOf
 import android.content.Intent
 import android.graphics.Bitmap
 import android.text.format.DateUtils
@@ -146,7 +147,7 @@ private fun VaultContent(openId: String?, canLock: Boolean, onBack: () -> Unit) 
     var filter by remember { mutableStateOf(VaultFilter.ALL) }
     var viewing by remember { mutableStateOf(openId) }
     var actionsFor by remember { mutableStateOf<VaultItem?>(null) }
-    var importing by remember { mutableStateOf(0) }
+    var importing by remember { mutableIntStateOf(0) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult

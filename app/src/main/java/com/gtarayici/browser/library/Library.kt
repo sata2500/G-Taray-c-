@@ -1,5 +1,6 @@
 package com.gtarayici.browser.library
 
+import androidx.core.content.edit
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -172,7 +173,7 @@ class Library(private val context: Context) {
             val updated = change(_books.value)
             _books.value = updated
             save(updated)
-            context.getSharedPreferences("gtarayici_library", Context.MODE_PRIVATE).edit().putStringSet("seen", seen.toSet()).apply()
+            context.getSharedPreferences("gtarayici_library", Context.MODE_PRIVATE).edit { putStringSet("seen", seen.toSet()) }
         }
     }
 

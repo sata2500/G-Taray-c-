@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -141,6 +142,8 @@ class DownloadQueue(
         var autoRetries = 0
         /** Son hata geçiciydi (bağlantı/sunucu): "Yeniden dene" baştan değil kaldığı yerden sürer. */
         var resumableFailure = false
+        /** Motorun verdiği hazır bağlantı okundu; ikinci kez okunamaz, sonraki deneme adresten yapılır. */
+        var responseUsed = false
         val createdAt = System.currentTimeMillis()
     }
 
@@ -388,16 +391,22 @@ class DownloadQueue(
             request.mime?.contains("mpegurl", ignoreCase = true) == true
         when {
             isStream -> downloadStream(id, runtime)
-            request.response != null && runtime.parts == null && !worthSplitting(runtime) -> {
+            request.response != null && !runtime.responseUsed && runtime.parts == null && !worthSplitting(runtime) -> {
+                runtime.responseUsed = true
                 val file = runtime.file ?: createFile(runtime, runtime.name!!, runtime.mime).also { runtime.file = it }
                 file.reset()
                 runtime.bytes.set(0)
                 Diagnostics.log("hazır bağlantıdan yazılıyor (${request.mime ?: "tür bilinmiyor"})", "indirme")
                 val expectPdf = request.mime?.startsWith("application/pdf") == true
+                val headers = request.response.headers
+                val expected = if (headers["Content-Encoding"].isNullOrBlank()) headers["Content-Length"]?.trim()?.toLongOrNull() ?: -1 else -1
+                val work = kotlin.coroutines.coroutineContext
                 request.response.body.useStream { input ->
                     val buffer = ByteArray(64 * 1024)
                     var position = 0L
                     while (true) {
+                        // Duraklatma ve iptal, engelleyen okumaların arasında denetlenir.
+                        work.ensureActive()
                         val read = input.read(buffer)
                         if (read < 0) break
                         if (position == 0L && expectPdf && !looksLikePdf(buffer, read)) {
@@ -407,6 +416,8 @@ class DownloadQueue(
                         position += read
                         runtime.bytes.addAndGet(read.toLong())
                     }
+                    // Bağlantı erken kapandıysa yarım dosya "tamamlandı" sayılmaz.
+                    if (position < expected) throw java.io.IOException("Bağlantı erken kapandı")
                 }
             }
             else -> {

@@ -51,7 +51,17 @@ data class ByteRange(val offset: Long, val length: Long) {
     val header: String get() = "bytes=$offset-${offset + length - 1}"
 }
 
-data class HlsSegment(val url: String, val sequence: Long, val key: HlsKey?, val range: ByteRange? = null)
+data class HlsSegment(
+    val url: String,
+    val sequence: Long,
+    val key: HlsKey?,
+    val range: ByteRange? = null,
+    /** fMP4: bu parçanın başlatma bölümü. Akışın ortasında (ör. araya giren bölümde) değişebilir. */
+    val init: HlsInit? = null,
+)
+
+/** fMP4 başlatma bölümü (#EXT-X-MAP). */
+data class HlsInit(val url: String, val range: ByteRange? = null)
 
 data class HlsKey(val uri: String, val iv: ByteArray?) {
     override fun equals(other: Any?) = other is HlsKey && other.uri == uri && other.iv.contentEquals(iv)
@@ -126,14 +136,14 @@ object HlsParser {
                         ByteRange(start, length)
                     }
                     pendingRange = null
-                    segments += HlsSegment(url, sequence++, key, range)
+                    segments += HlsSegment(url, sequence++, key, range, init?.let { HlsInit(it, initRange) })
                 }
             }
         }
         return HlsPlaylist.Media(
             segments,
-            init,
-            initRange,
+            segments.firstOrNull()?.init?.url ?: init,
+            if (segments.isNotEmpty()) segments.first().init?.range else initRange,
             live = lines.none { it.startsWith("#EXT-X-ENDLIST") },
             unsupportedEncryption = unsupported,
             duration = duration,
@@ -246,30 +256,37 @@ class HlsDownloader(private val client: Client) {
         parallel: Int = 6,
         onSegment: (done: Int, bytes: Long) -> Unit,
     ) = coroutineScope {
-        val keys = HashMap<String, ByteArray>()
+        val keys = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
         var written = 0L
-        media.initUrl?.let { init -> bytes(init, context, media.initRange).also { output.write(it); written += it.size } }
+        var init: HlsInit? = null
         val segments = media.segments
-        var index = 0
-        while (index < segments.size) {
-            val window = segments.subList(index, minOf(index + parallel, segments.size))
-            val results = window.map { segment ->
-                async(Dispatchers.IO) {
-                    val data = withRetry { bytes(segment.url, context, segment.range) }
-                    val key = segment.key ?: return@async data
-                    val secret = synchronized(keys) { keys[key.uri] } ?: withRetry { bytes(key.uri, context) }.also {
-                        synchronized(keys) { keys[key.uri] = it }
-                    }
-                    decrypt(data, secret, key.iv ?: sequenceIv(segment.sequence))
-                }
+        // Kayan pencere: bir parça yavaş inerken diğer bağlantılar boş beklemez; yine de en fazla [parallel] parça
+        // bellekte durur ve dosyaya sırayla yazılır.
+        val running = ArrayDeque<kotlinx.coroutines.Deferred<ByteArray>>()
+        var next = 0
+        fun startNext() {
+            val segment = segments.getOrNull(next++) ?: return
+            running += async(Dispatchers.IO) {
+                val data = withRetry { bytes(segment.url, context, segment.range) }
+                val key = segment.key ?: return@async data
+                val secret = keys[key.uri] ?: withRetry { bytes(key.uri, context) }.also { keys[key.uri] = it }
+                decrypt(data, secret, key.iv ?: sequenceIv(segment.sequence))
             }
-            results.forEach { deferred ->
-                val data = deferred.await()
+        }
+        repeat(parallel.coerceAtLeast(1)) { startNext() }
+        segments.forEachIndexed { index, segment ->
+            val wanted = segment.init
+            if (wanted != null && wanted != init) {
+                val data = withRetry { bytes(wanted.url, context, wanted.range) }
                 output.write(data)
                 written += data.size
-                index++
-                onSegment(index, written)
+                init = wanted
             }
+            val data = running.removeFirst().await()
+            startNext()
+            output.write(data)
+            written += data.size
+            onSegment(index + 1, written)
         }
         output.flush()
     }

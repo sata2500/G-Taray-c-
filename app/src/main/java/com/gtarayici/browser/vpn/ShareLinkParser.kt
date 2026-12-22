@@ -60,7 +60,9 @@ object ShareLinkParser {
         fun q(vararg keys: String): String? = keys.firstNotNullOfOrNull { query[it]?.takeIf(String::isNotBlank) }
     }
 
-    private fun decode(value: String) = runCatching { URLDecoder.decode(value, "UTF-8") }.getOrDefault(value)
+    /** Yalnızca %XX çözülür. URLDecoder '+' işaretini boşluğa çevirir; parola ve anahtarlarda '+' olduğu gibi kalmalı. */
+    private fun decode(value: String) =
+        runCatching { URLDecoder.decode(value.replace("+", "%2B"), "UTF-8") }.getOrDefault(value)
 
     private fun base64(value: String): String {
         val clean = value.trim().replace('-', '+').replace('_', '/').replace("\n", "")
@@ -93,7 +95,13 @@ object ShareLinkParser {
         when (type?.lowercase()) {
             null, "", "tcp", "raw" -> null
             "ws", "websocket" -> JSONObject().put("type", "ws").apply {
-                path?.let { put("path", it) }
+                // "?ed=2048": erken veri. Sunucuya yolun parçası olarak değil, ayrı ayar olarak verilir.
+                val early = path?.let { Regex("[?&]ed=(\\d+)").find(it) }
+                path?.let { put("path", if (early != null) it.removeRange(early.range).ifEmpty { "/" } else it) }
+                early?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it > 0 }?.let {
+                    put("max_early_data", it)
+                    put("early_data_header_name", "Sec-WebSocket-Protocol")
+                }
                 host?.let { put("headers", JSONObject().put("Host", it)) }
             }
             "grpc" -> JSONObject().put("type", "grpc").put("service_name", serviceName ?: path.orEmpty())
@@ -208,6 +216,16 @@ object ShareLinkParser {
             .put("server_port", port)
             .put("method", method)
             .put("password", password)
+        // SIP002 eklentisi: "plugin=obfs-local;obfs=http;obfs-host=ornek.com"
+        raw.substringBefore('#').substringAfter('?', "").split('&').firstOrNull { it.startsWith("plugin=") }
+            ?.let { decode(it.removePrefix("plugin=")) }?.takeIf { it.isNotBlank() }?.let { plugin ->
+                val id = when (val given = plugin.substringBefore(';')) {
+                    "simple-obfs" -> "obfs-local"
+                    "obfs-local", "v2ray-plugin" -> given
+                    else -> throw ParseException("Desteklenmeyen Shadowsocks eklentisi: $given")
+                }
+                json.put("plugin", id).put("plugin_opts", plugin.substringAfter(';', ""))
+            }
         return Parsed(name.ifBlank { host }, "Shadowsocks", json)
     }
 
@@ -295,14 +313,19 @@ object ShareLinkParser {
             .put("public_key", peer["publickey"] ?: throw ParseException("PublicKey yok"))
             .put("allowed_ips", JSONArray(listOf("0.0.0.0/0", "::/0")))
         peer["presharedkey"]?.let { peerJson.put("pre_shared_key", it) }
+        // NAT arkasındaki telefonda bağlantının sessizken kopmaması için.
+        peer["persistentkeepalive"]?.toIntOrNull()?.takeIf { it in 1..65_535 }?.let { peerJson.put("persistent_keepalive_interval", it) }
         val json = JSONObject()
             .put("type", "wireguard")
-            .put("address", JSONArray(iface["address"].orEmpty().split(',').map(String::trim).filter(String::isNotEmpty)))
+            .put("address", JSONArray(iface["address"].orEmpty().split(',').map(String::trim).filter(String::isNotEmpty).map(::withPrefix)))
             .put("private_key", iface["privatekey"] ?: throw ParseException("PrivateKey yok"))
             .put("peers", JSONArray().put(peerJson))
         iface["mtu"]?.toIntOrNull()?.let { json.put("mtu", it) }
         return Parsed(host, "WireGuard", json, isEndpoint = true)
     }
+
+    /** Öneksiz adres ("10.0.0.2") tek adres sayılır; çekirdek önek ister. */
+    private fun withPrefix(address: String) = if ('/' in address) address else address + if (':' in address) "/128" else "/32"
 
     private fun parseJson(text: String): Parsed {
         val json = runCatching { JSONObject(text) }.getOrElse { throw ParseException("Geçersiz JSON") }

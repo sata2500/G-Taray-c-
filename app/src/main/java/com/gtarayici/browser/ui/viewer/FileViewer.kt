@@ -1,5 +1,6 @@
 package com.gtarayici.browser.ui.viewer
 
+import androidx.compose.runtime.derivedStateOf
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
@@ -442,11 +443,12 @@ private fun PdfPage(source: FileSource, chrome: Boolean, onTap: () -> Unit) {
                 }
             }
         }
+        val page by remember(list) { derivedStateOf { list.firstVisibleItemIndex + 1 } }
         AnimatedVisibility(chrome, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.BottomCenter)) {
             Row(Modifier.navigationBarsPadding().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Surface(onClick = { goTo = true }, shape = RoundedCornerShape(50), color = Color.Black.copy(alpha = 0.7f)) {
                     Text(
-                        stringResource(R.string.viewer_page_of, list.firstVisibleItemIndex + 1, pdf.pageCount),
+                        stringResource(R.string.viewer_page_of, page, pdf.pageCount),
                         color = Color.White,
                         style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),

@@ -1,5 +1,6 @@
 package com.gtarayici.browser.feed
 
+import androidx.core.content.edit
 import android.content.Context
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -375,41 +376,41 @@ class FeedPrefs(context: Context) {
     val clicks: StateFlow<Map<String, Int>> = _clicks.asStateFlow()
 
     fun setEnabled(on: Boolean) {
-        prefs.edit().putBoolean(KEY_ENABLED, on).putBoolean(KEY_PROMPT, true).apply()
+        prefs.edit { putBoolean(KEY_ENABLED, on).putBoolean(KEY_PROMPT, true) }
         _enabled.value = on
         _promptDismissed.value = true
     }
 
     fun dismissPrompt() {
-        prefs.edit().putBoolean(KEY_PROMPT, true).apply()
+        prefs.edit { putBoolean(KEY_PROMPT, true) }
         _promptDismissed.value = true
     }
 
     fun setImages(on: Boolean) {
-        prefs.edit().putBoolean(KEY_IMAGES, on).apply()
+        prefs.edit { putBoolean(KEY_IMAGES, on) }
         _images.value = on
     }
 
     fun setGoogle(on: Boolean) {
-        prefs.edit().putBoolean(KEY_GOOGLE, on).apply()
+        prefs.edit { putBoolean(KEY_GOOGLE, on) }
         _google.value = on
     }
 
     fun setHidden(id: String, hidden: Boolean) {
         val next = if (hidden) _hidden.value + id else _hidden.value - id
-        prefs.edit().putStringSet(KEY_HIDDEN, next).apply()
+        prefs.edit { putStringSet(KEY_HIDDEN, next) }
         _hidden.value = next
     }
 
     @Synchronized
     fun addClick(sourceId: String) {
         val next = _clicks.value + (sourceId to ((_clicks.value[sourceId] ?: 0) + 1).coerceAtMost(10_000))
-        prefs.edit().putString(KEY_CLICKS, JSONObject(next as Map<*, *>).toString()).apply()
+        prefs.edit { putString(KEY_CLICKS, JSONObject(next as Map<*, *>).toString()) }
         _clicks.value = next
     }
 
     fun clearClicks() {
-        prefs.edit().remove(KEY_CLICKS).apply()
+        prefs.edit { remove(KEY_CLICKS) }
         _clicks.value = emptyMap()
     }
 

@@ -1,11 +1,11 @@
 [versions]
 agp = "9.5.3"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 ksp = "2.3.16"
 # Mozilla Android Components ve GeckoView aynı ana sürümde tutulmalıdır.
-mozilla-components = "162.0.1"
+mozilla-components = "162.0.2"
 compose-bom = "2026.12.00"
-activity = "1.13.0"
+activity = "1.13.1"
 appcompat = "1.8.0"
 core = "1.20.0"
 lifecycle = "2.11.1"
@@ -15,10 +15,10 @@ material = "1.14.0"
 biometric = "1.4.0"
 credentials = "1.6.0"
 googleid = "1.2.1"
-newpipe-extractor = "v0.27.1"
+newpipe-extractor = "v0.27.2"
 camerax = "1.7.0"
-zxing = "3.5.4"
-media3 = "1.11.1"
+zxing = "3.6.0"
+media3 = "1.11.2"
 benchmark = "1.5.0"
 # Cihazda çalışan ölçüm kütüphanesi: 1.5.0, henüz yayımlanmamış profileinstaller 1.5'i bekliyor (SAVE_PROFILE
 # yayını 1.4.x'te yanıtsız kalıyor); profileinstaller 1.4.1 ile uyumlu 1.4.1 kullanılır. Gradle eklentisi 1.5.0 (AGP 9).
@@ -90,7 +90,7 @@ androidx-uiautomator = { module = "androidx.test.uiautomator:uiautomator", versi
 androidx-test-junit = { module = "androidx.test.ext:junit", version.ref = "androidx-test-junit" }
 androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidx-test-runner" }
 androidx-room-testing = { module = "androidx.room:room-testing", version.ref = "room" }
-json = { module = "org.json:json", version = "20260814" }
+json = { module = "org.json:json", version = "20261213" }
 apksig = { module = "com.android.tools.build:apksig", version.ref = "agp" }
 google-material = { module = "com.google.android.material:material", version.ref = "material" }
 

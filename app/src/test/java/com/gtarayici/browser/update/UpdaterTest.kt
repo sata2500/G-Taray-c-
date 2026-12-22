@@ -44,4 +44,21 @@ class UpdaterTest {
     fun noApkForAbi() {
         assertNull(Updater.parseRelease(release, "x86_64"))
     }
+
+    @Test
+    fun readsPublishedDigest() {
+        assertNull(Updater.parseRelease(release, "arm64-v8a")!!.sha256)
+        val withDigest = JSONObject(release.toString().replace("\"size\":200", "\"size\":200,\"digest\":\"sha256:ABCD\""))
+        assertEquals("abcd", Updater.parseRelease(withDigest, "arm64-v8a")!!.sha256)
+    }
+
+    @Test
+    fun trustsOnlyTheCurrentSigner() {
+        assertTrue(Updater.trustedSigner(setOf("YENI"), setOf("YENI")))
+        // Anahtar bir kez daha döndürüldü: şu anki anahtar geçmişte duruyor.
+        assertTrue(Updater.trustedSigner(setOf("YENI"), setOf("ESKI", "YENI", "SONRAKI")))
+        // Yalnızca eski anahtarla imzalı paket reddedilir.
+        assertFalse(Updater.trustedSigner(setOf("YENI"), setOf("ESKI")))
+        assertFalse(Updater.trustedSigner(emptySet(), setOf("ESKI")))
+    }
 }

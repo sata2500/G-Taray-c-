@@ -440,6 +440,9 @@ private fun GoogleAccountCard(profile: Profile) {
                         scope.launch {
                             val result = repo.signIn(activity, profile.id)
                             busy = false
+                            if (result == com.gtarayici.browser.profiles.SignInResult.NoAccount) {
+                                context.components.messenger.warning(com.gtarayici.browser.ui.feedback.UiText.res(R.string.account_none_on_device))
+                            }
                             if (result is com.gtarayici.browser.profiles.SignInResult.Failed) {
                                 com.gtarayici.browser.diagnostics.Diagnostics.log("Google ile oturum açılamadı: ${result.message ?: "bilinmiyor"}")
                                 android.widget.Toast.makeText(context, failed, android.widget.Toast.LENGTH_SHORT).show()

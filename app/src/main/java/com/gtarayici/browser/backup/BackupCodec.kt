@@ -22,7 +22,9 @@ class BackupException(val reason: Reason, cause: Throwable? = null) : Exception(
 object BackupCodec {
     const val FORMAT = "g-tarayici-yedek"
     const val VERSION = 1
-    private const val ITERATIONS = 210_000
+    // OWASP'ın PBKDF2-HMAC-SHA256 önerisi. Dosyada da yazılıdır; 210.000 turla alınmış eski yedekler okunmaya devam eder.
+    private const val ITERATIONS = 600_000
+    private const val LEGACY_ITERATIONS = 210_000
     // Dosyadaki tur sayısı sınırlanır: çok büyük bir değer uygulamayı dakikalarca kilitleyebilir, çok küçüğü zayıftır.
     private const val MIN_ITERATIONS = 100_000
     private const val MAX_ITERATIONS = 2_000_000
@@ -63,7 +65,7 @@ object BackupCodec {
             val salt = unb64(envelope.getString("salt"))
             val iv = unb64(envelope.getString("iv"))
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.DECRYPT_MODE, key(password, salt, envelope.optInt("iterations", ITERATIONS).coerceIn(MIN_ITERATIONS, MAX_ITERATIONS)), GCMParameterSpec(TAG_BITS, iv))
+            cipher.init(Cipher.DECRYPT_MODE, key(password, salt, envelope.optInt("iterations", LEGACY_ITERATIONS).coerceIn(MIN_ITERATIONS, MAX_ITERATIONS)), GCMParameterSpec(TAG_BITS, iv))
             cipher.updateAAD(FORMAT.toByteArray())
             JSONObject(String(cipher.doFinal(unb64(envelope.getString("data"))), Charsets.UTF_8))
         } catch (e: AEADBadTagException) {

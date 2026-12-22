@@ -34,6 +34,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.gtarayici.browser.R
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import com.gtarayici.browser.components
 import com.gtarayici.browser.diagnostics.Diagnostics
 import com.gtarayici.browser.security.AppLock
@@ -266,6 +268,13 @@ fun PasswordDialog(onDismiss: () -> Unit) {
     var new by remember { mutableStateOf("") }
     var repeat by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    fun run(action: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        scope.launch { try { action() } finally { busy = false } }
+    }
     val field = @Composable { value: String, label: Int, onChange: (String) -> Unit ->
         OutlinedTextField(
             value = value,
@@ -287,30 +296,35 @@ fun PasswordDialog(onDismiss: () -> Unit) {
                 field(repeat, R.string.password_repeat) { repeat = it }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 if (hasPassword) {
-                    TextButton(onClick = {
-                        if (lock.tryPassword(current)) {
-                            lock.removePassword()
-                            context.components.messenger.success(UiText.res(R.string.password_removed))
-                            onDismiss()
-                        } else {
-                            error = passwordError(lock, resources)
+                    TextButton(enabled = !busy, onClick = {
+                        run {
+                            if (lock.tryPassword(current)) {
+                                lock.removePassword()
+                                context.components.messenger.success(UiText.res(R.string.password_removed))
+                                onDismiss()
+                            } else {
+                                error = passwordError(lock, resources)
+                            }
                         }
                     }) { Text(stringResource(R.string.password_remove), color = MaterialTheme.colorScheme.error) }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                error = when {
-                    hasPassword && !lock.tryPassword(current) -> passwordError(lock, resources)
-                    new.length < AppLock.MIN_PASSWORD_LENGTH -> resources.getString(R.string.password_too_short)
-                    new != repeat -> resources.getString(R.string.password_mismatch)
-                    else -> null
-                }
-                if (error == null) {
-                    lock.setPassword(new)
-                    context.components.messenger.success(UiText.res(R.string.password_saved))
-                    onDismiss()
+            TextButton(enabled = !busy, onClick = {
+                run {
+                    // Önce yeni parola denetlenir: yazım hatası, eski parolanın deneme hakkından düşmesin.
+                    error = when {
+                        new.length < AppLock.MIN_PASSWORD_LENGTH -> resources.getString(R.string.password_too_short)
+                        new != repeat -> resources.getString(R.string.password_mismatch)
+                        hasPassword && !lock.tryPassword(current) -> passwordError(lock, resources)
+                        else -> null
+                    }
+                    if (error == null) {
+                        lock.setPassword(new)
+                        context.components.messenger.success(UiText.res(R.string.password_saved))
+                        onDismiss()
+                    }
                 }
             }) { Text(stringResource(R.string.profile_save)) }
         },
