@@ -61,15 +61,21 @@ fun FindInPageBar(onClose: () -> Unit) {
     }
     val session = { components.store.state.selectedTab?.engineState?.engineSession }
     LaunchedEffect(Unit) { focus.requestFocus() }
+    // Her harfte ayrı arama başlatılınca eski aramanın sonucu yenisinin üstüne yazılıp yanlış sayı gösterebiliyordu.
+    LaunchedEffect(query) {
+        if (query.isEmpty()) {
+            session()?.clearFindMatches()
+        } else {
+            kotlinx.coroutines.delay(200)
+            session()?.findAll(query)
+        }
+    }
 
     com.gtarayici.browser.ui.designsystem.FloatingBar {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             TextField(
                 value = query,
-                onValueChange = {
-                    query = it
-                    if (it.isEmpty()) session()?.clearFindMatches() else session()?.findAll(it)
-                },
+                onValueChange = { query = it },
                 singleLine = true,
                 placeholder = { Text(stringResource(R.string.find_hint)) },
                 suffix = { results?.let { (current, total) -> if (query.isNotEmpty()) Text("$current/$total") } },

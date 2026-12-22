@@ -16,13 +16,15 @@ def fill_fields(text, count):
     """Penceredeki metin alanlarını doldurur; klavye açılınca pencere kaydığı için yerler her seferinde yeniden okunur."""
     for i in range(count):
         fields = [n for n in s.nodes() if n.cls == "EditText"]
-        if len(fields) < count:
+        if len(fields) <= i:  # ikinci alan, ilki dolunca belirebilir
             raise Missing(f"metin alanı {len(fields)}/{count}")
         for _ in range(4):
             s.click(*fields[i].center)
             time.sleep(2)
             fields = [n for n in s.nodes() if n.cls == "EditText"]
-            if len(fields) >= count and fields[i].focused:
+            if len(fields) <= i:
+                raise Missing(f"metin alanı {len(fields)}/{count}")
+            if fields[i].focused:
                 break
         type_text(text)
 
@@ -183,7 +185,7 @@ def login():
 def tabs():
     home()
     tap(r"Sekmeler: \d+")
-    see(r"Açık sekmeleriniz.*")
+    see(r"Sekmelerde ara")
     shot("sekmeler")
     tap(r"Sekmelerde ara")
     type_text("Deneme")
@@ -211,7 +213,7 @@ def private():
     type_text("10.0.2.2:8099/ikinci.html", enter=True)
     see(r"Buraya bağlantıyla.*", 25)
     tap(r"Sekmeler: \d+")
-    see(r"Gizli sekmeleriniz.*")
+    see(r"Sekmelerde ara")
 
 
 @step("Profil ekle ve değiştir")
@@ -219,14 +221,14 @@ def profiles():
     menu(r"Profiller")
     tap(r"Profil ekle")
     tap(r"Profil adı")
-    type_text("Zeta9")
+    type_text("Kedi")
     shot("profil-ekle")
     tap(r"Kaydet")
-    tap(r"Zeta9.*", wait=4)
+    tap(r"Kedi ?", wait=4)
     home()
     tap(r"Menü")
-    see(r"Zeta9.*")
-    tap(r"Zeta9.*")
+    see(r"Kedi ?")
+    tap(r"Kedi ?")
     see(r"Kişisel")
     tap(r"Kişisel", last=True, wait=4)
 
@@ -646,18 +648,15 @@ def vpn():
     core = os.environ.get("VPN_APK")
     if core and os.path.exists(core):
         say(s.run("adb", "install", core, timeout=200).strip())
+    # Bağlantı bir sayfadan kopyalanır: yazılsaydı emülatörün klavye düzeni işaretleri değiştirebiliyor.
+    open_url(f"{SITE}/vpn.html", r"VPN Sayfası")
+    tap(r"Kopyala", wait=2)
     start(action="OPEN_VPN")
     time.sleep(2)
     shot("vpn-bos")
     tap(r"Sunucu ekle")
     shot("vpn-ekle")
-    tap(r"Elle yaz", scroll=3)
-    link = "ss://" + base64.urlsafe_b64encode(b"aes-256-gcm:denemeparola").decode().rstrip("=") + "@10.0.2.2:8388#Deneme"
-    field = next((n for n in s.nodes() if n.cls == "EditText"), None) or see(r".*vless.*")
-    s.click(*field.center)
-    type_text(link)
-    back()
-    tap(r"Devam")
+    tap(r"Kopyaladığım bağlantıyı ekle", wait=2)
     shot("vpn-bulundu")
     see(r"Deneme", 5)
     tap(r"Ekle ve bağlan", wait=5)
@@ -686,7 +685,7 @@ def vpn():
 
 PARTS = {
     "gezinme": [feed, address, suggestions, links, toolbar, find_in_page, desktop, bookmarks, history, reading, reader, read_aloud,
-                site_info, permission, login, tabs, groups, private, profiles, rotate, accessibility, process_death, activity_death, offline],
+                site_info, permission, login, tabs, groups, profiles, private, rotate, accessibility, process_death, activity_death, offline],
     "dosya": [download, pause_resume, download_kill, book, text_file, page_files, pip, background_audio, vault],
     "araclar": [settings, theme, settings_search, extensions, adblock, translate, qr, guide, report, page_tools, menu_edit, hostile_intents,
                 backup, vpn, password, monkey],

@@ -35,6 +35,8 @@ Uygulamanın bütün bölümleri gözden geçirildi, Android 14 ve 17 emülatör
 - Sesli okuma son cümlede hata alırsa takılı kalmıyor.
 
 ### Diğer
+- Profil ve yedek pencerelerinde "Kaydet" düğmesi klavyenin altında kalmıyor.
+- "Sayfada bul" doğru sonuç sayısını gösteriyor.
 - "Sayfada bul" çubuğu sekme ya da sayfa değişince kapanıyor; başka ekranların üstünde klavye açık kalmıyor.
 - İlk açılışta reklam engelleyici iki kez kurulmuyor.
 - **Android 17:** modem arayüzü ya da yazıcı gibi ev ağındaki sayfalar için gereken izin soruluyor; önceden bu sayfalar açılmıyordu.

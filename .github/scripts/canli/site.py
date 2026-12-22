@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Canlı emülatör testinin yerel sitesi: video, HLS, form, kitap, büyük dosya. Emülatörden http://10.0.2.2:8099."""
-import hashlib, http.server, os, random, re, subprocess, sys, time, zipfile
+import base64, hashlib, http.server, os, random, re, subprocess, sys, time, zipfile
 
 ROOT = sys.argv[1]
 PORT = 8099
@@ -27,6 +27,9 @@ def build():
         "<p><input name=username autocomplete=username placeholder='Kullanici' style='font-size:24px;width:90%'></p>"
         "<p><input name=password type=password autocomplete=current-password placeholder='Sifre' style='font-size:24px;width:90%'></p>"
         "<p><button style='font-size:28px;padding:20px'>Oturum ac</button></p></form>"))
+    link = "ss://" + base64.urlsafe_b64encode(b"aes-256-gcm:denemeparola").decode().rstrip("=") + "@10.0.2.2:8388#Deneme"
+    open(p("vpn.html"), "w").write(page("VPN Sayfası", f"<textarea id=t rows=5 style='width:90%'>{link}</textarea>"
+        "<p><button onclick=\"t.select();document.execCommand('copy')\" style='font-size:28px;padding:20px'>Kopyala</button></p>"))
     open(p("giris-tamam.html"), "w").write(page("Giriş Tamam", "<p>Hoş geldiniz.</p>"))
     open(p("izin.html"), "w").write(page("İzin Sayfası", "<button onclick=\"navigator.geolocation.getCurrentPosition(()=>{d.textContent='konum-tamam'},()=>{d.textContent='konum-yok'})\" "
         "style='font-size:28px;padding:20px'>Konum</button><button onclick=\"alert('Uyari-metni')\" style='font-size:28px;padding:20px'>Uyari</button><p id=d></p>"))

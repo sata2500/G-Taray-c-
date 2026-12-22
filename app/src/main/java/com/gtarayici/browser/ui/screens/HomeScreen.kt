@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -360,7 +361,7 @@ private fun WeatherChip() {
     Box {
         Row(
             Modifier
-                .height(48.dp)
+                .heightIn(min = 48.dp)
                 .glass(CircleShape, glass)
                 .combinedClickable(
                     onClick = {
@@ -371,7 +372,7 @@ private fun WeatherChip() {
                         menu = true
                     },
                 )
-                .padding(start = 12.dp, end = 16.dp),
+                .padding(start = 12.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val kind = current?.let { com.gtarayici.browser.weather.weatherKind(it.code) }

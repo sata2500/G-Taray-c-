@@ -225,6 +225,7 @@ private fun ProfileEditor(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (initial == null) R.string.profile_add else R.string.profile_edit)) },
         text = {
+            com.gtarayici.browser.ui.designsystem.FitDialogAboveKeyboard()
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = name,

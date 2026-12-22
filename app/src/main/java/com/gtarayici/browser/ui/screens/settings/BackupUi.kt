@@ -3,6 +3,7 @@ package com.gtarayici.browser.ui.screens.settings
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -202,7 +203,11 @@ private fun BackupOptionsDialog(onConfirm: (BackupOptions) -> Unit, onDismiss: (
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.backup_create)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            com.gtarayici.browser.ui.designsystem.FitDialogAboveKeyboard()
+            Column(
+                Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Text(stringResource(R.string.backup_contents), style = MaterialTheme.typography.bodyMedium)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = history, onCheckedChange = { history = it })
