@@ -207,6 +207,7 @@ fun ProfilesScreen(controller: BrowserController, onBack: () -> Unit) {
     }
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun ProfileEditor(
     initial: Profile?,
@@ -221,12 +222,19 @@ private fun ProfileEditor(
     var vpnMode by remember { mutableStateOf(initialVpn) }
     var confirmDelete by remember { mutableStateOf(false) }
 
-    AlertDialog(
+    // Alt sayfa klavyenin üstünde kalır, uzun içeriği kayar; düğmeler hep görünür. (Ortadaki pencerede "Kaydet"
+    // klavyenin altında kalıyor, dokunuş klavyedeki öneriye gidiyordu.)
+    androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(if (initial == null) R.string.profile_add else R.string.profile_edit)) },
-        text = {
-            com.gtarayici.browser.ui.designsystem.FitDialogAboveKeyboard()
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+        sheetState = com.gtarayici.browser.ui.designsystem.rememberFullSheetState(),
+    ) {
+        Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 16.dp)) {
+            Text(
+                stringResource(if (initial == null) R.string.profile_add else R.string.profile_edit),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(bottom = 12.dp),
+            )
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -271,10 +279,15 @@ private fun ProfileEditor(
                     }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = { onSave(name, color, locked, vpnMode) }) { Text(stringResource(R.string.profile_save)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
-    )
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+                Spacer(Modifier.width(8.dp))
+                androidx.compose.material3.Button(onClick = { onSave(name, color, locked, vpnMode) }) {
+                    Text(stringResource(R.string.profile_save))
+                }
+            }
+        }
+    }
 
     if (confirmDelete && initial != null && onDelete != null) {
         AlertDialog(

@@ -177,8 +177,8 @@ internal fun PreviewDialog(servers: List<VpnServer>, onDismiss: () -> Unit, onAd
             )
         },
         text = {
-            com.gtarayici.browser.ui.designsystem.FitDialogAboveKeyboard()
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Klavye açıkken de düğmelerle birlikte ekrana sığar.
+            Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.vpn_found_explain), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 servers.forEachIndexed { i, server ->
                     OutlinedTextField(

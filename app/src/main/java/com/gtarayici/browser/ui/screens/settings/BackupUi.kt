@@ -3,6 +3,7 @@ package com.gtarayici.browser.ui.screens.settings
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -204,9 +205,9 @@ private fun BackupOptionsDialog(onConfirm: (BackupOptions) -> Unit, onDismiss: (
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.backup_create)) },
         text = {
-            com.gtarayici.browser.ui.designsystem.FitDialogAboveKeyboard()
+            // Klavye açıkken de düğmelerle birlikte ekrana sığar.
             Column(
-                Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                Modifier.heightIn(max = 320.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(stringResource(R.string.backup_contents), style = MaterialTheme.typography.bodyMedium)

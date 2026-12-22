@@ -46,7 +46,9 @@ def feed():
 @step("Adres yazıp sayfa açma")
 def address():
     tap(r"Ara veya adres gir…?")
-    type_text("10.0.2.2:8099/index.html", enter=True)
+    type_text("10.0.2.2:8099/index.html")
+    see(r"10\.0\.2\.2:8099/index\.html", 15)
+    key("KEYCODE_ENTER")
     time.sleep(2)
     s.allow_if_asked()
     see(r"Deneme Sitesi", 40)
@@ -222,6 +224,7 @@ def profiles():
     tap(r"Profil ekle")
     tap(r"Profil adı")
     type_text("Kedi")
+    time.sleep(1)
     shot("profil-ekle")
     tap(r"Kaydet")
     tap(r"Kedi ?", wait=4)
