@@ -228,7 +228,8 @@ class VpnManager(private val context: Context, private val scope: CoroutineScope
      */
     suspend fun fetchSubscription(url: String): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
-            require(url.startsWith("https://") || url.startsWith("http://")) { "Geçerli bir abonelik adresi değil" }
+            // Abonelik sunucu anahtarlarını taşır: şifresiz bağlantıyla indirilmez.
+            require(url.startsWith("https://", ignoreCase = true)) { "Abonelik adresi https:// ile başlamalı" }
             val connection = URL(url).openConnection(javaProxy()) as HttpURLConnection
             connection.connectTimeout = 15_000
             connection.readTimeout = 20_000

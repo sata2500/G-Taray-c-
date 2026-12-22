@@ -131,7 +131,7 @@ internal object Apks {
         return digest.digest().joinToString("") { "%02X".format(it) }
     }
 
-    fun open(url: String): HttpURLConnection = (URL(url).openConnection() as HttpURLConnection).apply {
+    fun open(url: String): HttpURLConnection = (URL(url).also { require(it.protocol == "https") }.openConnection() as HttpURLConnection).apply {
         connectTimeout = 15_000
         readTimeout = 30_000
         instanceFollowRedirects = true

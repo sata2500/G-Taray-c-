@@ -454,11 +454,16 @@ def saved_media(name, timeout, streams):
             info = s.run("ffprobe", "-v", "error", "-show_entries", "format=duration:stream=codec_type", "-of", "default=nw=1", "inen.medya")
             kinds = sorted(re.findall(r"codec_type=(\w+)", info))
             length = re.search(r"duration=([\d.]+)", info)
-            if kinds == streams and length and abs(float(length[1]) - 20) < 1.5:
+            # Baştan sona çözülür: bozuk ses ya da görüntü karesi hata satırı üretir; ses de görüntü kadar uzun olmalı.
+            broken = s.run("ffmpeg", "-v", "error", "-xerror", "-i", "inen.medya", "-f", "null", "-").strip()
+            sound = s.run("ffmpeg", "-v", "error", "-i", "inen.medya", "-map", "0:a", "-ac", "1", "-ar", "8000", "-f", "s16le", "-", binary=True)
+            heard = len(sound) / 16000
+            if broken or heard < 18.5:
+                print(f"  çözme: {broken[:600]} · ses {heard:.1f} sn", flush=True)
+            elif kinds == streams and length and abs(float(length[1]) - 20) < 1.5:
                 return f"{path.split('/')[-1]}: {len(data)} bayt, {length[1]} sn"
             problem = f"{path}: {kinds} {length and length[1]}"
             print(s.run("ffprobe", "-v", "error", "-show_entries", "stream=index,codec_type,start_time,duration,nb_frames,time_base:format=start_time,duration", "inen.medya"), flush=True)
-            print(sh("logcat -d | grep GTMUX | tail -60"), flush=True)
             break
         time.sleep(3)
     raise RuntimeError(f"{name} doğru inmedi ({problem}): {sh('ls -laR /sdcard/Download')}")
@@ -469,6 +474,7 @@ def detect_video():
     open_url(f"{SITE}/korumali.html", r"Korumalı Video")
     tap(r"Oynat", wait=3)
     shot("video-dugmesi")
+    time.sleep(3)  # video akarken ekran içeriği okunamıyor; sayfa onu 4 saniyede durdurur
     tap(r"Videoyu indir", timeout=10, wait=3)
     see(r".*WEBM.*", 10)
     shot("video-secenekleri")

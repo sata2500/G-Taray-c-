@@ -63,7 +63,7 @@ def build():
     # Algılama sayfaları: adresinden video olduğu anlaşılmayan, çerez ve sayfa adresi isteyen dosya; türü ve adı gizli,
     # parça adresleri birkaç saniyede eskiyen akış; ses ve görüntüsü ayrı DASH.
     open(p("korumali.html"), "w").write(page("Korumalı Video", "<video id=v src=medya/7 controls playsinline loop style='width:100%'></video>"
-        "<p><button onclick='v.play()' style='font-size:28px;padding:20px'>Oynat</button></p>"))
+        "<p><button onclick='v.play();setTimeout(()=>v.pause(),4000)' style='font-size:28px;padding:20px'>Oynat</button></p>"))
     open(p("gizli.html"), "w").write(page("Gizli Akış", "<script>fetch('liste/9').then(r=>r.text()).then(()=>{d.textContent='akış yüklendi'})</script><p id=d>bekliyor</p>"))
     open(p("dash.html"), "w").write(page("Dash Yayını", "<script>fetch('akis.mpd').then(r=>r.text()).then(()=>{d.textContent='akış yüklendi'})</script><p id=d>bekliyor</p>"))
     subprocess.run(ff + src + ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "24", "-c:a", "aac", "-t", "20", "-hls_time", "1", "-hls_playlist_type", "vod",

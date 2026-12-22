@@ -38,8 +38,11 @@
         android:name="android.hardware.camera.autofocus"
         android:required="false" />
 
+    <!-- Şifresiz bağlantı: http:// sitelerden dosya indirebilmek için (tarayıcı motoru bu ayardan bağımsızdır).
+         Uygulamanın kendi hizmetleri (güncelleme, eşitleme, VPN aboneliği) kodda yalnızca https kabul eder. -->
     <application
         android:name=".GTarayiciApplication"
+        android:usesCleartextTraffic="true"
         android:enableOnBackInvokedCallback="true"
         android:extractNativeLibs="true"
         android:allowBackup="false"

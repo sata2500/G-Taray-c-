@@ -52,34 +52,32 @@ object TrackMuxer {
         return Remuxed(sources.any { it.second == "video/" }, end / 1_000_000.0)
     }
 
-    private class Track(val extractor: MediaExtractor, var output: Int = -1, var duration: Long = 0, var done: Boolean = false)
-
-    private fun format0(e: MediaExtractor, i: Int) = e.getTrackFormat(i).toString().take(400)
-
-    /** İzin ilk örneklerinin zamanları (dosya sırasıyla). */
-    private fun firstTimes(file: File, index: Int): List<Long> {
-        val extractor = MediaExtractor()
-        return try {
-            extractor.setDataSource(file.absolutePath)
-            extractor.selectTrack(index)
-            buildList {
-                while (size < 8 && extractor.sampleTime >= 0) {
-                    add(extractor.sampleTime)
-                    if (!extractor.advance()) break
-                }
-            }
-        } finally {
-            extractor.release()
-        }
+    private class Track(val extractor: MediaExtractor, var output: Int = -1, var duration: Long = 0, var done: Boolean = false) {
+        var adts = false
+        var rate = 1
+        var last = -1L
     }
 
+    private const val IS_ADTS = "is-adts"
+
     /**
-     * Baştaki kaç örnek atlanmalı? Parçalı MP4'lerde sesin sıfırdan önceki hazırlık karelerini Android eksi zaman yerine
-     * çok büyük bir sayı (2³² tik, 44,1 kHz'de 27 saat) olarak verir; bunlar yazılırsa dosyanın süresi 27 saat görünür.
+     * Android, TS akışındaki sesi birkaç kareyi bir arada ve ADTS başlıklarıyla verir. MP4'te her kare ayrı ve başlıksız
+     * durur; olduğu gibi yazılırsa ses oynatıcılarda bozuk çıkar. Karelerin (başlangıç, uzunluk) yerleri; [data] ADTS
+     * değilse boş.
      */
-    internal fun primingSamples(times: List<Long>): Int {
-        val real = times.minOrNull() ?: return 0
-        return times.takeWhile { it - real > 3_600_000_000L }.size
+    internal fun adtsFrames(data: ByteArray, size: Int): List<Pair<Int, Int>> {
+        val frames = mutableListOf<Pair<Int, Int>>()
+        var at = 0
+        while (at < size) {
+            fun byte(i: Int) = data[at + i].toInt() and 0xFF
+            if (at + 7 > size || byte(0) != 0xFF || byte(1) and 0xF6 != 0xF0) return emptyList()
+            val length = (byte(3) and 3 shl 11) or (byte(4) shl 3) or (byte(5) shr 5)
+            val header = if (byte(1) and 1 == 1) 7 else 9
+            if (length <= header || at + length > size) return emptyList()
+            frames += at + header to length - header
+            at += length
+        }
+        return frames
     }
 
     private fun run(muxer: MediaMuxer, videoFile: File, audioFile: File, onProgress: (Float) -> Unit, isActive: () -> Boolean) {
@@ -99,13 +97,19 @@ object TrackMuxer {
                     track.extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME).orEmpty().startsWith(prefix)
                 } ?: error("Dosyada ${prefix.trimEnd('/')} izi yok")
                 track.extractor.selectTrack(index)
-                // Sesin eksi zamanlı hazırlık kareleri atlanır (bkz. primingSamples).
-                android.util.Log.i("GTMUX", "$prefix ilk=${firstTimes(file, index)} ${format0(track.extractor, index)}")
-                repeat(primingSamples(firstTimes(file, index))) { track.extractor.advance() }
+                // Sıfırdan önceki hazırlık kareleri (kodlayıcı gecikmesi) eksi zamanlıdır ve MP4'e yazılamaz: atlanır.
+                while (track.extractor.sampleTrackIndex >= 0 && track.extractor.sampleTime < 0) {
+                    if (!track.extractor.advance()) break
+                }
                 val format = track.extractor.getTrackFormat(index)
                 if (format.containsKey(MediaFormat.KEY_DURATION)) track.duration = format.getLong(MediaFormat.KEY_DURATION)
                 if (format.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) {
                     bufferSize = maxOf(bufferSize, format.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE))
+                }
+                if (format.containsKey(IS_ADTS) && format.getInteger(IS_ADTS) == 1) {
+                    track.adts = true
+                    format.setInteger(IS_ADTS, 0)
+                    track.rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE).coerceAtLeast(1)
                 }
                 track.output = muxer.addTrack(format)
             }
@@ -127,11 +131,23 @@ object TrackMuxer {
                     continue
                 }
                 val flags = if (next.extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
-                info.set(0, size, time, flags)
-                muxer.writeSampleData(next.output, buffer, info)
+                val frames = if (next.adts) adtsFrames(buffer.array(), size) else emptyList()
+                if (next.adts && frames.isEmpty()) error("Ses kareleri ayrılamadı")
+                if (frames.isEmpty()) {
+                    info.set(0, size, time, flags)
+                    muxer.writeSampleData(next.output, buffer, info)
+                    next.last = time
+                } else {
+                    frames.forEachIndexed { i, (offset, length) ->
+                        // Yuvarlama yüzünden iki paketin sınırında zaman geri gitmesin.
+                        val at = maxOf(time + i * 1_024_000_000L / next.rate, next.last + 1)
+                        info.set(offset, length, at, flags)
+                        muxer.writeSampleData(next.output, buffer, info)
+                        next.last = at
+                    }
+                }
                 firstTime = minOf(firstTime, time)
                 lastTime = maxOf(lastTime, time)
-                if (samples < 12 || time > 19_500_000) android.util.Log.i("GTMUX", "iz ${next.output} t=$time boy=$size")
                 next.extractor.advance()
                 if (++samples % 200 == 0) {
                     if (!isActive()) throw CancellationException("Birleştirme durduruldu")
@@ -142,6 +158,8 @@ object TrackMuxer {
                     }
                 }
             }
+            // Bir iz boş kaldıysa (ör. ses hiç okunamadı) sessiz bir video "tamamlandı" sayılmaz.
+            if (tracks.any { it.last < 0 }) error("İzlerden biri boş")
             muxer.stop()
             onProgress(1f)
             return (lastTime - firstTime).coerceAtLeast(0)
