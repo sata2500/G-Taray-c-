@@ -227,7 +227,8 @@ def profiles():
     time.sleep(1)
     shot("profil-ekle")
     tap(r"Kaydet")
-    tap(r"Kedi ?", wait=4)
+    # Yeni profil kaydedilince uygulama doğrudan ona geçer.
+    time.sleep(4)
     home()
     tap(r"Menü")
     see(r"Kedi ?")
