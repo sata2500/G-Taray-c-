@@ -75,6 +75,8 @@ class Log:
         pid, level, tag, msg = m.groups()
         ours = pid in self.pids or "com.gtarayici" in msg
         if FATAL.search(msg) and (ours or "gtarayici" in msg):
+            if killing and "has died" in msg:  # adım uygulamayı kendisi öldürüyor
+                return
             self.fatal.append((step_name, line))
             self.trace = 45
             say(f"!!! [{step_name}] {line}")
@@ -106,6 +108,7 @@ class Log:
 
 
 log = None
+killing = False
 
 
 # ---- ekran ----
@@ -310,8 +313,8 @@ def step(name, screenshot=True):
     """Adım süsleyicisi: sonuç yazılır, hata diğer adımları durdurmaz, sonda çökme denetlenir."""
     def deco(fn):
         def inner():
-            global step_name
-            step_name = name
+            global step_name, killing
+            step_name, killing = name, False
             began, crashes, before = time.time(), len(log.fatal), pid()
             say(f"▶ {name}")
             state, detail = "OK", ""

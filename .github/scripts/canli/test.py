@@ -270,6 +270,7 @@ def accessibility():
 
 @step("Süreç öldürülünce geri yükleme", False)
 def process_death():
+    s.killing = True
     open_url(f"{SITE}/ikinci.html", r"Buraya bağlantıyla.*")
     time.sleep(4)
     before = see(r"Sekmeler: \d+").desc
@@ -377,6 +378,7 @@ def pause_resume():
 
 @step("İndirirken uygulama ölürse", False)
 def download_kill():
+    s.killing = True
     sh("find /sdcard/Download -name 'yavas*' -delete")
     open_url(f"{SITE}/index.html", r"Deneme Sitesi")
     tap(r"Yavaş dosya", wait=3)
@@ -441,11 +443,19 @@ def pip():
     open_url(f"{SITE}/video.html", r"Video Sayfası")
     tap(r"Oynat", wait=5)
     shot("video-oynuyor")
+    state = next((t for t in s.texts() if t.startswith("durum:")), "durum yok")
+    say("  video " + state)
+    if "hata" in state:
+        print(sh("logcat -d -t 4000 | grep -iE 'codec|webcodec|MediaDecoder|MediaData|gecko.*(video|media)' | tail -40"), flush=True)
     key("KEYCODE_HOME")
-    time.sleep(4)
+    pinned = lambda: "pinned" in sh("dumpsys activity activities | grep -iE 'windowingMode=pinned' | head -3")
+    end = time.time() + 20
+    while not pinned() and time.time() < end:
+        time.sleep(1)
+    opened = pinned()
+    time.sleep(3)
     shot("video-pip")
-    if "pinned" not in sh(f"dumpsys activity activities | grep -iE 'windowingMode=pinned|mode=pinned' | head -3"):
-        say(sh("dumpsys activity activities | grep -iE 'windowingMode|pip' | sort | uniq -c | head -20"))
+    if not opened:
         raise Missing("resim içinde resim açılmadı")
     start()
     time.sleep(3)

@@ -20,7 +20,10 @@ def build():
     open(p("index.html"), "w").write(page("Deneme Sitesi", links + text))
     open(p("ikinci.html"), "w").write(page("İkinci Sayfa", "<p>Buraya bağlantıyla gelindi.</p>"))
     open(p("video.html"), "w").write(page("Video Sayfası", "<video id=v src=video.webm controls playsinline loop style='width:100%'></video>"
-        "<p><button onclick='v.play()' style='font-size:28px;padding:20px'>Oynat</button></p>"))
+        "<p><button onclick='v.play()' style='font-size:28px;padding:20px'>Oynat</button></p><p id=d>durum: bekliyor</p>"
+        "<script>v.onerror=()=>d.textContent='durum: hata '+v.error.code+' '+v.error.message;"
+        "v.ontimeupdate=()=>{if(!v.error)d.textContent='durum: '+v.currentTime.toFixed(0)+' sn, '+v.videoWidth+'x'+v.videoHeight+', '"
+        "+v.getVideoPlaybackQuality().totalVideoFrames+' kare'}</script>"))
     open(p("ses.html"), "w").write(page("Ses Sayfası", "<audio id=a src=ses.mp3 controls loop></audio>"
         "<p><button onclick='a.play()' style='font-size:28px;padding:20px'>Oynat</button></p>"))
     open(p("giris.html"), "w").write(page("Giriş Sayfası", "<form method=post action=giris-tamam.html>"
