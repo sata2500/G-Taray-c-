@@ -203,7 +203,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     return
                 left -= len(data)
                 if slow:
-                    time.sleep(0.15)
+                    time.sleep(0.4)
 
 
 if __name__ == "__main__":

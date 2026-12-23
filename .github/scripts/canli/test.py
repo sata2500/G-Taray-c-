@@ -823,6 +823,7 @@ PARTS = {
     "dosya": [download, pause_resume, download_kill, book, text_file, page_files, detect_video, detect_stream, detect_dash, speed_file, speed_stream, pip, background_audio, vault],
     "haber": [feed],
     "hiz": [speed_file, speed_stream],
+    "duraklat": [pause_resume, download_kill],
     "indirme": [download, detect_video, detect_stream, detect_dash],
     "araclar": [settings, theme, settings_search, extensions, adblock, translate, qr, guide, report, page_tools, menu_edit, hostile_intents,
                 backup, vpn, password, monkey],
