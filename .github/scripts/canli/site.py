@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Canlı emülatör testinin yerel sitesi: video, HLS, form, kitap, büyük dosya. Emülatörden http://10.0.2.2:8099."""
-import base64, hashlib, http.server, os, random, re, subprocess, sys, time, zipfile
+import base64, hashlib, http.server, itertools, os, random, re, shutil, subprocess, sys, threading, time, zipfile
 
 ROOT = sys.argv[1]
 PORT = 8099
@@ -16,7 +16,7 @@ def build():
     p = lambda n: os.path.join(ROOT, n)
     text = "".join(f"<p>Paragraf {i}. Bu, kaydırma ve arama denemesi için yazılmış bir cümledir.</p>" for i in range(80))
     links = "".join(f"<p><a href='{h}'>{t}</a></p>" for h, t in [
-        ("buyuk.bin", "Büyük dosya"), ("yavas.bin", "Yavaş dosya"), ("kitap.epub", "Kitap"), ("turkce.txt", "Metin"), ("ikinci.html", "İkinci sayfa")])
+        ("buyuk.bin", "Büyük dosya"), ("yavas.bin", "Yavaş dosya"), ("sinirli.bin", "Sınırlı dosya"), ("kitap.epub", "Kitap"), ("turkce.txt", "Metin"), ("ikinci.html", "İkinci sayfa")])
     open(p("index.html"), "w").write(page("Deneme Sitesi", links + text))
     open(p("ikinci.html"), "w").write(page("İkinci Sayfa", "<p>Buraya bağlantıyla gelindi.</p>"))
     open(p("video.html"), "w").write(page("Video Sayfası", "<video id=v src=video.webm controls playsinline loop style='width:100%'></video>"
@@ -69,8 +69,21 @@ def build():
     subprocess.run(ff + src + ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "24", "-c:a", "aac", "-t", "20", "-hls_time", "1", "-hls_playlist_type", "vod",
                                "-hls_segment_filename", p("g%d.ts"), p("gizli.m3u8")], check=True)
     subprocess.run(ff + src + enc + ["-f", "dash", "-seg_duration", "2", p("akis.mpd")], check=True, cwd=ROOT)
+    # Tek dosyalı DASH (parçalar bayt aralığı): uygulama bunu aralıklara bölerek indirir.
+    subprocess.run(ff + ["-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=24,noise=alls=40:allf=t", "-f", "lavfi", "-i", "sine=frequency=440",
+                         "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-g", "48", "-b:v", "10M", "-maxrate", "10M", "-bufsize", "10M",
+                         "-c:a", "aac", "-t", "20", "-f", "dash", "-single_file", "1", "-single_file_name", "tek-stream$RepresentationID$.mp4", p("tek.mpd")], check=True, cwd=ROOT)
+    open(p("tek.html"), "w").write(page("Hız Yayını", "<script>fetch('tek.mpd').then(r=>r.text()).then(()=>{d.textContent='akış yüklendi'})</script><p id=d>bekliyor</p>"))
+    shutil.copy(p("buyuk.bin"), p("sinirli.bin"))
     for n in ("buyuk.bin", "yavas.bin"):
         print(n, hashlib.sha256(open(p(n), "rb").read()).hexdigest())
+
+
+# Hız denemesi: bağlantı sayısını sınırlayan sunucu. Fazla istekler reddedilmez, sıra gelene kadar yanıtsız bekler;
+# her bağlantı saniyede ~1 MB verir. Yayında her 4. yanıt 1,2 MB'ta kesilir, her 5. yanıt saniyede ~130 KB verir.
+LIMITED = {"sinirli.bin": (3, False), "tek-stream0.mp4": (6, True), "tek-stream1.mp4": (6, True)}
+COUNTS = {name: itertools.count(1) for name in LIMITED}
+SLOTS = {name: threading.Semaphore(limit) for name, (limit, _) in LIMITED.items()}
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -115,7 +128,35 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return os.path.join(ROOT, f"g{m[1]}.ts"), "application/octet-stream"
         return self.translate_path(self.path), None
 
+    def stream_limited(self, path, start, end, rough):
+        number = next(COUNTS[os.path.basename(path)])
+        cut = 1_200_000 if rough and number % 4 == 0 else 0
+        pause = 0.48 if rough and number % 5 == 0 else 0.06
+        try:
+            with open(path, "rb") as f:
+                f.seek(start)
+                left, sent = end - start + 1, 0
+                while left > 0:
+                    data = f.read(min(65536, left))
+                    self.wfile.write(data)
+                    left -= len(data)
+                    sent += len(data)
+                    if cut and sent >= cut and left > 0:
+                        self.close_connection = True
+                        return
+                    time.sleep(pause)
+        except OSError:
+            self.close_connection = True
+
     def do_GET(self):
+        name = os.path.basename(self.path.split("?")[0])
+        if name not in SLOTS:
+            return self.answer()
+        print(f"  site: {name} {self.headers.get('Range')}", flush=True)
+        with SLOTS[name]:
+            self.answer()
+
+    def answer(self):
         found = self.special()
         if found is None:
             return
@@ -144,6 +185,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if path.endswith((".bin", ".epub", ".txt")):
             self.send_header("Content-Disposition", f'attachment; filename="{os.path.basename(path)}"')
         self.end_headers()
+        limited = LIMITED.get(os.path.basename(path))
+        if limited:
+            self.wfile.flush()
+            self.stream_limited(path, start, end, limited[1])
+            return
         slow = path.endswith("yavas.bin")
         with open(path, "rb") as f:
             f.seek(start)

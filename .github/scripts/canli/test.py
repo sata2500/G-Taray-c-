@@ -513,6 +513,30 @@ def detect_stream():
     return saved_media("Gizli*.mp4", 90, ["audio", "video"])
 
 
+@step("Hız: bağlantı sınırı olan sunucu")
+def speed_file():
+    open_url(f"{SITE}/index.html", r"Deneme Sitesi")
+    tap(r"Sınırlı dosya")
+    see(r"Dosya indirilsin mi\?", 15)
+    tap(r"İndir")
+    began = time.time()
+    expect_digest("sinirli.bin", 400)
+    return f"24 MB, {time.time() - began:.0f} sn (en iyi ~8 sn)"
+
+
+@step("Hız: kopan ve sınırlı yayın")
+def speed_stream():
+    open_url(f"{SITE}/tek.html", r"akış yüklendi")
+    tap(r"Videoyu indir", timeout=10, wait=3)
+    tap(r"İndir")
+    began = time.time()
+    start(action="OPEN_DOWNLOADS")
+    time.sleep(6)
+    shot("hiz-yayin")
+    result = saved_media("Hız*.mp4", 400, ["audio", "video"])
+    return f"{result} · {time.time() - began:.0f} sn"
+
+
 @step("DASH akışı (ses ve görüntü ayrı)")
 def detect_dash():
     open_url(f"{SITE}/dash.html", r"akış yüklendi")
@@ -796,8 +820,9 @@ def vpn():
 PARTS = {
     "gezinme": [feed, address, suggestions, links, toolbar, find_in_page, desktop, bookmarks, history, reading, reader, read_aloud,
                 site_info, permission, login, tabs, groups, profiles, private, rotate, accessibility, process_death, activity_death, offline],
-    "dosya": [download, pause_resume, download_kill, book, text_file, page_files, detect_video, detect_stream, detect_dash, pip, background_audio, vault],
+    "dosya": [download, pause_resume, download_kill, book, text_file, page_files, detect_video, detect_stream, detect_dash, speed_file, speed_stream, pip, background_audio, vault],
     "haber": [feed],
+    "hiz": [speed_file, speed_stream],
     "indirme": [download, detect_video, detect_stream, detect_dash],
     "araclar": [settings, theme, settings_search, extensions, adblock, translate, qr, guide, report, page_tools, menu_edit, hostile_intents,
                 backup, vpn, password, monkey],
