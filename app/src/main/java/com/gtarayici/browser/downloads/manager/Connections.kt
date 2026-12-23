@@ -85,6 +85,7 @@ internal class Line(private val lock: Any, val droppable: Boolean) {
     private val opened = System.nanoTime()
     private val bytes = AtomicLong()
     @Volatile private var last = opened
+    @Volatile private var first = 0L
     @Volatile private var response: Response? = null
     @Volatile private var dropped = false
     @Volatile internal var onDrop: () -> Unit = {}
@@ -93,7 +94,8 @@ internal class Line(private val lock: Any, val droppable: Boolean) {
     private var seen = 0L
 
     val received: Long get() = bytes.get()
-    val ageMs: Long get() = (System.nanoTime() - opened) / 1_000_000
+    /** İlk bayttan beri geçen süre (sunucunun sırasında beklenen süre hıza katılmaz). */
+    val flowMs: Long get() = if (first == 0L) 0 else (System.nanoTime() - first) / 1_000_000
     val silentMs: Long get() = (System.nanoTime() - last) / 1_000_000
 
     fun attach(value: Response) {
@@ -108,6 +110,7 @@ internal class Line(private val lock: Any, val droppable: Boolean) {
     }.also {
         bytes.addAndGet(it.toLong())
         last = System.nanoTime()
+        if (first == 0L && it > 0) first = last
     }
 
     internal fun measure(seconds: Double) {
@@ -128,7 +131,13 @@ internal class Line(private val lock: Any, val droppable: Boolean) {
  * Açık bağlantıları her saniye denetler: ötekiler ilerlerken susan ya da onlardan çok yavaş kalan bağlantı bırakılır ve
  * iş kaldığı bayttan yeni bir bağlantıyla sürer. Böylece tek kötü bağlantı bütün indirmeyi bekletmez.
  */
-internal class ConnectionWatch(private val stats: TransferStats, private val silentMs: Long = SILENT_MS, private val tickMs: Long = 1_000) {
+internal class ConnectionWatch(
+    private val stats: TransferStats,
+    /** Kullanılabilecek bağlantı sayısı; açık olan bundan azsa ötekiler yavaş kalanı bekliyor demektir. */
+    private val workers: Int,
+    private val silentMs: Long = SILENT_MS,
+    private val tickMs: Long = 500,
+) {
     private val lines: MutableSet<Line> = ConcurrentHashMap.newKeySet()
     /** Biten bağlantıların ortalama hızları (son birkaçı). */
     private val finished = java.util.concurrent.ConcurrentLinkedDeque<Double>()
@@ -142,13 +151,17 @@ internal class ConnectionWatch(private val stats: TransferStats, private val sil
 
     private fun check() {
         lines.forEach { it.measure(tickMs / 1_000.0) }
+        // Boşta bağlantı varken indirmenin süresini yavaş kalan belirler; o zaman daha erken davranılır.
+        val waiting = lines.size < minOf(workers, stats.fewest.get())
+        val factor = if (waiting) WAITING_SLOW_FACTOR else SLOW_FACTOR
+        val patience = if (waiting) silentMs / 5 else silentMs / 3
         lines.filter { it.droppable }.forEach { line ->
-            val others = lines.filter { it !== line && it.rate > 0 && it.silentMs < tickMs * 3 }.map { it.rate }
+            val others = lines.filter { it !== line && it.rate > 0 && it.silentMs < 3_000 }.map { it.rate }
             val known = (others + finished).sorted()
             val typical = if (known.size >= 2) known[known.size / 2] else null
             val counter = when {
                 line.silentMs > silentMs && (others.isNotEmpty() || lines.size == 1 && typical != null) -> stats.silent
-                line.received > 0 && line.ageMs > silentMs / 2 && typical != null && line.rate * SLOW_FACTOR < typical -> stats.slow
+                line.received > 0 && line.flowMs > patience && typical != null && line.rate * factor < typical -> stats.slow
                 else -> null
             }
             if (counter != null) {
@@ -186,7 +199,7 @@ internal class ConnectionWatch(private val stats: TransferStats, private val sil
         } finally {
             lines -= line
             if (line.received > MIN_SAMPLE) {
-                finished.addLast(line.received * 1_000.0 / line.ageMs.coerceAtLeast(1))
+                finished.addLast(line.received * 1_000.0 / line.flowMs.coerceAtLeast(1))
                 while (finished.size > 8) finished.pollFirst()
             }
         }
@@ -195,8 +208,9 @@ internal class ConnectionWatch(private val stats: TransferStats, private val sil
     companion object {
         const val SILENT_MS = 10_000L
         /** Bir parça en çok bu kadar kez bırakılır; ötesinde bağlantının kendi zaman aşımı geçerlidir. */
-        const val MAX_DROPS = 2
+        const val MAX_DROPS = 4
         private const val SLOW_FACTOR = 3
+        private const val WAITING_SLOW_FACTOR = 2
         private const val MIN_SAMPLE = 64 * 1024
     }
 }

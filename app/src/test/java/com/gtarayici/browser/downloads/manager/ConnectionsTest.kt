@@ -153,6 +153,55 @@ class ConnectionsTest {
         assertTrue("$millis ms", millis < 8_000)
     }
 
+    /**
+     * Canlı testteki sunucunun benzeri: aynı anda 6 yanıt (fazlası sırada bekler), bağlantı başına ~1 MB/sn, her 4. yanıt
+     * kesilir, her 5. yanıt ~130 KB/sn. Yavaş yanıtların tek başına bitmesi beklenirse ~16 saniye sürer.
+     */
+    @Test
+    fun roughServerStaysFast() {
+        val file = file + file
+        val slots = java.util.concurrent.Semaphore(6)
+        val number = AtomicInteger()
+        val server = object : Client() {
+            override fun fetch(request: Request): Response {
+                val (start, end) = request.headers!!["Range"]!!.removePrefix("bytes=").split('-').map { it.toInt() }
+                val n = number.incrementAndGet()
+                slots.acquire()
+                val body = object : InputStream() {
+                    private var at = start
+                    private val closed = java.util.concurrent.atomic.AtomicBoolean()
+                    override fun read(): Int = throw UnsupportedOperationException()
+                    override fun read(b: ByteArray, off: Int, len: Int): Int {
+                        if (at > end) return -1
+                        if (n % 4 == 0 && at - start > 1_200_000 || closed.get()) throw IOException("Connection reset")
+                        Thread.sleep(if (n % 5 == 0) 240 else 30)
+                        val length = minOf(len, end - at + 1, 32 * 1024)
+                        System.arraycopy(file, at, b, off, length)
+                        at += length
+                        return length
+                    }
+                    override fun close() { if (closed.compareAndSet(false, true)) slots.release() }
+                }
+                val headers = MutableHeaders("Content-Range" to "bytes $start-$end/${file.size}", "Content-Length" to "${end - start + 1}")
+                return Response(request.url, 206, headers, Response.Body(body))
+            }
+        }
+        val stats = TransferStats()
+        val millis = measureTimeMillis {
+            runBlocking {
+                val piece = 2 * 1024 * 1024
+                val segments = (0 until file.size step piece).mapIndexed { i, start ->
+                    HlsSegment(url, i.toLong(), null, ByteRange(start.toLong(), minOf(piece, file.size - start).toLong()))
+                }
+                val out = ByteArrayOutputStream()
+                HlsDownloader(server, stats).download(HlsPlaylist.Media(segments, null, live = false, unsupportedEncryption = null), RequestContext(), out, parallel = 8) { _, _ -> }
+                assertArrayEquals(file, out.toByteArray())
+            }
+        }
+        println("OLCUM $millis ms ${stats.summary(8, file.size.toLong(), millis)}")
+        assertTrue("$millis ms", millis < 11_000)
+    }
+
     /** Az sayıda büyük parçadan oluşan yayın bölümlere ayrılır; toplamı yine aynı dosyadır. */
     @Test
     fun largeRangedSegmentsAreSplit() = runBlocking {

@@ -217,7 +217,7 @@ class SegmentedDownloader(
         val total = if (parts.isNotEmpty() && parts.all { it.end >= 0 }) parts.maxOf { it.end } + 1 else -1
         val workers = if (canSplit) parallel.coerceAtLeast(1) else parallel.coerceIn(1, pending.size.coerceAtLeast(1))
         val crew = Crew(workers, stats)
-        val watch = ConnectionWatch(stats, silentMs)
+        val watch = ConnectionWatch(stats, workers, silentMs)
         /** Bağlantı başına sıradaki iş: önce bekleyen parça, yoksa en yavaş parçanın kalanından pay. */
         fun next(): SegmentProgress? {
             pending.poll()?.let { return it }

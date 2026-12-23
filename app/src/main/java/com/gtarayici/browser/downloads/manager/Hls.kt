@@ -374,7 +374,7 @@ class HlsDownloader(
         }
         val workers = parallel.coerceAtLeast(1)
         val crew = Crew(workers, stats)
-        val watch = ConnectionWatch(stats, silentMs)
+        val watch = ConnectionWatch(stats, workers, silentMs)
         val results = java.util.concurrent.ConcurrentHashMap<Int, CompletableDeferred<Fetched>>()
         fun result(index: Int) = results.getOrPut(index) { CompletableDeferred() }
         /** Bellekteki bayt: inmekte olan ve sırasını bekleyen parçalar. */
