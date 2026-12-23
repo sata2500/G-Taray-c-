@@ -4,13 +4,13 @@ Telefon bilgisayara USB ile bağlıyken, uygulamanın hata ayıklama sürümü k
 ekran görüntüleri ve `logcat` kayıtlarıyla baştan sona denenir. Bulunan her sorun bu belgenin sonundaki
 tabloya yazılır ve düzeltilir.
 
-## GitHub'da sanal telefonla otomatik test
+## GitHub'da sanal telefonla test
 
 Telefon bağlamadan da temel bir deneme yapılabilir: **Actions → "Emülatör testi" → Run workflow** (telefonun
 tarayıcısından da olur). İş akışı hata ayıklama sürümünü derler, sanal bir Android 14 telefonda kurar, açar, ilk açılış
 rehberini geçer, bir sayfa açar, arka plana alıp geri döner, ekranı döndürür ve `logcat`'te çökme arar. Sonuç tablosu
 çalıştırmanın **Summary** sayfasındadır; ekran görüntüleri ve süzülmüş `logcat` 1 gün saklanan küçük bir eserdedir.
-Uygulama kodunu değiştiren her çekme isteğinde (PR) de kendiliğinden çalışır. Betik: `.github/scripts/emulator-smoke.sh`.
+Bütün emülatör testleri yalnızca elle başlatılır; hiçbir değişiklikte kendiliğinden çalışmaz. Betik: `.github/scripts/emulator-smoke.sh`.
 
 Aynı çalıştırmada cihaz üstü testler (`app/src/androidTest`) de sanal telefonda çalışır: veritabanı göçleri
 (1. sürümden yükseltilen kullanıcının geçmişi/yer imleri korunuyor mu), profiller arası veri ayrımı ve anahtar deposu

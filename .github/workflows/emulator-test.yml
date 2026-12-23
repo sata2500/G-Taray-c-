@@ -14,15 +14,6 @@ on:
         description: "Açılacak sayfa (https://...)"
         required: false
         default: "https://example.com"
-  pull_request:
-    paths:
-      - app/**
-      - webapk-shell/**
-      - gradle/**
-      - "*.gradle.kts"
-      - gradle.properties
-      - .github/workflows/emulator-test.yml
-      - .github/scripts/emulator-smoke.sh
 
 concurrency:
   group: emulator-${{ github.ref }}

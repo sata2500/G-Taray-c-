@@ -10,13 +10,6 @@ on:
         description: "arayuz: ana ekranlar · eklenti: masaüstü eklentisi kurulumu · canli: tüm özelliklerin canlı testi (canli-dosya, canli-indirme, canli-gezinme, canli-araclar: tek bölüm)"
         required: false
         default: arayuz
-  push:
-    branches:
-      - "arayuz/**"
-    paths:
-      - app/**
-      - .github/workflows/ui-screenshots.yml
-      - .github/scripts/ui-shots.sh
 
 concurrency:
   group: ui-shots-${{ github.ref }}-${{ github.event.inputs.senaryo || 'arayuz' }}
