@@ -13,7 +13,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.coroutineContext
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import mozilla.components.concept.fetch.Client
 import mozilla.components.concept.fetch.MutableHeaders
 import mozilla.components.concept.fetch.Request
@@ -160,6 +160,9 @@ class SegmentProgress(initial: Segment) {
 class SegmentedDownloader(
     private val client: Client,
     private val retries: Int = 5,
+    private val stats: TransferStats = TransferStats(),
+    /** Ötekiler ilerlerken bu kadar susan bağlantı yenilenir. */
+    private val silentMs: Long = ConnectionWatch.SILENT_MS,
 ) {
     suspend fun probe(url: String, context: RequestContext): Probe = withContext(Dispatchers.IO) {
         val response = fetch(url, context, range = "bytes=0-0")
@@ -190,6 +193,9 @@ class SegmentedDownloader(
      * [dynamic] açıksa (sunucu parçalı indirmeyi destekliyorsa) sırada parça kalmayınca boşa çıkan bağlantı, en çok
      * kalanı olan parçanın kalanını ikiye böler ve ikinci yarıyı alır; yeni parça [onNewPart] ile bildirilir (sürdürmek
      * için saklanmalı). Böylece dosyanın sonu tek bir yavaş bağlantıyı beklemez.
+     *
+     * Tek bir bağlantının sorunu indirmeyi durdurmaz: takılan bağlantı yenilenir ([ConnectionWatch]), sunucunun geri
+     * çevirdiği bağlantı işini ötekilere bırakır ([Crew]).
      */
     suspend fun download(
         url: String,
@@ -210,27 +216,35 @@ class SegmentedDownloader(
         // Parçalar dosyanın tamamını kapladığından en sondaki parçanın bitişi dosyanın boyutunu verir.
         val total = if (parts.isNotEmpty() && parts.all { it.end >= 0 }) parts.maxOf { it.end } + 1 else -1
         val workers = if (canSplit) parallel.coerceAtLeast(1) else parallel.coerceIn(1, pending.size.coerceAtLeast(1))
+        val crew = Crew(workers, stats)
+        val watch = ConnectionWatch(stats, silentMs)
         /** Bağlantı başına sıradaki iş: önce bekleyen parça, yoksa en yavaş parçanın kalanından pay. */
         fun next(): SegmentProgress? {
             pending.poll()?.let { return it }
             if (!canSplit) return null
-            synchronized(all) {
-                val victim = all.filterNot { it.complete }.maxByOrNull { it.remaining } ?: return null
-                val piece = victim.trySplit(nextIndex.getAndIncrement(), MIN_SPLIT_BYTES) ?: return null
-                all += piece
-                onNewPart(piece)
-                return piece
-            }
+            val victim = all.filterNot { it.complete }.maxByOrNull { it.remaining } ?: return null
+            val piece = victim.trySplit(nextIndex.getAndIncrement(), MIN_SPLIT_BYTES) ?: return null
+            all += piece
+            onNewPart(piece)
+            return piece
         }
+        val watcher = launch { watch.run() }
         (0 until workers).map {
             async(Dispatchers.IO) {
+                var rests = 0
                 while (true) {
                     coroutineContext.ensureActive()
-                    val part = next() ?: break
-                    downloadPart(url, context, part, sink, onBytes, single = single, total = total)
+                    val part = crew.take(::next) ?: break
+                    try {
+                        downloadPart(url, context, part, sink, onBytes, single = single, total = total, crew = crew, watch = watch)
+                    } catch (e: IOException) {
+                        if (!Crew.mayBeLimit(e) || !crew.leave { pending.add(part) }) throw e
+                        if (!crew.rest(++rests)) break
+                    }
                 }
             }
         }.awaitAll()
+        watcher.cancel()
         Unit
     }
 
@@ -243,19 +257,25 @@ class SegmentedDownloader(
         single: Boolean,
         /** Dosyanın yoklamada bildirilen boyutu; bilinmiyorsa -1. */
         total: Long,
+        crew: Crew,
+        watch: ConnectionWatch,
     ) {
         var attempt = 0
+        var drops = 0
         // İlerleme kaydedildikçe deneme sayacı sıfırlanır: saatlerce süren bir indirmede ara ara kopan bağlantı
         // (ör. Wi-Fi ↔ mobil veri geçişi) toplam deneme hakkını tüketmez.
         var progressMark = part.done.get()
         fun countFailure(): Int {
             val now = part.done.get()
             if (now > progressMark) {
+                // Epeyce veri geldikten sonra kopan bağlantı beklemeden yenilenir.
+                attempt = if (now - progressMark >= QUICK_RETRY_BYTES) -1 else 0
                 progressMark = now
-                attempt = 0
             }
             return ++attempt
         }
+        // Başka bağlantılar varken uzun uzun denenmez; iş onlara bırakılabilir.
+        fun allowed() = if (crew.alone) retries else minOf(retries, SHARED_RETRIES)
         while (true) {
             coroutineContext.ensureActive()
             val from = part.start + part.done.get()
@@ -269,25 +289,34 @@ class SegmentedDownloader(
                     from > 0 -> "bytes=$from-"
                     else -> null
                 }
-                fetch(url, context, range).use { response ->
-                    when {
-                        response.status == 206 ->
-                            // Yanlış yerden başlayan ya da başka boyutta bir dosyadan gelen parça dosyayı bozar.
-                            if (!matchesRange(response.headers["Content-Range"], from, total)) throw RangeNotHonoredException()
-                        response.status == 200 && from == 0L -> Unit
-                        // Sunucu aralığı yok sayıp tüm dosyayı gönderdiyse ve bu parça baştan başlamıyorsa kullanılamaz.
-                        response.status == 200 -> if (single) part.done.set(0) else throw RangeNotHonoredException()
-                        else -> throw HttpStatusException(response.status)
+                watch.connect(part.lock, droppable = knownEnd && drops < ConnectionWatch.MAX_DROPS) { line ->
+                    fetch(url, context, range).use { response ->
+                        line.attach(response)
+                        when {
+                            response.status == 206 ->
+                                // Yanlış yerden başlayan ya da başka boyutta bir dosyadan gelen parça dosyayı bozar.
+                                if (!matchesRange(response.headers["Content-Range"], from, total)) throw RangeNotHonoredException()
+                            response.status == 200 && from == 0L -> Unit
+                            // Sunucu aralığı yok sayıp tüm dosyayı gönderdiyse ve bu parça baştan başlamıyorsa kullanılamaz.
+                            response.status == 200 -> if (single) line.write { part.done.set(0); 0 } else throw RangeNotHonoredException()
+                            else -> throw HttpStatusException(response.status)
+                        }
+                        response.body.useStream { input -> copy(input, part, sink, onBytes, line) }
                     }
-                    val work = coroutineContext
-                    response.body.useStream { input -> copy(input, part, sink, onBytes) { work.isActive } }
                 }
                 if (!knownEnd || part.complete) return
                 // Bağlantı erken kapandı: kaldığı yerden devam.
                 throw IOException("Bağlantı erken kapandı")
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: DroppedException) {
+                drops++
+                // Hiç yanıt alamayan bağlantı, sunucunun sınırına takılmış olabilir.
+                if (!e.received && countFailure() > allowed()) throw e
             } catch (e: HttpStatusException) {
+                stats.refused.incrementAndGet()
+                // Başka bağlantılar çalışırken gelen ret, büyük olasılıkla bağlantı sayısı sınırıdır.
+                if (Crew.refusal(e.status) && !crew.alone) throw e
                 // 4xx kalıcıdır (izin yok, bulunamadı); yeniden denemek işe yaramaz. 429 ve 5xx denenir.
                 if (e.status in 400..499 && e.status != 429 && e.status != 408) throw e
                 if (countFailure() > retries) throw e
@@ -295,44 +324,31 @@ class SegmentedDownloader(
             } catch (e: RangeNotHonoredException) {
                 throw e
             } catch (e: IOException) {
-                if (countFailure() > retries) throw e
+                stats.cuts.incrementAndGet()
+                if (countFailure() > allowed()) throw e
                 delay(backoff(attempt))
             }
         }
     }
 
-    /**
-     * Engelleyen (blocking) kopyalama döngüsü. Her okumadan önce işin iptal edilip edilmediğine bakar:
-     * duraklatılan iş hemen durmazsa, hemen ardından "Sürdür"e basılınca yeni iş aynı parçaya yazmaya başlar ve
-     * iki iş aynı ilerleme sayacını ilerleterek dosyayı bozar.
-     */
-    private fun copy(
-        input: InputStream,
-        part: SegmentProgress,
-        sink: DownloadSink,
-        onBytes: (Long) -> Unit,
-        isActive: () -> Boolean,
-    ) {
+    /** Engelleyen kopyalama döngüsü. Duraklatılan ya da bırakılan bağlantı [Line.write] ile artık yazamaz. */
+    private fun copy(input: InputStream, part: SegmentProgress, sink: DownloadSink, onBytes: (Long) -> Unit, line: Line) {
         val buffer = ByteArray(BUFFER)
         while (true) {
-            if (!isActive()) throw CancellationException("İndirme durduruldu")
             val read = input.read(buffer)
-            if (!isActive()) throw CancellationException("İndirme durduruldu")
             if (read < 0) return
             // Parçanın sonu bu sırada başka bir bağlantıyla paylaşılmış olabilir: sınır kilit altında okunur ve
             // sınırın ötesi yazılmaz (o baytlar artık diğer bağlantının işi).
-            val written = synchronized(part.lock) {
-                var length = read
+            val written = line.write {
                 val end = part.end
-                if (end >= 0) {
-                    val remaining = end - part.start + 1 - part.done.get()
-                    if (remaining <= 0) return
-                    if (length > remaining) length = remaining.toInt()
+                val length = if (end >= 0) minOf(read.toLong(), end - part.start + 1 - part.done.get()).toInt() else read
+                if (length > 0) {
+                    sink.write(part.start + part.done.get(), buffer, length)
+                    part.done.addAndGet(length.toLong())
                 }
-                sink.write(part.start + part.done.get(), buffer, length)
-                part.done.addAndGet(length.toLong())
-                length
+                length.coerceAtLeast(0)
             }
+            if (written == 0) return
             onBytes(written.toLong())
         }
     }
@@ -356,7 +372,7 @@ class SegmentedDownloader(
         return client.fetch(request)
     }
 
-    private fun backoff(attempt: Int): Long = (500L shl (attempt - 1).coerceAtMost(5)).coerceAtMost(15_000)
+    private fun backoff(attempt: Int): Long = if (attempt <= 0) 0 else (500L shl (attempt - 1).coerceAtMost(5)).coerceAtMost(15_000)
 
     class HttpStatusException(val status: Int) : IOException("HTTP $status")
     class RangeNotHonoredException : IOException("Sunucu parçalı indirmeyi desteklemiyor")
@@ -371,6 +387,8 @@ class SegmentedDownloader(
         }
 
         private const val BUFFER = 64 * 1024
+        private const val QUICK_RETRY_BYTES = 256L * 1024
+        private const val SHARED_RETRIES = 2
         /** Kalanı bundan küçük parçalar bölünmez (yeni bağlantının kurulması kazandırdığından pahalıya gelir). */
         private const val MIN_SPLIT_BYTES = 1L * 1024 * 1024
     }

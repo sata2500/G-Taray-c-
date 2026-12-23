@@ -337,6 +337,12 @@ class Components(private val context: Context) {
             journal = com.gtarayici.browser.downloads.manager.DownloadJournal(java.io.File(context.filesDir, "downloads/resume.json")),
             network = downloadNetwork.state,
             connections = { downloadPrefs.connections.value },
+            // Motor bir sunucuya (HTTP/1.1) varsayılan olarak 6 bağlantı açar; fazlası sırada bekleyip zaman aşımına
+            // uğrar ve indirme sürerken aynı sitenin sayfası da açılamaz. Sınır yalnızca indirme sırasında yükselir.
+            onActive = { active ->
+                val name = "network.http.max-persistent-connections-per-server"
+                if (active) com.gtarayici.browser.engine.GeckoPrefs.set(name, 24) else com.gtarayici.browser.engine.GeckoPrefs.clear(name)
+            },
         )
     }
 

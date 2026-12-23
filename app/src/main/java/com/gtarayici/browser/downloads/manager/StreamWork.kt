@@ -31,6 +31,8 @@ class StreamWork(val dir: File) {
         wanted: String?,
         wantedHeight: Int?,
         parallel: Int,
+        /** Tamamlanmamış parçalarla birlikte inen bayt. */
+        onLive: (Long) -> Unit = {},
         onProgress: (fraction: Float, bytes: Long) -> Unit,
     ): Result {
         dir.mkdirs()
@@ -42,13 +44,13 @@ class StreamWork(val dir: File) {
             val total = resolved.media.segments.size + (resolved.audio?.segments?.size ?: 0)
             var bytes = 0L
             try {
-                val videoBytes = track(hls, resolved.media, resolved.variant, context, video, "video", parallel) { done, size ->
+                val videoBytes = track(hls, resolved.media, resolved.variant, context, video, "video", parallel, onLive) { done, size ->
                     bytes = size
                     onProgress(done.toFloat() / total, size)
                 }
                 val sound = resolved.audio
                 if (audio != null && sound != null) {
-                    track(hls, sound, null, context, audio, "audio", parallel) { done, size ->
+                    track(hls, sound, null, context, audio, "audio", parallel, { onLive(videoBytes + it) }) { done, size ->
                         bytes = videoBytes + size
                         onProgress((resolved.media.segments.size + done).toFloat() / total, bytes)
                     }
@@ -70,6 +72,7 @@ class StreamWork(val dir: File) {
         file: File,
         name: String,
         parallel: Int,
+        onLive: (Long) -> Unit,
         onSegment: (Int, Long) -> Unit,
     ): Long {
         val note = File(dir, "$name.durum")
@@ -80,9 +83,10 @@ class StreamWork(val dir: File) {
         val from = saved?.segments ?: 0
         var bytes = saved?.bytes ?: 0
         onSegment(from, bytes)
+        onLive(bytes)
         if (from >= media.segments.size) return bytes
         FileOutputStream(file, true).use { out ->
-            hls.download(media, context, out, parallel, from, bytes) { done, size ->
+            hls.download(media, context, out, parallel, from, bytes, onLive) { done, size ->
                 bytes = size
                 // Tek büyük dosya akarken (done = 0) yarım parça sürdürülemez; not yalnızca biten parçalar içindir.
                 if (done > 0) write(note, Mark(signature, done, size))

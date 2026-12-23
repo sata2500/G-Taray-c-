@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -112,6 +113,8 @@ class DownloadQueue(
     userAgent: () -> String? = { null },
     /** Bağlantı durumu; yoksa her zaman bağlı sayılır. */
     private val network: StateFlow<NetworkState>? = null,
+    /** İndirme sürerken true: motorun sunucu başına bağlantı sınırı indirmelere yer açacak kadar yükseltilir. */
+    private val onActive: (Boolean) -> Unit = {},
 ) {
     // Gizli ve normal sekmelerin hangi sunucuda ne gerektiğine dair bilgisi karışmasın diye ayrı.
     private val normalClient: Client = direct?.let { RefererClient(client, it(false), userAgent) } ?: client
@@ -130,8 +133,8 @@ class DownloadQueue(
         return if (private && port != null) ProxiedClient(port) else if (private) privateClient else normalClient
     }
 
-    private fun segmentedFor(ctx: RequestContext) = SegmentedDownloader(clientFor(ctx.private))
-    private fun hlsFor(ctx: RequestContext) = HlsDownloader(clientFor(ctx.private))
+    private fun segmentedFor(ctx: RequestContext, stats: TransferStats = TransferStats()) = SegmentedDownloader(clientFor(ctx.private), stats = stats)
+    private fun hlsFor(ctx: RequestContext, stats: TransferStats) = HlsDownloader(clientFor(ctx.private), stats)
 
     /**
      * Şifresiz dosya: kasaya gidecekse uygulamanın kendi alanında geçici, değilse telefonun İndirilenler klasöründe
@@ -160,6 +163,13 @@ class DownloadQueue(
         var userPaused = false
         /** Bağlantı hatasından sonra kendiliğinden yeniden deneme sayısı. */
         var autoRetries = 0
+        /** Son yeniden denemedeki bayt: o günden beri ilerlendiyse deneme hakkı tazelenir. */
+        var retryMark = 0L
+        /** Bağlantı sorunlarının sayımı ve bu çalıştırmada inen bayt (tanılama kaydı için). */
+        @Volatile var stats = TransferStats()
+        @Volatile var startedAt = 0L
+        @Volatile var startedBytes = 0L
+        @Volatile var receivedAt = 0L
         /** Son hata geçiciydi (bağlantı/sunucu): "Yeniden dene" baştan değil kaldığı yerden sürer. */
         var resumableFailure = false
         /** Motorun verdiği hazır bağlantı okundu; ikinci kez okunamaz, sonraki deneme adresten yapılır. */
@@ -194,6 +204,9 @@ class DownloadQueue(
     private val forgotten: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     init {
+        scope.launch {
+            _tasks.map { tasks -> tasks.any { it.status == TaskStatus.RUNNING } }.distinctUntilChanged().collect(onActive)
+        }
         // Bağlantı gidince/gelince ya da "yalnızca Wi-Fi" değişince bekleyenler sürer, sürenler bekler.
         if (network != null || prefs != null) {
             scope.launch {
@@ -433,14 +446,17 @@ class DownloadQueue(
                         persist(id)
                     }
                     // Geçici ağ/sunucu sorunu: birkaç kez, giderek uzayan aralıklarla kendiliğinden yeniden denenir.
-                    transient && canResume(runtime) && runtime.autoRetries < AUTO_RETRIES && (prefs?.autoResume?.value ?: true) -> {
+                    transient && canResume(runtime) && (runtime.autoRetries < AUTO_RETRIES || runtime.bytes.get() - runtime.retryMark > RETRY_PROGRESS_BYTES) && (prefs?.autoResume?.value ?: true) -> {
+                        val progressed = runtime.bytes.get() - runtime.retryMark > RETRY_PROGRESS_BYTES
+                        if (progressed) runtime.autoRetries = 0
+                        runtime.retryMark = runtime.bytes.get()
                         runtime.autoRetries++
                         Diagnostics.log("indirme kesildi, yeniden denenecek (${runtime.autoRetries}/$AUTO_RETRIES): ${DownloadErrors.code(e)}", "indirme")
                         edit(id) { it.copy(status = TaskStatus.WAITING, waitingFor = WaitReason.RETRY, speed = 0) }
                         report(id)
                         persist(id)
                         scope.launch {
-                            delay(RETRY_DELAYS_MS[(runtime.autoRetries - 1).coerceIn(0, RETRY_DELAYS_MS.lastIndex)])
+                            delay(if (progressed) 1_000 else RETRY_DELAYS_MS[(runtime.autoRetries - 1).coerceIn(0, RETRY_DELAYS_MS.lastIndex)])
                             if (task(id)?.status == TaskStatus.WAITING && blocker() == null) {
                                 edit(id) { it.copy(status = TaskStatus.QUEUED, waitingFor = null) }
                                 schedule()
@@ -463,9 +479,28 @@ class DownloadQueue(
                     }
                 }
             } finally {
+                logTransfer(id, runtime)
                 withContext(kotlinx.coroutines.NonCancellable) { schedule() }
             }
         }
+    }
+
+    /** Aktarımın hızı ve bağlantı sorunları (adres ya da dosya adı yazılmaz). */
+    private fun logTransfer(id: String, runtime: Runtime) {
+        val began = runtime.startedAt.takeIf { it > 0 } ?: return
+        runtime.startedAt = 0
+        val bytes = runtime.bytes.get() - runtime.startedBytes
+        if (bytes < 1_000_000 && runtime.stats.clean) return
+        val connections = task(id)?.connections ?: return
+        val until = runtime.receivedAt.takeIf { it > began } ?: System.currentTimeMillis()
+        Diagnostics.log("aktarım: ${runtime.stats.summary(connections, bytes.coerceAtLeast(0), until - began)}", "indirme")
+    }
+
+    private fun beginTransfer(runtime: Runtime): TransferStats {
+        runtime.startedAt = System.currentTimeMillis()
+        runtime.receivedAt = 0
+        runtime.startedBytes = runtime.bytes.get()
+        return TransferStats().also { runtime.stats = it }
     }
 
     private fun reasonFor(runtime: Runtime, error: Exception): String {
@@ -565,21 +600,31 @@ class DownloadQueue(
                 }
                 report(id)
                 persist(id)
+                val stats = beginTransfer(runtime)
                 try {
-                    segmentedFor(ctx).download(
+                    segmentedFor(ctx, stats).download(
                         probe.finalUrl, ctx, parts.toList(), runtime.file!!.sink,
                         parallel = parallel,
                         dynamic = dynamic,
                         onNewPart = { parts.add(it) },
                         onBytes = { runtime.bytes.addAndGet(it) },
                     )
+                } catch (e: SegmentedDownloader.HttpStatusException) {
+                    // Yönlendirmenin verdiği imzalı adresin süresi indirme sürerken doldu: asıl adresten yenisi alınır.
+                    val progressed = runtime.bytes.get() > runtime.startedBytes
+                    if (e.status !in EXPIRED || !dynamic || !progressed || probe.finalUrl == request.url) throw e
+                    val fresh = segmentedFor(ctx).probe(request.url, ctx)
+                    if (!fresh.rangesSupported || !probe.sameFileAs(fresh.total, fresh.etag, fresh.lastModified)) throw e
+                    runtime.probe = fresh
+                    logTransfer(id, runtime)
+                    return run(id, runtime)
                 } catch (e: SegmentedDownloader.RangeNotHonoredException) {
                     // Sunucu parça isteğine uymadı: tek bağlantıyla baştan.
                     val single = java.util.concurrent.CopyOnWriteArrayList(listOf(SegmentProgress(Segment(0, 0, probe.total - 1))))
                     runtime.parts = single
                     runtime.bytes.set(0)
                     edit(id) { it.copy(connections = 1) }
-                    segmentedFor(ctx).download(probe.finalUrl, ctx, single, runtime.file!!.sink, onBytes = { runtime.bytes.addAndGet(it) })
+                    segmentedFor(ctx, stats).download(probe.finalUrl, ctx, single, runtime.file!!.sink, onBytes = { runtime.bytes.addAndGet(it) })
                 }
             }
         }
@@ -601,10 +646,17 @@ class DownloadQueue(
         runtime.bytes.set(0)
         edit(id) { it.copy(connections = parallel, fraction = it.fraction ?: 0f) }
         persist(id)
-        val result = work.fetch(hlsFor(ctx), request.url, ctx, request.variant, request.variantHeight, parallel) { fraction, bytes ->
+        val stats = beginTransfer(runtime)
+        val live: (Long) -> Unit = { bytes ->
+            // İlk bildirim önceki denemelerden kalan kısımdır; hıza sayılmaz.
+            if (runtime.startedBytes < 0) runtime.startedBytes = bytes
             runtime.bytes.set(bytes)
+        }
+        runtime.startedBytes = -1
+        val result = work.fetch(hlsFor(ctx, stats), request.url, ctx, request.variant, request.variantHeight, parallel, live) { fraction, _ ->
             edit(id) { it.copy(fraction = fraction) }
         }
+        runtime.receivedAt = System.currentTimeMillis()
         runtime.finishing = true
         val job = kotlin.coroutines.coroutineContext
         val (source, ext) = assemble(work, result) { job.isActive }
@@ -968,6 +1020,8 @@ class DownloadQueue(
         /** Kendiliğinden yeniden denemeler arasındaki bekleme. */
         private val RETRY_DELAYS_MS = longArrayOf(5_000, 20_000, 60_000)
         const val AUTO_RETRIES = 3
+        val EXPIRED = setOf(401, 403, 404, 410)
+        const val RETRY_PROGRESS_BYTES = 1L * 1024 * 1024
 
         /**
          * Hazır bağlantı bırakılıp adresten yeniden (çok parçalı) indirilsin mi? Adresin verdiği dosya, motorun verdiği

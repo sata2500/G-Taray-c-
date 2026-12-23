@@ -4,13 +4,20 @@ import java.io.IOException
 import java.io.OutputStream
 import java.net.URI
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 import javax.crypto.Cipher
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mozilla.components.concept.fetch.Client
 import mozilla.components.concept.fetch.Request
@@ -193,7 +200,12 @@ object HlsParser {
 }
 
 /** HLS ve DASH akışını tek dosyaya indirir (.ts veya fMP4 ise .mp4). Akışın türü adresten değil, içeriğinden anlaşılır. */
-class HlsDownloader(private val client: Client) {
+class HlsDownloader(
+    private val client: Client,
+    private val stats: TransferStats = TransferStats(),
+    /** Ötekiler ilerlerken bu kadar susan bağlantı yenilenir. */
+    private val silentMs: Long = ConnectionWatch.SILENT_MS,
+) {
     /** Çözümlenmiş akış: görüntü listesi ve (ses ayrı bir listedeyse) ses listesi. */
     data class Resolved(
         val url: String,
@@ -317,7 +329,10 @@ class HlsDownloader(private val client: Client) {
     /**
      * Parçaları [parallel] adet eşzamanlı indirir ve sırayla [output]'a yazar. [onSegment] tamamlanan parça
      * sayısını ve o ana kadar yazılan baytı bildirir. [from]: daha önce yazılmış parça sayısı ([already] bayt); indirme
-     * oradan sürer.
+     * oradan sürer. [onLive]: henüz tamamlanmamış parçalarla birlikte inen bayt (hız göstergesi için).
+     *
+     * Yavaş ya da kopan bir parça ötekileri bekletmez: bağlantılar sıradaki parçalarla sürer (belleğe sığdığı kadar),
+     * takılan parça kaldığı bayttan yeni bir bağlantıyla tamamlanır.
      */
     suspend fun download(
         media: HlsPlaylist.Media,
@@ -326,6 +341,7 @@ class HlsDownloader(private val client: Client) {
         parallel: Int = 6,
         from: Int = 0,
         already: Long = 0,
+        onLive: (Long) -> Unit = {},
         onSegment: (done: Int, bytes: Long) -> Unit,
     ) = coroutineScope {
         val keys = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
@@ -335,23 +351,65 @@ class HlsDownloader(private val client: Client) {
         var init: HlsInit? = if (from > 0) segments[from - 1].init else null
         // Aralık desteklemeyen sunucudaki tek büyük dosya belleğe alınmaz, doğrudan diske akar.
         segments.singleOrNull()?.takeIf { it.range == null && it.key == null && it.init == null }?.let { only ->
-            withContext(Dispatchers.IO) { copy(only.url, context, output) { onSegment(0, it) } }.also { onSegment(1, it) }
+            withContext(Dispatchers.IO) { copy(only.url, context, output) { onSegment(0, it); onLive(it) } }.also { onSegment(1, it) }
             return@coroutineScope
         }
-        // Kayan pencere: bir parça yavaş inerken diğer bağlantılar boş beklemez; yine de en fazla [parallel] parça
-        // bellekte durur ve dosyaya sırayla yazılır.
-        val running = ArrayDeque<kotlinx.coroutines.Deferred<ByteArray>>()
+        val workers = parallel.coerceAtLeast(1)
+        val crew = Crew(workers, stats)
+        val watch = ConnectionWatch(stats, silentMs)
+        val results = java.util.concurrent.ConcurrentHashMap<Int, CompletableDeferred<Fetched>>()
+        fun result(index: Int) = results.getOrPut(index) { CompletableDeferred() }
+        /** Bellekteki bayt: inmekte olan ve sırasını bekleyen parçalar. */
+        val held = AtomicLong()
+        val saved = AtomicLong(already)
+        val live = { delta: Long -> onLive(saved.get() + held.addAndGet(delta)) }
+        val budget = (Runtime.getRuntime().maxMemory() / 12).coerceIn(MIN_BUFFER, MAX_BUFFER)
+        // Aşağıdakiler [Crew.lock] altında değişir.
+        val returned = java.util.TreeSet<Int>()
         var next = from
-        fun startNext() {
-            val segment = segments.getOrNull(next++) ?: return
-            running += async(Dispatchers.IO) {
-                val data = withRetry { bytes(segment.url, context, segment.range) }
-                val key = segment.key ?: return@async data
-                val secret = keys[key.uri] ?: withRetry { bytes(key.uri, context) }.also { keys[key.uri] = it }
-                decrypt(data, secret, key.iv ?: sequenceIv(segment.sequence))
+        var head = from
+        var stop = segments.size
+        /** Bekleyen bağlantılar için "durum değişti" işareti. */
+        val signal = MutableStateFlow(0)
+        fun take(): Int? {
+            returned.pollFirst()?.let { if (it < stop) return it }
+            if (next >= stop) return null
+            return if (next < head + workers || next < head + workers * WINDOW && held.get() < budget) next++ else WAIT
+        }
+        val watcher = launch { watch.run() }
+        repeat(workers) {
+            launch(Dispatchers.IO) {
+                var rests = 0
+                while (true) {
+                    val seen = signal.value
+                    val index = crew.take(::take) ?: break
+                    if (index == WAIT) {
+                        signal.first { it != seen }
+                        continue
+                    }
+                    try {
+                        val segment = segments[index]
+                        val data = piece(segment, context, crew, watch, live)
+                        val clear = segment.key?.let { key ->
+                            val secret = keys[key.uri] ?: withRetry { bytes(key.uri, context) }.also { keys[key.uri] = it }
+                            decrypt(data, secret, key.iv ?: sequenceIv(segment.sequence))
+                        }
+                        result(index).complete(Fetched(clear ?: data, data.size.toLong()))
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        val left = Crew.mayBeLimit(e) && crew.leave { returned += index }
+                        if (!left) {
+                            // Hata sırası gelince bildirilir: önceki parçalar tamamlanıp dosyaya yazılır.
+                            synchronized(crew.lock) { stop = minOf(stop, index) }
+                            result(index).completeExceptionally(e)
+                        }
+                        signal.update { it + 1 }
+                        if (left && !crew.rest(++rests)) break
+                    }
+                }
             }
         }
-        repeat(parallel.coerceAtLeast(1)) { startNext() }
         for (index in from until segments.size) {
             val segment = segments[index]
             val wanted = segment.init
@@ -361,13 +419,147 @@ class HlsDownloader(private val client: Client) {
                 written += data.size
                 init = wanted
             }
-            val data = running.removeFirst().await()
-            startNext()
-            output.write(data)
-            written += data.size
+            val fetched = result(index).await()
+            results.remove(index)
+            output.write(fetched.data)
+            written += fetched.data.size
+            saved.set(written)
+            held.addAndGet(-fetched.received)
+            synchronized(crew.lock) { head = index + 1 }
+            signal.update { it + 1 }
             onSegment(index + 1, written)
         }
+        watcher.cancel()
         output.flush()
+    }
+
+    private class Fetched(val data: ByteArray, val received: Long)
+
+    /** Yarım parçanın elde olan kısmı. */
+    private class Partial {
+        val data = java.io.ByteArrayOutputStream()
+        /** Sunucu kaldığı bayttan sürdürmeyi destekliyor. */
+        @Volatile var resumable = false
+        @Volatile var etag: String? = null
+        @Volatile var total = -1L
+        @Volatile var full = false
+        val size: Int get() = data.size()
+    }
+
+    private suspend fun piece(segment: HlsSegment, context: RequestContext, crew: Crew, watch: ConnectionWatch, live: (Long) -> Unit): ByteArray {
+        val partial = Partial()
+        var attempt = 0
+        var drops = 0
+        var mark = 0
+        fun reset() {
+            live(-partial.size.toLong())
+            partial.data.reset()
+        }
+        fun countFailure(): Int {
+            if (partial.size > mark) {
+                attempt = if (partial.size - mark >= QUICK_RETRY_BYTES) -1 else 0
+                mark = partial.size
+            }
+            return ++attempt
+        }
+        fun allowed() = if (crew.alone) RETRIES else SHARED_RETRIES
+        var done = false
+        try {
+            while (true) {
+                try {
+                    watch.connect(partial, droppable = drops < ConnectionWatch.MAX_DROPS) { line -> receive(segment, context, partial, line, ::reset, live) }
+                    done = true
+                    return partial.data.toByteArray().let { data ->
+                        val range = segment.range
+                        // Sunucu aralığı yok sayıp dosyanın tamamını gönderdi: istenen bölüm kesilip alınır.
+                        if (range == null || !partial.full) return@let data
+                        live(range.length - data.size)
+                        data.copyOfRange(range.offset.toInt(), (range.offset + range.length).toInt())
+                    }
+                } catch (e: DroppedException) {
+                    drops++
+                    if (!e.received && countFailure() > allowed()) throw e
+                } catch (e: SegmentedDownloader.HttpStatusException) {
+                    stats.refused.incrementAndGet()
+                    // Başka bağlantılar çalışırken gelen ret, büyük olasılıkla bağlantı sayısı sınırıdır.
+                    if (Crew.refusal(e.status) && !crew.alone) throw e
+                    // 403/404 gibi kalıcı hatalar yeniden denemekle düzelmez.
+                    if (e.status in 400..499 && e.status != 408 && e.status != 429) throw e
+                    if (countFailure() > allowed()) throw e
+                    delay(RETRY_DELAY_MS * attempt.coerceAtLeast(0))
+                } catch (e: IOException) {
+                    stats.cuts.incrementAndGet()
+                    if (countFailure() > allowed()) throw e
+                    delay(RETRY_DELAY_MS * attempt.coerceAtLeast(0))
+                }
+            }
+        } finally {
+            if (!done) synchronized(partial) { reset() }
+        }
+    }
+
+    /** Parçayı (varsa kalanını) [partial]'a okur; eksik kalırsa hata verir. */
+    private fun receive(segment: HlsSegment, context: RequestContext, partial: Partial, line: Line, reset: () -> Unit, live: (Long) -> Unit) {
+        val range = segment.range
+        val from = synchronized(partial) {
+            // Tamamı gelen dosyanın yarım kalanı aralığa çevrilemez; sürdürülemeyen parça baştan istenir.
+            if (partial.size > 0 && (!partial.resumable || partial.full)) line.write { reset(); partial.full = false; 0 }
+            partial.size.toLong()
+        }
+        val start = (range?.offset ?: 0) + from
+        val header = when {
+            range != null -> ByteRange(start, range.length - from).header
+            from > 0 -> "bytes=$start-"
+            else -> null
+        }
+        request(segment.url, context, header) { response ->
+            line.attach(response)
+            val headers = response.headers
+            val plain = headers["Content-Encoding"].isNullOrBlank()
+            val partialReply = response.status == 206 && header != null
+            val size = headers["Content-Range"]?.substringAfter('/')?.trim()?.toLongOrNull() ?: -1
+            line.write {
+                val changed = from > 0 && (partial.etag != null && headers["ETag"] != null && partial.etag != headers["ETag"])
+                if (partialReply && (changed || !SegmentedDownloader.matchesRange(headers["Content-Range"], start, partial.total))) {
+                    reset()
+                    partial.resumable = false
+                    partial.total = -1
+                    partial.etag = null
+                    throw IOException("Parçanın devamı alınamadı")
+                }
+                if (!partialReply && from > 0) reset()
+                partial.full = !partialReply && range != null
+                partial.resumable = plain && (partialReply || headers["Accept-Ranges"]?.contains("bytes", ignoreCase = true) == true)
+                partial.etag = headers["ETag"]
+                partial.total = if (partialReply) size else headers["Content-Length"]?.trim()?.toLongOrNull()?.takeIf { plain } ?: -1
+                0
+            }
+            var got = 0L
+            response.body.useStream { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    line.write {
+                        partial.data.write(buffer, 0, read)
+                        live(read.toLong())
+                        read
+                    }
+                    got += read
+                }
+            }
+            // Bağlantı erken kapandıysa eksik parça dosyaya yazılmaz, kalanı istenir.
+            val expected = headers["Content-Length"]?.trim()?.toLongOrNull()
+            if (expected != null && plain && got < expected) throw IOException("Bağlantı erken kapandı")
+            if (range != null) line.write {
+                val enough = if (partial.full) partial.size >= range.offset + range.length else partial.size.toLong() == range.length
+                if (!enough) {
+                    if (partial.size > range.length) reset()
+                    throw IOException("Parça eksik geldi")
+                }
+                0
+            }
+        }
     }
 
     private suspend fun <T> withRetry(block: () -> T): T {
@@ -441,10 +633,13 @@ class HlsDownloader(private val client: Client) {
         }
     }
 
-    private fun <T> fetch(url: String, context: RequestContext, range: ByteRange?, use: (mozilla.components.concept.fetch.Response) -> T): T {
+    private fun <T> fetch(url: String, context: RequestContext, range: ByteRange?, use: (mozilla.components.concept.fetch.Response) -> T): T =
+        request(url, context, range?.header, use)
+
+    private fun <T> request(url: String, context: RequestContext, range: String?, use: (mozilla.components.concept.fetch.Response) -> T): T {
         val headers = context.headersFor(url, script = true)
         range?.let {
-            headers.set("Range", it.header)
+            headers.set("Range", it)
             // Aralıklar dosyanın ham baytlarıdır; sıkıştırılmış yanıt istenmez.
             headers.set("Accept-Encoding", "identity")
         }
@@ -468,6 +663,15 @@ class HlsDownloader(private val client: Client) {
 
     private companion object {
         const val PIECE_BYTES = 2L * 1024 * 1024
+        const val WAIT = -1
+        /** Baştaki parça beklenirken en çok bağlantı sayısının bu katı kadar parça ileri gidilir. */
+        const val WINDOW = 4
+        const val MIN_BUFFER = 16L * 1024 * 1024
+        const val MAX_BUFFER = 48L * 1024 * 1024
+        const val RETRIES = 4
+        const val SHARED_RETRIES = 2
+        const val RETRY_DELAY_MS = 400L
+        const val QUICK_RETRY_BYTES = 256 * 1024
     }
 }
 

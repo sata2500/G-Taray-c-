@@ -50,7 +50,7 @@ class StreamWorkTest {
     @After fun clean() { dir.deleteRecursively() }
 
     private suspend fun StreamWork.run(client: Client, progress: (Float, Long) -> Unit = { _, _ -> }) =
-        fetch(HlsDownloader(client), "https://e.org/a.m3u8", RequestContext(), null, null, 2, progress)
+        fetch(HlsDownloader(client), "https://e.org/a.m3u8", RequestContext(), null, null, 2, onProgress = progress)
 
     @Test
     fun resumesFromLastWrittenSegment() = runBlocking {
