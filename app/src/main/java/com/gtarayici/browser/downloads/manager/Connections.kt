@@ -196,7 +196,7 @@ internal class ConnectionWatch(private val stats: TransferStats, private val sil
         const val SILENT_MS = 10_000L
         /** Bir parça en çok bu kadar kez bırakılır; ötesinde bağlantının kendi zaman aşımı geçerlidir. */
         const val MAX_DROPS = 2
-        private const val SLOW_FACTOR = 5
+        private const val SLOW_FACTOR = 3
         private const val MIN_SAMPLE = 64 * 1024
     }
 }

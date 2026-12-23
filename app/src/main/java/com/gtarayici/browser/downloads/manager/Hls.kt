@@ -281,7 +281,7 @@ class HlsDownloader(
                     val audio = audioUrl?.takeIf { it != current }?.let { address ->
                         (playlist(address, context) as? HlsPlaylist.Media)?.also(::checkPlayable)
                     }
-                    return@withContext Resolved(current, playlist, audio, chosen)
+                    return@withContext Resolved(current, split(playlist), audio?.let(::split), chosen)
                 }
             }
         }
@@ -311,13 +311,31 @@ class HlsDownloader(
 
     /** Tek dosya hâlindeki izi, kopunca baştan başlamasın ve hızlı insin diye aralıklara böler. */
     private suspend fun expand(media: HlsPlaylist.Media, context: RequestContext): HlsPlaylist.Media {
-        val single = media.segments.singleOrNull()?.takeIf { media.whole } ?: return media
+        val single = media.segments.singleOrNull()?.takeIf { media.whole } ?: return split(media)
         val probe = SegmentedDownloader(client).probe(single.url, context)
         if (!probe.rangesSupported) return media
         val parts = (0 until probe.total step PIECE_BYTES).mapIndexed { i, start ->
             HlsSegment(single.url, i.toLong(), null, ByteRange(start, minOf(PIECE_BYTES, probe.total - start)))
         }
         return media.copy(segments = parts, whole = false)
+    }
+
+    /**
+     * Dosyanın bir aralığı olan büyük parçaları bölümlere ayırır; yoksa 4 büyük parçalı yayında bağlantıların yalnızca
+     * 4'ü çalışır. Şifreli parça bütün hâlinde çözüldüğünden bölünmez.
+     */
+    private fun split(media: HlsPlaylist.Media): HlsPlaylist.Media {
+        fun large(segment: HlsSegment) = segment.key == null && (segment.range?.length ?: 0) > PIECE_BYTES * 3 / 2
+        if (media.segments.none(::large)) return media
+        return media.copy(
+            segments = media.segments.flatMap { segment ->
+                val range = segment.range
+                if (range == null || !large(segment)) return@flatMap listOf(segment)
+                (0 until range.length step PIECE_BYTES).map { at ->
+                    segment.copy(range = ByteRange(range.offset + at, minOf(PIECE_BYTES, range.length - at)))
+                }
+            },
+        )
     }
 
     private fun checkPlayable(playlist: HlsPlaylist.Media) {

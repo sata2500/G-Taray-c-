@@ -153,6 +153,19 @@ class ConnectionsTest {
         assertTrue("$millis ms", millis < 8_000)
     }
 
+    /** Az sayıda büyük parçadan oluşan yayın bölümlere ayrılır; toplamı yine aynı dosyadır. */
+    @Test
+    fun largeRangedSegmentsAreSplit() = runBlocking {
+        val half = file.size / 2
+        val list = "#EXTM3U\n#EXTINF:9,\n#EXT-X-BYTERANGE:$half@0\nv.mp4\n#EXTINF:9,\n#EXT-X-BYTERANGE:${file.size - half}@$half\nv.mp4\n#EXT-X-ENDLIST"
+        val hls = HlsDownloader(FakeServer(mapOf("https://e.org/a.m3u8" to list.toByteArray(), url to file)))
+        val media = hls.resolve("https://e.org/a.m3u8", RequestContext()).media
+        assertTrue(media.segments.size >= 6)
+        val out = ByteArrayOutputStream()
+        hls.download(media, RequestContext(), out, parallel = 4) { _, _ -> }
+        assertArrayEquals(file, out.toByteArray())
+    }
+
     @Test
     fun summaryHasNoAddress() {
         val stats = TransferStats().apply { cuts.set(2); fewest.set(3) }
