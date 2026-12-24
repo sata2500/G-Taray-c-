@@ -40,6 +40,7 @@ import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.drm.DrmSessionManager
+import androidx.media3.exoplayer.hls.DefaultHlsExtractorFactory
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
@@ -278,7 +279,13 @@ internal object PlayerSources {
             maker.setDrmSessionManagerProvider { DrmSessionManager.DRM_UNSUPPORTED }.createMediaSource(MediaItem.fromUri(url))
         return when {
             source.stream && source.mime?.contains("dash") == true -> build(DashMediaSource.Factory(factory), source.url)
-            source.stream -> build(HlsMediaSource.Factory(factory).setAllowChunklessPreparation(true), source.url)
+            source.stream -> build(
+                HlsMediaSource.Factory(factory)
+                    // Yayında bildirilmeyen altyazı için boş bir seçenek gösterilmez.
+                    .setExtractorFactory(DefaultHlsExtractorFactory(0, false))
+                    .setAllowChunklessPreparation(true),
+                source.url,
+            )
             source.audioUrl != null -> MergingMediaSource(
                 build(ProgressiveMediaSource.Factory(factory), source.url),
                 build(ProgressiveMediaSource.Factory(factory), source.audioUrl),

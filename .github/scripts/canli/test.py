@@ -907,7 +907,7 @@ def player_setting():
 def watch(page, title):
     s.run("adb", "root")
     time.sleep(3)
-    sh("setenforce 0")
+    sh("setenforce 0; settings put secure immersive_mode_confirmations confirmed")
     open_url(f"{SITE}/{page}", title)
     time.sleep(2)
     tap(r"Oynat")
