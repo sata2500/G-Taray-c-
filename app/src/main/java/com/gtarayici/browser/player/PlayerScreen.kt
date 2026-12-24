@@ -2,9 +2,9 @@
 
 package com.gtarayici.browser.player
 
-import android.app.Activity
 import android.content.pm.ActivityInfo
 import android.media.AudioManager
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -71,7 +71,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -113,7 +112,7 @@ internal fun PlayerScreen(
     onWatchOnPage: () -> Unit,
     onClose: () -> Unit,
 ) {
-    val activity = LocalContext.current as? Activity
+    val activity = LocalActivity.current
     val resources = LocalResources.current
     var chrome by remember { mutableStateOf(true) }
     var locked by remember { mutableStateOf(false) }
