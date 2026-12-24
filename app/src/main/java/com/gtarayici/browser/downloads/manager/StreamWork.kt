@@ -37,29 +37,34 @@ class StreamWork(val dir: File) {
     ): Result {
         dir.mkdirs()
         var last = -1L
+        var idle = 0
         while (true) {
             val resolved = hls.resolve(url, context, wanted, wantedHeight)
             val video = File(dir, "video.${extension(resolved.media, resolved.webm)}")
             val audio = resolved.audio?.let { File(dir, "audio.${extension(it, resolved.webm)}") }
             val total = resolved.media.segments.size + (resolved.audio?.segments?.size ?: 0)
             var bytes = 0L
+            val lines = if (idle == MAX_IDLE - 1) 1 else parallel
             try {
-                val videoBytes = track(hls, resolved.media, resolved.variant, context, video, "video", parallel, onLive) { done, size ->
+                val videoBytes = track(hls, resolved.media, resolved.variant, context, video, "video", lines, onLive) { done, size ->
                     bytes = size
                     onProgress(done.toFloat() / total, size)
                 }
                 val sound = resolved.audio
                 if (audio != null && sound != null) {
-                    track(hls, sound, null, context, audio, "audio", parallel, { onLive(videoBytes + it) }) { done, size ->
+                    track(hls, sound, null, context, audio, "audio", lines, { onLive(videoBytes + it) }) { done, size ->
                         bytes = videoBytes + size
                         onProgress((resolved.media.segments.size + done).toFloat() / total, bytes)
                     }
                 }
                 return Result(video, audio, resolved)
             } catch (e: SegmentedDownloader.HttpStatusException) {
-                // Son yenilemeden beri hiç ilerlenmediyse sorun adresin süresi değildir.
-                if (e.status !in EXPIRED || bytes <= last) throw e
-                last = bytes
+                if (e.status !in EXPIRED) throw e
+                // Sıradaki parçanın bağlantısı geç kalıp ötekiler ileriki parçaları alırken de süre dolabilir. Bu yüzden
+                // ilerleme olmayınca hemen vazgeçilmez; son deneme tek bağlantıyladır, onda ilk istek hep sıradaki parçadır.
+                // O da ilerlemiyorsa sorun adresin süresi değildir.
+                if (bytes > last) idle = 0 else if (++idle >= MAX_IDLE) throw e
+                last = maxOf(last, bytes)
             }
         }
     }
@@ -115,6 +120,7 @@ class StreamWork(val dir: File) {
     }
 
     private companion object {
+        const val MAX_IDLE = 3
         val EXPIRED = setOf(401, 403, 404, 410)
     }
 }

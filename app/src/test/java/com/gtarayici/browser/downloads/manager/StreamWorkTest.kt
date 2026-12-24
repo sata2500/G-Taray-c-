@@ -82,6 +82,20 @@ class StreamWorkTest {
         assertTrue(server.token >= 3)
     }
 
+    /** Sıradaki parçanın bağlantısı geç kalır; adreslerin süresi, öteki bağlantı ileriki parçaları alırken dolar. */
+    @Test
+    fun refreshesAgainWhenHeadSegmentWasLate() = runBlocking {
+        val server = Signed(expireAfter = 5)
+        val late = java.util.concurrent.atomic.AtomicBoolean(true)
+        val client = object : Client() {
+            override fun fetch(request: Request): Response {
+                if (request.url.endsWith("s5.ts?t=2") && late.getAndSet(false)) Thread.sleep(400)
+                return server.fetch(request)
+            }
+        }
+        assertArrayEquals(expected, StreamWork(dir).run(client).video.readBytes())
+    }
+
     @Test
     fun truncatesHalfWrittenTail() = runBlocking {
         val server = Signed(breakAt = 4)

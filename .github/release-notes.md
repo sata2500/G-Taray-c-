@@ -6,3 +6,4 @@
 - **Bağlantıyı uygulamasında açma:** Play Store, harita ve benzeri bağlantılar ilgili uygulamada açılabiliyor. Ayarlardan "her seferinde sor", "her zaman aç" ya da "hiçbir zaman" seçilebiliyor.
 - **G Oynatıcı (isteğe bağlı):** Ayarlardan açılınca sitelerdeki videolar kendi oynatıcımızda oynuyor. Kaydırarak sarma, parlaklık ve ses, çift dokunma, basılı tutunca 2× hız, kalite, altyazı, ekran kilidi ve küçük pencere var. YouTube'da ve kendiliğinden açılma kapalıyken sayfadaki düğmeyle açılıyor.
 - **Bilinmesi gereken:** Kopya korumalı videolar yalnızca sitenin kendi oynatıcısında izlenebilir.
+- **Video indirme düzeltmesi:** Parça adreslerinin süresi kısa olan sitelerde indirme bazen "403" hatasıyla yarıda kalabiliyordu.
