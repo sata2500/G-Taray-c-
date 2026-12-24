@@ -1,10 +1,8 @@
-## İndirmeler artık bir bağlantı yüzünden yavaşlamıyor
+## Reflex koruması, uygulamada açma ve G Oynatıcı
 
-- **Yayın videoları (HLS/DASH):** Tek bir parça yavaşladığında veya koptuğunda diğer bağlantılar artık onu beklemiyor, sıradaki parçalarla devam ediyor.
-- **Büyük parçalı yayınlar:** Az sayıda büyük parçadan oluşan yayınlarda da bütün bağlantılar kullanılıyor.
-- **Kopan parça baştan inmiyor:** Sunucu destekliyorsa kaldığı bayttan sürüyor ve hemen yeniden bağlanıyor.
-- **Takılan bağlantı yenileniyor:** Yanıt vermeyen veya diğerlerinden çok yavaş kalan bağlantı, 30 saniye beklenmeden değiştiriliyor.
-- **Sunucu sınırına uyum:** Sunucu bu kadar bağlantıya izin vermiyorsa indirme durmuyor, daha az bağlantıyla sürüyor ve bir süre sonra yeniden artırmayı deniyor.
-- **Süresi dolan adres:** Dosya inerken geçici adresin süresi dolarsa yenisi alınıp kaldığı yerden devam ediliyor.
-- **Doğru hız göstergesi:** Yayın indirmelerinde hız artık parça bitince değil, veri geldikçe güncelleniyor.
-- **Tanılama kaydı:** Her indirmenin ortalama hızı ve kaç bağlantının koptuğu yazılıyor. Site adresi ve dosya adı kaydedilmiyor.
+- **Reflex koruması:** Reklam, izleyici ve çerez penceresi engelleme, güvenli bağlantı ve diğer gizlilik ayarları artık tek çatı altında. Menüden açılan sayfada korumaların durumu görünüyor ve hepsi tek dokunuşla açılabiliyor.
+- **Zararlı bağlantı uyarısı:** Sahte olabilecek bir adres ya da bilinen tehlikeli bir site açılırken "Gerçekten açmak istiyor musunuz?" diye soruluyor. Karar sizin. Adres denetimi telefonda yapılıyor.
+- **Uygulama dosyası uyarısı:** APK gibi dosyalar indirilmeden önce riski söyleniyor. Belge gibi adlandırılmış programlar ayrıca belirtiliyor.
+- **Bağlantıyı uygulamasında açma:** Play Store, harita ve benzeri bağlantılar ilgili uygulamada açılabiliyor. Ayarlardan "her seferinde sor", "her zaman aç" ya da "hiçbir zaman" seçilebiliyor.
+- **G Oynatıcı (isteğe bağlı):** Ayarlardan açılınca sitelerdeki videolar kendi oynatıcımızda oynuyor. Kaydırarak sarma, parlaklık ve ses, çift dokunma, basılı tutunca 2× hız, kalite, altyazı, ekran kilidi ve küçük pencere var. YouTube'da ve kendiliğinden açılma kapalıyken sayfadaki düğmeyle açılıyor.
+- **Bilinmesi gereken:** Kopya korumalı videolar yalnızca sitenin kendi oynatıcısında izlenebilir.

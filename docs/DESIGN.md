@@ -95,6 +95,11 @@ açıklama, eylem) · `LoadingState` · `ErrorState` (ne olduğu + ne yapılaca�
 Kurallar: ekranlarda elle `dp`/`Color` yok; her bileşenin açık/koyu/gizli/büyük yazı `@Preview`'u var; listelerde
 `key` verilir, durum seçicileri dar tutulur.
 
+### Reflex ve G Oynatıcı
+- **Reflex**, bütün güvenlik ve gizlilik korumalarının ortak adıdır; yazımı her yerde "Reflex"tir. Tek yeri ayarlardaki "Reflex koruması" sayfasıdır; menü, ana sayfa ve tanıtım oraya götürür.
+- Uyarılar engellemez, sorar: varsayılan düğme güvenli seçenektir, "Yine de aç" ikincildir.
+- **G Oynatıcı** isteğe bağlıdır. Denetimler siyah zeminde beyazdır; yalnızca ana düğme ve çalınan kısım temanın vurgu rengindedir. İzlenen videonun adresi ve konumu saklanmaz.
+
 ## 8. Geri bildirim
 
 Tek mesaj kanalı (`ui/feedback/Messenger`): başarı / bilgi / uyarı / hata türleri, isteğe bağlı eylem ("Geri al",

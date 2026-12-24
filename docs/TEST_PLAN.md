@@ -86,6 +86,13 @@ Her adımda: ekran görüntüsü (açık tema, koyu tema, gizli sekme), `logcat`
 - [ ] Tarama verilerini temizle → "Geri al" kapanan sekmeleri getirmemeli
 - [ ] WebRTC sızıntı testi (ör. browserleaks.com/webrtc) VPN açık ve kapalıyken
 
+### 4a. Reflex, bağlantılar ve G Oynatıcı (0.41.0)
+Emülatör: `ui-screenshots.yml` → `canli-yenilik` (elle). Gerçek cihazda denenecekler:
+- Google Play sayfası bağlantısı: sorulur, kabul edilince Play Store açılır; "Tarayıcıda kal" sayfada bırakır.
+- Sahte adres (`http://paypal.com@…`) ve deneme sayfası `itisatrap.org`: uyarı, geri dönme ve "Yine de aç".
+- APK bağlantısında indirme penceresindeki uyarı.
+- G Oynatıcı: dosya ve yayın videosu, kalite, hız, hareketler, küçük pencere, kapatınca sayfada aynı yere dönüş; YouTube'da düğmeyle açma.
+
 ### 5. Profiller
 - [ ] Profil oluştur, renk, kilit, geçiş, sil; profiller arasında çerez/oturum ayrımı (aynı siteye iki farklı hesap)
 
