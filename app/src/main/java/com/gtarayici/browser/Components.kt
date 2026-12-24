@@ -202,14 +202,18 @@ class Components(private val context: Context) {
             suspendMediaWhenInactive = false
             // Yükleme hatalarında (alan adı yok, bağlantı yok…) boş ekran yerine hata sayfası gösterilir.
             requestInterceptor = errorPages
-            safeBrowsingPolicy = safeBrowsing(settings.linkGuard.value)
             // Giriş formlarının algılanması (kaydet/doldur). Açıp kapatma ayarları passwords/ tarafında uygulanır.
             loginAutofillEnabled = true
             applyDns(this)
         }
     }
 
-    val engine: Engine by lazy { GeckoEngine(context, engineSettings, runtime) }
+    val engine: Engine by lazy {
+        GeckoEngine(context, engineSettings, runtime).also {
+            // DefaultSettings bu ayarı kabul etmez (hata fırlatır); yalnızca kurulmuş motora verilebilir.
+            it.settings.safeBrowsingPolicy = safeBrowsing(settings.linkGuard.value)
+        }
+    }
 
     val client: Client by lazy { GeckoViewFetchClient(context, runtime) }
 
