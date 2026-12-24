@@ -18,6 +18,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -59,25 +60,30 @@ class WebPlayer(private val components: Components) {
     suspend fun watch(activity: Activity, blocked: () -> Boolean) {
         components.store.flow()
             .map { it.selectedTab }
-            .map { tab -> tab?.takeIf(::playingVideo)?.let { it.id to it.content.url } }
+            .map { tab -> tab?.takeIf(::playing)?.let { it.id to it.content.url } }
             .distinctUntilChanged()
-            .collect { playing ->
-                val (tabId, url) = playing ?: return@collect
+            .collectLatest { now ->
+                val (tabId, url) = now ?: return@collectLatest
                 val settings = components.settings
-                if (!settings.ownPlayer.value || !settings.ownPlayerAuto.value || YouTubeDownloader.isVideoPage(url)) return@collect
-                // Oynatıcı akışını yüklesin ve sayfa başındaki kısa reklam/önizleme elensin.
-                delay(SETTLE_MS)
-                if (blocked() || key(tabId, url) in skipped) return@collect
-                val tab = components.store.state.selectedTab?.takeIf { it.id == tabId && it.content.url == url && playingVideo(it) } ?: return@collect
-                val scan = tab.engineState.engineSession?.let { components.resourceScanner.scan(it) } ?: return@collect
-                if (!WebVideoPicker.worthOpening(scan.now)) return@collect
-                val video = fromScan(tab, scan)
-                if (video == null) skip(tabId, url) else if (!blocked() && components.store.state.selectedTabId == tabId) launch(activity, video)
+                if (!settings.ownPlayer.value || !settings.ownPlayerAuto.value || YouTubeDownloader.isVideoPage(url)) return@collectLatest
+                // Oynatıcı akışını yüklesin; baştaki kısa reklam sürüyorsa asıl video gelene kadar aralıklarla bakılır.
+                repeat(TRIES) { attempt ->
+                    delay(if (attempt == 0) SETTLE_MS else RETRY_MS)
+                    if (key(tabId, url) in skipped) return@collectLatest
+                    if (blocked()) return@repeat
+                    val tab = components.store.state.selectedTab?.takeIf { it.id == tabId } ?: return@collectLatest
+                    val scan = tab.engineState.engineSession?.let { components.resourceScanner.scan(it) } ?: return@repeat
+                    if (!WebVideoPicker.worthOpening(scan.now)) return@repeat
+                    val video = fromScan(tab, scan)
+                    if (video == null) skip(tabId, url) else if (!blocked()) launch(activity, video)
+                    return@collectLatest
+                }
             }
     }
 
-    private fun playingVideo(tab: TabSessionState): Boolean =
-        tab.mediaSessionState?.let { it.playbackState == MediaSession.PlaybackState.PLAYING && (it.elementMetadata?.height ?: 0) > 0 } == true
+    /** Videonun boyutu yalnızca tam ekranda bildirilir; ses mi video mu olduğuna sayfa taranınca bakılır. */
+    private fun playing(tab: TabSessionState): Boolean =
+        tab.mediaSessionState?.playbackState == MediaSession.PlaybackState.PLAYING
 
     /** Düğmeyle açma: video bulunamazsa nedeni söylenir. */
     suspend fun open(activity: Activity, tabId: String) {
@@ -195,6 +201,8 @@ class WebPlayer(private val components: Components) {
 
     private companion object {
         const val SETTLE_MS = 1_200L
+        const val RETRY_MS = 4_000L
+        const val TRIES = 15
         const val STREAM_TIMEOUT_MS = 6_000L
         const val MAX_STREAMS = 8
         const val MAX_SOURCES = 4

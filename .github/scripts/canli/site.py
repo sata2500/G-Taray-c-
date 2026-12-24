@@ -77,7 +77,7 @@ def build():
     # Yenilikler: uygulama bağlantıları, şüpheli bağlantılar ve kendi oynatıcımız (bir dakikalık video ve aynı süreli yayın).
     big = "style='display:block;font-size:24px;padding:14px'"
     open(p("baglanti.html"), "w").write(page("Bağlantı Sayfası", "".join(f"<a {big} href='{h}'>{t}</a>" for h, t in [
-        ("geo:0,0?q=Ankara", "Haritada ac"),
+        ("https://www.youtube.com/watch?v=aqz-KE-bpKQ", "Videoya git"),
         ("intent://yok#Intent;scheme=olmayanuygulama;package=com.ornek.yok;S.browser_fallback_url=http%3A%2F%2F10.0.2.2%3A8099%2Fikinci.html;end", "Yedekli niyet"),
         ("market://details?id=org.mozilla.firefox", "Magaza"),
         ("http://paypal.com@10.0.2.2:8099/ikinci.html", "Sahte adres"),

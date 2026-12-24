@@ -833,14 +833,14 @@ def wait_top(pattern, timeout):
 @step("Uygulama bağlantısı: sorar ve açar")
 def app_link():
     open_url(f"{SITE}/baglanti.html", r"Bağlantı Sayfası")
-    tap(r"Haritada ac")
+    tap(r"Videoya git")
     see(r".*(uygulamasında|Uygulamada) açılsın mı\?", 10)
     shot("uygulama-sorusu")
     tap(r"Tarayıcıda kal")
-    see(r"Bağlantı Sayfası", 5)
-    tap(r"Haritada ac")
-    time.sleep(3)
-    shot("reddedince-yeniden")
+    time.sleep(8)
+    shot("tarayicida-kal")
+    if "MainActivity" not in top():
+        raise Missing("tarayıcıda kalınmadı: " + top()[:200])
 
 
 @step("Uygulama yoksa yedek sayfa ve mağaza")

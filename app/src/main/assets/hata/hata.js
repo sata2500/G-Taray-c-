@@ -42,6 +42,11 @@ if (httpIzni || al("httpadres")) {
 if (al("geri") && history.length > 1) {
   goster("geri", al("geri"));
   oge("geri").addEventListener("click", () => history.back());
+  if (al("devam")) {
+    // Tehlikeli sitede ana düğme güvenli seçenektir; yeniden denemek aynı uyarıyı getirir.
+    oge("yeniden").classList.add("gizli");
+    oge("geri").classList.remove("ikincil");
+  }
 }
 // Tehlikeli site: karar kullanıcının. Adres uygulamanın ürettiği tek kullanımlık bir anahtardır; siteler bunu üretemez.
 if (al("devam")) {
