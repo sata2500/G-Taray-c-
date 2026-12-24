@@ -111,6 +111,12 @@ private val SETTINGS_SYNONYMS = mapOf(
     "adblock" to "izleyici",
     "log" to "tanılama",
     "hata" to "sorun",
+    "reflex" to "izleyici",
+    "virüs" to "zararlı",
+    "virus" to "zararlı",
+    "apk" to "zararlı",
+    "play store" to "uygulama bağlantıları",
+    "player" to "oynatıcı",
 )
 
 @Composable

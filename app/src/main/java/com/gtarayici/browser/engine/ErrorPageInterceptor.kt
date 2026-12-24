@@ -3,6 +3,7 @@ package com.gtarayici.browser.engine
 import android.content.Context
 import android.net.Uri
 import com.gtarayici.browser.R
+import com.gtarayici.browser.links.LinkRequest
 import com.gtarayici.browser.search.LocalHosts
 import com.gtarayici.browser.search.UrlInput
 import com.gtarayici.browser.ui.theme.appColorScheme
@@ -30,6 +31,10 @@ class ErrorPageInterceptor(
     private val isPrivate: (EngineSession) -> Boolean = { false },
     /** VPN üzerinden açılan sayfa bağlantı hatası verdi: VPN sunucusu yeniden sınanır. */
     private val onNetworkError: () -> Unit = {},
+    /** Yüklenmeden önce bakılanlar: şüpheli bağlantı uyarısı ve bağlantıyı açabilen uygulamalar. */
+    private val beforeLoad: (EngineSession, LinkRequest) -> RequestInterceptor.InterceptionResponse? = { _, _ -> null },
+    /** Tehlikeli site sayfasındaki "Yine de aç" düğmesinin adresi. */
+    private val passFor: (String) -> String? = { null },
 ) : RequestInterceptor {
     private val failed = MutableStateFlow<Set<String>>(emptySet())
     val failedUrls: StateFlow<Set<String>> = failed.asStateFlow()
@@ -48,7 +53,18 @@ class ErrorPageInterceptor(
         isSubframeRequest: Boolean,
     ): RequestInterceptor.InterceptionResponse? {
         if (!isSubframeRequest && uri in failed.value) failed.update { it - uri }
-        return null
+        return beforeLoad(
+            engineSession,
+            LinkRequest(
+                url = uri,
+                from = lastUri,
+                gesture = hasUserGesture,
+                redirect = isRedirect,
+                direct = isDirectNavigation,
+                subframe = isSubframeRequest,
+                private = false,
+            ),
+        )
     }
 
     override fun onErrorRequest(
@@ -86,6 +102,14 @@ class ErrorPageInterceptor(
         httpAddress(type, uri)?.let { params["httpadres"] = it }
         if (type == ErrorType.ERROR_HTTPS_ONLY || "httpadres" in params) params["http"] = context.getString(R.string.errpage_try_http)
         if (text.icon == ErrorPageText.LOCK || text.dangerous) params["geri"] = context.getString(R.string.errpage_back)
+        if (text.dangerous) {
+            passFor(uri)?.let { pass ->
+                params["devam"] = pass
+                params["ayrinti"] = context.getString(R.string.errpage_details)
+                params["panel"] = context.getString(R.string.errpage_danger_details, UrlInput.host(uri))
+                params["kabul"] = context.getString(R.string.reflex_open_anyway)
+            }
+        }
         if (type == ErrorType.ERROR_SECURITY_BAD_CERT) {
             params["sertifika"] = "1"
             params["ayrinti"] = context.getString(R.string.errpage_details)

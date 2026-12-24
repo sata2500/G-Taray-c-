@@ -43,6 +43,16 @@ if (al("geri") && history.length > 1) {
   goster("geri", al("geri"));
   oge("geri").addEventListener("click", () => history.back());
 }
+// Tehlikeli site: karar kullanıcının. Adres uygulamanın ürettiği tek kullanımlık bir anahtardır; siteler bunu üretemez.
+if (al("devam")) {
+  goster("ayrinti", al("ayrinti"));
+  oge("panelYazi").textContent = al("panel");
+  oge("kabul").textContent = al("kabul");
+  oge("ayrinti").addEventListener("click", () => oge("panel").classList.toggle("gizli"));
+  oge("kabul").addEventListener("click", () => {
+    location.href = al("devam");
+  });
+}
 // Geçersiz sertifika: yalnızca bu oturum için geçici izin (HSTS kullanan sitelerde motor izin vermez).
 if (al("sertifika") === "1" && typeof document.addCertException === "function") {
   goster("ayrinti", al("ayrinti"));

@@ -23,7 +23,7 @@ jobs:
     if: startsWith(github.event.inputs.senaryo, 'canli')
     uses: ./.github/workflows/canli-test.yml
     with:
-      bolumler: ${{ github.event.inputs.senaryo == 'canli' && '["gezinme","dosya","araclar"]' || (github.event.inputs.senaryo == 'canli-dosya' && '["dosya"]' || github.event.inputs.senaryo == 'canli-duraklat' && '["duraklat"]' || github.event.inputs.senaryo == 'canli-hiz' && '["hiz"]' || github.event.inputs.senaryo == 'canli-haber' && '["haber"]' || github.event.inputs.senaryo == 'canli-indirme' && '["indirme"]' || github.event.inputs.senaryo == 'canli-araclar' && '["araclar"]' || '["gezinme"]') }}
+      bolumler: ${{ github.event.inputs.senaryo == 'canli' && '["gezinme","dosya","araclar"]' || (github.event.inputs.senaryo == 'canli-dosya' && '["dosya"]' || github.event.inputs.senaryo == 'canli-duraklat' && '["duraklat"]' || github.event.inputs.senaryo == 'canli-yenilik' && '["yenilik"]' || github.event.inputs.senaryo == 'canli-hiz' && '["hiz"]' || github.event.inputs.senaryo == 'canli-haber' && '["haber"]' || github.event.inputs.senaryo == 'canli-indirme' && '["indirme"]' || github.event.inputs.senaryo == 'canli-araclar' && '["araclar"]' || '["gezinme"]') }}
 
   shots:
     if: "!startsWith(github.event.inputs.senaryo, 'canli')"

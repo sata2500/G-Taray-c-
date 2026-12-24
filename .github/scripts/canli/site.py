@@ -74,6 +74,23 @@ def build():
                          "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-g", "48", "-b:v", "10M", "-maxrate", "10M", "-bufsize", "10M",
                          "-c:a", "aac", "-t", "20", "-f", "dash", "-single_file", "1", "-single_file_name", "tek-stream$RepresentationID$.mp4", p("tek.mpd")], check=True, cwd=ROOT)
     open(p("tek.html"), "w").write(page("Hız Yayını", "<script>fetch('tek.mpd').then(r=>r.text()).then(()=>{d.textContent='akış yüklendi'})</script><p id=d>bekliyor</p>"))
+    # Yenilikler: uygulama bağlantıları, şüpheli bağlantılar ve kendi oynatıcımız (bir dakikalık video ve aynı süreli yayın).
+    big = "style='display:block;font-size:24px;padding:14px'"
+    open(p("baglanti.html"), "w").write(page("Bağlantı Sayfası", "".join(f"<a {big} href='{h}'>{t}</a>" for h, t in [
+        ("geo:0,0?q=Ankara", "Haritada ac"),
+        ("intent://yok#Intent;scheme=olmayanuygulama;package=com.ornek.yok;S.browser_fallback_url=http%3A%2F%2F10.0.2.2%3A8099%2Fikinci.html;end", "Yedekli niyet"),
+        ("market://details?id=org.mozilla.firefox", "Magaza"),
+        ("http://paypal.com@10.0.2.2:8099/ikinci.html", "Sahte adres"),
+        ("https://www.itisatrap.org/firefox/its-a-trap.html", "Tuzak"),
+        ("fatura.pdf.apk", "Fatura")])))
+    open(p("fatura.pdf.apk"), "wb").write(b"PK" + bytes(4000))
+    subprocess.run(ff + src + ["-c:v", "libvpx-vp9", "-pix_fmt", "yuv420p", "-deadline", "realtime", "-cpu-used", "8", "-g", "48", "-b:v", "500k",
+                               "-c:a", "libopus", "-t", "60", p("uzun.webm")], check=True)
+    subprocess.run(ff + src + enc[:-1] + ["60", "-hls_time", "4", "-hls_playlist_type", "vod", "-hls_segment_filename", p("u%d.ts"), p("uzun.m3u8")], check=True)
+    play = "<p><button onclick='v.play()' style='font-size:28px;padding:20px'>Oynat</button></p>"
+    open(p("uzun.html"), "w").write(page("Uzun Video", "<video id=v src=uzun.webm playsinline style='width:100%'></video>" + play))
+    open(p("yayin.html"), "w").write(page("Uzun Yayın", "<video id=v playsinline style='width:100%'></video>" + play +
+        "<script>fetch('uzun.m3u8').then(r=>r.text());fetch('uzun.webm').then(r=>r.blob()).then(b=>{v.src=URL.createObjectURL(b)})</script>"))
     shutil.copy(p("buyuk.bin"), p("sinirli.bin"))
     for n in ("buyuk.bin", "yavas.bin"):
         print(n, hashlib.sha256(open(p(n), "rb").read()).hexdigest())

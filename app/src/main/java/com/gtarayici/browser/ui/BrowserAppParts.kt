@@ -33,6 +33,7 @@ import com.gtarayici.browser.search.SearchEngine
 import com.gtarayici.browser.security.AppLock
 import com.gtarayici.browser.translate.TranslateSheet
 import com.gtarayici.browser.ui.screens.InstallAppDialog
+import com.gtarayici.browser.ui.components.LinkSheets
 import com.gtarayici.browser.ui.components.MenuSheet
 import com.gtarayici.browser.ui.components.MenuState
 import com.gtarayici.browser.ui.components.SiteInfoSheet
@@ -303,6 +304,7 @@ internal fun BrowserSheets(controller: BrowserController, menuState: () -> MenuS
     if (controller.siteInfoOpen) {
         selectedTabId?.let { id -> SiteInfoSheet(id) { controller.siteInfoOpen = false } }
     }
+    selectedTabId?.let { LinkSheets(it) }
     controller.downloadPrompt?.let { com.gtarayici.browser.ui.components.DownloadConfirmSheet(it) }
     ReaderControlsSheet(controller.readerControls)
     com.gtarayici.browser.ui.components.SaveLoginSheet()

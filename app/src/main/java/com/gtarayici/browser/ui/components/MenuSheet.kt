@@ -63,6 +63,8 @@ import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Screenshot
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.automirrored.rounded.Launch
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
@@ -132,6 +134,8 @@ data class MenuState(
     val url: String = "",
     val title: String = "",
     val private: Boolean = false,
+    /** Bu sayfayı açabilen bir uygulama yüklü. */
+    val hasApp: Boolean = false,
 )
 
 /** Menü bölümleri: bu sayfa, hızlı erişim, sekmeler ve araçlar, daha fazla işlem. */
@@ -453,6 +457,7 @@ private fun pageItems(state: MenuState, controller: BrowserController): List<Men
         controller.menuOpen = false
         controller.pageDownloadsOpen = true
     })
+    if (state.hasApp) add(MenuItem("open_app", Icons.AutoMirrored.Rounded.Launch, R.string.menu_tile_open_app, page = true) { controller.openInApp(state.url) })
     if (!state.readerActive) add(MenuItem("save_later", Icons.Rounded.BookmarkAdd, R.string.menu_tile_save_later, page = true) { controller.reading.saveForLater() })
     if (!state.readerActive) add(MenuItem("read_aloud", Icons.Rounded.RecordVoiceOver, R.string.menu_tile_read_aloud, page = true) { controller.reading.readAloud() })
     add(MenuItem("copy_link", Icons.Rounded.ContentCopy, R.string.menu_tile_copy_link, page = true) { controller.copyLink() })
@@ -468,6 +473,7 @@ private fun appItems(controller: BrowserController): List<MenuItem> = listOf(
     MenuItem("history", Icons.Rounded.History, R.string.menu_history, page = false, group = MenuGroup.QUICK) { controller.open(Overlay.HISTORY) },
     MenuItem("downloads", Icons.Rounded.Download, R.string.menu_downloads, page = false, group = MenuGroup.QUICK) { controller.open(Overlay.DOWNLOADS) },
     MenuItem("settings", Icons.Rounded.Settings, R.string.menu_settings, page = false, group = MenuGroup.TOOLS) { controller.open(Overlay.SETTINGS) },
+    MenuItem("reflex", Icons.Rounded.Shield, R.string.reflex_title, page = false, group = MenuGroup.TOOLS) { controller.openReflex() },
     MenuItem("reading", Icons.Rounded.AutoStories, R.string.menu_tile_reading, page = false, group = MenuGroup.TOOLS) { controller.open(Overlay.READING) },
     MenuItem("vpn", Icons.Rounded.VpnKey, R.string.menu_vpn, page = false, group = MenuGroup.QUICK) { controller.open(Overlay.VPN) },
     MenuItem("new_tab", Icons.Rounded.Add, R.string.menu_tile_new_tab, page = false, group = MenuGroup.TOOLS) { controller.newTab(private = false) },

@@ -36,7 +36,7 @@ import com.gtarayici.browser.ui.designsystem.Spacing
 enum class SettingsPage(val icon: ImageVector, val title: Int, val summary: Int, val hue: Long) {
     GENERAL(Icons.Rounded.Tune, R.string.settings_general, R.string.settings_page_general_summary, 0xFF3F72C9),
     APPEARANCE(Icons.Rounded.Palette, R.string.settings_appearance, R.string.settings_page_appearance_summary, 0xFF8E52BE),
-    PRIVACY(Icons.Rounded.Shield, R.string.settings_privacy, R.string.settings_page_privacy_summary, 0xFF2F8A52),
+    PRIVACY(Icons.Rounded.Shield, R.string.reflex_title, R.string.settings_page_privacy_summary, 0xFF2F8A52),
     MEDIA(Icons.Rounded.PlayCircle, R.string.settings_media, R.string.settings_page_media_summary, 0xFFC9524B),
     /** Seyrek değiştirilenler: veri tasarrufu, sayfa önbelleği, tanılama ve sorun bildirme. */
     ADVANCED(Icons.Rounded.DataSaverOn, R.string.settings_advanced, R.string.settings_page_advanced_summary, 0xFF67707C),
@@ -44,7 +44,7 @@ enum class SettingsPage(val icon: ImageVector, val title: Int, val summary: Int,
 }
 
 /** Açık pencere: her seferinde en fazla biri. */
-internal enum class SettingsDialog { ENGINE, CUSTOM_ENGINE, THEME, DNS, DNS_CUSTOM, PASSWORD, CLEAR_DATA, LOG, DATA_SAVER, CACHE_SIZE, TEXT_ZOOM, SITES }
+internal enum class SettingsDialog { ENGINE, CUSTOM_ENGINE, THEME, DNS, DNS_CUSTOM, PASSWORD, CLEAR_DATA, LOG, DATA_SAVER, CACHE_SIZE, TEXT_ZOOM, SITES, APP_LINKS }
 
 @Composable
 fun SettingsScreen(
@@ -79,6 +79,7 @@ fun SettingsScreen(
         Column(modifier.verticalScroll(rememberScrollState()).navigationBarsPadding()) {
             val current = page
             if (current != null) {
+                if (current == SettingsPage.PRIVACY) ReflexHeader()
                 SettingSections(pages.getValue(current))
             } else {
                 // Arama alanı tek yerde durur: sonuçlar açılınca yeniden oluşturulursa odağı kaybolur, klavye kapanır.

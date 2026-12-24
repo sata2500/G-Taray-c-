@@ -29,6 +29,17 @@
     <!-- Ayrı paket olarak gelen VPN bileşeninin (çekirdekler) bulunabilmesi için -->
     <queries>
         <package android:name="com.gtarayici.vpncore" />
+        <!-- Bağlantıları açabilen uygulamalar (Play Store, YouTube, WhatsApp…) ve yüklü tarayıcılar -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="*" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
     </queries>
 
     <uses-feature
@@ -99,6 +110,14 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <!-- G Oynatıcı: sitelerdeki videolar için isteğe bağlı kendi oynatıcımız -->
+        <activity
+            android:name=".player.PlayerActivity"
+            android:exported="false"
+            android:supportsPictureInPicture="true"
+            android:resizeableActivity="true"
+            android:configChanges="keyboard|keyboardHidden|mcc|mnc|orientation|screenSize|locale|layoutDirection|smallestScreenSize|screenLayout|uiMode|density" />
 
         <!-- Yüklenen web uygulamaları (PWA): her biri kendi görevinde, tarayıcı arayüzü olmadan -->
         <activity

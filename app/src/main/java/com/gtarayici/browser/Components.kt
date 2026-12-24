@@ -148,7 +148,31 @@ class Components(private val context: Context) {
             },
             isPrivate = ::isPrivateSession,
             onNetworkError = { vpn.recheck() },
+            beforeLoad = { session, request ->
+                reflexGuard.interceptPass(session, request.url)
+                    ?: reflexGuard.intercept(session, request.url, request.subframe)
+                    ?: externalApps.intercept(session, request)
+            },
+            passFor = { url -> url.takeIf { it.isNotEmpty() }?.let { "${com.gtarayici.browser.reflex.ReflexGuard.PASS_SCHEME}:${reflexGuard.issuePass(it)}" } },
         )
+    }
+
+    /** Reflex: engellenen izleyici ve uyarı sayıları. */
+    val reflexStats by lazy { com.gtarayici.browser.reflex.ReflexStats(context, applicationScope) }
+
+    /** Reflex: şüpheli bağlantıda açmadan önce sorar. */
+    val reflexGuard by lazy { com.gtarayici.browser.reflex.ReflexGuard(settings, reflexStats, { store }, ::closeIfNothingLoaded) }
+
+    /** Bağlantıları telefondaki uygulamalarda açar (Play Store, YouTube, WhatsApp…). */
+    val externalApps by lazy { com.gtarayici.browser.links.ExternalApps(context, settings, messenger, { store }, ::closeIfNothingLoaded) }
+
+    /** Sayfa açmadan bir indirmeye ya da uygulamaya çıkan sekme boş kalmasın diye kapatılır. */
+    fun closeIfNothingLoaded(tabId: String, url: String) {
+        val tab = store.state.tabs.firstOrNull { it.id == tabId } ?: return
+        if (!com.gtarayici.browser.ui.controller.isOnlyDownload(tab, url)) return
+        tabsUseCases.removeTab(tabId, selectParentIfExists = true)
+        // Kullanıcı bir şey kapatmadı: "Sekme kapatıldı" mesajı gösterilmez.
+        store.dispatch(mozilla.components.browser.state.action.UndoAction.ClearRecoverableTabs(store.state.undoHistory.tag ?: return))
     }
 
     private fun isPrivateSession(session: mozilla.components.concept.engine.EngineSession): Boolean =
@@ -178,6 +202,7 @@ class Components(private val context: Context) {
             suspendMediaWhenInactive = false
             // Yükleme hatalarında (alan adı yok, bağlantı yok…) boş ekran yerine hata sayfası gösterilir.
             requestInterceptor = errorPages
+            safeBrowsingPolicy = safeBrowsing(settings.linkGuard.value)
             // Giriş formlarının algılanması (kaydet/doldur). Açıp kapatma ayarları passwords/ tarafında uygulanır.
             loginAutofillEnabled = true
             applyDns(this)
@@ -228,6 +253,7 @@ class Components(private val context: Context) {
     val store by lazy {
         BrowserStore(
             middleware = listOf(
+                reflexStats.middleware,
                 // İndirme penceresi anlamsız (UUID) bir ad göstermesin; Mozilla'nın indirme katmanından önce gelir.
                 com.gtarayici.browser.downloads.manager.DownloadNameMiddleware(),
                 com.gtarayici.browser.downloads.manager.RestoredDownloadsMiddleware(),
@@ -321,6 +347,9 @@ class Components(private val context: Context) {
     /** Gizli kasa: şifreli dosyalar (gizli sekme indirmeleri ve kullanıcının ekledikleri). */
     val vault by lazy { com.gtarayici.browser.vault.Vault(context) }
 
+    /** İsteğe bağlı kendi video oynatıcımız. */
+    val webPlayer by lazy { com.gtarayici.browser.player.WebPlayer(this) }
+
     val downloadQueue by lazy {
         com.gtarayici.browser.downloads.manager.DownloadQueue(
             context,
@@ -370,6 +399,7 @@ class Components(private val context: Context) {
         engine.settings.trackingProtectionPolicy = trackingPolicy(settings.strictTracking.value)
         engine.settings.httpsOnlyMode = httpsMode(settings.httpsOnly.value)
         engine.settings.globalPrivacyControlEnabled = settings.globalPrivacyControl.value
+        engine.settings.safeBrowsingPolicy = safeBrowsing(settings.linkGuard.value)
         applyDns(engine.settings)
         applyGeckoPrefs()
     }
@@ -413,6 +443,10 @@ class Components(private val context: Context) {
 
     private fun trackingPolicy(strict: Boolean) =
         if (strict) TrackingProtectionPolicy.strict() else TrackingProtectionPolicy.recommended()
+
+    /** Zararlı yazılım ve kimlik avı siteleri (Google Güvenli Gezinme listesi, motorun içinde). */
+    private fun safeBrowsing(enabled: Boolean) =
+        arrayOf(if (enabled) mozilla.components.concept.engine.EngineSession.SafeBrowsingPolicy.RECOMMENDED else mozilla.components.concept.engine.EngineSession.SafeBrowsingPolicy.NONE)
 
     private fun httpsMode(enabled: Boolean) =
         if (enabled) Engine.HttpsOnlyMode.ENABLED else Engine.HttpsOnlyMode.DISABLED

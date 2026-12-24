@@ -71,6 +71,9 @@ class AppSettings(context: Context) {
     private fun string(key: String, default: String) =
         Pref(key, default, { k, d -> getString(k, d) ?: d }, { k, v -> putString(k, v) })
 
+    private fun strings(key: String) =
+        Pref(key, emptySet<String>(), { k, d -> getStringSet(k, d)?.toSet() ?: d }, { k, v -> putStringSet(k, v) })
+
     private inline fun <reified E : Enum<E>> enum(key: String, default: E) = Pref(
         key,
         default,
@@ -113,6 +116,11 @@ class AppSettings(context: Context) {
     private val searchSuggestionsPref = bool("search_suggestions", true)
     private val vpnKeepAlivePref = bool("vpn_keep_alive", true)
     private val customSearchPref = string("custom_search_url", "")
+    private val linkGuardPref = bool("link_guard", true)
+    private val appLinksPref = enum("app_links", com.gtarayici.browser.links.AppLinksMode.ASK)
+    private val appLinksAllowedPref = strings("app_links_allowed")
+    private val ownPlayerPref = bool("own_player", false)
+    private val ownPlayerAutoPref = bool("own_player_auto", true)
     private val menuPinsPref = string("menu_pins_v3", DEFAULT_MENU_PINS)
 
     val searchEngine get() = searchEnginePref.flow
@@ -159,6 +167,24 @@ class AppSettings(context: Context) {
     /** Menünün ana ızgarasındaki öğeler (sırasıyla, virgülle ayrılmış kimlikler); diğerleri "Daha fazla"da. */
     val menuPins get() = menuPinsPref.flow
 
+    /** Zararlı site, sahte adres ve riskli dosya uyarıları (Reflex). */
+    val linkGuard get() = linkGuardPref.flow
+    val appLinks get() = appLinksPref.flow
+
+    /** "Her zaman bu uygulamada aç" denen uygulamaların paket adları. */
+    val appLinksAllowed get() = appLinksAllowedPref.flow
+
+    /** Sayfalardaki videolar uygulamanın oynatıcısında açılabilsin. */
+    val ownPlayer get() = ownPlayerPref.flow
+
+    /** Video oynatılınca oynatıcı kendiliğinden açılsın (kapalıysa yalnızca düğmeyle). */
+    val ownPlayerAuto get() = ownPlayerAutoPref.flow
+
+    fun setLinkGuard(value: Boolean) = linkGuardPref.set(value)
+    fun setAppLinks(value: com.gtarayici.browser.links.AppLinksMode) = appLinksPref.set(value)
+    fun setAppLinksAllowed(value: Set<String>) = appLinksAllowedPref.set(value)
+    fun setOwnPlayer(value: Boolean) = ownPlayerPref.set(value)
+    fun setOwnPlayerAuto(value: Boolean) = ownPlayerAutoPref.set(value)
     fun setSearchEngine(value: SearchEngine) = searchEnginePref.set(value)
     fun setTheme(value: ThemeMode) = themePref.set(value)
     fun setStrictTracking(value: Boolean) = strictPref.set(value)

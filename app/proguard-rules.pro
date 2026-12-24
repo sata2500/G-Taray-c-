@@ -15,3 +15,6 @@
 -dontwarn javax.script.**
 -dontwarn jdk.dynalink.**
 -dontwarn org.jspecify.annotations.**
+
+# Oynatıcı, yanıtın ham akışını okur (bkz. player/RangeReader.rawStream).
+-keepclassmembers class mozilla.components.concept.fetch.Response$Body { java.io.InputStream *; }

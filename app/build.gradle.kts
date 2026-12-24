@@ -156,6 +156,7 @@ dependencies {
     implementation(libs.mozilla.concept.engine)
     implementation(libs.mozilla.concept.fetch)
     implementation(libs.mozilla.feature.session)
+    implementation(libs.mozilla.feature.app.links)
     implementation(libs.mozilla.feature.tabs)
     implementation(libs.mozilla.feature.downloads)
     implementation(libs.mozilla.feature.prompts)
@@ -201,6 +202,9 @@ dependencies {
     // Gizli kasadaki şifreli videoların/seslerin oynatılması.
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.ui)
+    // Sayfalardaki videoların uygulamanın oynatıcısında açılması (HLS ve DASH yayınları)
+    implementation(libs.media3.exoplayer.hls)
+    implementation(libs.media3.exoplayer.dash)
     implementation(libs.androidx.swiperefreshlayout)
     // Cihazda üretilen web uygulaması APK'larını imzalamak için (Apache-2.0)
     implementation(libs.apksig)

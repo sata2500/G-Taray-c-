@@ -99,8 +99,8 @@ import com.gtarayici.browser.viewer.ReadingPositions
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 
-private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
-private val RESIZE = listOf(
+internal val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
+internal val RESIZE = listOf(
     AspectRatioFrameLayout.RESIZE_MODE_FIT to R.string.player_fit,
     AspectRatioFrameLayout.RESIZE_MODE_ZOOM to R.string.player_fill,
     AspectRatioFrameLayout.RESIZE_MODE_FILL to R.string.player_stretch,
@@ -397,7 +397,7 @@ private fun AudioArt(artwork: Bitmap?, title: String) {
 }
 
 @Composable
-private fun SpeedButton(speed: Float, onChange: (Float) -> Unit) {
+internal fun SpeedButton(speed: Float, onChange: (Float) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         Surface(onClick = { open = true }, shape = RoundedCornerShape(12.dp), color = Color.White.copy(alpha = 0.15f)) {
@@ -413,12 +413,12 @@ private fun SpeedButton(speed: Float, onChange: (Float) -> Unit) {
     }
 }
 
-private fun speedLabel(speed: Float) = (if (speed % 1f == 0f) speed.toInt().toString() else speed.toString().trimEnd('0')) + "×"
+internal fun speedLabel(speed: Float) = (if (speed % 1f == 0f) speed.toInt().toString() else speed.toString().trimEnd('0')) + "×"
 
 /** Altyazı ve ses parçası seçimi (yalnızca seçenek varsa görünür). */
 @OptIn(UnstableApi::class)
 @Composable
-private fun TracksButton(player: ExoPlayer, tracks: Tracks) {
+internal fun TracksButton(player: ExoPlayer, tracks: Tracks) {
     val text = tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
     val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
     val audioCount = audio.sumOf { it.length }
@@ -466,4 +466,4 @@ private fun TracksButton(player: ExoPlayer, tracks: Tracks) {
     }
 }
 
-private fun time(ms: Long): String = DateUtils.formatElapsedTime((ms / 1000).coerceAtLeast(0))
+internal fun time(ms: Long): String = DateUtils.formatElapsedTime((ms / 1000).coerceAtLeast(0))

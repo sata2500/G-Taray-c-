@@ -329,6 +329,12 @@ class ExtensionManager(
      */
     fun ensureAdBlocker() = checkAdBlocker(mayEnable = true)
 
+    /** Kullanıcı "tüm korumaları aç" dedi: daha önce kendisi kapatmış olsa da engelleyici açılır. */
+    fun enableAdBlocker() {
+        prefs.edit { putBoolean(KEY_UBLOCK_USER_DISABLED, false) }
+        ensureAdBlocker()
+    }
+
     private fun checkAdBlocker(mayEnable: Boolean) {
         val installingBefore = ublockInstalling.get()
         val installedBefore = prefs.getBoolean(KEY_UBLOCK_INSTALLED, false)

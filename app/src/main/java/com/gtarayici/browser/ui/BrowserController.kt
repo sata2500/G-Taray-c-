@@ -1,5 +1,7 @@
 package com.gtarayici.browser.ui
 
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import android.graphics.Bitmap
 import androidx.core.content.edit
 import androidx.fragment.app.FragmentActivity
@@ -117,6 +119,9 @@ class BrowserController private constructor(
     val pageDownloadsMediaOnly: Boolean get() = ctx.ui.pageDownloadsMediaOnly
 
     /** Sayfada oynayan videonun indirme seçeneklerini açar. */
+    fun openInOwnPlayer(tabId: String) {
+        ctx.activity.lifecycleScope.launch { components.webPlayer.open(ctx.activity, tabId) }
+    }
     fun openPlayingVideoDownload() {
         ctx.ui.pageDownloadsMediaOnly = true
         ctx.ui.pageDownloadsOpen = true
@@ -131,6 +136,18 @@ class BrowserController private constructor(
         get() = ctx.ui.privateMode
         set(value) { ctx.ui.privateMode = value }
     val reportRequest: ReportRequest? get() = ctx.ui.reportRequest
+
+    /** Açık sayfayı telefondaki uygulamasında açar. */
+    fun openInApp(url: String) {
+        menuOpen = false
+        val target = components.externalApps.targetFor(url)
+        if (target == null || !components.externalApps.start(target.intent)) {
+            components.messenger.info(UiText.res(R.string.applink_no_app))
+        }
+    }
+
+    /** Reflex: bütün koruma ayarları ve durumu. */
+    fun openReflex() = openSettings(com.gtarayici.browser.ui.screens.settings.SettingsPage.PRIVACY)
 
     /** Tanıtım bitince çağrılır (ör. bildirim izni o zaman istenir). */
     var onOnboardingFinished: () -> Unit = {}
@@ -244,6 +261,7 @@ class BrowserController private constructor(
                 cancel()
                 finish()
             },
+            mime = download.contentType,
         )
     }
 

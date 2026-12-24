@@ -145,13 +145,7 @@ class TabController(private val ctx: ControllerContext) : TabActions {
     }
 
     /** Yalnızca indirme için açılmış sekmeyi (dış bağlantı ya da yeni sekmede açılan indirme) kapatır; geride boş sekme kalmaz. */
-    fun closeIfOnlyDownload(tabId: String, downloadUrl: String) {
-        val tab = store.state.tabs.firstOrNull { it.id == tabId } ?: return
-        if (!isOnlyDownload(tab, downloadUrl)) return
-        components.tabsUseCases.removeTab(tabId, selectParentIfExists = true)
-        // Kullanıcı bir şey kapatmadı: "Sekme kapatıldı" mesajı gösterilmez.
-        forgetClosedTabs()
-    }
+    fun closeIfOnlyDownload(tabId: String, downloadUrl: String) = components.closeIfNothingLoaded(tabId, downloadUrl)
 
     override fun forgetClosedTabs() {
         store.dispatch(UndoAction.ClearRecoverableTabs(store.state.undoHistory.tag ?: return))

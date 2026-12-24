@@ -37,6 +37,20 @@ data class PageResource(
     val headers: Map<String, String> = emptyMap(),
 )
 
+/** Sayfada oynayan video öğesi. [src] boşsa oynatıcı akışı kendisi parça parça veriyordur (MSE). */
+data class NowPlaying(
+    val src: String?,
+    val seconds: Double,
+    val duration: Double,
+    val live: Boolean,
+    val playing: Boolean,
+    val muted: Boolean,
+    /** Kopya korumalı (DRM); yalnızca sayfanın kendi oynatıcısında açılır. */
+    val protected: Boolean,
+    val width: Int,
+    val height: Int,
+)
+
 /** Bir sayfanın tarama sonucu. */
 data class PageScan(
     val resources: List<PageResource>,
@@ -45,6 +59,8 @@ data class PageScan(
     val hasStreamingVideo: Boolean,
     /** Sunucu → çerez başlığı (medya dosyalarının geldiği sunucular için). */
     val cookies: Map<String, String> = emptyMap(),
+    /** Sayfada o an oynayan video. */
+    val now: NowPlaying? = null,
 ) {
     /** [resource] indirilirken gönderilecek başlıklar: oynatıcının gönderdikleriyle aynı. */
     fun contextFor(resource: PageResource, base: RequestContext): RequestContext = base.copy(
@@ -112,7 +128,21 @@ data class PageScan(
                     )
                 }
             }
-            return PageScan(seen.values.toList(), json.optString("title"), json.optBoolean("blob"), strings(json.optJSONObject("cookies")))
+            return PageScan(seen.values.toList(), json.optString("title"), json.optBoolean("blob"), strings(json.optJSONObject("cookies")), now(json.optJSONObject("now")))
+        }
+
+        private fun now(o: JSONObject?): NowPlaying? = o?.let {
+            NowPlaying(
+                src = it.optString("src").takeIf { url -> url.startsWith("http") },
+                seconds = it.optDouble("time", 0.0),
+                duration = it.optDouble("duration", 0.0),
+                live = it.optBoolean("live"),
+                playing = it.optBoolean("playing"),
+                muted = it.optBoolean("muted"),
+                protected = it.optBoolean("protected"),
+                width = it.optInt("w"),
+                height = it.optInt("h"),
+            )
         }
 
         private fun strings(o: JSONObject?): Map<String, String> =

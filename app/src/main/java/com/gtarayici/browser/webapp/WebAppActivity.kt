@@ -192,6 +192,7 @@ class WebAppActivity : AppCompatActivity() {
                         resetKey = url,
                         modifier = Modifier.systemBarsPadding().padding(top = 56.dp, bottom = 72.dp),
                     )
+                    if (!inPip) com.gtarayici.browser.ui.components.LinkSheets(id)
                     downloadUrl?.let { YouTubeDownloadSheet(it) { downloadUrl = null } }
                     pip?.let { controller -> AndroidView(factory = { controller.pipView }, modifier = Modifier.fillMaxSize()) }
                 }

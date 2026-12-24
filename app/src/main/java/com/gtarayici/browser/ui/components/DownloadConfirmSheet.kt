@@ -44,6 +44,7 @@ class DownloadPrompt(
     val openExisting: (() -> Unit)?,
     val onAccept: () -> Unit,
     val onCancel: () -> Unit,
+    val mime: String? = null,
 )
 
 /** "Dosya indirilsin mi?" penceresi. */
@@ -75,6 +76,7 @@ fun DownloadConfirmSheet(prompt: DownloadPrompt) {
                     )
                 },
             )
+            FileRiskNotice(prompt.fileName, prompt.mime, prompt.url)
             prompt.openExisting?.let { open ->
                 Surface(
                     shape = AppShape.lg,

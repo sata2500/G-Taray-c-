@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Reflex: bütün gizlilik ve güvenlik korumalarının ortak adı -->
+    <string name="reflex_title">Reflex koruması</string>
+    <string name="reflex_level_full">Reflex tam güçte</string>
+    <string name="reflex_level_partial">Reflex kısmen açık</string>
+    <string name="reflex_level_low">Reflex\'in çoğu kapalı</string>
+    <string name="reflex_layers">%1$d / %2$d koruma açık</string>
+    <string name="reflex_intro">Reklamları, izleyicileri ve çerez pencerelerini engeller; sahte ya da zararlı bir bağlantıda açmadan önce sizi uyarır.</string>
+    <string name="reflex_count_trackers">izleyici engellendi</string>
+    <string name="reflex_count_warnings">uyarı gösterildi</string>
+    <string name="reflex_enable_all">Tüm korumaları aç</string>
+    <string name="reflex_open_anyway">Yine de aç</string>
+
+    <string name="settings_link_guard">Zararlı bağlantı uyarısı</string>
+    <string name="settings_link_guard_summary">Zararlı ya da sahte olabilecek sitelerde ve uygulama dosyalarında (APK) sizi uyarır; karar sizindir</string>
+
+    <string name="reflex_warning_title">Bu bağlantı güvenli görünmüyor</string>
+    <string name="reflex_warning_question">Gerçekten açmak istiyor musunuz?</string>
+    <string name="reflex_risk_hidden">Bağlantı başka bir siteninmiş gibi yazılmış. Açılacak asıl site: %1$s</string>
+    <string name="reflex_risk_mixed">Adreste birbirine benzeyen farklı alfabelerin harfleri karışık. Bu yöntem genellikle sahte sitelerde kullanılır.</string>
+    <string name="reflex_risk_lookalike">Adres %1$s sitesine çok benziyor ama o site değil. Parola ya da kart bilgisi girmeyin.</string>
+    <string name="reflex_risk_borrowed">Adresin içinde %1$s geçiyor ama bu site ona ait değil. Parola ya da kart bilgisi girmeyin.</string>
+    <string name="errpage_danger_details">%1$s zararlı olarak bildirilmiş. Yanlış bildirildiğinden eminseniz siteyi yine de açabilirsiniz; parola girmeyin ve dosya indirmeyin.</string>
+
+    <string name="reflex_file_title">Bu bir uygulama dosyası</string>
+    <string name="reflex_file_severe">Dikkat: bu dosya riskli</string>
+    <string name="reflex_file_app">Play Store dışından gelen uygulamalar zararlı olabilir. Yalnızca %1$s sitesine güveniyorsanız indirin.</string>
+    <string name="reflex_file_disguised">Belge gibi adlandırılmış ama aslında bir program. Zararlı yazılımlarda sık kullanılan bir yöntemdir.</string>
+    <string name="reflex_file_unsafe">Uygulama güvenli olmayan bir adresten geliyor (%1$s); yolda değiştirilmiş olabilir.</string>
+    <string name="reflex_file_program">Bilgisayarda çalışan bir program. Yalnızca %1$s sitesine güveniyorsanız indirin.</string>
+    <string name="pd_app_file">Uygulama dosyası: yalnızca güveniyorsanız indirin</string>
+
+    <!-- Bağlantıların telefondaki uygulamalarda açılması -->
+    <string name="settings_app_links">Uygulama bağlantıları</string>
+    <string name="app_links_ask">Açmadan önce sor</string>
+    <string name="app_links_always">Her zaman uygulamada aç</string>
+    <string name="app_links_never">Tarayıcıda aç</string>
+    <string name="settings_app_links_reset">Uygulama izinlerini sıfırla</string>
+    <plurals name="settings_app_links_reset_summary">
+        <item quantity="one">%1$d uygulama sorulmadan açılıyor</item>
+        <item quantity="other">%1$d uygulama sorulmadan açılıyor</item>
+    </plurals>
+    <string name="applink_title">%1$s uygulamasında açılsın mı?</string>
+    <string name="applink_title_any">Uygulamada açılsın mı?</string>
+    <string name="applink_title_install">Uygulama yüklü değil</string>
+    <string name="applink_text">Bu bağlantıyı telefonunuzdaki bir uygulama açabiliyor.</string>
+    <string name="applink_text_private">Gizli sekmedesiniz. Uygulama bu bağlantıyı görecek ve geçmişine kaydedebilir.</string>
+    <string name="applink_text_install">Bu bağlantı yüklü olmayan bir uygulama istiyor. Uygulama mağazasındaki sayfası açılsın mı?</string>
+    <string name="applink_always">Bu uygulama için bir daha sorma</string>
+    <string name="applink_open">Uygulamada aç</string>
+    <string name="applink_open_store">Mağazayı aç</string>
+    <string name="applink_stay">Tarayıcıda kal</string>
+    <string name="applink_no_app">Bu bağlantıyı açabilecek bir uygulama bulunamadı</string>
+    <string name="menu_tile_open_app">Uygulamada aç</string>
+
+    <!-- Uygulamanın video oynatıcısı -->
+    <string name="settings_own_player">G Oynatıcı</string>
+    <string name="settings_own_player_summary">Sitelerdeki videoları hareketle ileri sarma, kalite, hız ve altyazı seçenekleri olan kendi oynatıcımızda açar</string>
+    <string name="settings_own_player_auto">Videoları doğrudan oynatıcıda aç</string>
+    <string name="settings_own_player_auto_summary">Asıl video oynayınca oynatıcı kendiliğinden açılır. Kapalıyken ve YouTube’da sayfadaki düğmeyle açılır</string>
+    <string name="own_player_open">Oynatıcıda aç</string>
+    <string name="own_player_not_found">Bu video sitenin kendi oynatıcısı dışında açılamıyor</string>
+    <string name="own_player_protected">Bu video kopya korumalı; yalnızca sitenin kendi oynatıcısında izlenebilir</string>
+    <string name="own_player_failed">Video oynatıcımızda açılamadı; sayfada sürüyor</string>
+    <string name="own_player_fast">2× hız</string>
+    <string name="own_player_lock">Ekranı kilitle</string>
+    <string name="own_player_unlock">Kilidi aç</string>
+    <string name="own_player_pip">Küçük pencere</string>
+    <string name="own_player_on_page">Sayfada izle</string>
+    <string name="own_player_live">CANLI</string>
+    <string name="own_player_auto">Otomatik</string>
+</resources>

@@ -41,6 +41,7 @@ import mozilla.components.feature.session.SwipeRefreshFeature
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import android.view.ViewGroup
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.color.MaterialColors
 import kotlinx.coroutines.launch
 import mozilla.components.browser.state.selector.selectedTab
@@ -168,6 +169,18 @@ class MainActivity : AppCompatActivity() {
                 .collect { miniPlayer.setOverlayOpen(it != Overlay.NONE) }
         }
         com.gtarayici.browser.media.BackgroundPlayGuard(this, components).start()
+        lifecycleScope.launch {
+            repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+                launch { components.webPlayer.watch(this@MainActivity) { controller.overlay != Overlay.NONE || controller.onboarding || inPictureInPicture } }
+                components.webPlayer.downloadRequest.collect { video ->
+                    if (video == null) return@collect
+                    components.webPlayer.downloadHandled()
+                    if (components.store.state.tabs.none { it.id == video.tabId }) return@collect
+                    components.tabsUseCases.selectTab(video.tabId)
+                    if (com.gtarayici.browser.youtube.YouTubeDownloader.isVideoPage(video.pageUrl)) controller.openYouTubeDownload() else controller.openPlayingVideoDownload()
+                }
+            }
+        }
         // Ekran görüntüsü ve "son uygulamalar" önizlemesi engeli (FLAG_SECURE):
         // - Gizli kasa ve kayıtlı parolalar ekranı her zaman korunur.
         // - Gizli sekmeler, ayar açıksa korunur (ayar değişince uygulamayı yeniden başlatmadan uygulanır).
@@ -288,10 +301,17 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        components.webPlayer.browserVisible = true
+    }
+
     /** Uygulama arka plana geçince kilitli profiller ve gizli sekmeler yeniden kilitlenir. */
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations && !components.appLock.authenticating && !inPictureInPicture) {
+        components.webPlayer.browserVisible = false
+        // Üstte kendi oynatıcımız açıksa uygulamadan çıkılmamıştır; o kapanınca ya da arka plana geçince kilit onda.
+        if (!isChangingConfigurations && !components.appLock.authenticating && !inPictureInPicture && !components.webPlayer.showing) {
             components.appLock.lockAll()
         }
     }

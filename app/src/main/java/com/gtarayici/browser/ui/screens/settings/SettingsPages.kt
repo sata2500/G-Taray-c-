@@ -3,7 +3,12 @@ package com.gtarayici.browser.ui.screens.settings
 import android.text.format.Formatter
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.AutoMode
 import androidx.compose.material.icons.rounded.Autorenew
+import androidx.compose.material.icons.rounded.GppMaybe
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.BugReport
@@ -92,6 +97,11 @@ internal fun settingsPages(
     val theme by settings.theme.collectAsState()
     val strict by settings.strictTracking.collectAsState()
     val httpsOnly by settings.httpsOnly.collectAsState()
+    val linkGuard by settings.linkGuard.collectAsState()
+    val appLinks by settings.appLinks.collectAsState()
+    val appLinksAllowed by settings.appLinksAllowed.collectAsState()
+    val ownPlayer by settings.ownPlayer.collectAsState()
+    val ownPlayerAuto by settings.ownPlayerAuto.collectAsState()
     val gpc by settings.globalPrivacyControl.collectAsState()
     val cookieBanner by settings.cookieBannerReject.collectAsState()
     val adBlocker by components.extensions.adBlocker.collectAsState()
@@ -150,7 +160,7 @@ internal fun settingsPages(
         SettingsPage.GENERAL to listOf(
             SettingSection(
                 null,
-                listOf(
+                listOfNotNull(
                     SettingItem.Action(
                         s(R.string.settings_search_engine),
                         if (engine == SearchEngine.CUSTOM) com.gtarayici.browser.search.CustomSearch.label(settings.customSearchUrl.collectAsState().value) else engine.title,
@@ -165,6 +175,14 @@ internal fun settingsPages(
                         s(if (isDefault) R.string.settings_default_browser_active else R.string.settings_default_browser_summary),
                         Icons.Rounded.OpenInBrowser,
                     ) { requestDefaultBrowser() },
+                    SettingItem.Action(s(R.string.settings_app_links), appLinksLabel(appLinks), Icons.Rounded.Apps) { open(SettingsDialog.APP_LINKS) },
+                    if (appLinksAllowed.isNotEmpty()) {
+                        SettingItem.Action(
+                            s(R.string.settings_app_links_reset),
+                            pluralStringResource(R.plurals.settings_app_links_reset_summary, appLinksAllowed.size, appLinksAllowed.size),
+                            Icons.Rounded.RestartAlt,
+                        ) { settings.setAppLinksAllowed(emptySet()) }
+                    } else null,
                     SettingItem.Toggle(s(R.string.settings_unload_tabs), s(R.string.settings_unload_tabs_summary), Icons.Rounded.Bedtime, unloadTabs) {
                         settings.setUnloadInactiveTabs(it)
                     },
@@ -212,6 +230,9 @@ internal fun settingsPages(
                 listOf(
                     SettingItem.Toggle(s(R.string.settings_strict_tracking), s(R.string.settings_strict_tracking_summary), Icons.Rounded.Shield, strict) {
                         settings.setStrictTracking(it); applyPrivacy()
+                    },
+                    SettingItem.Toggle(s(R.string.settings_link_guard), s(R.string.settings_link_guard_summary), Icons.Rounded.GppMaybe, linkGuard) {
+                        settings.setLinkGuard(it); applyPrivacy()
                     },
                     SettingItem.Toggle(s(R.string.settings_https_only), s(R.string.settings_https_only_summary), Icons.Rounded.Lock, httpsOnly) {
                         settings.setHttpsOnly(it); applyPrivacy()
@@ -307,7 +328,15 @@ internal fun settingsPages(
         SettingsPage.MEDIA to listOf(
             SettingSection(
                 null,
-                listOf(
+                listOfNotNull(
+                    SettingItem.Toggle(s(R.string.settings_own_player), s(R.string.settings_own_player_summary), Icons.Rounded.SmartDisplay, ownPlayer) {
+                        settings.setOwnPlayer(it)
+                    },
+                    if (ownPlayer) {
+                        SettingItem.Toggle(s(R.string.settings_own_player_auto), s(R.string.settings_own_player_auto_summary), Icons.Rounded.AutoMode, ownPlayerAuto) {
+                            settings.setOwnPlayerAuto(it)
+                        }
+                    } else null,
                     SettingItem.Toggle(s(R.string.settings_background_play), s(R.string.settings_background_play_summary), Icons.Rounded.Headphones, backgroundPlay) {
                         settings.setBackgroundPlay(it)
                     },

@@ -330,6 +330,7 @@ private fun ResourceRow(resource: PageResource, title: String, size: Long?, esti
             Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val details = listOfNotNull(
                 blocked?.let { stringResource(it) },
+                com.gtarayici.browser.reflex.FileRisk.of(DownloadNames.fromUrl(resource.url), resource.mime, resource.url)?.let { stringResource(R.string.pd_app_file) },
                 DownloadNames.extensionForMime(resource.mime).orEmpty().ifEmpty { DownloadNames.extension(resource.url) }.uppercase().takeIf { it.isNotEmpty() },
                 if (resource.width > 0 && resource.height > 0) "${resource.width}×${resource.height}" else null,
                 resource.durationSeconds.takeIf { it > 0 }?.let(::duration),

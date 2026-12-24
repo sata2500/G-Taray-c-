@@ -91,6 +91,15 @@ fun themeLabel(mode: ThemeMode) = stringResource(
 )
 
 @Composable
+fun appLinksLabel(mode: com.gtarayici.browser.links.AppLinksMode) = stringResource(
+    when (mode) {
+        com.gtarayici.browser.links.AppLinksMode.ASK -> R.string.app_links_ask
+        com.gtarayici.browser.links.AppLinksMode.ALWAYS -> R.string.app_links_always
+        com.gtarayici.browser.links.AppLinksMode.NEVER -> R.string.app_links_never
+    },
+)
+
+@Composable
 fun dataSaverLabel(mode: DataSaverMode) = stringResource(
     when (mode) {
         DataSaverMode.OFF -> R.string.data_saver_off

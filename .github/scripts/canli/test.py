@@ -630,7 +630,7 @@ def vault():
 def settings():
     menu(r"Ayarlar")
     shot("ayarlar")
-    for page in ("Genel", "Görünüm ve hareketler", "Gizlilik ve güvenlik", "Medya ve YouTube", "Gelişmiş", "Hakkında"):
+    for page in ("Genel", "Görünüm ve hareketler", "Reflex koruması", "Medya ve YouTube", "Gelişmiş", "Hakkında"):
         tap(re.escape(page), scroll=3, wait=2)
         slug = page.lower().split()[0].translate(str.maketrans("çğıöşü", "cgiosu"))
         shot(f"ayar-{slug}-1")
@@ -665,7 +665,7 @@ def settings_search():
 @step("Uygulama parolası ve kilit")
 def password():
     menu(r"Ayarlar")
-    tap(r"Gizlilik ve güvenlik")
+    tap(r"Reflex koruması")
     tap(r"Uygulama parolası", scroll=6)
     fill_fields("2468", 2)
     shot("parola-belirle")
@@ -817,7 +817,148 @@ def vpn():
     return "trafik sunucudan geçti"
 
 
+def top():
+    return sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity|ResumedActivity:' | head -3")
+
+
+def wait_top(pattern, timeout):
+    end = time.time() + timeout
+    while time.time() < end:
+        if re.search(pattern, top()):
+            return
+        time.sleep(1)
+    raise Missing(f"ön ekran {pattern} değil: {top()[:300]}")
+
+
+@step("Uygulama bağlantısı: sorar ve açar")
+def app_link():
+    open_url(f"{SITE}/baglanti.html", r"Bağlantı Sayfası")
+    tap(r"Haritada ac")
+    see(r".*(uygulamasında|Uygulamada) açılsın mı\?", 10)
+    shot("uygulama-sorusu")
+    tap(r"Tarayıcıda kal")
+    see(r"Bağlantı Sayfası", 5)
+    tap(r"Haritada ac")
+    time.sleep(3)
+    shot("reddedince-yeniden")
+
+
+@step("Uygulama yoksa yedek sayfa ve mağaza")
+def app_link_fallback():
+    open_url(f"{SITE}/baglanti.html", r"Bağlantı Sayfası")
+    tap(r"Yedekli niyet", wait=4)
+    shot("yedekli-niyet")
+    say("  " + str(s.texts())[:400])
+    home()
+    open_url(f"{SITE}/baglanti.html", r"Bağlantı Sayfası")
+    tap(r"Magaza", wait=6)
+    say("  " + str(s.texts())[:400] + top()[:200])
+
+
+@step("Sahte adres uyarısı")
+def fake_link():
+    open_url(f"{SITE}/baglanti.html", r"Bağlantı Sayfası")
+    tap(r"Sahte adres")
+    see(r"Bu bağlantı güvenli görünmüyor", 10)
+    shot("sahte-adres")
+    tap(r"Yine de aç")
+    see(r"Buraya bağlantıyla gelindi\.", 20)
+
+
+@step("Tehlikeli site sayfası")
+def danger_page():
+    open_url(f"{SITE}/baglanti.html", r"Bağlantı Sayfası")
+    tap(r"Tuzak", wait=10)
+    shot("tehlikeli-site")
+    say("  " + str(s.texts())[:600])
+    tap(r"(Ayrıntı.*|Gelişmiş.*)")
+    tap(r"Yine de aç", scroll=2, wait=8)
+    shot("tehlikeli-site-devam")
+    say("  " + str(s.texts())[:600])
+
+
+@step("Uygulama dosyası uyarısı")
+def risky_file():
+    open_url(f"{SITE}/baglanti.html", r"Bağlantı Sayfası")
+    tap(r"Fatura")
+    see(r"Dikkat: bu dosya riskli", 15)
+
+
+@step("Reflex ekranı")
+def reflex():
+    menu(r"Reflex.*", 4)
+    see(r"Reflex .*(güçte|açık|kapalı)", 8)
+    shot("reflex-ust")
+    swipe(0.8, 0.3)
+
+
+@step("Oynatıcı ayarı")
+def player_setting():
+    menu(r"Ayarlar")
+    tap(r"Ayarlarda ara")
+    type_text("oynat")
+    shot("oynatici-arama")
+    tap(r"G Oynatıcı", wait=2)
+    if not find(r"Videoları doğrudan oynatıcıda aç", 3):
+        tap(r"G Oynatıcı", wait=2)
+    see(r"Videoları doğrudan oynatıcıda aç", 5)
+
+
+def watch(page, title):
+    s.run("adb", "root")
+    time.sleep(3)
+    sh("setenforce 0")
+    open_url(f"{SITE}/{page}", title)
+    time.sleep(2)
+    tap(r"Oynat")
+    wait_top(r"PlayerActivity", 25)
+    time.sleep(2)
+    shot("oynatici-" + page)
+    s.click(s.W * 0.5, s.H * 0.3)  # denetimleri göster
+    time.sleep(1)
+    shot("oynatici-denetim-" + page)
+    state = sh("dumpsys audio | grep -E 'state:started' | head -3")
+    say("  ses: " + state.strip()[:300])
+
+
+@step("Oynatıcı: dosya, küçük pencere, geri dönüş")
+def player_file():
+    watch("uzun.html", r"Uzun Video")
+    time.sleep(4)
+    key("KEYCODE_HOME")
+    time.sleep(4)
+    shot("oynatici-pip")
+    if "pinned" not in sh("dumpsys activity activities | grep -iE 'windowingMode=pinned' | head -3"):
+        raise Missing("küçük pencere açılmadı")
+    start()
+    time.sleep(3)
+    shot("oynatici-pip-tarayici")
+    open_url(f"{SITE}/yayin.html", r"Uzun Yayın")
+
+
+@step("Oynatıcı: yayın, yatay ekran, kapatınca sayfa")
+def player_stream():
+    watch("yayin.html", r"Uzun Yayın")
+    sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1")
+    time.sleep(4)
+    s.click(s.H * 0.5, s.W * 0.25)
+    time.sleep(1)
+    shot("oynatici-yatay")
+    sh("settings put system user_rotation 0")
+    time.sleep(3)
+    back()
+    wait_top(r"MainActivity", 10)
+    see(r"Uzun Yayın", 15)
+    time.sleep(4)
+    if "PlayerActivity" in top():
+        raise Missing("kapatılan video yeniden açıldı")
+    tap(r"Oynatıcıda aç", 10)
+    wait_top(r"PlayerActivity", 20)
+    back()
+
+
 PARTS = {
+    "yenilik": [app_link, app_link_fallback, fake_link, danger_page, risky_file, reflex, player_setting, player_file, player_stream],
     "gezinme": [feed, address, suggestions, links, toolbar, find_in_page, desktop, bookmarks, history, reading, reader, read_aloud,
                 site_info, permission, login, tabs, groups, profiles, private, rotate, accessibility, process_death, activity_death, offline],
     "dosya": [download, pause_resume, download_kill, book, text_file, page_files, detect_video, detect_stream, detect_dash, speed_file, speed_stream, pip, background_audio, vault],

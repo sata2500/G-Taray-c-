@@ -86,6 +86,13 @@ internal fun SettingsDialogs(
             onSelect = { settings.setTextZoom(it); onDismiss() },
             onDismiss = onDismiss,
         )
+        SettingsDialog.APP_LINKS -> ChoiceDialog(
+            title = stringResource(R.string.settings_app_links),
+            options = com.gtarayici.browser.links.AppLinksMode.entries.map { it to appLinksLabel(it) },
+            selected = settings.appLinks.collectAsState().value,
+            onSelect = { settings.setAppLinks(it); onDismiss() },
+            onDismiss = onDismiss,
+        )
         SettingsDialog.SITES -> SitePrefsDialog(onDismiss)
         SettingsDialog.CACHE_SIZE -> ChoiceDialog(
             title = stringResource(R.string.settings_cache_size),

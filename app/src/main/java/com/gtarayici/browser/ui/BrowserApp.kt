@@ -347,7 +347,7 @@ fun BrowserApp(
                                 onOpenInNewTab = { controller.loadUrl(it, inNewTab = true) },
                                 onHideFrequent = { controller.hideFrequentSite(it.url) },
                                 onRemoveBookmark = { controller.removeBookmark(it.url) },
-                                onProtectionClick = { controller.open(Overlay.SETTINGS) },
+                                onProtectionClick = { controller.openReflex() },
                                 onOpenBook = { book ->
                                     components.applicationScope.launch { components.library.opened(book) }
                                     controller.openViewer(listOf(book.source(context)))
@@ -363,8 +363,14 @@ fun BrowserApp(
                     if (!pictureInPicture) TabSwipeLayer(tabSwipe)
                     if (!pictureInPicture && !fullscreen && pageUrl != null) {
                         val visible = rememberVideoOnPage(selectedTabId, pageUrl)
+                        val showDownload by components.settings.videoDownloadButton.collectAsState()
+                        val ownPlayer by components.settings.ownPlayer.collectAsState()
+                        val preparing by components.webPlayer.opening.collectAsState()
                         com.gtarayici.browser.ui.components.VideoDownloadButton(
-                            visible = visible && current?.crashed != true && !controller.findInPageOpen,
+                            showDownload = showDownload,
+                            onPlay = if (ownPlayer) ({ selectedTabId?.let(controller::openInOwnPlayer) }) else null,
+                            preparing = preparing,
+                            visible = visible && (showDownload || ownPlayer) && current?.crashed != true && !controller.findInPageOpen,
                             onClick = {
                                 if (YouTubeDownloader.isVideoPage(pageUrl)) controller.openYouTubeDownload() else controller.openPlayingVideoDownload()
                             },
@@ -461,6 +467,7 @@ fun BrowserApp(
                         url = (current?.readerUrl?.takeIf { current.readerActive } ?: pageUrl).orEmpty(),
                         title = components.store.state.selectedTab?.content?.title.orEmpty(),
                         private = private,
+                        hasApp = pageUrl != null && components.externalApps.targetFor(pageUrl) != null,
                     )
                 },
                 installable = current?.hasManifest == true,
@@ -496,14 +503,13 @@ fun BrowserApp(
 
 /**
  * Sayfada indirilebilecek bir video var mı: oynatıcının yüklediği bir video ağdan algılandıysa, video o anda oynuyorsa
- * ya da YouTube video sayfasıysa. Düğme ayarlardan kapatılabilir.
+ * ya da YouTube video sayfasıysa. İndirme ve oynatıcı düğmeleri buna göre belirir.
  */
 @Composable
 private fun rememberVideoOnPage(tabId: String?, pageUrl: String): Boolean {
     val components = LocalContext.current.components
-    val enabled by components.settings.videoDownloadButton.collectAsState()
     val detected by components.resourceScanner.detected.collectAsState()
-    if (!enabled || tabId == null) return false
+    if (tabId == null) return false
     if (YouTubeDownloader.isVideoPage(pageUrl)) return true
     val tab by remember(tabId) {
         components.store.flow().map { state ->

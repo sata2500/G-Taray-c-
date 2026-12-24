@@ -42,7 +42,7 @@
     <string name="settings_section_connection">Bağlantı</string>
     <string name="settings_section_locks">Kilitler</string>
     <string name="settings_section_data">Veriler</string>
-    <string name="home_protection_on">Reklamlar ve izleyiciler engelleniyor</string>
+    <string name="home_protection_on">Reflex: reklam ve izleyiciler engelleniyor</string>
     <string name="home_empty_hint">Sık ziyaret ettiğiniz siteler ve yer imleriniz burada görünecek.</string>
     <string name="home_private_body">Bu sekmeyi kapattığınızda geçmiş, çerezler ve site verileri silinir. İndirdiğiniz dosyalar ve eklediğiniz yer imleri korunur.</string>
 
@@ -86,7 +86,6 @@
     <string name="settings_default_browser">Varsayılan tarayıcı yap</string>
     <string name="settings_default_browser_summary">Bağlantılar G-Tarayıcı ile açılsın</string>
     <string name="settings_default_browser_active">G-Tarayıcı şu anda varsayılan tarayıcınız</string>
-    <string name="settings_privacy">Gizlilik ve güvenlik</string>
     <string name="settings_strict_tracking">Sıkı izleyici koruması</string>
     <string name="settings_strict_tracking_summary">İzleyicileri, parmak izi toplayıcıları ve kripto madencilerini engeller. Nadiren bazı siteler bozulabilir.</string>
     <string name="settings_https_only">Yalnızca HTTPS</string>
@@ -421,7 +420,7 @@
     <string name="settings_search_hint">Ayarlarda ara</string>
     <string name="settings_page_general_summary">Arama motoru, varsayılan tarayıcı, sekmeler, yedekleme</string>
     <string name="settings_page_appearance_summary">Tema, adres çubuğu, kaydırma hareketleri</string>
-    <string name="settings_page_privacy_summary">İzleyiciler, güvenli DNS, kilitler, veri temizleme</string>
+    <string name="settings_page_privacy_summary">Reklam ve izleyici engelleme, zararlı bağlantı uyarısı, DNS, kilitler</string>
     <string name="settings_page_media_summary">Arka planda oynatma, resim içinde resim, SponsorBlock</string>
     <string name="settings_page_about_summary">Güncellemeler, rehber, sürüm</string>
     <string name="settings_hide_toolbar">Kaydırınca adres çubuğunu gizle</string>
@@ -907,8 +906,8 @@
     <string name="guide_shortcuts_text">Adres çubuğuna "yt kedi" yazın, YouTube\'da arar; "w İstanbul" Vikipedi\'de. Açık sekmeler de aramada çıkar.</string>
     <string name="guide_tabs_title">Sekme grupları ve seçim</string>
     <string name="guide_tabs_text">Sekmeye uzun basın: gruba ekleyin ya da seçin. Seçtiğiniz sekmeleri tek seferde kapatın; bir haftadır açmadıklarınızı topluca kapatın.</string>
-    <string name="guide_blocking_title">Reklam ve izleyici engelleme</string>
-    <string name="guide_blocking_text">Her sitede kendiliğinden açık. Bir site bozuk görünürse adres çubuğunun solundaki site simgesine dokunup o sitede korumayı kapatabilirsiniz.</string>
+    <string name="guide_blocking_title">Reflex koruması</string>
+    <string name="guide_blocking_text">Reklamları ve izleyicileri engeller, zararlı olabilecek bağlantılarda sorar. Her sitede kendiliğinden açık. Bir site bozuk görünürse adres çubuğunun solundaki site simgesine dokunup o sitede korumayı kapatabilirsiniz.</string>
     <string name="guide_private_title">Gizli sekmeler ve kilit</string>
     <string name="guide_private_text">Gizli sekmeler iz bırakmaz; isterseniz parmak iziyle kilitlenir ve ekran görüntüsü alınamaz.</string>
     <string name="guide_passwords_title">Parolalar</string>
@@ -939,7 +938,7 @@
     <string name="guide_report_text">Bir şey ters giderse bildirin; ekran görüntüsü ve tanılama kaydı eklenir, kişisel bilgiler maskelenir.</string>
     <string name="onboarding_title">G-Tarayıcı\'ya hoş geldiniz</string>
     <string name="onboarding_subtitle">Her şey hazır; hiçbir ayar yapmanız gerekmiyor.</string>
-    <string name="onboarding_point_block">Reklamlar, izleyiciler ve çerez pencereleri kendiliğinden engellenir.</string>
+    <string name="onboarding_point_block">Reflex koruması reklamları, izleyicileri ve çerez pencerelerini engeller, zararlı bağlantılarda sizi uyarır.</string>
     <string name="onboarding_point_media">Videolar ve müzik arka planda çalar; YouTube videoları indirilebilir.</string>
     <string name="onboarding_point_swipe">Alttaki adres çubuğunu yana kaydırarak sekmeler arasında geçebilirsiniz.</string>
     <string name="onboarding_point_more">Gizli sekmeler, parolalar, VPN ve çeviri menüde.</string>
@@ -1085,7 +1084,7 @@
     <string name="site_insecure_short">Güvenli değil</string>
     <string name="site_unknown_short">Denetlenmedi</string>
     <string name="site_unknown_summary">Sayfa açılmadığı için bağlantı bilgisi yok</string>
-    <string name="site_protection_short">İzleyici koruması</string>
+    <string name="site_protection_short">Reflex izleyici koruması</string>
     <string name="site_protection_off_short">Koruma kapalı</string>
     <string name="site_clear_short">Verileri temizle</string>
     <string name="site_reset_short">İzinleri sıfırla</string>

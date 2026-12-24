@@ -36,6 +36,31 @@
     return abs(best);
   }
 
+  /** Bu çerçevede oynayan (yoksa az önce duraklatılmış) en büyük video: uygulamanın oynatıcısı aynı yerden sürer. */
+  function nowPlaying() {
+    let best = null;
+    let bestScore = 0;
+    for (const v of document.querySelectorAll("video")) {
+      if (v.readyState < 1 || v.ended) continue;
+      const r = v.getBoundingClientRect();
+      const score = r.width * r.height * (v.paused ? 0.01 : 1);
+      if (score > bestScore) { best = v; bestScore = score; }
+    }
+    if (!best) return null;
+    return {
+      src: usable(best.currentSrc) ? best.currentSrc : "",
+      time: best.currentTime || 0,
+      duration: isFinite(best.duration) ? best.duration : 0,
+      live: best.duration === Infinity,
+      playing: !best.paused,
+      muted: best.muted || best.volume === 0,
+      protected: !!best.mediaKeys,
+      w: best.videoWidth || 0,
+      h: best.videoHeight || 0,
+      area: bestScore,
+    };
+  }
+
   function collect() {
     const items = new Map();
     let blobVideo = false;
@@ -100,7 +125,7 @@
         if (media || fetched) add(url, { type: /\.(mp3|m4a|aac|ogg|opus|wav|flac)(?:$|[?#])/i.test(url) ? "audio" : "video" });
       }
     } catch (e) {}
-    return { items: Array.from(items.values()), blob: blobVideo };
+    return { items: Array.from(items.values()), blob: blobVideo, now: nowPlaying() };
   }
 
   /** Bu çerçevenin ve alt çerçevelerinin bulduklarını toplar. */
@@ -114,6 +139,7 @@
         pending.delete(event.source);
         merged.items.push(...(data.items || []));
         merged.blob = merged.blob || !!data.blob;
+        if (data.now && data.now.area > (merged.now ? merged.now.area : 0)) merged.now = data.now;
         if (pending.size === 0) finish();
       };
       let done = false;
@@ -140,7 +166,7 @@
     const id = event.data && event.data.gtResourcesCollect;
     if (!id || isTop) return;
     collectWithFrames(id, 500).then((result) => {
-      try { event.source.postMessage({ gtResourcesReply: id, items: result.items, blob: result.blob }, "*"); } catch (e) {}
+      try { event.source.postMessage({ gtResourcesReply: id, items: result.items, blob: result.blob, now: result.now }, "*"); } catch (e) {}
     });
   });
 
@@ -258,7 +284,7 @@
         const known = new Set(network.items.map((item) => item.url));
         result.items = network.items.concat(result.items.filter((item) => known.has(item.url) || !finals.has(item.url)));
         try {
-          port.postMessage({ type: "resources", id: message.id, items: result.items.slice(0, MAX_ITEMS), blob: result.blob, title: document.title, cookies: network.cookies });
+          port.postMessage({ type: "resources", id: message.id, items: result.items.slice(0, MAX_ITEMS), blob: result.blob, now: result.now, title: document.title, cookies: network.cookies });
         } catch (e) {}
       });
     });

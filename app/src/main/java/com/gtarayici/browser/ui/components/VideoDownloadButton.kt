@@ -8,7 +8,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Row
@@ -18,6 +21,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.SmartDisplay
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -32,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -54,6 +60,12 @@ fun VideoDownloadButton(
     visible: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Kendi oynatıcımızda açma düğmesi (yalnızca ayar açıksa). */
+    onPlay: (() -> Unit)? = null,
+    /** Video oynatıcı için hazırlanıyor. */
+    preparing: Boolean = false,
+    /** İndirme düğmesi ayarlardan kapatılabilir. */
+    showDownload: Boolean = true,
     /** Değişince (ör. yeni video) düğme yeniden belirginleşir. */
     resetKey: Any? = null,
 ) {
@@ -74,7 +86,8 @@ fun VideoDownloadButton(
     BoxWithConstraints(modifier.fillMaxSize()) {
         val density = LocalDensity.current
         val size = 48.dp
-        val travel = with(density) { (maxHeight - size).toPx().coerceAtLeast(1f) }
+        val count = (if (onPlay != null) 1 else 0) + (if (showDownload) 1 else 0)
+        val travel = with(density) { (maxHeight - size * count - 8.dp).toPx().coerceAtLeast(1f) }
         AnimatedVisibility(
             visible = visible,
             enter = fadeIn(),
@@ -84,18 +97,10 @@ fun VideoDownloadButton(
                 .offset { IntOffset(0, (fraction * travel).roundToInt()) }
                 .padding(end = 10.dp),
         ) {
-            Surface(
-                onClick = {
-                    touches++
-                    onClick()
-                },
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                shadowElevation = 6.dp,
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
-                    .height(size)
-                    .widthIn(min = size)
                     .alpha(alpha)
                     .draggable(
                         orientation = Orientation.Vertical,
@@ -109,22 +114,48 @@ fun VideoDownloadButton(
                         },
                     ),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.Rounded.Download,
-                        contentDescription = stringResource(R.string.menu_download_video),
-                        modifier = Modifier.padding(12.dp),
-                    )
-                    AnimatedVisibility(visible = idle == 0 && touches == 0) {
-                        Text(
-                            stringResource(R.string.menu_download_video),
-                            style = MaterialTheme.typography.labelLarge,
-                            maxLines = 1,
-                            // Aynı metin simgenin açıklamasında var; ekran okuyucu iki kez okumasın.
-                            modifier = Modifier.padding(end = 18.dp).clearAndSetSemantics {},
-                        )
+                val labels = idle == 0 && touches == 0
+                if (onPlay != null) {
+                    FloatingAction(Icons.Rounded.SmartDisplay, R.string.own_player_open, labels, preparing) {
+                        touches++
+                        onPlay()
                     }
                 }
+                if (showDownload) {
+                    FloatingAction(Icons.Rounded.Download, R.string.menu_download_video, labels) {
+                        touches++
+                        onClick()
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FloatingAction(icon: ImageVector, label: Int, showLabel: Boolean, busy: Boolean = false, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        shadowElevation = 6.dp,
+        modifier = Modifier.height(48.dp).widthIn(min = 48.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (busy) {
+                CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), color = MaterialTheme.colorScheme.onPrimaryContainer)
+            } else {
+                Icon(icon, contentDescription = stringResource(label), modifier = Modifier.padding(12.dp))
+            }
+            AnimatedVisibility(visible = showLabel) {
+                Text(
+                    stringResource(label),
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    // Aynı metin simgenin açıklamasında var; ekran okuyucu iki kez okumasın.
+                    modifier = Modifier.padding(end = 18.dp).clearAndSetSemantics {},
+                )
             }
         }
     }
