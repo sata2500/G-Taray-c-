@@ -88,7 +88,8 @@ def build():
                                "-c:a", "libopus", "-t", "60", p("uzun.webm")], check=True)
     subprocess.run(ff + src + enc[:-1] + ["60", "-hls_time", "4", "-hls_playlist_type", "vod", "-hls_segment_filename", p("u%d.ts"), p("uzun.m3u8")], check=True)
     play = "<p><button onclick='v.play()' style='font-size:28px;padding:20px'>Oynat</button></p>"
-    open(p("uzun.html"), "w").write(page("Uzun Video", "<video id=v src=uzun.webm playsinline style='width:100%'></video>" + play))
+    open(p("uzun.html"), "w").write(page("Uzun Video", "<video id=v src=uzun.webm playsinline style='width:100%'><track kind=subtitles srclang=tr label=Türkçe src=uzun.vtt></video>" + play))
+    open(p("uzun.vtt"), "w").write("WEBVTT\n\n00:00.000 --> 00:59.000\nAltyazı burada görünür\n")
     open(p("yayin.html"), "w").write(page("Uzun Yayın", "<video id=v playsinline style='width:100%'></video>" + play +
         "<script>fetch('uzun.m3u8').then(r=>r.text());fetch('uzun.webm').then(r=>r.blob()).then(b=>{v.src=URL.createObjectURL(b)})</script>"))
     shutil.copy(p("buyuk.bin"), p("sinirli.bin"))

@@ -70,6 +70,8 @@
     <string name="own_player_on_page">Sayfada izle</string>
     <string name="own_player_live">CANLI</string>
     <string name="own_player_auto">Otomatik</string>
+    <string name="own_player_subtitle_original">YouTube çeviriyi şu an vermiyor; özgün dildeki altyazı gösteriliyor</string>
+    <string name="own_player_subtitle_failed">Altyazı alınamadı</string>
     <string name="own_player_never_here">Bu sitede kullanma</string>
     <string name="own_player_sponsor">Sponsor bölümü atlandı</string>
     <string name="site_player_on">Videolar kendiliğinden G Oynatıcı’da açılır</string>

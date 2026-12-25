@@ -15,6 +15,7 @@
   const DASH_EXT = /\.mpd(?:$|[?#\/])/i;
   // Uzun oynatmada tarayıcının kaynak kaydı (varsayılan 250 kayıt) dolar ve akış listesi kaydedilmeyebilir.
   try { performance.setResourceTimingBufferSize(2000); } catch (e) {}
+  const SUBTITLE_EXT = /\.(vtt|srt)(?:$|[?#])/i;
   const MAX_ITEMS = 300;
 
   function abs(url) {
@@ -59,6 +60,23 @@
       h: best.videoHeight || 0,
       area: bestScore,
     };
+  }
+
+  /** Videonun altyazıları: <track> öğeleri ve oynatıcının yüklediği .vtt/.srt dosyaları. */
+  function subtitles() {
+    const found = new Map();
+    const add = (url, data) => {
+      if (usable(url) && !found.has(url) && found.size < 20) found.set(url, Object.assign({ url, ref: location.href }, data));
+    };
+    for (const t of document.querySelectorAll("video track")) {
+      if (/^(subtitles|captions)$/.test(t.kind)) add(abs(t.getAttribute("src")), { label: (t.label || "").slice(0, 60), lang: t.srclang || "" });
+    }
+    try {
+      const files = performance.getEntriesByType("resource").map((entry) => entry.name).filter((url) => SUBTITLE_EXT.test(url));
+      // Çok sayıdaysa yayının içindeki altyazının küçük parçalarıdır; oynatıcı onları yayından kendisi okur.
+      if (files.length <= 12) files.forEach((url) => add(url, { label: "", lang: "" }));
+    } catch (e) {}
+    return Array.from(found.values());
   }
 
   function collect() {
@@ -125,7 +143,7 @@
         if (media || fetched) add(url, { type: /\.(mp3|m4a|aac|ogg|opus|wav|flac)(?:$|[?#])/i.test(url) ? "audio" : "video" });
       }
     } catch (e) {}
-    return { items: Array.from(items.values()), blob: blobVideo, now: nowPlaying() };
+    return { items: Array.from(items.values()), blob: blobVideo, now: nowPlaying(), subs: subtitles() };
   }
 
   /** Bu çerçevenin ve alt çerçevelerinin bulduklarını toplar. */
@@ -139,6 +157,7 @@
         pending.delete(event.source);
         merged.items.push(...(data.items || []));
         merged.blob = merged.blob || !!data.blob;
+        merged.subs.push(...(data.subs || []));
         if (data.now && data.now.area > (merged.now ? merged.now.area : 0)) merged.now = data.now;
         if (pending.size === 0) finish();
       };
@@ -166,7 +185,7 @@
     const id = event.data && event.data.gtResourcesCollect;
     if (!id || isTop) return;
     collectWithFrames(id, 500).then((result) => {
-      try { event.source.postMessage({ gtResourcesReply: id, items: result.items, blob: result.blob, now: result.now }, "*"); } catch (e) {}
+      try { event.source.postMessage({ gtResourcesReply: id, items: result.items, blob: result.blob, now: result.now, subs: result.subs }, "*"); } catch (e) {}
     });
   });
 
@@ -284,7 +303,7 @@
         const known = new Set(network.items.map((item) => item.url));
         result.items = network.items.concat(result.items.filter((item) => known.has(item.url) || !finals.has(item.url)));
         try {
-          port.postMessage({ type: "resources", id: message.id, items: result.items.slice(0, MAX_ITEMS), blob: result.blob, now: result.now, title: document.title, cookies: network.cookies });
+          port.postMessage({ type: "resources", id: message.id, items: result.items.slice(0, MAX_ITEMS), blob: result.blob, now: result.now, subs: result.subs.slice(0, 20), title: document.title, cookies: network.cookies });
         } catch (e) {}
       });
     });

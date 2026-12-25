@@ -1053,6 +1053,9 @@
     <string name="player_stretch">Uzat</string>
     <string name="player_rotate">Ekranı döndür</string>
     <string name="player_tracks">Altyazı ve ses</string>
+    <string name="player_subtitle_translated">Altyazı: Türkçe (otomatik çeviri)</string>
+    <string name="player_subtitle_automatic">Altyazı: %1$s (otomatik)</string>
+    <string name="player_subtitle_selected">Seçili</string>
     <string name="player_subtitles_off">Altyazı kapalı</string>
     <string name="player_subtitle_track">Altyazı: %1$s</string>
     <string name="player_audio_track">Ses: %1$s</string>

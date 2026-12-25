@@ -82,7 +82,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
 import androidx.media3.common.Player
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.text.Cue
 import androidx.media3.common.Tracks
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
@@ -112,6 +114,10 @@ internal fun PlayerScreen(
     pictureInPicture: Boolean,
     canPip: Boolean,
     onSource: (Int) -> Unit,
+    /** Seçili dış altyazı ve satırları. */
+    subtitle: Subtitle?,
+    cues: List<SubtitleCue>,
+    onSubtitle: (Subtitle?) -> Unit,
     onPip: () -> Unit,
     /** Sıradaki/önceki video (true: sonraki); yoksa düğmeler görünmez. */
     onSkip: ((Boolean) -> Unit)?,
@@ -139,6 +145,7 @@ internal fun PlayerScreen(
     var hint by remember { mutableStateOf<Pair<ImageVector, String>?>(null) }
     var fast by remember { mutableStateOf(false) }
     var seeking by remember { mutableStateOf<Long?>(null) }
+    var view by remember { mutableStateOf<PlayerView?>(null) }
     val currentSpeed by rememberUpdatedState(speed)
 
     DisposableEffect(player) {
@@ -181,11 +188,34 @@ internal fun PlayerScreen(
                     useController = false
                     this.player = player
                     setShutterBackgroundColor(android.graphics.Color.BLACK)
+                    view = this
                 }
             },
             update = { it.resizeMode = RESIZE[if (pictureInPicture) 0 else resize].first },
             modifier = Modifier.fillMaxSize(),
         )
+        // Altyazı videonun üstüne, telefonun altyazı görünümü ayarlarıyla yazılır.
+        val portrait = LocalConfiguration.current.let { it.screenHeightDp > it.screenWidthDp }
+        LaunchedEffect(view, portrait, pictureInPicture) {
+            view?.subtitleView?.setFractionalTextSize(if (portrait || pictureInPicture) 0.075f else 0.055f)
+        }
+        LaunchedEffect(view, cues) {
+            val target = view?.subtitleView ?: return@LaunchedEffect
+            if (cues.isEmpty()) return@LaunchedEffect
+            var shown: String? = null
+            try {
+                while (true) {
+                    val text = SubtitleParser.at(cues, player.currentPosition)
+                    if (text != shown) {
+                        shown = text
+                        target.setCues(text?.let { listOf(Cue.Builder().setText(it).build()) } ?: emptyList())
+                    }
+                    delay(100)
+                }
+            } finally {
+                target.setCues(emptyList())
+            }
+        }
         if (pictureInPicture) return@Box
 
         Box(
@@ -394,7 +424,7 @@ internal fun PlayerScreen(
                         if (!live) SpeedButton(speed) { speed = it; player.setPlaybackSpeed(it) }
                         QualityButton(player, tracks, video, sourceIndex, onSource)
                         Box(Modifier.weight(1f))
-                        TracksButton(player, tracks)
+                        TracksButton(player, tracks, video.subtitles, subtitle, onSubtitle)
                         Action(Icons.Rounded.AspectRatio, R.string.player_resize) {
                             resize = (resize + 1) % RESIZE.size
                             hint = Icons.Rounded.AspectRatio to resources.getString(RESIZE[resize].second)

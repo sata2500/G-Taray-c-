@@ -101,6 +101,7 @@ Kurallar: ekranlarda elle `dp`/`Color` yok; her bileşenin açık/koyu/gizli/bü
 - **G Oynatıcı** isteğe bağlıdır. Denetimler siyah zeminde beyazdır; yalnızca ana düğme ve çalınan kısım temanın vurgu rengindedir. İzlenen videonun adresi ve konumu saklanmaz.
 - Sayfanın üstüne video düğmesi konmaz: "Videoyu indir" ve "Oynatıcıda aç" menünün başındadır. Yüklü web uygulamalarında menü olmadığı için tek küçük düğme (asistan) vardır; dokunulmazsa soluklaşıp kenara çekilir.
 - Oynatıcı kendiliğinden açılırken sayfanın videosu önce durdurulur (`takeover.js`), açılamazsa sayfaya geri verilir; ikisi hiçbir zaman birlikte oynamaz.
+- Altyazı: yayının içindekiler ile dışarıdan gelenler (YouTube, sayfadaki `<track>` ve .vtt/.srt dosyaları) aynı menüdedir; telefonun altyazı görünümüyle yazılır. Seçilen dil ya da "kapalı" hatırlanır. Otomatik çeviri yalnızca istenince alınır; alınamazsa özgün dil gösterilir ve söylenir.
 
 ## 8. Geri bildirim
 

@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import com.gtarayici.browser.player.Subtitle
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -61,6 +62,8 @@ data class PageScan(
     val cookies: Map<String, String> = emptyMap(),
     /** Sayfada o an oynayan video. */
     val now: NowPlaying? = null,
+    /** Sayfadaki videonun altyazı dosyaları. */
+    val subtitles: List<Subtitle> = emptyList(),
 ) {
     /** [resource] indirilirken gönderilecek başlıklar: oynatıcının gönderdikleriyle aynı. */
     fun contextFor(resource: PageResource, base: RequestContext): RequestContext = base.copy(
@@ -128,8 +131,21 @@ data class PageScan(
                     )
                 }
             }
-            return PageScan(seen.values.toList(), json.optString("title"), json.optBoolean("blob"), strings(json.optJSONObject("cookies")), now(json.optJSONObject("now")))
+            return PageScan(seen.values.toList(), json.optString("title"), json.optBoolean("blob"), strings(json.optJSONObject("cookies")), now(json.optJSONObject("now")), subtitles(json.optJSONArray("subs")))
         }
+
+        private fun subtitles(array: org.json.JSONArray?): List<Subtitle> =
+            (0 until (array?.length() ?: 0)).mapNotNull { array?.optJSONObject(it) }
+                .filter { it.optString("url").startsWith("http") }
+                .map { o ->
+                    Subtitle(
+                        url = o.optString("url"),
+                        name = o.optString("label").trim().takeIf { it.isNotEmpty() },
+                        language = o.optString("lang").trim().takeIf { it.isNotEmpty() },
+                        referer = o.optString("ref").takeIf { it.startsWith("http") },
+                    )
+                }
+                .distinctBy { it.url }
 
         private fun now(o: JSONObject?): NowPlaying? = o?.let {
             NowPlaying(

@@ -941,7 +941,13 @@ def watch(page, title):
 @step("Oynatıcı: kendiliğinden açılma, dosya, küçük pencere")
 def player_file():
     watch("uzun.html", r"Uzun Video")
-    time.sleep(4)
+    if not find(r"Altyazı ve ses", 1):
+        s.click(s.W * 0.5, s.H * 0.3)
+    tap(r"Altyazı ve ses", 4)
+    see(r"Altyazı: Türkçe", 3)
+    shot("oynatici-altyazi")
+    back()
+    time.sleep(2)
     key("KEYCODE_HOME")
     time.sleep(4)
     shot("oynatici-pip")

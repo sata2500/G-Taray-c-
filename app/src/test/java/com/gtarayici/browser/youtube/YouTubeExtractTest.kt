@@ -24,6 +24,23 @@ class YouTubeExtractTest {
         assertEquals(null, YouTubeDownloader.sizeLabel(-1))
     }
 
+    /** Gerçek ağ testi: altyazılar (otomatik Türkçe çeviri dahil) gerçekten iniyor ve okunuyor mu? */
+    @Test
+    fun readsSubtitles() {
+        assumeTrue(System.getenv("GT_NETWORK_TESTS") == "1")
+        YouTubeDownloader.init { null }
+        val video = YouTubeDownloader.extract("https://www.youtube.com/watch?v=jNQXAC9IVRw", live = true)
+        val list = com.gtarayici.browser.player.SubtitleChooser.withTranslation(video.subtitles)
+        assertTrue("Altyazı listesi boş", list.isNotEmpty())
+        list.take(4).forEach {
+            val connection = java.net.URL(it.url).openConnection() as java.net.HttpURLConnection
+            connection.setRequestProperty("User-Agent", YouTubeDownloader.userAgentFor(it.url))
+            val text = if (connection.responseCode == 200) connection.inputStream.bufferedReader().readText() else ""
+            val cues = com.gtarayici.browser.player.SubtitleParser.parse(text)
+            println("ALTYAZI ${it.name}/${it.language} oto=${it.automatic} çeviri=${it.translated} HTTP ${connection.responseCode} ${text.length} satır=${cues.size} ${cues.take(2)}")
+        }
+    }
+
     /** Gerçek ağ testi: yalnızca GT_NETWORK_TESTS=1 iken çalışır. */
     @Test
     fun extractsDownloadOptions() {

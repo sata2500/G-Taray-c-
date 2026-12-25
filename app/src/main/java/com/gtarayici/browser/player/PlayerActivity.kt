@@ -16,6 +16,7 @@ import android.os.Build
 import android.os.Bundle
 import android.util.Rational
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -26,6 +27,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -76,6 +78,12 @@ class PlayerActivity : AppCompatActivity() {
     /** YouTube'da atlanacak sponsor bölümleri. */
     private var sponsors: List<LongRange> = emptyList()
     private var sponsorJob: Job? = null
+
+    /** Seçili altyazı ve satırları. */
+    private var subtitle by mutableStateOf<Subtitle?>(null)
+    private var cues by mutableStateOf<List<SubtitleCue>>(emptyList())
+    private var subtitleJob: Job? = null
+    private val state by lazy { getSharedPreferences("gtarayici_state", Context.MODE_PRIVATE) }
 
     /** Sıradaki video bekleniyor. */
     private var skipping by mutableStateOf(false)
@@ -176,6 +184,9 @@ class PlayerActivity : AppCompatActivity() {
                     pictureInPicture = inPip,
                     canPip = canPip,
                     onSource = { load(it, player.currentPosition) },
+                    subtitle = subtitle,
+                    cues = cues,
+                    onSubtitle = { chooseSubtitle(it) },
                     onPip = ::enterPip,
                     onSkip = if (video.skippable) ::skip else null,
                     onNeverHere = if (video.hold == null) null else ({
@@ -217,6 +228,9 @@ class PlayerActivity : AppCompatActivity() {
             }
             else -> {
                 if (next.key != video.key) {
+                    subtitleJob?.cancel()
+                    subtitle = null
+                    cues = emptyList()
                     player.stop()
                     player.clearMediaItems()
                 }
@@ -230,6 +244,7 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun begin() {
         load(PlayerSources.start(video.sources, components.dataSaver.active.value), video.startMs)
+        showSubtitle(SubtitleChooser.initial(video.subtitles, state.getString(KEY_SUBTITLE, null) ?: SubtitleChooser.AUTO), asked = false)
         sponsors = emptyList()
         sponsorJob?.cancel()
         val id = video.youtubeId?.takeIf { components.settings.sponsorBlock.value } ?: return
@@ -237,6 +252,46 @@ class PlayerActivity : AppCompatActivity() {
             sponsors = withContext(Dispatchers.IO) { SponsorSegments.fetch(ProxiedClient { components.vpn.javaProxy(private = video.private) }, id) }
         }
     }
+
+    /** Kullanıcının seçimi sonraki videolarda da geçerlidir (dil ya da "kapalı"). */
+    private fun chooseSubtitle(chosen: Subtitle?) {
+        val remembered = if (chosen == null) SubtitleChooser.OFF else chosen.language
+        if (remembered != null) state.edit { putString(KEY_SUBTITLE, remembered) }
+        showSubtitle(chosen, asked = true)
+    }
+
+    private fun showSubtitle(chosen: Subtitle?, asked: Boolean) {
+        subtitleJob?.cancel()
+        subtitle = chosen
+        cues = emptyList()
+        if (chosen == null) return
+        // Yayının kendi altyazısıyla üst üste binmesin.
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+        val current = video
+        subtitleJob = lifecycleScope.launch {
+            suspend fun read(item: Subtitle) = withContext(Dispatchers.IO) { SubtitleLoader.load(components, current, item) }
+            var found = read(chosen)
+            val original = if (found.isEmpty() && chosen.translated) SubtitleChooser.original(current.subtitles, chosen) else null
+            if (original != null) {
+                delay(TRANSLATION_RETRY_MS)
+                found = read(chosen)
+                if (found.isEmpty()) {
+                    found = read(original)
+                    if (found.isNotEmpty()) {
+                        subtitle = original
+                        toast(R.string.own_player_subtitle_original)
+                    }
+                }
+            }
+            cues = found
+            if (found.isEmpty()) {
+                subtitle = null
+                if (asked) toast(R.string.own_player_subtitle_failed)
+            }
+        }
+    }
+
+    private fun toast(text: Int) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
 
     /** Sayfanın oynatıcısı sıradaki videoya geçer; yeni video [onVideo] ile gelir. Gelmezse olduğu yerde kalınır. */
     private fun skip(next: Boolean) {
@@ -350,6 +405,8 @@ class PlayerActivity : AppCompatActivity() {
 
     private companion object {
         const val ACTION_TOGGLE = "com.gtarayici.browser.PLAYER_TOGGLE"
+        const val KEY_SUBTITLE = "player_subtitle"
+        const val TRANSLATION_RETRY_MS = 3_000L
         const val SKIP_TIMEOUT_MS = 10_000L
     }
 }

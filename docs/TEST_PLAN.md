@@ -92,6 +92,7 @@ Emülatör: `ui-screenshots.yml` → `canli-yenilik` (elle). Gerçek cihazda den
 - Sahte adres (`http://paypal.com@…`) ve deneme sayfası `itisatrap.org`: uyarı, geri dönme ve "Yine de aç".
 - APK bağlantısında indirme penceresindeki uyarı.
 - G Oynatıcı: dosya ve yayın videosu, kalite, hız, hareketler, küçük pencere, kapatınca sayfada aynı yere dönüş ve duraklama; YouTube'da sayfaya girince açılma, sonraki/önceki, liste, canlı yayın; ekran kapalıyken ses; "Bu sitede kullanma"; menüden açma.
+- Altyazı (0.43.0): YouTube'da dil seçme, otomatik altyazı, Türkçe çeviri (alınamazsa özgün dil ve uyarı), kapatma, seçimin sonraki videoda sürmesi; `<track>` içeren sitede altyazının gelmesi; küçük pencerede görünmesi.
 
 ### 5. Profiller
 - [ ] Profil oluştur, renk, kilit, geçiş, sil; profiller arasında çerez/oturum ayrımı (aynı siteye iki farklı hesap)

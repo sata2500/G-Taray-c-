@@ -278,6 +278,7 @@ class WebPlayer(private val components: Components) {
         return opening.copy(
             title = scan.title.ifBlank { opening.title },
             sources = sources,
+            subtitles = scan.subtitles,
             startMs = when {
                 scan.now?.live == true -> 0
                 opening.startMs > 0 -> opening.startMs
@@ -312,7 +313,13 @@ class WebPlayer(private val components: Components) {
                 )
             }
         if (sources.isEmpty()) return null
-        return opening.copy(title = video.title, sources = sources, startMs = if (sources.first().live) 0 else opening.startMs, loading = false)
+        return opening.copy(
+            title = video.title,
+            sources = sources,
+            subtitles = SubtitleChooser.withTranslation(video.subtitles),
+            startMs = if (sources.first().live) 0 else opening.startMs,
+            loading = false,
+        )
     }
 
     /** Listede ya da önerilerde sıradaki/önceki video: sayfa geçer, yeni video aynı oynatıcıda açılır. */

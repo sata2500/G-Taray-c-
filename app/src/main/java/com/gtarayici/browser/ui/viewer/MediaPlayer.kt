@@ -36,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.BrightnessMedium
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ClosedCaption
 import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Pause
@@ -93,6 +94,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.gtarayici.browser.R
+import com.gtarayici.browser.player.Subtitle
 import com.gtarayici.browser.viewer.FileKind
 import com.gtarayici.browser.viewer.FileSource
 import com.gtarayici.browser.viewer.ReadingPositions
@@ -418,20 +420,44 @@ internal fun speedLabel(speed: Float) = (if (speed % 1f == 0f) speed.toInt().toS
 /** Altyazı ve ses parçası seçimi (yalnızca seçenek varsa görünür). */
 @OptIn(UnstableApi::class)
 @Composable
-internal fun TracksButton(player: ExoPlayer, tracks: Tracks) {
+internal fun TracksButton(
+    player: ExoPlayer,
+    tracks: Tracks,
+    /** Videonun dışından yüklenen altyazılar (YouTube ya da sayfa). */
+    subtitles: List<Subtitle> = emptyList(),
+    chosen: Subtitle? = null,
+    onSubtitle: (Subtitle?) -> Unit = {},
+) {
     val text = tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
     val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
     val audioCount = audio.sumOf { it.length }
-    if (text.isEmpty() && audioCount < 2) return
+    if (text.isEmpty() && subtitles.isEmpty() && audioCount < 2) return
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Rounded.ClosedCaption, stringResource(R.string.player_tracks), tint = Color.White) }
         DropdownMenu(open, onDismissRequest = { open = false }) {
-            if (text.isNotEmpty()) {
+            if (text.isNotEmpty() || subtitles.isNotEmpty()) {
                 DropdownMenuItem(text = { Text(stringResource(R.string.player_subtitles_off)) }, onClick = {
                     open = false
                     player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+                    onSubtitle(null)
                 })
+                subtitles.forEachIndexed { i, item ->
+                    val name = item.name ?: item.language?.let { java.util.Locale.forLanguageTag(it).displayLanguage }?.takeIf { it.isNotBlank() } ?: "${i + 1}"
+                    val label = when {
+                        item.translated -> stringResource(R.string.player_subtitle_translated)
+                        item.automatic && !name.contains("oto", ignoreCase = true) -> stringResource(R.string.player_subtitle_automatic, name)
+                        else -> stringResource(R.string.player_subtitle_track, name)
+                    }
+                    DropdownMenuItem(
+                        text = { Text(label) },
+                        trailingIcon = if (item == chosen) ({ Icon(Icons.Rounded.Check, stringResource(R.string.player_subtitle_selected)) }) else null,
+                        onClick = {
+                            open = false
+                            onSubtitle(item)
+                        },
+                    )
+                }
                 text.forEach { group ->
                     for (i in 0 until group.length) {
                         val format = group.getTrackFormat(i)
@@ -439,6 +465,7 @@ internal fun TracksButton(player: ExoPlayer, tracks: Tracks) {
                             text = { Text(stringResource(R.string.player_subtitle_track, format.label ?: format.language ?: "${i + 1}")) },
                             onClick = {
                                 open = false
+                                if (chosen != null) onSubtitle(null)
                                 player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                                     .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
                                     .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, i)).build()
