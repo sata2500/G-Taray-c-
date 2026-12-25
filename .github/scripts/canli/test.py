@@ -1017,14 +1017,14 @@ def player_youtube():
 def assistant():
     root()
     app = f"{SITE}/uzun.html"
-    launch = f"am start -W -n com.gtarayici.browser/.webapp.WebAppActivity -a mozilla.components.feature.pwa.VIEW_PWA -d {app}"
+    launch = f"am start -W -n {PKG}/com.gtarayici.browser.webapp.WebAppActivity -a mozilla.components.feature.pwa.VIEW_PWA -d {app}"
     # Test sitesi https olmadığı için yüklenemez; uygulamanın kaydı elle eklenir.
     sh(launch)
     time.sleep(4)
     manifest = json.dumps({"name": "Deneme", "start_url": app, "display": "standalone", "scope": SITE + "/"})
-    db = sh("find /data/data/com.gtarayici.browser/databases -name '*manifest*' ! -name '*-wal' ! -name '*-shm'").split()
+    db = sh(f"find /data/data/{PKG}/databases -name '*manifest*' ! -name '*-wal' ! -name '*-shm'").split()
     say("  kayıt: " + str(db))
-    sh("am force-stop com.gtarayici.browser")
+    sh(f"am force-stop {PKG}")
     with open("/tmp/m.sql", "w") as f:
         f.write(f"INSERT OR REPLACE INTO manifests VALUES('{manifest}','{app}','{SITE}/',0,1,1,1);")
     s.run("adb", "push", "/tmp/m.sql", "/data/local/tmp/m.sql")
