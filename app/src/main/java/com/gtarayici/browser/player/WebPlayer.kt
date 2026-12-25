@@ -71,6 +71,15 @@ class WebPlayer(private val components: Components) {
 
     private var resolving: Job? = null
 
+    /** Adresi aranan, oynatıcısı henüz açılmamış video; iş bırakılırsa sayfası bekletilmez. */
+    private var searching: PageHold? = null
+
+    private fun stopResolving() {
+        resolving?.cancel()
+        searching?.let { components.pageTakeover.release(it, cool = true) }
+        searching = null
+    }
+
     fun listen() {
         components.pageTakeover.onRequest = ::onRequest
     }
@@ -108,7 +117,7 @@ class WebPlayer(private val components: Components) {
 
     /** Videonun adreslerini bulur. Süreceği belli olan işte oynatıcı hemen "açılıyor" durumunda gösterilir. */
     private fun resolve(tab: SessionState, request: PageTakeover.Request, follow: Boolean) {
-        resolving?.cancel()
+        stopResolving()
         // Yarım kalan önceki açılış: onun sayfası bekletilmez.
         _current.value?.takeIf { it.loading && !follow }?.hold?.let { components.pageTakeover.release(it, cool = true) }
         val opening = WebVideo(
@@ -125,12 +134,14 @@ class WebPlayer(private val components: Components) {
             youtubeId = request.youtubeId,
             list = request.list,
         )
+        searching = request.hold.takeIf { request.youtubeId == null }
         resolving = components.applicationScope.launch(Dispatchers.Main) {
             val ready = if (request.youtubeId != null) {
                 if (!show(opening)) return@launch
                 fromYouTube(opening)
             } else {
                 val scan = findVideo(tab)
+                searching = null
                 if (scan == null) return@launch giveBack(opening)
                 // Adresi belli dosya beklemeden, akış ise listesi okunurken "açılıyor" ekranıyla açılır.
                 if (!show(opening)) return@launch
@@ -200,7 +211,7 @@ class WebPlayer(private val components: Components) {
     /** Video bulunamazsa nedeni söylenir; sayfadaki oynatma bozulmaz. */
     fun open(activity: Activity, tabId: String, pip: PipController? = host?.pip) {
         val tab = components.store.state.findTabOrCustomTab(tabId) ?: return
-        resolving?.cancel()
+        stopResolving()
         resolving = components.applicationScope.launch(Dispatchers.Main) {
             val session = tab.engineState.engineSession ?: return@launch
             val scan = components.resourceScanner.scan(session)
