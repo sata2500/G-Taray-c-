@@ -18,3 +18,6 @@
 
 # Oynatıcı, yanıtın ham akışını okur (bkz. player/RangeReader.rawStream).
 -keepclassmembers class mozilla.components.concept.fetch.Response$Body { java.io.InputStream *; }
+
+# Sayfa yüzeyinin değiştiğini Gecko'ya kilitlenmeden bildirmek için (bkz. engine/SurfaceRelay).
+-keepclassmembers class org.mozilla.geckoview.GeckoView { *** mSurfaceWrapper; *** mDisplay; }

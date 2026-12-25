@@ -112,6 +112,7 @@ class MainActivity : AppCompatActivity() {
         // Ana motor görünümünün arkasında, başka sekmeye geçilince videosu küçük pencerede süren sayfa çizilir.
         val keeperHolder = android.widget.FrameLayout(this)
         val gecko = components.engine.createView(this)
+        com.gtarayici.browser.engine.SurfaceRelay.install(gecko.asView())
         miniPlayer = com.gtarayici.browser.media.InAppMiniPlayer(this, components, keeperHolder, mainView = { gecko.asView() })
         engineView = com.gtarayici.browser.media.SwitchAwareEngineView(gecko) { if (::miniPlayer.isInitialized) miniPlayer else null }
         engineView.setActivityContext(this)
