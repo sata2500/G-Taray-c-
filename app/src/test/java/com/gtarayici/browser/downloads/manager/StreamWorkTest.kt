@@ -52,6 +52,30 @@ class StreamWorkTest {
     private suspend fun StreamWork.run(client: Client, progress: (Float, Long) -> Unit = { _, _ -> }) =
         fetch(HlsDownloader(client), "https://e.org/a.m3u8", RequestContext(), null, null, 2, onProgress = progress)
 
+    /** Ayarda "1" seçiliyken akışın parçaları da tek tek istenir. */
+    @Test
+    fun opensAsManyConnectionsAsChosen() = runBlocking {
+        for (chosen in listOf(1, 3)) {
+            val open = java.util.concurrent.atomic.AtomicInteger()
+            val most = java.util.concurrent.atomic.AtomicInteger()
+            val server = Signed()
+            val counting = object : Client() {
+                override fun fetch(request: Request): Response {
+                    most.accumulateAndGet(open.incrementAndGet(), ::maxOf)
+                    try {
+                        Thread.sleep(20)
+                        return server.fetch(request)
+                    } finally {
+                        open.decrementAndGet()
+                    }
+                }
+            }
+            val result = StreamWork(java.io.File(dir, "$chosen")).fetch(HlsDownloader(counting), "https://e.org/a.m3u8", RequestContext(), null, null, chosen) { _, _ -> }
+            assertArrayEquals(expected, result.video.readBytes())
+            assertEquals(chosen, most.get())
+        }
+    }
+
     @Test
     fun resumesFromLastWrittenSegment() = runBlocking {
         val server = Signed(breakAt = 7)

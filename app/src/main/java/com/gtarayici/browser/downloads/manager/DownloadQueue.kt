@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -218,6 +219,8 @@ class DownloadQueue(
                     .collect { onConditionsChanged() }
             }
         }
+        // Bağlantı sayısı değişince süren indirmeler de kaldığı yerden yeni sayıyla devam eder.
+        prefs?.let { prefs -> scope.launch { prefs.connections.drop(1).collect { applyConnections() } } }
     }
 
     /**
@@ -272,6 +275,18 @@ class DownloadQueue(
         report(request.id)
         schedule()
         return request.id
+    }
+
+    /** Sürenleri inen kısmı koruyarak yeniden başlatır; sürdürülemeyenler (sunucu parça vermiyor) bozulmaz. */
+    private fun applyConnections() {
+        val wanted = connections()
+        _tasks.value.filter { it.status == TaskStatus.RUNNING && it.connections != wanted }.forEach { task ->
+            val runtime = runtimes[task.id] ?: return@forEach
+            if (runtime.finishing || !canResume(runtime)) return@forEach
+            runtime.job?.cancel()
+            edit(task.id) { it.copy(status = TaskStatus.QUEUED, speed = 0) }
+        }
+        schedule()
     }
 
     fun pause(id: String) {
@@ -637,7 +652,7 @@ class DownloadQueue(
     private suspend fun downloadStream(id: String, runtime: Runtime) {
         val request = runtime.request
         val ctx = request.context
-        val parallel = connections().coerceIn(4, 12)
+        val parallel = connections()
         val work = workOf(id)
         runtime.finishing = false
         runtime.restored = null

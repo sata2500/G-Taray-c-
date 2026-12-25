@@ -31,9 +31,18 @@ object YouTubeTransfer {
     /** Bir istekte indirilen en büyük parça: YouTube uzun istekleri bir süre sonra yavaşlatır, kısa istekler hızlı kalır. */
     const val PIECE_BYTES = 4L * 1024 * 1024
 
-    /** Görüntü ve ses için aynı anda açılan bağlantı sayısı. */
-    const val VIDEO_CONNECTIONS = 6
-    const val AUDIO_CONNECTIONS = 2
+    /**
+     * Ayarda seçilen [chosen] bağlantının akışlara dağılımı (görüntü, ses). Toplam seçilen sayıyı aşmaz; tek bağlantı
+     * seçiliyse akışlar sırayla iner (bkz. [oneByOne]).
+     */
+    fun share(chosen: Int, streams: Int): List<Int> {
+        val total = chosen.coerceAtLeast(1)
+        if (streams <= 1) return listOf(total)
+        val audio = (total / 4).coerceAtLeast(1)
+        return listOf((total - audio).coerceAtLeast(1), audio)
+    }
+
+    fun oneByOne(chosen: Int): Boolean = chosen <= 1
 
     /** Aynı anda süren en fazla indirme; fazlası sırada bekler. */
     const val MAX_PARALLEL_JOBS = 3

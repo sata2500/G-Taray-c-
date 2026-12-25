@@ -19,6 +19,17 @@ class YouTubeTransferTest {
     private val stream = "https://rr3---sn-abc.googlevideo.com/videoplayback?expire=1765300000&itag=137&clen=734003200&mime=video%2Fmp4&c=VISIONOS"
 
     @Test
+    fun neverOpensMoreConnectionsThanChosen() {
+        for (n in 1..16) {
+            assertEquals(listOf(n), YouTubeTransfer.share(n, 1))
+            val shares = YouTubeTransfer.share(n, 2)
+            assertTrue(shares.all { it >= 1 })
+            assertEquals(if (YouTubeTransfer.oneByOne(n)) 1 else n, if (YouTubeTransfer.oneByOne(n)) shares.max() else shares.sum())
+        }
+        assertEquals(listOf(6, 2), YouTubeTransfer.share(8, 2))
+    }
+
+    @Test
     fun readsItagAndLengthFromStreamUrl() {
         assertEquals(137, YouTubeTransfer.itagOf(stream))
         assertEquals(734_003_200L, YouTubeTransfer.lengthOf(stream))

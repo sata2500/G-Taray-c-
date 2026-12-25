@@ -52,6 +52,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -222,12 +223,15 @@ class YouTubeDownloadService : Service() {
     }
 
     /** Bir akışın (görüntü ya da ses) indirme durumu; parçalar kopmalarda ve adres yenilemede korunur. */
-    private class Stream(@Volatile var url: String, val sink: DownloadSink, val connections: Int) {
+    private class Stream(@Volatile var url: String, val sink: DownloadSink) {
+        @Volatile var connections = 1
         @Volatile var total = -1L
         @Volatile var parts: List<SegmentProgress>? = null
         val done: Long get() = parts?.sumOf { it.done.get() } ?: 0
         val complete: Boolean get() = parts?.all { it.complete } == true
     }
+
+    private class ConnectionsChanged : Exception()
 
     /** Toplu indirmelerin sayacı (bitince tek bir bildirim gösterilir). */
     private class BatchCount {
@@ -317,12 +321,12 @@ class YouTubeDownloadService : Service() {
                 val video = RandomAccessFile(videoFile, "rw").also { temporary += it }
                 val audio = RandomAccessFile(audioFile, "rw").also { temporary += it }
                 listOf(
-                    Stream(urls.first!!, sinkOf(video), YouTubeTransfer.VIDEO_CONNECTIONS),
-                    Stream(urls.second!!, sinkOf(audio), YouTubeTransfer.AUDIO_CONNECTIONS),
+                    Stream(urls.first!!, sinkOf(video)),
+                    Stream(urls.second!!, sinkOf(audio)),
                 )
             } else {
                 // Tek dosya (yalnız ses ya da sesli video) doğrudan İndirilenler'e yazılır.
-                listOf(Stream(urls.first ?: urls.second ?: error("Adres yok"), target.sink, YouTubeTransfer.VIDEO_CONNECTIONS))
+                listOf(Stream(urls.first ?: urls.second ?: error("Adres yok"), target.sink))
             }
 
             download(job, streams, merge)
@@ -416,6 +420,7 @@ class YouTubeDownloadService : Service() {
      * dolduysa (403) aynı kalitenin yeni adresi alınır. Parçaların ilerlemesi bu denemeler boyunca korunur.
      */
     private suspend fun download(job: YouTubeJob, streams: List<Stream>, merge: Boolean) = coroutineScope {
+        val chosen = components.downloadPrefs.connections
         val client = ProxiedClient { components.vpn.javaProxy(private = job.private) }
         val downloader = SegmentedDownloader(client, retries = 6)
         val context = RequestContext(userAgent = YouTubeDownloader.USER_AGENT, private = job.private)
@@ -436,7 +441,7 @@ class YouTubeDownloadService : Service() {
                         totalBytes = total,
                         speed = speed,
                         remainingMs = YouTubeTransfer.remainingMs(done, total, speed),
-                        connections = if (downloading) streams.filterNot { it.complete }.sumOf { it.connections } else 0,
+                        connections = if (downloading) streams.filterNot { it.complete }.sumOf { it.connections }.coerceAtMost(chosen.value) else 0,
                     ),
                 )
                 delay(1_000)
@@ -462,13 +467,23 @@ class YouTubeDownloadService : Service() {
                 try {
                     // Ayrı kapsam: bir akışın hatası yalnızca bu turu bitirir; dış kapsam (yenileme, bekleme) sürer.
                     coroutineScope {
-                        streams.filterNot { it.complete }.map { stream ->
-                            async { downloadStream(downloader, context, stream, browserIdentity) }
-                        }.awaitAll()
+                        val count = chosen.value
+                        YouTubeTransfer.share(count, streams.size).forEachIndexed { i, n -> streams[i].connections = n }
+                        // Bağlantı sayısı indirme sürerken değiştirildi: inen parçalar durur, yeni sayıyla sürülür.
+                        val watcher = launch { chosen.first { it != count }; throw ConnectionsChanged() }
+                        val left = streams.filterNot { it.complete }
+                        if (YouTubeTransfer.oneByOne(count)) {
+                            left.forEach { downloadStream(downloader, context, it, browserIdentity) }
+                        } else {
+                            left.map { stream -> async { downloadStream(downloader, context, stream, browserIdentity) } }.awaitAll()
+                        }
+                        watcher.cancel()
                     }
                     break
                 } catch (e: CancellationException) {
                     throw e
+                } catch (e: ConnectionsChanged) {
+                    continue
                 } catch (e: SegmentedDownloader.HttpStatusException) {
                     when {
                         // 403/410: akış adresinin süresi doldu; aynı kalitenin yeni adresiyle kaldığı yerden sürer.
