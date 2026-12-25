@@ -487,7 +487,7 @@ def detect_video():
     tap(r"Oynat", wait=3)
     shot("video-dugmesi")
     time.sleep(3)  # video akarken ekran içeriği okunamıyor; sayfa onu 4 saniyede durdurur
-    tap(r"Videoyu indir", timeout=10, wait=3)
+    menu(r"Videoyu indir", 3)
     see(r".*WEBM.*", 10)
     shot("video-secenekleri")
     tap(r"İndir")
@@ -527,7 +527,7 @@ def speed_file():
 @step("Hız: kopan ve sınırlı yayın")
 def speed_stream():
     open_url(f"{SITE}/tek.html", r"akış yüklendi")
-    tap(r"Videoyu indir", timeout=10, wait=3)
+    menu(r"Videoyu indir", 3)
     tap(r"İndir")
     began = time.time()
     start(action="OPEN_DOWNLOADS")
@@ -541,7 +541,7 @@ def speed_stream():
 def detect_dash():
     open_url(f"{SITE}/dash.html", r"akış yüklendi")
     shot("dash-dugmesi")
-    tap(r"Videoyu indir", timeout=10, wait=3)
+    menu(r"Videoyu indir", 3)
     shot("dash-secenekleri")
     tap(r"İndir")
     return saved_media("Dash*.mp4", 60, ["audio", "video"])
