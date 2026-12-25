@@ -1069,7 +1069,28 @@ def assistant():
     wait_top(r"WebAppActivity", 10)
 
 
+@step("Donma: videosuz sayfaya dönüş")
+def freeze_plain():
+    open_url(f"{SITE}/index.html", r"Deneme Sitesi")
+    for _ in range(2):
+        key("KEYCODE_HOME")
+        time.sleep(3)
+        start()
+        time.sleep(12)
+
+
+@step("Donma: oynatıcıdan sayfaya dönüş")
+def freeze_player():
+    for page, title in (("uzun.html", r"Uzun Video"), ("yayin.html", r"Uzun Yayın"), ("uzun.html", r"Uzun Video")):
+        watch(page, title)
+        time.sleep(5)
+        back()
+        wait_top(r"MainActivity", 20)
+        time.sleep(14)
+
+
 PARTS = {
+    "donma": [player_setting, freeze_plain, freeze_player],
     "yenilik": [app_link, app_link_fallback, fake_link, danger_page, risky_file, reflex, player_setting, player_file, player_stream, player_background,
                 player_youtube, assistant],
     "oynatici": [player_setting, player_file, player_stream, player_background, player_youtube, assistant],

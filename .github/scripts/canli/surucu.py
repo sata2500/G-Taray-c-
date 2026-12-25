@@ -70,9 +70,10 @@ class Log:
 
     def stall(self):
         """Arayüz takıldığı anda grafik sürecinin (ve uygulamanın) ne beklediği: iş parçacıklarının izi."""
+        say(f"  takılma başladı [{step_name}]")
         for line in run("adb", "shell", "ps -A -o PID,NAME").splitlines():
             m = re.match(r"\s*(\d+)\s+(com\.gtarayici\S*)", line)
-            if not m or not m[2].endswith(":gpu"):
+            if not m or ":gpu" not in m[2]:
                 continue
             dump = run("adb", "shell", f"su 0 debuggerd -b {m[1]}", timeout=20)
             out = [f"  takılma izi: {m[2]} ({len(dump)} karakter)"] + ([] if len(dump) > 500 else [dump])
