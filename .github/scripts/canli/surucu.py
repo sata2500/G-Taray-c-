@@ -73,14 +73,16 @@ class Log:
         say(f"  takılma başladı [{step_name}]")
         for line in run("adb", "shell", "ps -A -o PID,NAME").splitlines():
             m = re.match(r"\s*(\d+)\s+(com\.gtarayici\S*)", line)
-            if not m or ":gpu" not in m[2]:
+            if not m or not (m[2] == PKG or ":gpu" in m[2] or ":media" in m[2]):
                 continue
             dump = run("adb", "shell", f"su 0 debuggerd -b {m[1]}", timeout=20)
-            out = [f"  takılma izi: {m[2]} ({len(dump)} karakter)"] + ([] if len(dump) > 500 else [dump])
+            wanted = r'"(Renderer|Compositor|binder:\S*|\S*Codec\S*|\S*Surface\S*|\S*Video\S*)' if m[2] != PKG else r'"(\S*gtarayici\S*|\S*browser.debug|main|binder:\S*|RenderThread)'
+            out = [f"  takılma izi: {m[2]} ({len(dump)} karakter)", "  iş parçacıkları: " + " ".join(re.findall(r'^"([^"]+)"', dump, re.M))[:900]]
             for block in re.split(r"\n\s*\n", dump):
-                head = block.strip().splitlines()[:1]
-                if head and re.search(r'"(Renderer|Compositor|WRRender\S*|\S*[Vv]ideo\S*|\S*Codec\S*|Binder\S*|RemVid\S*|Main\S*)', head[0]) and "ioctl" not in "".join(block.splitlines()[1:3]):
-                    out += [re.sub(r"\(BuildId.*?\)|/apex/\S*/|/data/app/\S*/|/system/lib64/", "", x)[:200] for x in block.strip().splitlines()[:22]]
+                rows = block.strip().splitlines()
+                # Yeni iş bekleyen binder iş parçacıkları atlanır.
+                if rows and re.match(wanted, rows[0]) and "joinThreadPool" not in "".join(rows[:7]):
+                    out += [re.sub(r"\(BuildId.*?\)|/apex/\S*/|/data/app/\S*/|/system/lib64/|/vendor/lib64/", "", x)[:230] for x in rows[:34]]
             say("\n".join(out))
             open(f"{OUT}/takilma-{int(time.time() - T0)}.txt", "w").write(dump)
 
