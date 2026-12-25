@@ -68,11 +68,29 @@ class Log:
                     say(f"dinleyici: {e}")
             time.sleep(1)
 
+    def stall(self):
+        """Arayüz takıldığı anda grafik sürecinin (ve uygulamanın) ne beklediği: iş parçacıklarının izi."""
+        for line in run("adb", "shell", "ps -A -o PID,NAME").splitlines():
+            m = re.match(r"\s*(\d+)\s+(com\.gtarayici\S*)", line)
+            if not m or not m[2].endswith(":gpu"):
+                continue
+            dump = run("adb", "shell", f"su 0 debuggerd -b {m[1]}", timeout=20)
+            out = [f"  takılma izi: {m[2]} ({len(dump)} karakter)"] + ([] if len(dump) > 500 else [dump])
+            for block in re.split(r"\n\s*\n", dump):
+                head = block.strip().splitlines()[:1]
+                if head and re.search(r'"(Renderer|Compositor|WRRender\S*|\S*[Vv]ideo\S*|\S*Codec\S*|Binder\S*|RemVid\S*|Main\S*)', head[0]) and "ioctl" not in "".join(block.splitlines()[1:3]):
+                    out += [re.sub(r"\(BuildId.*?\)|/apex/\S*/|/data/app/\S*/|/system/lib64/", "", x)[:200] for x in block.strip().splitlines()[:22]]
+            say("\n".join(out))
+            open(f"{OUT}/takilma-{int(time.time() - T0)}.txt", "w").write(dump)
+
     def handle(self, line):
         m = re.match(r"\S+ \S+\s+(\d+)\s+\d+ ([VDIWEF]) (.*?)\s*: (.*)", line)
         if not m:
             return
         pid, level, tag, msg = m.groups()
+        if tag == "GT-takılma" and "yanıt vermiyor" in msg:
+            threading.Thread(target=self.stall, daemon=True).start()
+            return
         ours = pid in self.pids or "com.gtarayici" in msg
         if FATAL.search(msg) and (ours or "gtarayici" in msg):
             if killing and "has died" in msg:  # adım uygulamayı kendisi öldürüyor

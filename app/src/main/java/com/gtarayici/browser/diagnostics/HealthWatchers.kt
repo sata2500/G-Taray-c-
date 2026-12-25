@@ -8,8 +8,10 @@ import android.os.Debug
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.core.content.edit
+import com.gtarayici.browser.BuildConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -137,6 +139,8 @@ private class MainThreadWatchdog : Thread("gt-watchdog") {
                 val frames = Looper.getMainLooper().thread.stackTrace.take(STACK_FRAMES)
                     .joinToString(" ← ") { "${it.className.substringAfterLast('.')}.${it.methodName}" }
                 Diagnostics.log("arayüz ${silent / 1000} sn yanıt vermiyor · $frames", "takılma")
+                // Emülatör testi bu satırı görünce süreçlerin o anki izini alır.
+                if (BuildConfig.DEBUG) Log.i("GT-takılma", "arayüz yanıt vermiyor")
             } else if (silent < INTERVAL_MS * 2 && stalledSince != 0L) {
                 Diagnostics.log("arayüz yeniden yanıt veriyor (takılma ~${(lastTick - stalledSince) / 1000} sn)", "takılma")
                 stalledSince = 0L

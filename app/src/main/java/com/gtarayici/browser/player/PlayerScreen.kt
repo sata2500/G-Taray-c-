@@ -132,6 +132,8 @@ internal fun PlayerScreen(
     var chrome by remember { mutableStateOf(true) }
     var locked by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
+    var qualityOpen by remember { mutableStateOf(false) }
+    var tracksOpen by remember { mutableStateOf(false) }
     var playing by remember { mutableStateOf(false) }
     var state by remember { mutableIntStateOf(Player.STATE_BUFFERING) }
     var tracks by remember { mutableStateOf(Tracks.EMPTY) }
@@ -168,8 +170,9 @@ internal fun PlayerScreen(
             delay(250)
         }
     }
-    LaunchedEffect(chrome, playing, seeking, menuOpen) {
-        if (chrome && playing && seeking == null && !menuOpen) {
+    val listOpen = menuOpen || qualityOpen || tracksOpen
+    LaunchedEffect(chrome, playing, seeking, listOpen) {
+        if (chrome && playing && seeking == null && !listOpen) {
             delay(HIDE_DELAY_MS)
             chrome = false
         }
@@ -422,9 +425,9 @@ internal fun PlayerScreen(
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         if (!live) SpeedButton(speed) { speed = it; player.setPlaybackSpeed(it) }
-                        QualityButton(player, tracks, video, sourceIndex, onSource)
+                        QualityButton(player, tracks, video, sourceIndex, onSource) { qualityOpen = it }
                         Box(Modifier.weight(1f))
-                        TracksButton(player, tracks, video.subtitles, subtitle, onSubtitle)
+                        TracksButton(player, tracks, video.subtitles, subtitle, onSubtitle) { tracksOpen = it }
                         Action(Icons.Rounded.AspectRatio, R.string.player_resize) {
                             resize = (resize + 1) % RESIZE.size
                             hint = Icons.Rounded.AspectRatio to resources.getString(RESIZE[resize].second)
@@ -477,8 +480,12 @@ private fun SeekBar(position: Long, buffered: Long, duration: Long, onChange: (L
 
 /** Kalite: yayının sunduğu çözünürlükler ya da (YouTube) ayrı kaynaklar. Tek seçenek varsa görünmez. */
 @Composable
-private fun QualityButton(player: ExoPlayer, tracks: Tracks, video: WebVideo, sourceIndex: Int, onSource: (Int) -> Unit) {
+private fun QualityButton(player: ExoPlayer, tracks: Tracks, video: WebVideo, sourceIndex: Int, onSource: (Int) -> Unit, onOpen: (Boolean) -> Unit) {
     var open by remember { mutableStateOf(false) }
+    DisposableEffect(open) {
+        onOpen(open)
+        onDispose { onOpen(false) }
+    }
     val extracted = video.sources.all { it.extracted }
     val group = tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_VIDEO }
     val heights = if (group == null || extracted) {

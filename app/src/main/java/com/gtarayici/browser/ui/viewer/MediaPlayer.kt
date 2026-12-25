@@ -427,12 +427,18 @@ internal fun TracksButton(
     subtitles: List<Subtitle> = emptyList(),
     chosen: Subtitle? = null,
     onSubtitle: (Subtitle?) -> Unit = {},
+    /** Liste açıkken denetimler gizlenmesin. */
+    onOpen: (Boolean) -> Unit = {},
 ) {
     val text = tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
     val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
     val audioCount = audio.sumOf { it.length }
     if (text.isEmpty() && subtitles.isEmpty() && audioCount < 2) return
     var open by remember { mutableStateOf(false) }
+    DisposableEffect(open) {
+        onOpen(open)
+        onDispose { onOpen(false) }
+    }
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Rounded.ClosedCaption, stringResource(R.string.player_tracks), tint = Color.White) }
         DropdownMenu(open, onDismissRequest = { open = false }) {
