@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "G-Tarayıcı Yardımcısı",
-  "version": "2.14.0",
-  "description": "Arka planda oynatma, medya kontrolleri, video konumu (resim içinde resim), SponsorBlock, sayfadaki indirilebilir öğelerin taranması, oynayan videonun algılanması, veri tasarrufu başlığı ve yalnızca gizli sekmelerde VPN, oynatıcıdan video kaydı.",
+  "version": "2.15.0",
+  "description": "Arka planda oynatma, medya kontrolleri, video konumu (resim içinde resim), SponsorBlock, sayfadaki indirilebilir öğelerin taranması, oynayan videonun algılanması, veri tasarrufu başlığı ve yalnızca gizli sekmelerde VPN, oynatıcıdan video kaydı, videonun uygulamanın oynatıcısında açılması.",
   "browser_specific_settings": {
     "gecko": {
       "id": "helper@gtarayici.app"
@@ -31,7 +31,8 @@
         "<all_urls>"
       ],
       "js": [
-        "recorder.js"
+        "recorder.js",
+        "takeover.js"
       ],
       "run_at": "document_start",
       "all_frames": true

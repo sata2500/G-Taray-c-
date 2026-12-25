@@ -21,6 +21,7 @@ function connectNative() {
     nativePort.onMessage.addListener((message) => {
       if (message && message.type === "save-data") setSaveData(message.on === true);
       if (message && message.type === "private-proxy") setPrivateProxy(message.port);
+      if (message && message.type === "takeover") setTakeover(message);
     });
     nativePort.onDisconnect.addListener(() => {
       nativePort = null;
@@ -84,3 +85,36 @@ function setPrivateProxy(port) {
     proxy.onRequest.removeListener(onProxyRequest);
   }
 }
+
+// Uygulamanın oynatıcısı (bkz. takeover.js): ayar ve kullanılmayacak siteler uygulamadan gelir. Uygulama yeni açıldıysa
+// ilk sayfa ayarı kısa süre bekler.
+let takeover = null;
+let takeoverReady = null;
+const takeoverKnown = new Promise((resolve) => { takeoverReady = resolve; });
+function setTakeover(message) {
+  takeover = { on: message.on === true, off: message.off || [] };
+  takeoverReady();
+}
+function takeoverAllowed(url) {
+  if (!takeover || !takeover.on) return false;
+  try {
+    const host = new URL(url).hostname;
+    return !takeover.off.some((site) => host === site || host.endsWith("." + site));
+  } catch (e) {
+    return false;
+  }
+}
+browser.runtime.onMessage.addListener((message, sender) => {
+  const tab = sender && sender.tab;
+  if (!message || !tab) return undefined;
+  if (message.type === "gt-takeover-state") {
+    return Promise.race([takeoverKnown, new Promise((resolve) => setTimeout(resolve, 5000))]).then(() => ({ on: takeoverAllowed(tab.url) }));
+  }
+  if (message.type === "gt-takeover-up") {
+    browser.tabs.sendMessage(tab.id, { type: "gt-takeover-up", frame: sender.frameId, data: message.data }, { frameId: 0 }).catch(() => {});
+  } else if (message.type === "gt-takeover-down") {
+    const target = message.all ? undefined : { frameId: message.frame };
+    browser.tabs.sendMessage(tab.id, { type: "gt-takeover-msg", data: message.data }, target).catch(() => {});
+  }
+  return undefined;
+});

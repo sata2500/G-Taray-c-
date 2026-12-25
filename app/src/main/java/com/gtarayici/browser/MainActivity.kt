@@ -171,11 +171,10 @@ class MainActivity : AppCompatActivity() {
         com.gtarayici.browser.media.BackgroundPlayGuard(this, components).start()
         lifecycleScope.launch {
             repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
-                launch { components.webPlayer.watch(this@MainActivity) { controller.overlay != Overlay.NONE || controller.onboarding || inPictureInPicture } }
                 components.webPlayer.downloadRequest.collect { video ->
-                    if (video == null) return@collect
+                    // Yüklü web uygulamasından açılan videonun isteğini kendi ekranı karşılar.
+                    if (video == null || components.store.state.tabs.none { it.id == video.tabId }) return@collect
                     components.webPlayer.downloadHandled()
-                    if (components.store.state.tabs.none { it.id == video.tabId }) return@collect
                     components.tabsUseCases.selectTab(video.tabId)
                     if (com.gtarayici.browser.youtube.YouTubeDownloader.isVideoPage(video.pageUrl)) controller.openYouTubeDownload() else controller.openPlayingVideoDownload()
                 }
@@ -268,8 +267,21 @@ class MainActivity : AppCompatActivity() {
         pip.onUserLeaveHint()
     }
 
+    /** Sayfada başlayan video, bu ekran öndeyken uygulamanın oynatıcısında açılır. */
+    private val playerHost by lazy {
+        com.gtarayici.browser.player.WebPlayer.Host(this, pip, { controller.selectedTab?.id }) {
+            controller.overlay != Overlay.NONE || controller.onboarding || inPictureInPicture
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        components.webPlayer.detach(playerHost)
+    }
+
     override fun onResume() {
         super.onResume()
+        components.webPlayer.attach(playerHost)
         if (::controller.isInitialized) controller.resumePendingWebApkInstall()
         components.sync.syncSoon()
     }
@@ -539,6 +551,7 @@ class MainActivity : AppCompatActivity() {
             }
             ACTION_OPEN_DOWNLOADS -> controller.open(Overlay.DOWNLOADS)
             ACTION_OPEN_VPN -> controller.open(Overlay.VPN)
+            ACTION_OPEN_READING -> controller.open(Overlay.READING)
             ACTION_NEW_TAB -> controller.newTab(private = false)
             ACTION_NEW_PRIVATE_TAB -> controller.newTab(private = true)
             ACTION_SCAN_QR -> controller.openQrScanner()
@@ -578,6 +591,7 @@ class MainActivity : AppCompatActivity() {
     companion object {
         const val ACTION_OPEN_DOWNLOADS = "com.gtarayici.browser.OPEN_DOWNLOADS"
         const val ACTION_OPEN_VPN = "com.gtarayici.browser.OPEN_VPN"
+        const val ACTION_OPEN_READING = "com.gtarayici.browser.OPEN_READING"
         const val ACTION_NEW_TAB = "com.gtarayici.browser.NEW_TAB"
         const val ACTION_NEW_PRIVATE_TAB = "com.gtarayici.browser.NEW_PRIVATE_TAB"
         const val ACTION_SCAN_QR = "com.gtarayici.browser.SCAN_QR"

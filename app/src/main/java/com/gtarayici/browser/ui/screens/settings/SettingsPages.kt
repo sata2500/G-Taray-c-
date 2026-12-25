@@ -4,6 +4,7 @@ import android.text.format.Formatter
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoMode
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.GppMaybe
@@ -350,9 +351,9 @@ internal fun settingsPages(
                         settings.setInAppPictureInPicture(it)
                     },
                     SettingItem.Toggle(
-                        s(R.string.settings_video_download_button),
-                        s(R.string.settings_video_download_button_summary),
-                        Icons.Rounded.Download,
+                        s(R.string.settings_assistant),
+                        s(R.string.settings_assistant_summary),
+                        Icons.Rounded.AutoAwesome,
                         videoDownloadButton,
                     ) { settings.setVideoDownloadButton(it) },
                 ),

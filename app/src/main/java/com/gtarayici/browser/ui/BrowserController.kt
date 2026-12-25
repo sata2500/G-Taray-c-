@@ -118,10 +118,13 @@ class BrowserController private constructor(
 
     val pageDownloadsMediaOnly: Boolean get() = ctx.ui.pageDownloadsMediaOnly
 
-    /** Sayfada oynayan videonun indirme seçeneklerini açar. */
+    /** Sayfadaki videoyu uygulamanın oynatıcısında açar. */
     fun openInOwnPlayer(tabId: String) {
-        ctx.activity.lifecycleScope.launch { components.webPlayer.open(ctx.activity, tabId) }
+        menuOpen = false
+        components.webPlayer.open(ctx.activity, tabId)
     }
+
+    /** Sayfada oynayan videonun indirme seçeneklerini açar. */
     fun openPlayingVideoDownload() {
         ctx.ui.pageDownloadsMediaOnly = true
         ctx.ui.pageDownloadsOpen = true
@@ -165,7 +168,9 @@ class BrowserController private constructor(
     val loginPicker = com.gtarayici.browser.ui.components.LoginPickerState()
 
     /** Sonra oku, sesli okuma, ekran görüntüsü, PDF. */
-    val reading = com.gtarayici.browser.ui.controller.ReadingController(ctx, { dynamicToolbar.engineView }, { open(Overlay.READING) })
+    val reading = com.gtarayici.browser.ui.controller.ReadingController(
+        ctx.components, ctx.activity, { ctx.selectedTab }, { ctx.ui.menuOpen = false }, { dynamicToolbar.engineView }, { open(Overlay.READING) },
+    )
 
     /** Sayfanın o anki tam çözünürlüklü görüntüsünü alır (etkinlik bağlar; gizli sekmede kullanılmaz). */
     var captureScreenshot: ((Bitmap?) -> Unit) -> Unit = { it(null) }

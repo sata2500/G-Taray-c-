@@ -1,5 +1,7 @@
 package com.gtarayici.browser.webapp
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -40,19 +42,37 @@ import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.gtarayici.browser.MainActivity
 import com.gtarayici.browser.R
 import com.gtarayici.browser.components
 import com.gtarayici.browser.media.PipController
 import com.gtarayici.browser.search.UrlInput
+import com.gtarayici.browser.downloads.manager.FastDownloadManager
+import com.gtarayici.browser.player.WebPlayer
+import com.gtarayici.browser.ui.components.DownloadConfirmSheet
+import com.gtarayici.browser.ui.components.DownloadPrompt
+import com.gtarayici.browser.ui.components.FindInPageBar
+import com.gtarayici.browser.ui.components.PageDownloadsSheet
+import com.gtarayici.browser.ui.components.PlaylistSheet
+import com.gtarayici.browser.ui.components.SpeakerBar
 import com.gtarayici.browser.ui.components.observe
-import com.gtarayici.browser.ui.components.VideoDownloadButton
+import com.gtarayici.browser.ui.controller.ReadingController
+import com.gtarayici.browser.ui.feedback.MessageAction
+import com.gtarayici.browser.ui.feedback.MessageHost
+import com.gtarayici.browser.ui.feedback.UiText
+import com.gtarayici.browser.ui.components.rememberVideoOnPage
 import com.gtarayici.browser.ui.components.YouTubeDownloadSheet
 import com.gtarayici.browser.youtube.YouTubeDownloader
 import com.gtarayici.browser.ui.theme.GTarayiciTheme
 import mozilla.components.browser.state.selector.findCustomTab
 import mozilla.components.lib.state.ext.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import mozilla.components.browser.state.state.content.DownloadState
+import mozilla.components.feature.downloads.DownloadsFeature
 import mozilla.components.concept.engine.EngineView
 import mozilla.components.feature.intent.ext.getSessionId
 import mozilla.components.feature.prompts.PromptFeature
@@ -76,9 +96,16 @@ class WebAppActivity : AppCompatActivity() {
     private var pip: PipController? = null
     /** İndirme penceresi açıkken indirilecek video sayfası */
     private var downloadUrl by mutableStateOf<String?>(null)
+    private var playlistUrl by mutableStateOf<String?>(null)
+    private var assistantOpen by mutableStateOf(false)
+    private var filesOpen by mutableStateOf(false)
+    private var filesMediaOnly by mutableStateOf(false)
+    private var findOpen by mutableStateOf(false)
+    private var downloadPrompt by mutableStateOf<DownloadPrompt?>(null)
 
     private val sessionFeature = ViewBoundFeatureWrapper<SessionFeature>()
     private val promptFeature = ViewBoundFeatureWrapper<PromptFeature>()
+    private val downloadsFeature = ViewBoundFeatureWrapper<DownloadsFeature>()
     private val fullScreenFeature = ViewBoundFeatureWrapper<FullScreenFeature>()
 
     private var pendingPermissions: (() -> PermissionsFeature?)? = null
@@ -132,6 +159,24 @@ class WebAppActivity : AppCompatActivity() {
             this,
             view,
         )
+        // İndirme bağlantıları ve "PDF kaydet", tarayıcıdaki gibi onay penceresiyle indirme yöneticisine gider.
+        downloadsFeature.set(
+            DownloadsFeature(
+                applicationContext,
+                store = components.store,
+                useCases = components.downloadsUseCases,
+                tabId = id,
+                fragmentManager = supportFragmentManager,
+                downloadFileUtils = components.downloadFileUtils,
+                downloadManager = FastDownloadManager(components.downloadQueue, components.store),
+                customFirstPartyDownloadDialog = { state, _, accept, cancel, _ -> ask(state.value, { accept.value(state.value) }, { cancel.value() }) },
+                dismissCustomFirstPartyDownloadDialog = { downloadPrompt = null },
+                fileHasNotEnoughStorageDialog = { components.messenger.error(UiText.res(R.string.download_no_space, it.value)) },
+                onNeedToRequestPermissions = { request(downloadsFeature, it) },
+            ),
+            this,
+            view,
+        )
         fullScreenFeature.set(
             FullScreenFeature(components.store, components.sessionUseCases, tabId = id, fullScreenChanged = { enabled ->
                 fullscreen = enabled
@@ -157,9 +202,19 @@ class WebAppActivity : AppCompatActivity() {
         com.gtarayici.browser.media.BackgroundPlayGuard(this, components, fixedTabId = id).start()
 
         val scope = manifest?.scope ?: manifest?.startUrl
+        val actions = actions(id, manifest?.startUrl)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                components.webPlayer.downloadRequest.collect { video ->
+                    if (video?.tabId != id) return@collect
+                    components.webPlayer.downloadHandled()
+                    actions.downloadVideo()
+                }
+            }
+        }
         setContent {
             val themeMode by components.settings.theme.collectAsState()
-            val downloadButton by components.settings.videoDownloadButton.collectAsState()
+            val assistant by components.settings.videoDownloadButton.collectAsState()
             val url by components.store.observe { it.findCustomTab(id)?.content?.url.orEmpty() }
             val outOfScope = scope != null && url.isNotBlank() && !url.startsWith(scope)
             GTarayiciTheme(mode = themeMode) {
@@ -182,25 +237,149 @@ class WebAppActivity : AppCompatActivity() {
                                 }
                             }
                         }
-                        AndroidView(factory = { sizeLock }, modifier = Modifier.fillMaxSize())
+                        AndroidView(factory = { sizeLock }, modifier = Modifier.fillMaxWidth().weight(1f))
+                        if (findOpen && !fullscreen && !inPip) FindInPageBar(id, ::closeFind)
+                        if (!inPip && !fullscreen) SpeakerBar(components.speaker)
                     }
-                    // Adres çubuğu ve menü olmadığından YouTube videolarında küçük bir indirme düğmesi gösterilir.
-                    VideoDownloadButton(
-                        visible = downloadButton && !fullscreen && !inPip && downloadUrl == null &&
-                            YouTubeDownloader.isVideoPage(url),
-                        onClick = { downloadUrl = url },
-                        resetKey = url,
+                    // Adres çubuğu ve menü olmadığından tarayıcının özelliklerine küçük bir düğmeden ulaşılır.
+                    val hasVideo = rememberVideoOnPage(id, url)
+                    AssistantButton(
+                        visible = assistant && !fullscreen && !inPip && !assistantOpen && !findOpen,
+                        found = hasVideo,
+                        onClick = { assistantOpen = true },
                         modifier = Modifier.systemBarsPadding().padding(top = 56.dp, bottom = 72.dp),
                     )
-                    if (!inPip) com.gtarayici.browser.ui.components.LinkSheets(id)
-                    downloadUrl?.let { YouTubeDownloadSheet(it) { downloadUrl = null } }
+                    if (!inPip) {
+                        com.gtarayici.browser.ui.components.LinkSheets(id)
+                        if (assistantOpen) AssistantSheet(id, hasVideo, actions) { assistantOpen = false }
+                        downloadUrl?.let { page ->
+                            YouTubeDownloadSheet(page, onPlaylist = { list ->
+                                downloadUrl = null
+                                playlistUrl = list
+                            }, tabId = id) { downloadUrl = null }
+                        }
+                        playlistUrl?.let { PlaylistSheet(it) { playlistUrl = null } }
+                        if (filesOpen) {
+                            PageDownloadsSheet(
+                                tabId = id,
+                                mediaOnly = filesMediaOnly,
+                                onDismiss = { filesOpen = false },
+                                onYouTube = {
+                                    filesOpen = false
+                                    downloadUrl = url
+                                },
+                                onOpenDownloads = actions::openDownloads,
+                            )
+                        }
+                        downloadPrompt?.let { DownloadConfirmSheet(it) }
+                        MessageHost(components.messenger, Modifier.align(Alignment.BottomCenter).systemBarsPadding().imePadding().padding(bottom = 16.dp))
+                    }
                     pip?.let { controller -> AndroidView(factory = { controller.pipView }, modifier = Modifier.fillMaxSize()) }
                 }
             }
         }
 
         onBackPressedDispatcher.addCallback(this) {
-            if (!fullScreenFeature.onBackPressed() && !sessionFeature.onBackPressed()) finish()
+            if (findOpen) closeFind() else if (!fullScreenFeature.onBackPressed() && !sessionFeature.onBackPressed()) finish()
+        }
+    }
+
+    /** Sayfada başlayan video, bu ekran öndeyken uygulamanın oynatıcısında açılır. */
+    private val playerHost by lazy {
+        WebPlayer.Host(this, pip, { tabId }) { inPip || assistantOpen || filesOpen || downloadUrl != null || playlistUrl != null }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        components.webPlayer.attach(playerHost)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        components.webPlayer.detach(playerHost)
+    }
+
+    private fun closeFind() {
+        findOpen = false
+        tabId?.let { components.store.state.findCustomTab(it) }?.engineState?.engineSession?.clearFindMatches()
+    }
+
+    private fun ask(download: DownloadState, accept: () -> Unit, cancel: () -> Unit) {
+        val name = download.fileName.orEmpty()
+        val open = { startActivity(Intent(this, MainActivity::class.java).setAction(MainActivity.ACTION_OPEN_DOWNLOADS)) }
+        downloadPrompt = DownloadPrompt(
+            fileName = name,
+            url = download.url,
+            size = download.contentLength ?: 0,
+            toVault = download.private && components.settings.encryptPrivateDownloads.value,
+            openExisting = null,
+            onAccept = {
+                accept()
+                downloadPrompt = null
+                components.messenger.info(UiText.res(R.string.download_started, name), MessageAction(UiText.res(R.string.menu_downloads)) { open() })
+            },
+            onCancel = {
+                cancel()
+                downloadPrompt = null
+            },
+            mime = download.contentType,
+        )
+    }
+
+    /** Asistandaki işler (bkz. [AssistantSheet]). */
+    private fun actions(id: String, startUrl: String?): AssistantActions = object : AssistantActions {
+        private val tab get() = components.store.state.findCustomTab(id)
+        private val url get() = tab?.content?.url.orEmpty()
+        private val reading = ReadingController(
+            components, this@WebAppActivity, { tab }, {}, { engineView },
+            { startActivity(Intent(this@WebAppActivity, MainActivity::class.java).setAction(MainActivity.ACTION_OPEN_READING)) },
+        )
+
+        override fun home() {
+            startUrl?.let { components.sessionUseCases.loadUrl(it, id) }
+        }
+        override fun reload() = components.sessionUseCases.reload(id)
+        override fun share() {
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_SUBJECT, tab?.content?.title.orEmpty())
+                .putExtra(Intent.EXTRA_TEXT, url)
+            startActivity(Intent.createChooser(send, null))
+        }
+        override fun copyLink() {
+            getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("URL", url))
+            components.messenger.copied(UiText.res(R.string.link_copied))
+        }
+        override fun openInBrowser() = openInBrowser(url)
+        override fun openDownloads() =
+            startActivity(Intent(this@WebAppActivity, MainActivity::class.java).setAction(MainActivity.ACTION_OPEN_DOWNLOADS))
+        override fun downloadVideo() {
+            if (YouTubeDownloader.isVideoPage(url)) {
+                downloadUrl = url
+            } else {
+                filesMediaOnly = true
+                filesOpen = true
+            }
+        }
+        override fun downloadPlaylist(url: String) {
+            playlistUrl = url
+        }
+        override fun pageFiles() {
+            filesMediaOnly = false
+            filesOpen = true
+        }
+        override fun playInPlayer() = components.webPlayer.open(this@WebAppActivity, id, pip)
+        override fun findInPage() {
+            findOpen = true
+        }
+        override fun saveAsPdf() = reading.saveAsPdf()
+        override fun print() = reading.print()
+        override fun screenshot() = reading.captureFullPage()
+        override fun readAloud() = reading.readAloud()
+        override fun saveForLater() = reading.saveForLater()
+        override fun toggleDesktop() {
+            val content = tab?.content ?: return
+            components.siteSettings.setDesktop(content.url, !content.desktopMode)
+            components.sessionUseCases.requestDesktopSite(!content.desktopMode, id)
         }
     }
 

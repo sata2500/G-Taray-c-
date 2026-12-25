@@ -64,6 +64,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Screenshot
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.automirrored.rounded.Launch
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
@@ -123,6 +124,8 @@ data class MenuState(
     val isYouTubeVideo: Boolean,
     /** Sayfada oynatılan/oynatılabilir bir video var (YouTube dışındaki siteler). */
     val hasVideo: Boolean = false,
+    /** Uygulamanın oynatıcısı ayarlardan açık. */
+    val ownPlayer: Boolean = false,
     /** Sayfa bir oynatma listesiyse (ya da listedeki bir videoysa) listenin adresi. */
     val playlistUrl: String? = null,
     val installableWebApp: Boolean,
@@ -139,7 +142,7 @@ data class MenuState(
 )
 
 /** Menü bölümleri: bu sayfa, hızlı erişim, sekmeler ve araçlar, daha fazla işlem. */
-private enum class MenuGroup(val title: Int) {
+internal enum class MenuGroup(val title: Int) {
     PAGE(R.string.menu_group_page),
     QUICK(R.string.menu_group_quick),
     TOOLS(R.string.menu_group_tabs_tools),
@@ -147,7 +150,7 @@ private enum class MenuGroup(val title: Int) {
 }
 
 /** Menüdeki bir kutucuk. [highlighted]: o an öne çıkan (ör. videoyu indir); [active]: açık bir anahtar (masaüstü). */
-private class MenuItem(
+internal class MenuItem(
     val id: String,
     val icon: ImageVector,
     val label: Int,
@@ -371,7 +374,7 @@ private fun PageCard(state: MenuState, controller: BrowserController) {
 
 /** Menünün üstündeki yuvarlak eylem düğmesi: simge dairesi ve altında kısa ad. */
 @Composable
-private fun RoundAction(
+internal fun RoundAction(
     icon: ImageVector,
     label: Int,
     enabled: Boolean = true,
@@ -440,7 +443,13 @@ private fun pageItems(state: MenuState, controller: BrowserController): List<Men
     } else if (state.hasVideo) {
         add(MenuItem("video", Icons.Rounded.OndemandVideo, R.string.menu_tile_download_video, page = true, highlighted = true) {
             controller.menuOpen = false
-            controller.pageDownloadsOpen = true
+            controller.openPlayingVideoDownload()
+        })
+    }
+    // G Oynatıcı açıksa video elle de açılabilir (kendiliğinden açılma kapalıysa ya da sitede kullanılmıyorsa).
+    if (state.ownPlayer && (state.isYouTubeVideo || state.hasVideo)) {
+        add(MenuItem("own_player", Icons.Rounded.SmartDisplay, R.string.own_player_open, page = true, highlighted = true) {
+            controller.selectedTab?.id?.let(controller::openInOwnPlayer)
         })
     }
     // Firefox Eklentileri sitesinde bir eklentinin sayfası: masaüstü eklentisi olsa da kurulabilir.
@@ -488,7 +497,7 @@ private fun appItems(controller: BrowserController): List<MenuItem> = listOf(
 )
 
 @Composable
-private fun MenuGrid(
+internal fun MenuGrid(
     items: List<MenuItem>,
     editing: Boolean,
     pinnedIds: List<String>,

@@ -44,6 +44,8 @@ class ExtensionManager(
     private val saveData: StateFlow<Boolean> = MutableStateFlow(false),
     /** VPN yalnızca gizli sekmelerde kullanılıyorsa yerel vekil portu: yardımcı eklenti gizli sekmeleri oraya yönlendirir. */
     private val privateProxy: StateFlow<Int?> = MutableStateFlow(null),
+    /** Videoların uygulamanın oynatıcısında açılması. */
+    private val takeover: StateFlow<com.gtarayici.browser.player.TakeoverRules> = MutableStateFlow(com.gtarayici.browser.player.TakeoverRules()),
 ) {
     private val logger = Logger("ExtensionManager")
     private val prefs = context.getSharedPreferences("gtarayici_extensions", Context.MODE_PRIVATE)
@@ -232,14 +234,23 @@ class ExtensionManager(
         }
     }
 
+    private fun postTakeover(port: Port? = helperPort) {
+        val rules = takeover.value
+        runCatching {
+            port?.postMessage(JSONObject().put("type", "takeover").put("on", rules.on).put("off", org.json.JSONArray(rules.off)))
+        }
+    }
+
     private fun registerHelperMessages(extension: WebExtension) {
         scope.launch { saveData.collect { postSaveData() } }
         scope.launch { privateProxy.collect { postPrivateProxy() } }
+        scope.launch { takeover.collect { postTakeover() } }
         val handler = object : MessageHandler {
             override fun onPortConnected(port: Port) {
                 helperPort = port
                 postSaveData(port)
                 postPrivateProxy(port)
+                postTakeover(port)
             }
 
             override fun onPortDisconnected(port: Port) {

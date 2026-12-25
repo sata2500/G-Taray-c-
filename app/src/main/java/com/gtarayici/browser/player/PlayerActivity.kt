@@ -33,7 +33,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
@@ -45,23 +47,39 @@ import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.session.MediaSession
 import com.gtarayici.browser.Components
 import com.gtarayici.browser.R
 import com.gtarayici.browser.components
+import com.gtarayici.browser.diagnostics.Diagnostics
 import com.gtarayici.browser.downloads.manager.ProxiedClient
 import com.gtarayici.browser.ui.feedback.UiText
 import com.gtarayici.browser.ui.theme.GTarayiciTheme
 import com.gtarayici.browser.youtube.YouTubeDownloader
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * "G Oynatıcı": sayfada oynayan videoyu tam ekran, hareketlerle yönetilen kendi oynatıcımızda gösterir. Uygulamadan
- * çıkılınca (ya da düğmeyle) küçük pencerede sürer. İzlenen video hiçbir yere kaydedilmez.
+ * çıkılınca (ya da düğmeyle) küçük pencerede, ekran kapanınca sesiyle arka planda sürer ([PlayerService]). İzlenen
+ * video hiçbir yere kaydedilmez. Video henüz çözülürken "açılıyor" gösterilir; hazır olunca kendiliğinden başlar.
  */
 class PlayerActivity : AppCompatActivity() {
     private val components by lazy { applicationContext.components }
-    private lateinit var video: WebVideo
+    private var video by mutableStateOf(WebVideo("", "", "", false, emptyList(), 0))
     private lateinit var player: ExoPlayer
+    private var session: MediaSession? = null
+
+    /** YouTube'da atlanacak sponsor bölümleri. */
+    private var sponsors: List<LongRange> = emptyList()
+    private var sponsorJob: Job? = null
+
+    /** Sıradaki video bekleniyor. */
+    private var skipping by mutableStateOf(false)
+    private var skipTimeout: Job? = null
 
     /** Oynayan kaynağın sırası. */
     private var index by mutableIntStateOf(0)
@@ -79,6 +97,11 @@ class PlayerActivity : AppCompatActivity() {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (isPlaying) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             updatePip()
+            if (isPlaying && components.settings.backgroundPlay.value) session?.let { PlayerService.start(this@PlayerActivity, it) }
+        }
+
+        override fun onPlaybackStateChanged(state: Int) {
+            if (state == Player.STATE_ENDED && video.list && video.skippable && player.repeatMode == Player.REPEAT_MODE_OFF) skip(next = true)
         }
 
         override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -95,6 +118,8 @@ class PlayerActivity : AppCompatActivity() {
                 }
                 index + 1 < video.sources.size -> load(index + 1, player.currentPosition)
                 else -> {
+                    Diagnostics.log("oynatılamadı: ${error.errorCodeName}", "oynatıcı")
+                    components.webPlayer.failed(video)
                     components.messenger.info(UiText.res(R.string.own_player_failed))
                     close(resume = true)
                 }
@@ -124,9 +149,20 @@ class PlayerActivity : AppCompatActivity() {
         player = ExoPlayer.Builder(this)
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
             .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         player.addListener(listener)
-        load(PlayerSources.start(video.sources, components.dataSaver.active.value), video.startMs)
+        session = MediaSession.Builder(this, SkippingPlayer(player, { video.skippable }, ::skip))
+            .setId(video.key)
+            .setSessionActivity(
+                PendingIntent.getActivity(
+                    this, 1,
+                    Intent(this, PlayerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
+                    PendingIntent.FLAG_IMMUTABLE,
+                ),
+            )
+            .build()
+        if (!video.loading) begin()
         ContextCompat.registerReceiver(this, pipActions, IntentFilter(ACTION_TOGGLE), ContextCompat.RECEIVER_NOT_EXPORTED)
 
         setContent {
@@ -136,10 +172,16 @@ class PlayerActivity : AppCompatActivity() {
                     player = player,
                     video = video,
                     sourceIndex = index,
+                    loading = video.loading || skipping,
                     pictureInPicture = inPip,
                     canPip = canPip,
                     onSource = { load(it, player.currentPosition) },
                     onPip = ::enterPip,
+                    onSkip = if (video.skippable) ::skip else null,
+                    onNeverHere = if (video.hold == null) null else ({
+                        components.siteSettings.setPlayer(video.pageUrl, false)
+                        close(resume = true)
+                    }),
                     onDownload = {
                         components.webPlayer.requestDownload(video)
                         close(resume = false)
@@ -149,22 +191,69 @@ class PlayerActivity : AppCompatActivity() {
                 )
             }
         }
-        // Küçük penceredeyken sayfadan başka bir video açıldı: yeni oynatıcı gelir, bu pencere kapanır.
+        lifecycleScope.launch { components.webPlayer.current.collect(::onVideo) }
         lifecycleScope.launch {
-            components.webPlayer.current.collect { next ->
-                if (next != null && next !== video) {
-                    reported = true
-                    finish()
+            while (true) {
+                delay(400)
+                if (sponsors.isEmpty() || !player.isPlaying) continue
+                SponsorSegments.skipTo(sponsors, player.currentPosition)?.let {
+                    player.seekTo(it)
+                    if (!inPip) android.widget.Toast.makeText(this@PlayerActivity, R.string.own_player_sponsor, android.widget.Toast.LENGTH_SHORT).show()
                 }
             }
         }
         onBackPressedDispatcher.addCallback(this) { close(resume = false) }
     }
 
+    /** Açılan video değişti: adresleri çözüldü, sıradaki videoya geçildi, başka bir oynatıcı açıldı ya da vazgeçildi. */
+    private fun onVideo(next: WebVideo?) {
+        when {
+            next === video -> Unit
+            next == null || next.key != video.key && !next.follow -> {
+                // Sayfaya geri verildi ya da küçük penceredeyken sayfadan başka bir video açıldı.
+                reported = true
+                player.pause()
+                finish()
+            }
+            else -> {
+                if (next.key != video.key) {
+                    player.stop()
+                    player.clearMediaItems()
+                }
+                video = next
+                skipTimeout?.cancel()
+                skipping = false
+                if (!next.loading) begin()
+            }
+        }
+    }
+
+    private fun begin() {
+        load(PlayerSources.start(video.sources, components.dataSaver.active.value), video.startMs)
+        sponsors = emptyList()
+        sponsorJob?.cancel()
+        val id = video.youtubeId?.takeIf { components.settings.sponsorBlock.value } ?: return
+        sponsorJob = lifecycleScope.launch {
+            sponsors = withContext(Dispatchers.IO) { SponsorSegments.fetch(ProxiedClient { components.vpn.javaProxy(private = video.private) }, id) }
+        }
+    }
+
+    /** Sayfanın oynatıcısı sıradaki videoya geçer; yeni video [onVideo] ile gelir. Gelmezse olduğu yerde kalınır. */
+    private fun skip(next: Boolean) {
+        if (skipping || !video.skippable) return
+        skipping = true
+        player.pause()
+        components.webPlayer.skip(video, next)
+        skipTimeout = lifecycleScope.launch {
+            delay(SKIP_TIMEOUT_MS)
+            skipping = false
+        }
+    }
+
     private fun load(target: Int, positionMs: Long) {
         index = target
         val source = video.sources[target]
-        player.setMediaSource(PlayerSources.create(components, source, video.private))
+        player.setMediaSource(PlayerSources.create(components, source, video.private, if (video.private) getString(R.string.app_name) else video.title))
         if (positionMs > 0 && !source.live) player.seekTo(positionMs)
         player.prepare()
         player.playWhenReady = true
@@ -240,7 +329,8 @@ class PlayerActivity : AppCompatActivity() {
     override fun onStop() {
         super.onStop()
         if (!::player.isInitialized) return
-        if (!isInPictureInPictureMode) player.pause()
+        // Ses arka planda sürer (sayfadaki videolarda olduğu gibi, ayara bağlı).
+        if (!isInPictureInPictureMode && !components.settings.backgroundPlay.value) player.pause()
         // Tarayıcı ekranı arkada durduğunda kilitlemez (bkz. MainActivity.onStop); kilidi burası üstlenir.
         if (!isFinishing && !isChangingConfigurations && !isInPictureInPictureMode) components.appLock.lockAll()
     }
@@ -251,12 +341,32 @@ class PlayerActivity : AppCompatActivity() {
         if (isFinishing) report(resume = false)
         runCatching { unregisterReceiver(pipActions) }
         player.removeListener(listener)
+        session?.let {
+            PlayerService.stop(this, it)
+            it.release()
+        }
         player.release()
     }
 
     private companion object {
         const val ACTION_TOGGLE = "com.gtarayici.browser.PLAYER_TOGGLE"
+        const val SKIP_TIMEOUT_MS = 10_000L
     }
+}
+
+/** Bildirim ve kulaklıktaki "sonraki/önceki" tuşlarını sayfanın listesine bağlar. */
+private class SkippingPlayer(player: Player, private val skippable: () -> Boolean, private val onSkip: (Boolean) -> Unit) : ForwardingPlayer(player) {
+    private val keys = setOf(COMMAND_SEEK_TO_NEXT, COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, COMMAND_SEEK_TO_PREVIOUS, COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
+
+    override fun getAvailableCommands(): Player.Commands =
+        super.getAvailableCommands().buildUpon().apply { if (skippable()) addAll(*keys.toIntArray()) }.build()
+
+    override fun isCommandAvailable(command: Int): Boolean = getAvailableCommands().contains(command)
+
+    override fun seekToNext() = if (skippable()) onSkip(true) else super.seekToNext()
+    override fun seekToNextMediaItem() = if (skippable()) onSkip(true) else super.seekToNextMediaItem()
+    override fun seekToPrevious() = if (skippable()) onSkip(false) else super.seekToPrevious()
+    override fun seekToPreviousMediaItem() = if (skippable()) onSkip(false) else super.seekToPreviousMediaItem()
 }
 
 /** Kaynaktan oynatıcı kaynağı üretir. */
@@ -268,7 +378,7 @@ internal object PlayerSources {
         return sources.indexOfFirst { it.height in 1..limit }.takeIf { it >= 0 } ?: sources.lastIndex
     }
 
-    fun create(components: Components, source: WebVideo.Source, private: Boolean): MediaSource {
+    fun create(components: Components, source: WebVideo.Source, private: Boolean, title: String): MediaSource {
         val client = {
             if (source.extracted) ProxiedClient { components.vpn.javaProxy(private = private) } else components.downloadQueue.clientFor(private)
         }
@@ -276,7 +386,9 @@ internal object PlayerSources {
         val factory = FetchDataSource.Factory { RangeReader(client(), source.context, userAgent, chunked = !source.stream) }
         fun build(maker: MediaSource.Factory, url: String): MediaSource =
             // Kopya korumalı (DRM) içerik oynatılmaz; sayfanın kendi oynatıcısına dönülür.
-            maker.setDrmSessionManagerProvider { DrmSessionManager.DRM_UNSUPPORTED }.createMediaSource(MediaItem.fromUri(url))
+            maker.setDrmSessionManagerProvider { DrmSessionManager.DRM_UNSUPPORTED }.createMediaSource(
+                MediaItem.Builder().setUri(url).setMediaMetadata(MediaMetadata.Builder().setTitle(title).build()).build(),
+            )
         return when {
             source.stream && source.mime?.contains("dash") == true -> build(DashMediaSource.Factory(factory), source.url)
             source.stream -> build(

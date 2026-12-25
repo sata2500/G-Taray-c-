@@ -55,7 +55,13 @@ enum class BatchQuality(val maxHeight: Int, val audio: Boolean) {
     }
 }
 
-data class YouTubeVideo(val title: String, val uploader: String, val options: List<YouTubeOption>)
+data class YouTubeVideo(
+    val title: String,
+    val uploader: String,
+    val options: List<YouTubeOption>,
+    /** Canlı yayının adresi (HLS); yalnızca oynatıcı içindir, indirilemez. */
+    val liveUrl: String? = null,
+)
 
 /**
  * YouTube videolarını NewPipe Extractor ile çözümler. Akış adresleri doğrudan YouTube'dan alınır;
@@ -70,11 +76,12 @@ class YouTubeDownloader(private val context: Context, private val components: Co
     /** Son çözümleme gizli sekmeden mi istendi (VPN yalnızca gizli sekmelerdeyse bağlantıyı belirler). */
     @Volatile private var privateRequest = false
 
-    suspend fun fetch(pageUrl: String, private: Boolean = false): Result<YouTubeVideo> = withContext(Dispatchers.IO) {
+    /** [live]: indirilebilir biçim yoksa canlı yayının adresi de yeterlidir. */
+    suspend fun fetch(pageUrl: String, private: Boolean = false, live: Boolean = false): Result<YouTubeVideo> = withContext(Dispatchers.IO) {
         runCatching {
             privateRequest = private
             check(initialized)
-            extract(pageUrl)
+            extract(pageUrl, live)
         }
     }
 
@@ -182,7 +189,7 @@ class YouTubeDownloader(private val context: Context, private val components: Co
         }
 
         /** Video sayfasını çözümler ve indirme seçeneklerini üretir (ağ isteği yapar). */
-        fun extract(pageUrl: String): YouTubeVideo {
+        fun extract(pageUrl: String, live: Boolean = false): YouTubeVideo {
             val extractor = serviceFor(pageUrl).getStreamExtractor(canonicalUrl(pageUrl))
             extractor.fetchPage()
 
@@ -232,8 +239,9 @@ class YouTubeDownloader(private val context: Context, private val components: Co
             audio.filter { it.format == MediaFormat.MP3 }.maxByOrNull { it.averageBitrate }?.let {
                 options += YouTubeOption("Yalnız ses", withSize("MP3 · ${it.averageBitrate.coerceAtLeast(0)} kbps", it), null, it.content, "mp3", "audio/mpeg")
             }
-            check(options.isNotEmpty()) { "Bu video için indirilebilir bir biçim bulunamadı" }
-            return YouTubeVideo(extractor.name, extractor.uploaderName.orEmpty(), options)
+            val liveUrl = if (live) runCatching { extractor.hlsUrl }.getOrNull()?.takeIf { it.isNotBlank() } else null
+            check(options.isNotEmpty() || liveUrl != null) { "Bu video için indirilebilir bir biçim bulunamadı" }
+            return YouTubeVideo(extractor.name, extractor.uploaderName.orEmpty(), options, liveUrl)
         }
 
         /**

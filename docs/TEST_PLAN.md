@@ -91,7 +91,7 @@ Emülatör: `ui-screenshots.yml` → `canli-yenilik` (elle). Gerçek cihazda den
 - Google Play sayfası bağlantısı: sorulur, kabul edilince Play Store açılır; "Tarayıcıda kal" sayfada bırakır.
 - Sahte adres (`http://paypal.com@…`) ve deneme sayfası `itisatrap.org`: uyarı, geri dönme ve "Yine de aç".
 - APK bağlantısında indirme penceresindeki uyarı.
-- G Oynatıcı: dosya ve yayın videosu, kalite, hız, hareketler, küçük pencere, kapatınca sayfada aynı yere dönüş; YouTube'da düğmeyle açma.
+- G Oynatıcı: dosya ve yayın videosu, kalite, hız, hareketler, küçük pencere, kapatınca sayfada aynı yere dönüş ve duraklama; YouTube'da sayfaya girince açılma, sonraki/önceki, liste, canlı yayın; ekran kapalıyken ses; "Bu sitede kullanma"; menüden açma.
 
 ### 5. Profiller
 - [ ] Profil oluştur, renk, kilit, geçiş, sil; profiller arasında çerez/oturum ayrımı (aynı siteye iki farklı hesap)
@@ -111,7 +111,7 @@ Emülatör: `ui-screenshots.yml` → `canli-yenilik` (elle). Gerçek cihazda den
 
 ### 8. Web uygulamaları (WebAPK)
 - [ ] YouTube'u uygulama olarak yükle; simge ve ad; açılış; kapsam dışı bağlantıda üst çubuk
-- [ ] Web uygulamasında arka planda oynatma, PiP, **kenardaki indirme düğmesi** (taşıma, soluklaşma)
+- [ ] Web uygulamasında arka planda oynatma, PiP, **asistan düğmesi** (taşıma, soluklaşma) ve asistan menüsü (indirme, PDF, VPN, Reflex, site ayarları)
 
 ### 9. Okuma, çeviri, QR
 - [ ] Okuma görünümü: simge, aç/kapat, yazı tipi/boyut/renk ayarları

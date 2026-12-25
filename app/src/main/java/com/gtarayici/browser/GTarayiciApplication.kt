@@ -174,6 +174,8 @@ class GTarayiciApplication : Application() {
             components.extensions.onHelperReady = {
                 components.resourceScanner.attach(it)
                 components.playerRecorder.attach(it)
+                components.webPlayer.listen()
+                components.pageTakeover.attach(it)
             }
             components.extensions.start()
             // Firefox Eklentileri sitesinde Android'e işaretlenmemiş bir eklentinin sayfası açılınca "Kur" önerilir.

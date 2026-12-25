@@ -61,7 +61,7 @@ sizi koruyan, reklamsız ve hızlı bir tarama deneyimi sunmaktır.
 
 ### İndirme yöneticisi
 - Çok bağlantılı (8 parça) hızlı indirme; kopan bağlantı kaldığı yerden sürer; duraklat / sürdür / iptal / yeniden dene
-- **Oynayan videoyu algılama:** sayfada video oynatılınca indirme düğmesi belirir; video adresinden değil, sunucunun
+- **Oynayan videoyu algılama:** sayfada video bulununca üç nokta menüsünün başında (web uygulamalarında asistanda) indirme çıkar; video adresinden değil, sunucunun
   bildirdiği içerik türünden tanınır. Oynatıcının çerez ve başlıklarıyla indirilir, kalite seçilebilir
 - HLS ve DASH akışları kaldığı yerden sürer; süresi dolan parça adresleri yenilenir, ses ve görüntü tek MP4 olur
 - **Sayfadaki indirilebilirler:** video, video akışı (HLS ve DASH, AES-128 dahil), ses, belge, arşiv, uygulama dosyası ve

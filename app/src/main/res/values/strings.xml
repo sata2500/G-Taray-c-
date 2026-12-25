@@ -370,8 +370,8 @@
     <string name="update_offline">Güncelleme sunucusuna bağlanılamadı. İnternet bağlantınızı denetleyin.</string>
     <string name="update_invalid">İndirilen dosya geçerli bir G-Tarayıcı güncellemesi değil.</string>
     <string name="update_signature">İndirilen güncelleme farklı bir anahtarla imzalanmış; güvenlik nedeniyle kurulmadı.</string>
-    <string name="settings_video_download_button">Video indirme düğmesi</string>
-    <string name="settings_video_download_button_summary">Sayfada video oynatılınca kenarda bir indirme düğmesi gösterir; parmakla yukarı aşağı taşınabilir</string>
+    <string name="settings_assistant">Web uygulamalarında asistan</string>
+    <string name="settings_assistant_summary">Ana ekrana yüklediğiniz sitelerde kenarda küçük bir düğme gösterir: video ve dosya indirme, PDF, VPN, Reflex ve sayfa araçları</string>
     <string name="menu_tile_new_tab">Yeni sekme</string>
     <string name="menu_tile_private_tab">Gizli sekme</string>
     <string name="toolbar_paste_and_go">Yapıştır ve git</string>

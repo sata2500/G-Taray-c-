@@ -14,6 +14,7 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -46,13 +47,13 @@ import com.gtarayici.browser.ui.designsystem.ListRow
 import com.gtarayici.browser.ui.designsystem.RowIconStyle
 import com.gtarayici.browser.ui.designsystem.SwitchRow
 import kotlinx.coroutines.launch
-import mozilla.components.browser.state.state.TabSessionState
+import mozilla.components.browser.state.state.SessionState
 import mozilla.components.concept.engine.permission.SitePermissions
 import mozilla.components.support.ktx.kotlin.getOrigin
 
 /** Site bilgisi penceresindeki "Bu site için" bölümü: yazı boyutu, masaüstü görünümü ve site izinleri. */
 @Composable
-fun SiteControls(tab: TabSessionState) {
+fun SiteControls(tab: SessionState) {
     val components = LocalContext.current.components
     val url = tab.content.url
     val sites by components.siteSettings.sites.collectAsState()
@@ -111,12 +112,26 @@ fun SiteControls(tab: TabSessionState) {
         RowIconStyle.Plain,
     ) { components.siteSettings.setPip(url, it) }
 
+    // G Oynatıcı kendiliğinden açılıyorsa sitede kapatılabilir.
+    val player by components.settings.ownPlayer.collectAsState()
+    val auto by components.settings.ownPlayerAuto.collectAsState()
+    if (player && auto) {
+        val on = components.siteSettings.playerAllowed(url)
+        SwitchRow(
+            stringResource(R.string.settings_own_player),
+            stringResource(if (on) R.string.site_player_on else R.string.site_player_off),
+            on,
+            Icons.Rounded.SmartDisplay,
+            RowIconStyle.Plain,
+        ) { components.siteSettings.setPlayer(url, it) }
+    }
+
     SitePermissionRows(tab)
 }
 
 /** Bu sitenin izinleri: kamera, mikrofon, konum, bildirim (karar verilmişse) ve otomatik oynatma. */
 @Composable
-private fun SitePermissionRows(tab: TabSessionState) {
+private fun SitePermissionRows(tab: SessionState) {
     val components = LocalContext.current.components
     val scope = rememberCoroutineScope()
     val origin = tab.content.url.getOrigin() ?: return

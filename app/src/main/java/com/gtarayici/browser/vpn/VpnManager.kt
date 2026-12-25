@@ -73,6 +73,17 @@ class VpnManager(private val context: Context, private val scope: CoroutineScope
     private val _status = MutableStateFlow<VpnStatus>(VpnStatus.Off)
     val status: StateFlow<VpnStatus> = _status.asStateFlow()
 
+    /** Kapalıysa son kullanılan (yoksa ilk) sunucuya bağlanır, açıksa keser. Eklenmiş sunucu yoksa false. */
+    fun toggle(): Boolean {
+        when (status.value) {
+            VpnStatus.Off, is VpnStatus.Error -> connect(
+                activeServerId?.let { id -> servers.value.firstOrNull { it.id == id } } ?: servers.value.firstOrNull() ?: return false,
+            )
+            else -> disconnect()
+        }
+        return true
+    }
+
     private val _log = MutableStateFlow<List<String>>(emptyList())
     val log: StateFlow<List<String>> = _log.asStateFlow()
 

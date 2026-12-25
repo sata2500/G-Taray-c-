@@ -16,7 +16,21 @@ data class WebVideo(
     val sources: List<Source>,
     /** Sayfada kalınan yer (ms). */
     val startMs: Long,
+    /** Açılışı tanıtan ad: aynı videonun "açılıyor" ve "hazır" hâlleri aynı adı taşır. */
+    val key: String = "",
+    /** Sayfada durdurulmuş bekleyen video (kendiliğinden açıldıysa). */
+    val hold: PageHold? = null,
+    /** Adresler aranıyor; oynatıcı "açılıyor" gösterir. */
+    val loading: Boolean = false,
+    /** Açık oynatıcıda sıradaki videoya geçildi. */
+    val follow: Boolean = false,
+    val youtubeId: String? = null,
+    /** Oynatma listesinden: bitince sıradakine geçilir. */
+    val list: Boolean = false,
 ) {
+    /** Sayfanın "sonraki/önceki" düğmeleri kullanılabilir. */
+    val skippable: Boolean get() = youtubeId != null && hold != null
+
     data class Source(
         val url: String,
         val mime: String?,
@@ -37,11 +51,6 @@ data class WebVideo(
 object WebVideoPicker {
     /** Akışın listesinden öğrenilenler. */
     data class StreamInfo(val seconds: Double, val variants: Int, val live: Boolean, val protected: Boolean, val children: Set<String> = emptySet())
-
-    /** Kendiliğinden açılacak kadar "asıl" video mu: önizleme, reklam ve sessiz arka plan videoları açılmaz. */
-    fun worthOpening(now: NowPlaying?): Boolean =
-        now != null && now.playing && !now.muted && !now.protected && (now.live || now.duration >= MIN_SECONDS) &&
-            (now.height == 0 || now.height >= MIN_HEIGHT)
 
     /**
      * Denenecek kaynaklar, en olası olan önce. Video öğesinin kendi adresi varsa o kesindir. Oynatıcı akışı kendisi
@@ -69,7 +78,4 @@ object WebVideoPicker {
         now == null || (now.live && info.live) || closeTo(info.seconds, now.duration)
 
     private fun closeTo(a: Double, b: Double): Boolean = a > 0 && b > 0 && abs(a - b) <= maxOf(5.0, b * 0.05)
-
-    private const val MIN_SECONDS = 45.0
-    private const val MIN_HEIGHT = 144
 }

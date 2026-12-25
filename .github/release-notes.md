@@ -1,9 +1,10 @@
-## Reflex koruması, uygulamada açma ve G Oynatıcı
+## G Oynatıcı yenilendi, web uygulamalarına asistan geldi
 
-- **Reflex koruması:** Reklam, izleyici ve çerez penceresi engelleme, güvenli bağlantı ve diğer gizlilik ayarları artık tek çatı altında. Menüden açılan sayfada korumaların durumu görünüyor ve hepsi tek dokunuşla açılabiliyor.
-- **Zararlı bağlantı uyarısı:** Sahte olabilecek bir adres ya da bilinen tehlikeli bir site açılırken "Gerçekten açmak istiyor musunuz?" diye soruluyor. Karar sizin. Adres denetimi telefonda yapılıyor.
-- **Uygulama dosyası uyarısı:** APK gibi dosyalar indirilmeden önce riski söyleniyor. Belge gibi adlandırılmış programlar ayrıca belirtiliyor.
-- **Bağlantıyı uygulamasında açma:** Play Store, harita ve benzeri bağlantılar ilgili uygulamada açılabiliyor. Ayarlardan "her seferinde sor", "her zaman aç" ya da "hiçbir zaman" seçilebiliyor.
-- **G Oynatıcı (isteğe bağlı):** Ayarlardan açılınca sitelerdeki videolar kendi oynatıcımızda oynuyor. Kaydırarak sarma, parlaklık ve ses, çift dokunma, basılı tutunca 2× hız, kalite, altyazı, ekran kilidi ve küçük pencere var. YouTube'da ve kendiliğinden açılma kapalıyken sayfadaki düğmeyle açılıyor.
-- **Bilinmesi gereken:** Kopya korumalı videolar yalnızca sitenin kendi oynatıcısında izlenebilir.
-- **Video indirme düzeltmesi:** Parça adreslerinin süresi kısa olan sitelerde indirme bazen "403" hatasıyla yarıda kalabiliyordu.
+- **Videolar doğrudan G Oynatıcı'da başlıyor:** Ayar açıkken video başlar başlamaz sayfanın oynatıcısı durduruluyor ve video kendi oynatıcımızda açılıyor. YouTube'da video sayfasına girmeniz yeterli. Açılamayan video sayfada kaldığı yerden sürüyor.
+- **Sayfanın videosu artık küçük pencereye kaçmıyor:** Oynatıcımız açılırken sitenin oynatıcısının köşede kalması düzeltildi.
+- **Oynatıcıda yenilikler:** YouTube'da sonraki ve önceki video, liste bitene kadar sırayla oynatma, sponsor bölümlerini atlama ve canlı yayınlar. Ekran kapanınca ses sürüyor; bildirimden yönetiliyor.
+- **Siteye göre kapatma:** Oynatıcının menüsünden "Bu sitede kullanma" seçilebiliyor. Müzik siteleriyle TikTok ve Instagram gibi akışlarda baştan kapalı.
+- **Ekranda düğme yok:** Tarayıcıda video üstünde beliren indirme ve oynatıcı düğmeleri kaldırıldı. İkisi de üç nokta menüsünün en üstünde.
+- **Web uygulamalarında asistan:** Ana ekrana yüklediğiniz sitelerde kenardaki küçük düğme artık bir menü açıyor: sayfadaki video, ses ve dosyaları indirme, PDF, VPN ve Reflex anahtarları, ekran görüntüsü, sayfada bulma, sesli okuma ve site ayarları.
+- **Bağlantı sayısı düzeltmesi:** İndirme ayarlarında seçilen bağlantı sayısı yayınlarda ve YouTube indirmelerinde de geçerli. Süren indirmeye de hemen uygulanıyor.
+- **Bilinmesi gereken:** Kopya korumalı videolar yalnızca sitenin kendi oynatıcısında izlenebilir. G Oynatıcı'da YouTube altyazıları henüz yok.

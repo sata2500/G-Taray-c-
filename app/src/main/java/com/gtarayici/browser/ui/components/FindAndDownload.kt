@@ -48,18 +48,19 @@ import androidx.compose.ui.unit.dp
 import com.gtarayici.browser.R
 import com.gtarayici.browser.components
 import com.gtarayici.browser.youtube.YouTubeVideo
+import mozilla.components.browser.state.selector.findTabOrCustomTab
 import mozilla.components.browser.state.selector.selectedTab
 
 /** Sayfada metin arama çubuğu. */
 @Composable
-fun FindInPageBar(onClose: () -> Unit) {
+fun FindInPageBar(tabId: String? = null, onClose: () -> Unit) {
     val components = LocalContext.current.components
     var query by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     val results by components.store.observe { state ->
-        state.selectedTab?.content?.findResults?.lastOrNull()?.let { it.activeMatchOrdinal + 1 to it.numberOfMatches }
+        (tabId?.let(state::findTabOrCustomTab) ?: state.selectedTab)?.content?.findResults?.lastOrNull()?.let { it.activeMatchOrdinal + 1 to it.numberOfMatches }
     }
-    val session = { components.store.state.selectedTab?.engineState?.engineSession }
+    val session = { (tabId?.let { components.store.state.findTabOrCustomTab(it) } ?: components.store.state.selectedTab)?.engineState?.engineSession }
     LaunchedEffect(Unit) { focus.requestFocus() }
     // Her harfte ayrı arama başlatılınca eski aramanın sonucu yenisinin üstüne yazılıp yanlış sayı gösterebiliyordu.
     LaunchedEffect(query) {
@@ -100,13 +101,20 @@ fun FindInPageBar(onClose: () -> Unit) {
 /** YouTube videosu için biçim/kalite seçme sayfası. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun YouTubeDownloadSheet(pageUrl: String, onPlaylist: (String) -> Unit = {}, onDismiss: () -> Unit) {
+fun YouTubeDownloadSheet(
+    pageUrl: String,
+    onPlaylist: (String) -> Unit = {},
+    /** Yüklü web uygulamasında açıldıysa onun oturumu; tarayıcıda seçili sekme. */
+    tabId: String? = null,
+    onDismiss: () -> Unit,
+) {
     val context = LocalContext.current
+    val private = context.components.store.state.let { state -> tabId?.let(state::findTabOrCustomTab) ?: state.selectedTab }?.content?.private == true
     val downloader = context.components.youtube
     var video by remember { mutableStateOf<YouTubeVideo?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(pageUrl) {
-        downloader.fetch(pageUrl, private = context.components.store.state.selectedTab?.content?.private == true).onSuccess { video = it }.onFailure {
+        downloader.fetch(pageUrl, private).onSuccess { video = it }.onFailure {
             error = com.gtarayici.browser.ui.feedback.HumanErrors.detail(it)
             com.gtarayici.browser.diagnostics.Diagnostics.log("video bilgisi alınamadı: $error", "video")
             // YouTube değiştiğinde çözümleyici bozulur; düzeltme yeni sürümle gelir. Varsa güncelleme hemen önerilir.
@@ -143,7 +151,7 @@ fun YouTubeDownloadSheet(pageUrl: String, onPlaylist: (String) -> Unit = {}, onD
                 }
             }
             // YouTube'un adresleri çözülemezse (akış yöntemi değişti, doğrulama istendi) oynatıcıdan kayıt yine çalışır.
-            context.components.store.state.selectedTab?.id?.let { tabId -> RecordFromPlayerCard(tabId, onStarted = onDismiss) }
+            (tabId ?: context.components.store.state.selectedTab?.id)?.let { id -> RecordFromPlayerCard(id, onStarted = onDismiss) }
             val current = video
             when {
                 error != null -> com.gtarayici.browser.ui.designsystem.ErrorNotice(
@@ -171,7 +179,7 @@ fun YouTubeDownloadSheet(pageUrl: String, onPlaylist: (String) -> Unit = {}, onD
                                     current,
                                     option,
                                     pageUrl = pageUrl,
-                                    private = context.components.store.state.selectedTab?.content?.private == true,
+                                    private = private,
                                 )
                                 context.components.messenger.info(UiText.res(R.string.yt_started))
                                 onDismiss()

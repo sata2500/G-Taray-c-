@@ -38,14 +38,7 @@ class VpnTileService : TileService() {
     override fun onClick() {
         super.onClick()
         val vpn = applicationContext.components.vpn
-        when (vpn.status.value) {
-            VpnStatus.Off, is VpnStatus.Error -> {
-                val server = vpn.activeServerId?.let { id -> vpn.servers.value.firstOrNull { it.id == id } }
-                    ?: vpn.servers.value.firstOrNull()
-                if (server == null) openVpnScreen() else vpn.connect(server)
-            }
-            else -> vpn.disconnect()
-        }
+        if (!vpn.toggle()) openVpnScreen()
     }
 
     private fun openVpnScreen() {

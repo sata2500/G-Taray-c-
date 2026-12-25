@@ -361,26 +361,6 @@ fun BrowserApp(
                         )
                     }
                     if (!pictureInPicture) TabSwipeLayer(tabSwipe)
-                    if (!pictureInPicture && !fullscreen && pageUrl != null) {
-                        val visible = rememberVideoOnPage(selectedTabId, pageUrl)
-                        val showDownload by components.settings.videoDownloadButton.collectAsState()
-                        val ownPlayer by components.settings.ownPlayer.collectAsState()
-                        val preparing by components.webPlayer.opening.collectAsState()
-                        com.gtarayici.browser.ui.components.VideoDownloadButton(
-                            showDownload = showDownload,
-                            onPlay = if (ownPlayer) ({ selectedTabId?.let(controller::openInOwnPlayer) }) else null,
-                            preparing = preparing,
-                            visible = visible && (showDownload || ownPlayer) && current?.crashed != true && !controller.findInPageOpen,
-                            onClick = {
-                                if (YouTubeDownloader.isVideoPage(pageUrl)) controller.openYouTubeDownload() else controller.openPlayingVideoDownload()
-                            },
-                            resetKey = pageUrl,
-                            modifier = Modifier.padding(
-                                top = 24.dp,
-                                bottom = 24.dp + if (floatingBars) with(LocalDensity.current) { toolbarHeight.toDp() } else 0.dp,
-                            ),
-                        )
-                    }
                     if (floatingBars && !pictureInPicture && pageUrl != null) {
                         // Çubuk kaydırılıp gizlenince yerinde küçük bir alan adı hapı kalır; dokununca çubuk geri gelir.
                         val collapsed by remember(dynamic) {
@@ -440,6 +420,7 @@ fun BrowserApp(
 
             if (lockKey != null && !pictureInPicture) LockOverlay(lockKey, profile.name, controller)
 
+            val videoOnPage = com.gtarayici.browser.ui.components.rememberVideoOnPage(selectedTabId, pageUrl.orEmpty())
             BrowserSheets(
                 controller,
                 menuState = {
@@ -451,7 +432,8 @@ fun BrowserApp(
                         bookmarked = bookmarked,
                         desktopMode = current?.desktopMode == true,
                         isYouTubeVideo = pageUrl?.let(YouTubeDownloader::isVideoPage) == true,
-                        hasVideo = components.store.state.selectedTab?.mediaSessionState != null,
+                        hasVideo = videoOnPage,
+                        ownPlayer = components.settings.ownPlayer.value,
                         playlistUrl = pageUrl?.let { url ->
                             when {
                                 YouTubeDownloader.isPlaylistPage(url) && !YouTubeDownloader.isVideoPage(url) -> url
@@ -499,31 +481,6 @@ fun BrowserApp(
             }
         }
     }
-}
-
-/**
- * Sayfada indirilebilecek bir video var mı: oynatıcının yüklediği bir video ağdan algılandıysa, video o anda oynuyorsa
- * ya da YouTube video sayfasıysa. İndirme ve oynatıcı düğmeleri buna göre belirir.
- */
-@Composable
-private fun rememberVideoOnPage(tabId: String?, pageUrl: String): Boolean {
-    val components = LocalContext.current.components
-    val detected by components.resourceScanner.detected.collectAsState()
-    if (tabId == null) return false
-    if (YouTubeDownloader.isVideoPage(pageUrl)) return true
-    val tab by remember(tabId) {
-        components.store.flow().map { state ->
-            state.tabs.firstOrNull { it.id == tabId }?.let { tab ->
-                val media = tab.mediaSessionState
-                val playing = media?.playbackState == mozilla.components.concept.engine.mediasession.MediaSession.PlaybackState.PLAYING &&
-                    (media.elementMetadata?.height ?: 0) > 0
-                tab.engineState.engineSession to playing
-            }
-        }.distinctUntilChanged()
-    }.collectAsState(initial = null)
-    val (session, playing) = tab ?: return false
-    val found = session?.let { detected[it] }
-    return playing || (found != null && found.count > 0 && found.page.substringBefore('#') == pageUrl.substringBefore('#'))
 }
 
 /** Yüzen eylem düğmesi (AddFab) olan tam ekran sayfalar. */

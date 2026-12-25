@@ -58,7 +58,7 @@
     <string name="settings_own_player">G Oynatıcı</string>
     <string name="settings_own_player_summary">Sitelerdeki videoları hareketle ileri sarma, kalite, hız ve altyazı seçenekleri olan kendi oynatıcımızda açar</string>
     <string name="settings_own_player_auto">Videoları doğrudan oynatıcıda aç</string>
-    <string name="settings_own_player_auto_summary">Asıl video oynayınca oynatıcı kendiliğinden açılır. Kapalıyken ve YouTube’da sayfadaki düğmeyle açılır</string>
+    <string name="settings_own_player_auto_summary">Bir siteye girip videoyu başlatınca, YouTube’da video sayfası açılınca sayfanın oynatıcısı yerine G Oynatıcı başlar. Kapalıyken üç nokta menüsünden açılır</string>
     <string name="own_player_open">Oynatıcıda aç</string>
     <string name="own_player_not_found">Bu video sitenin kendi oynatıcısı dışında açılamıyor</string>
     <string name="own_player_protected">Bu video kopya korumalı; yalnızca sitenin kendi oynatıcısında izlenebilir</string>
@@ -70,4 +70,26 @@
     <string name="own_player_on_page">Sayfada izle</string>
     <string name="own_player_live">CANLI</string>
     <string name="own_player_auto">Otomatik</string>
+    <string name="own_player_never_here">Bu sitede kullanma</string>
+    <string name="own_player_sponsor">Sponsor bölümü atlandı</string>
+    <string name="site_player_on">Videolar kendiliğinden G Oynatıcı’da açılır</string>
+    <string name="site_player_off">Videolar sayfada kalır; menüden açılabilir</string>
+
+    <!-- Yüklü web uygulamalarının sayfa asistanı -->
+    <string name="assistant_title">Asistan</string>
+    <string name="assistant_open">Sayfa asistanını aç</string>
+    <string name="assistant_home">Ana sayfa</string>
+    <string name="assistant_browser_short">Tarayıcı</string>
+    <string name="assistant_video">Bu sayfada video var</string>
+    <string name="assistant_download">İndir</string>
+    <string name="assistant_files">Sayfadaki dosyalar</string>
+    <string name="assistant_count_video">%d video</string>
+    <string name="assistant_count_audio">%d ses</string>
+    <string name="assistant_count_document">%d belge</string>
+    <string name="assistant_count_image">%d görsel</string>
+    <string name="assistant_reflex_on">Bu sitede koruyor</string>
+    <string name="assistant_reflex_off">Bu sitede kapalı</string>
+    <string name="assistant_vpn_private_only">Yalnızca gizli sekmelerde</string>
+    <string name="assistant_site">Site ayarları</string>
+    <string name="assistant_site_summary">Yazı boyutu, küçük pencere, oynatıcı ve izinler</string>
 </resources>

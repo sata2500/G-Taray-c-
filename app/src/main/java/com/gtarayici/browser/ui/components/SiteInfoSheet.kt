@@ -254,7 +254,7 @@ private fun StatusCard(
 }
 
 /** Bu sitede izleyici korumasını açar/kapatır ve sayfayı yeniler. */
-private fun setProtection(components: com.gtarayici.browser.Components, tabId: String, enabled: Boolean) {
+internal fun setProtection(components: com.gtarayici.browser.Components, tabId: String, enabled: Boolean) {
     val useCases = components.trackingProtectionUseCases
     if (enabled) useCases.removeException(tabId) else useCases.addException(tabId)
     components.sessionUseCases.reload(tabId)

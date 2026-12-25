@@ -14,6 +14,7 @@ import com.gtarayici.browser.settings.AppSettings
 import com.gtarayici.browser.thumbnails.TabThumbnails
 import com.gtarayici.browser.vpn.VpnManager
 import com.gtarayici.browser.youtube.YouTubeDownloader
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -317,7 +318,15 @@ class Components(private val context: Context) {
 
     val dataSaver by lazy { com.gtarayici.browser.network.DataSaver(context, settings, applicationScope) }
 
-    val extensions by lazy { ExtensionManager(context, engine, store, settings, applicationScope, dataSaver.active, vpn.privateProxyPort) }
+    val extensions by lazy { ExtensionManager(context, engine, store, settings, applicationScope, dataSaver.active, vpn.privateProxyPort, takeoverRules) }
+
+    private val takeoverRules by lazy {
+        kotlinx.coroutines.flow.combine(settings.ownPlayer, settings.ownPlayerAuto, siteSettings.sites, com.gtarayici.browser.player.TakeoverRules::of)
+            .stateIn(
+                applicationScope, kotlinx.coroutines.flow.SharingStarted.Eagerly,
+                com.gtarayici.browser.player.TakeoverRules.of(settings.ownPlayer.value, settings.ownPlayerAuto.value, siteSettings.sites.value),
+            )
+    }
 
     /** Masaüstü için yapılmış eklentiler dahil, Firefox Eklentileri sitesindeki her eklentiyi ya da .xpi dosyasını kurar. */
     val desktopAddons by lazy {
@@ -352,6 +361,7 @@ class Components(private val context: Context) {
     val vault by lazy { com.gtarayici.browser.vault.Vault(context) }
 
     /** İsteğe bağlı kendi video oynatıcımız. */
+    val pageTakeover by lazy { com.gtarayici.browser.player.PageTakeover(store, applicationScope) }
     val webPlayer by lazy { com.gtarayici.browser.player.WebPlayer(this) }
 
     val downloadQueue by lazy {

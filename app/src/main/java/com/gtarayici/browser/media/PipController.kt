@@ -79,8 +79,18 @@ class PipController(
     private var media: MediaInfo? = null
     private val supported = activity.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
     /** Küçük pencere yalnızca görünür bir video oynarken anlamlıdır; yalnızca ses varsa arka planda çalmak yeterli. */
-    private val enabled get() = supported && components.settings.autoPictureInPicture.value &&
+    private val enabled get() = supported && !ownPlayerOpen && components.settings.autoPictureInPicture.value &&
         !components.extensions.videoHiddenFor(mediaUrl()) && media?.pipAllowed != false && videoDrawn()
+
+    /** Video uygulamanın oynatıcısındayken sayfanın küçük penceresi hiç açılmaz; oynatıcının kendi penceresi vardır. */
+    private val ownPlayerOpen get() = components.webPlayer.current.value != null
+
+    /** Oynatıcı ekranı açılmadan hemen önce çağrılır: Android otomatik geçişi ekran değişirken kendisi yaptığı için geç kalınmaz. */
+    fun refresh() {
+        handler.removeCallbacks(earlyEntry)
+        handler.removeCallbacks(entryAfterPause)
+        updateParams()
+    }
 
     /**
      * Videonun sekmesi ekranda çiziliyor mu? Video başka bir sekmede çalarken uygulamadan çıkılınca küçük pencere
@@ -124,6 +134,7 @@ class PipController(
         activity.lifecycleScope.launch {
             androidx.compose.runtime.snapshotFlow { backgroundTab() }.collect { updateParams() }
         }
+        activity.lifecycleScope.launch { components.webPlayer.current.collect { updateParams() } }
         activity.lifecycleScope.launch {
             components.extensions.videoVisibility.collect { if (media?.playing == true) updateParams() }
         }

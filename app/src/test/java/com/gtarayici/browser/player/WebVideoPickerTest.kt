@@ -5,7 +5,6 @@ import com.gtarayici.browser.downloads.manager.NowPlaying
 import com.gtarayici.browser.downloads.manager.PageResource
 import com.gtarayici.browser.player.WebVideoPicker.StreamInfo
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -14,18 +13,6 @@ class WebVideoPickerTest {
         NowPlaying(src, 12.0, duration, live, playing, muted, protected, 1280, height)
 
     private fun stream(url: String) = PageResource(url, MediaKind.STREAM)
-
-    @Test
-    fun `asil video acilir, onizleme ve sessiz video acilmaz`() {
-        assertTrue(WebVideoPicker.worthOpening(now()))
-        assertTrue(WebVideoPicker.worthOpening(now(duration = 0.0, live = true)))
-        assertFalse(WebVideoPicker.worthOpening(null))
-        assertFalse(WebVideoPicker.worthOpening(now(duration = 15.0)))
-        assertFalse(WebVideoPicker.worthOpening(now(muted = true)))
-        assertFalse(WebVideoPicker.worthOpening(now(playing = false)))
-        assertFalse(WebVideoPicker.worthOpening(now(protected = true)))
-        assertFalse(WebVideoPicker.worthOpening(now(height = 90)))
-    }
 
     @Test
     fun `video ogesinin kendi adresi kesindir`() {

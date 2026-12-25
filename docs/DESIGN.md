@@ -99,6 +99,8 @@ Kurallar: ekranlarda elle `dp`/`Color` yok; her bileşenin açık/koyu/gizli/bü
 - **Reflex**, bütün güvenlik ve gizlilik korumalarının ortak adıdır; yazımı her yerde "Reflex"tir. Tek yeri ayarlardaki "Reflex koruması" sayfasıdır; menü, ana sayfa ve tanıtım oraya götürür.
 - Uyarılar engellemez, sorar: varsayılan düğme güvenli seçenektir, "Yine de aç" ikincildir.
 - **G Oynatıcı** isteğe bağlıdır. Denetimler siyah zeminde beyazdır; yalnızca ana düğme ve çalınan kısım temanın vurgu rengindedir. İzlenen videonun adresi ve konumu saklanmaz.
+- Sayfanın üstüne video düğmesi konmaz: "Videoyu indir" ve "Oynatıcıda aç" menünün başındadır. Yüklü web uygulamalarında menü olmadığı için tek küçük düğme (asistan) vardır; dokunulmazsa soluklaşıp kenara çekilir.
+- Oynatıcı kendiliğinden açılırken sayfanın videosu önce durdurulur (`takeover.js`), açılamazsa sayfaya geri verilir; ikisi hiçbir zaman birlikte oynamaz.
 
 ## 8. Geri bildirim
 

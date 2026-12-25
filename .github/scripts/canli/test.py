@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Uygulamanın özelliklerini sırayla deneyen canlı test. Kullanım: test.py <apk> <gezinme|dosya|araclar>"""
-import base64, os, re, subprocess, sys, time
+import base64, json, os, re, subprocess, sys, time
 import surucu as s
 from surucu import SITE, PKG, Missing, back, find, gone, hold, home, key, menu, open_url, say, see, sh, shot, start, step, swipe, tap, type_text
 
@@ -904,31 +904,48 @@ def player_setting():
     see(r"Videoları doğrudan oynatıcıda aç", 5)
 
 
-def watch(page, title):
+def root():
     s.run("adb", "root")
     time.sleep(3)
     sh("setenforce 0; settings put secure immersive_mode_confirmations confirmed")
+
+
+def pinned():
+    return "pinned" in sh("dumpsys activity activities | grep -iE 'windowingMode=pinned' | head -3")
+
+
+def sounding():
+    return "state:started" in sh("dumpsys audio | grep -E 'state:started' | head -3")
+
+
+def watch(page, title):
+    """Sayfadaki video başlatılır; düğmeye dokunmadan oynatıcı açılmalı, sayfa küçük pencereye geçmemeli."""
+    root()
     open_url(f"{SITE}/{page}", title)
     time.sleep(2)
-    tap(r"Oynat")
+    tap(r"Oynat", wait=0)
     wait_top(r"PlayerActivity", 25)
-    time.sleep(2)
+    shot("oynatici-acilis-" + page)
+    for _ in range(5):
+        if pinned():
+            raise Missing("sayfanın oynatıcısı küçük pencereye geçti")
+        time.sleep(1)
     shot("oynatici-" + page)
+    if not sounding():
+        raise Missing("oynatıcı ses vermiyor")
     s.click(s.W * 0.5, s.H * 0.3)  # denetimleri göster
     time.sleep(1)
     shot("oynatici-denetim-" + page)
-    state = sh("dumpsys audio | grep -E 'state:started' | head -3")
-    say("  ses: " + state.strip()[:300])
 
 
-@step("Oynatıcı: dosya, küçük pencere, geri dönüş")
+@step("Oynatıcı: kendiliğinden açılma, dosya, küçük pencere")
 def player_file():
     watch("uzun.html", r"Uzun Video")
     time.sleep(4)
     key("KEYCODE_HOME")
     time.sleep(4)
     shot("oynatici-pip")
-    if "pinned" not in sh("dumpsys activity activities | grep -iE 'windowingMode=pinned' | head -3"):
+    if not pinned():
         raise Missing("küçük pencere açılmadı")
     start()
     time.sleep(3)
@@ -936,7 +953,7 @@ def player_file():
     open_url(f"{SITE}/yayin.html", r"Uzun Yayın")
 
 
-@step("Oynatıcı: yayın, yatay ekran, kapatınca sayfa")
+@step("Oynatıcı: yayın, yatay ekran, kapatınca sayfa duraklar, menüden açma")
 def player_stream():
     watch("yayin.html", r"Uzun Yayın")
     sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1")
@@ -950,15 +967,101 @@ def player_stream():
     wait_top(r"MainActivity", 10)
     see(r"Uzun Yayın", 15)
     time.sleep(4)
+    shot("oynatici-kapandi")
     if "PlayerActivity" in top():
         raise Missing("kapatılan video yeniden açıldı")
-    tap(r"Oynatıcıda aç", 10)
+    if pinned() or sounding():
+        raise Missing("sayfa kendi kendine oynamayı sürdürdü")
+    if find(r"(Videoyu indir|Oynatıcıda aç)", 2):
+        raise Missing("sayfanın üstünde düğme var")
+    menu(r"Oynatıcıda aç", 3)
     wait_top(r"PlayerActivity", 20)
+    time.sleep(3)
+    shot("oynatici-menuden")
     back()
 
 
+@step("Oynatıcı: ekran kapanınca ses sürer")
+def player_background():
+    watch("uzun.html", r"Uzun Video")
+    key("KEYCODE_SLEEP")
+    time.sleep(6)
+    playing_dark = sounding()
+    say("  bildirim: " + sh("dumpsys notification --noredact | grep -E 'pkg=com.gtarayici' | head -3")[:300])
+    key("KEYCODE_WAKEUP")
+    sh("wm dismiss-keyguard")
+    time.sleep(3)
+    shot("oynatici-uyaninca")
+    say("  üstte: " + top()[:200])
+    back()
+    if not playing_dark:
+        raise Missing("ekran kapanınca ses kesildi")
+
+
+@step("Oynatıcı: YouTube (ağ izin verirse)")
+def player_youtube():
+    open_url("https://m.youtube.com/watch?v=aqz-KE-bpKQ", r".*")
+    for n in range(4):
+        time.sleep(4)
+        shot(f"youtube-{n}")
+        say("  üstte: " + top()[:160].strip())
+    if pinned():
+        raise Missing("sayfanın oynatıcısı küçük pencereye geçti")
+    if "PlayerActivity" in top():
+        back()
+        time.sleep(3)
+        shot("youtube-kapandi")
+
+
+@step("Web uygulaması: asistan")
+def assistant():
+    root()
+    app = f"{SITE}/uzun.html"
+    launch = f"am start -W -n com.gtarayici.browser/.webapp.WebAppActivity -a mozilla.components.feature.pwa.VIEW_PWA -d {app}"
+    # Test sitesi https olmadığı için yüklenemez; uygulamanın kaydı elle eklenir.
+    sh(launch)
+    time.sleep(4)
+    manifest = json.dumps({"name": "Deneme", "start_url": app, "display": "standalone", "scope": SITE + "/"})
+    db = sh("find /data/data/com.gtarayici.browser/databases -name '*manifest*' ! -name '*-wal' ! -name '*-shm'").split()
+    say("  kayıt: " + str(db))
+    sh("am force-stop com.gtarayici.browser")
+    with open("/tmp/m.sql", "w") as f:
+        f.write(f"INSERT OR REPLACE INTO manifests VALUES('{manifest}','{app}','{SITE}/',0,1,1,1);")
+    s.run("adb", "push", "/tmp/m.sql", "/data/local/tmp/m.sql")
+    say("  " + sh(f"sqlite3 {db[0]} < /data/local/tmp/m.sql; chown $(stat -c %u:%g {db[0]}) {db[0]}*"))
+    sh(launch)
+    time.sleep(8)
+    wait_top(r"WebAppActivity", 10)
+    shot("webapp")
+    tap(r"Sayfa asistanını aç", 10, wait=3)
+    shot("webapp-asistan")
+    say("  " + str(s.texts())[:500])
+    see(r"Bu sayfada video var", 5)
+    see(r"PDF kaydet", 5)
+    swipe(0.8, 0.3)
+    shot("webapp-asistan-alt")
+    tap(r"PDF kaydet", wait=5)
+    shot("webapp-pdf")
+    tap(r"İndir", 10, wait=4)
+    shot("webapp-pdf-indi")
+    tap(r"Sayfa asistanını aç", 10, wait=3)
+    tap(r"İndir", 5, wait=5)
+    shot("webapp-video-indir")
+    back()
+    time.sleep(2)
+    tap(r"Oynat", wait=0)
+    wait_top(r"PlayerActivity", 20)
+    time.sleep(3)
+    shot("webapp-oynatici")
+    back()
+    time.sleep(3)
+    wait_top(r"WebAppActivity", 10)
+
+
 PARTS = {
-    "yenilik": [app_link, app_link_fallback, fake_link, danger_page, risky_file, reflex, player_setting, player_file, player_stream],
+    "yenilik": [app_link, app_link_fallback, fake_link, danger_page, risky_file, reflex, player_setting, player_file, player_stream, player_background,
+                player_youtube, assistant],
+    "oynatici": [player_setting, player_file, player_stream, player_background, player_youtube, assistant],
     "gezinme": [feed, address, suggestions, links, toolbar, find_in_page, desktop, bookmarks, history, reading, reader, read_aloud,
                 site_info, permission, login, tabs, groups, profiles, private, rotate, accessibility, process_death, activity_death, offline],
     "dosya": [download, pause_resume, download_kill, book, text_file, page_files, detect_video, detect_stream, detect_dash, speed_file, speed_stream, pip, background_audio, vault],

@@ -22,13 +22,13 @@ import org.json.JSONObject
  * Bir siteye özel ayarlar. [zoom] yüzde olarak yazı boyutu; null ise genel ayar kullanılır. [pip] küçük pencere
  * (resim içinde resim); null ise varsayılan kullanılır (müzik sitelerinde kapalı, diğerlerinde açık).
  */
-data class SitePrefs(val zoom: Int? = null, val desktop: Boolean = false, val pip: Boolean? = null) {
-    val isDefault: Boolean get() = zoom == null && !desktop && pip == null
+data class SitePrefs(val zoom: Int? = null, val desktop: Boolean = false, val pip: Boolean? = null, val player: Boolean? = null) {
+    val isDefault: Boolean get() = zoom == null && !desktop && pip == null && player == null
 }
 
 /** Müzik siteleri: uygulamadan çıkınca küçük pencere yerine yalnızca arka planda çalınır. */
 object MusicSites {
-    private val HOSTS = listOf(
+    val HOSTS = listOf(
         "music.youtube.com", "open.spotify.com", "soundcloud.com", "music.apple.com", "deezer.com",
         "listen.tidal.com", "tidal.com", "music.amazon.com", "music.amazon.com.tr", "music.amazon.de",
         "fizy.com", "play.fizy.com", "muud.com.tr", "radiogarden.com", "radio.garden", "bandcamp.com",
@@ -72,6 +72,13 @@ class SiteSettings(context: Context) {
     /** Varsayılanla aynıysa site ayarı silinir. */
     fun setPip(url: String, on: Boolean) = update(url) { it.copy(pip = if (on == !MusicSites.contains(key(url))) null else on) }
 
+    /** Bu sitede videolar kendiliğinden uygulamanın oynatıcısında açılsın mı. */
+    fun playerAllowed(url: String): Boolean = com.gtarayici.browser.player.TakeoverRules.allowed(key(url), get(url).player)
+
+    fun setPlayer(url: String, on: Boolean) = update(url) {
+        it.copy(player = on.takeIf { com.gtarayici.browser.player.TakeoverRules.allowed(key(url), null) != on })
+    }
+
     fun reset(host: String) = update(host) { SitePrefs() }
 
     private fun update(url: String, change: (SitePrefs) -> SitePrefs) {
@@ -90,6 +97,7 @@ class SiteSettings(context: Context) {
                 zoom = if (o.has("zoom")) o.getInt("zoom") else null,
                 desktop = o.optBoolean("desktop"),
                 pip = if (o.has("pip")) o.getBoolean("pip") else null,
+                player = if (o.has("player")) o.getBoolean("player") else null,
             )
         }
     }.getOrDefault(emptyMap())
@@ -103,6 +111,7 @@ class SiteSettings(context: Context) {
                     site.zoom?.let { put("zoom", it) }
                     put("desktop", site.desktop)
                     site.pip?.let { put("pip", it) }
+                    site.player?.let { put("player", it) }
                 },
             )
         }

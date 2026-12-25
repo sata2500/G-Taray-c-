@@ -114,6 +114,7 @@
         <!-- G Oynatıcı: sitelerdeki videolar için isteğe bağlı kendi oynatıcımız -->
         <activity
             android:name=".player.PlayerActivity"
+            android:launchMode="singleTop"
             android:exported="false"
             android:supportsPictureInPicture="true"
             android:resizeableActivity="true"
@@ -188,6 +189,12 @@
         <!-- Sesli kitap: ekran kapalıyken de okumayı sürdürür; bildirim ve kulaklık tuşlarıyla yönetilir. -->
         <service
             android:name=".reading.NarrationService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <!-- Uygulamanın oynatıcısı: ekran kapalıyken ses sürer, bildirimden yönetilir. -->
+        <service
+            android:name=".player.PlayerService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 

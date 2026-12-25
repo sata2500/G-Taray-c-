@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.BrightnessMedium
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FastForward
@@ -44,6 +45,8 @@ import androidx.compose.material.icons.rounded.RepeatOn
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.ScreenRotation
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -104,10 +107,16 @@ internal fun PlayerScreen(
     player: ExoPlayer,
     video: WebVideo,
     sourceIndex: Int,
+    /** Video hazırlanıyor ya da sıradakine geçiliyor. */
+    loading: Boolean,
     pictureInPicture: Boolean,
     canPip: Boolean,
     onSource: (Int) -> Unit,
     onPip: () -> Unit,
+    /** Sıradaki/önceki video (true: sonraki); yoksa düğmeler görünmez. */
+    onSkip: ((Boolean) -> Unit)?,
+    /** "Bu sitede kullanma"; kendiliğinden açılmadıysa null. */
+    onNeverHere: (() -> Unit)?,
     onDownload: () -> Unit,
     onWatchOnPage: () -> Unit,
     onClose: () -> Unit,
@@ -269,7 +278,7 @@ internal fun PlayerScreen(
                 },
         )
 
-        val waiting = state == Player.STATE_BUFFERING || state == Player.STATE_IDLE
+        val waiting = loading || state == Player.STATE_BUFFERING || state == Player.STATE_IDLE
         if (waiting) CircularProgressIndicator(color = Color.White, modifier = Modifier.align(Alignment.Center).size(72.dp))
 
         if (fast) Pill(Icons.Rounded.FastForward, stringResource(R.string.own_player_fast), Modifier.align(Alignment.TopCenter).padding(top = 32.dp))
@@ -311,6 +320,7 @@ internal fun PlayerScreen(
                         DropdownMenu(menuOpen, onDismissRequest = { menuOpen = false }) {
                             if (!live) MenuRow(Icons.Rounded.Download, R.string.menu_download_video) { menuOpen = false; onDownload() }
                             MenuRow(Icons.Rounded.Language, R.string.own_player_on_page) { menuOpen = false; onWatchOnPage() }
+                            onNeverHere?.let { MenuRow(Icons.Rounded.Block, R.string.own_player_never_here) { menuOpen = false; it() } }
                             if (!live) {
                                 MenuRow(if (loop) Icons.Rounded.RepeatOn else Icons.Rounded.Repeat, R.string.player_loop) {
                                     menuOpen = false
@@ -324,9 +334,10 @@ internal fun PlayerScreen(
 
                 Row(
                     Modifier.align(Alignment.Center),
-                    horizontalArrangement = Arrangement.spacedBy(36.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (onSkip != null) 16.dp else 36.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    onSkip?.let { RoundAction(Icons.Rounded.SkipPrevious, R.string.pip_previous, 44.dp) { it(false) } }
                     if (!live) RoundAction(Icons.Rounded.Replay10, R.string.player_back, 52.dp) { player.skip(-10_000) }
                     val ended = state == Player.STATE_ENDED
                     if (waiting) {
@@ -352,6 +363,7 @@ internal fun PlayerScreen(
                         }
                     }
                     if (!live) RoundAction(Icons.Rounded.Forward10, R.string.player_forward, 52.dp) { player.skip(10_000) }
+                    onSkip?.let { RoundAction(Icons.Rounded.SkipNext, R.string.pip_next, 44.dp) { it(true) } }
                 }
 
                 Column(
