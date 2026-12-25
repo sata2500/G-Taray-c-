@@ -140,7 +140,7 @@ private class MainThreadWatchdog : Thread("gt-watchdog") {
                     .joinToString(" ← ") { "${it.className.substringAfterLast('.')}.${it.methodName}" }
                 Diagnostics.log("arayüz ${silent / 1000} sn yanıt vermiyor · $frames", "takılma")
                 // Emülatör testi bu satırı görünce süreçlerin o anki izini alır.
-                if (BuildConfig.DEBUG) Log.i("GT-takılma", "arayüz yanıt vermiyor")
+                if (BuildConfig.DEBUG) Log.i("GT-takılma", "arayüz yanıt vermiyor · $frames")
             } else if (silent < INTERVAL_MS * 2 && stalledSince != 0L) {
                 Diagnostics.log("arayüz yeniden yanıt veriyor (takılma ~${(lastTick - stalledSince) / 1000} sn)", "takılma")
                 stalledSince = 0L

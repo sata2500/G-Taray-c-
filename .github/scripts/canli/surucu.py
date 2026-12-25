@@ -71,7 +71,8 @@ class Log:
     def stall(self):
         """Arayüz takıldığı anda grafik sürecinin (ve uygulamanın) ne beklediği: iş parçacıklarının izi."""
         say(f"  takılma başladı [{step_name}]")
-        for line in run("adb", "shell", "ps -A -o PID,NAME").splitlines():
+        # Önce grafik süreci: Gecko onu takılmadan ~10 sn sonra kapatır.
+        for line in sorted(run("adb", "shell", "ps -A -o PID,NAME").splitlines(), key=lambda x: ":gpu" not in x):
             m = re.match(r"\s*(\d+)\s+(com\.gtarayici\S*)", line)
             if not m or not (m[2] == PKG or ":gpu" in m[2] or ":media" in m[2]):
                 continue
@@ -91,7 +92,7 @@ class Log:
         if not m:
             return
         pid, level, tag, msg = m.groups()
-        if tag == "GT-takılma" and "yanıt vermiyor" in msg:
+        if tag == "GT-takılma" and "Compositor" in msg:
             threading.Thread(target=self.stall, daemon=True).start()
             return
         ours = pid in self.pids or "com.gtarayici" in msg
