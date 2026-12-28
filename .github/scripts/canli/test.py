@@ -33,7 +33,7 @@ def fill_fields(text, count):
 @step("Haber akışı")
 def feed():
     # İlk açılışta reklam engelleyici satırı sonradan gelip kartı aşağı kaydırır: düğmenin yeri sabitlenince dokunulur.
-    see(r"Reklamlar ve izleyiciler engelleniyor", 60)
+    see(r"Reflex: reklam ve izleyiciler engelleniyor", 60)
     before = None
     for _ in range(8):
         n = find(r"Aç", 5)
