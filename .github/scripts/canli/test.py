@@ -1092,7 +1092,7 @@ def freeze_player():
 def pulls():
     """Uygulamanın çekme kaydı (GT-yenile); okununca silinir."""
     out = [line.split(": ", 1)[-1].strip() for line in sh("logcat -d -s GT-yenile:I").splitlines() if "GT-yenile" in line]
-    sh("logcat -c")
+    sh("logcat -b main -c")
     return out
 
 
