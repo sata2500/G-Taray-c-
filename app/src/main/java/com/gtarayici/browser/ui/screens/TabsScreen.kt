@@ -1,6 +1,11 @@
 package com.gtarayici.browser.ui.screens
 
-import androidx.compose.foundation.background
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.selection.selectable
@@ -224,6 +229,7 @@ fun TabsScreen(
                                 onRemoveFromGroup = null,
                                 checked = picked?.contains(tab.id),
                                 onStartSelection = { picked = setOf(tab.id) },
+                                modifier = Modifier.animateItem(),
                             )
                         }
                     }
@@ -297,7 +303,7 @@ fun TabsScreen(
                     groups.forEach { group ->
                         val members = group.tabIds.mapNotNull { byId[it] }
                         item(key = "group-" + group.id, span = { GridItemSpan(maxLineSpan) }) {
-                            GroupHeader(
+                            Box(Modifier.animateItem()) { GroupHeader(
                                 group = group,
                                 count = members.size,
                                 onToggle = { tabGroups.toggleCollapsed(group.id) },
@@ -305,7 +311,7 @@ fun TabsScreen(
                                 onNewTab = { onNewTabInGroup(group.id) },
                                 onUngroup = { tabGroups.ungroup(group.id) },
                                 onCloseGroup = { members.forEach { onClose(it.id) } },
-                            )
+                            ) }
                         }
                         if (!group.collapsed) {
                             items(members, key = { it.id }) { tab ->
@@ -319,6 +325,7 @@ fun TabsScreen(
                                     onRemoveFromGroup = { tabGroups.removeTab(tab.id) },
                                     checked = picked?.contains(tab.id),
                                     onStartSelection = { picked = setOf(tab.id) },
+                                    modifier = Modifier.animateItem(),
                                 )
                             }
                         }
@@ -344,6 +351,7 @@ fun TabsScreen(
                             onRemoveFromGroup = null,
                             checked = picked?.contains(tab.id),
                             onStartSelection = { picked = setOf(tab.id) },
+                            modifier = Modifier.animateItem(),
                         )
                     }
                 }
@@ -405,6 +413,9 @@ private fun SegmentedSwitch(
     onSelect: (Boolean) -> Unit,
 ) {
     val glass = glassColors(GlassLevel.OverBackdrop)
+    // Seçili bölümün dolgusu bir bölümden ötekine kayar.
+    val position by animateFloatAsState(if (showPrivate) 1f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "bölüm")
+    val fill = MaterialTheme.colorScheme.primary
     Row(
         Modifier
             .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -412,6 +423,15 @@ private fun SegmentedSwitch(
             .height(52.dp)
             .glass(CircleShape, glass)
             .padding(5.dp)
+            .drawBehind {
+                val half = size.width / 2
+                drawRoundRect(
+                    fill,
+                    topLeft = Offset(half * position.coerceIn(0f, 1f), 0f),
+                    size = Size(half, size.height),
+                    cornerRadius = CornerRadius(size.height / 2),
+                )
+            }
             .selectableGroup(),
     ) {
         listOf(false to normalLabel, true to privateLabel).forEach { (private, label) ->
@@ -421,12 +441,14 @@ private fun SegmentedSwitch(
                     .weight(1f)
                     .fillMaxHeight()
                     .clip(CircleShape)
-                    .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
                     .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(private) }),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                val tint by animateColorAsState(
+                    if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                    label = "bölüm yazısı",
+                )
                 if (private) {
                     Icon(Icons.Rounded.Lock, null, tint = tint, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))

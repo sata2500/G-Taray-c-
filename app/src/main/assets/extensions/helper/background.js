@@ -36,6 +36,10 @@ connectNative();
 browser.runtime.onConnect.addListener((port) => {
   if (port.name !== "gt-media") return;
   port.onMessage.addListener((message) => {
+    if (message && message.type === "page-gestures" && nativePort) {
+      try { nativePort.postMessage(message); } catch (e) {}
+      return;
+    }
     if (message && message.type === "video-rect" && nativePort) {
       try {
         // Hangi sayfadan geldiği: uygulama bilgiyi o sayfanın sekmesine bağlar (başka sekmenin videosu karışmaz).

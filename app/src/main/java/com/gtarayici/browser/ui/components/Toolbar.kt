@@ -1,5 +1,18 @@
 package com.gtarayici.browser.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -171,7 +184,19 @@ fun BottomToolbar(
                         alpha = 1f - (abs(shift) / size.width.coerceAtLeast(1f)).coerceAtMost(0.6f)
                     },
                 )
-                TabCounter(state.tabCount, !isHome, onTabsClick, actions, state.profile, onProfileClick)
+                val tabsMotion = com.gtarayici.browser.ui.navigation.LocalTabsMotion.current
+                val screen = LocalView.current
+                Box(
+                    Modifier.onGloballyPositioned {
+                        val center = it.boundsInRoot().center
+                        // Çubuk gizliyken konum ekranın dışındadır; son görünen yer kalır.
+                        if (it.isAttached && center.y < screen.height) {
+                            tabsMotion.counterAt(center, IntSize(screen.width, screen.height))
+                        }
+                    },
+                ) {
+                    TabCounter(state.tabCount, !isHome, onTabsClick, actions, state.profile, onProfileClick)
+                }
                 IconButton(onClick = onMenuClick, modifier = Modifier.size(44.dp)) {
                     Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.action_menu))
                 }
@@ -191,6 +216,31 @@ fun BottomToolbar(
                 )
             }
         }
+    }
+}
+
+/**
+ * Kısa video akışında gizlenen çubuğun yerinde kalan küçük tutamak: videonun başlığını kapatmaz, dokununca çubuk gelir.
+ */
+@Composable
+fun FeedHandle(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val label = stringResource(R.string.toolbar_show)
+    Box(
+        modifier
+            .size(width = 72.dp, height = 28.dp)
+            .clickable(interactionSource = null, indication = null, onClickLabel = label, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Icon(
+            Icons.Rounded.KeyboardArrowUp,
+            contentDescription = null,
+            tint = Color.White.copy(alpha = 0.85f),
+            modifier = Modifier
+                .padding(bottom = 3.dp)
+                .size(width = 40.dp, height = 16.dp)
+                .background(Color.Black.copy(alpha = 0.35f), CircleShape),
+        )
     }
 }
 
@@ -391,12 +441,28 @@ private fun TabCounter(
             // Sayaç bir simgenin parçasıdır ve kutusu sabit boyutludur: rakam sistem yazı boyutuyla büyümez
             // (büyük yazıda iki basamak kutudan taşıyordu). Ekran okuyucu sayıyı yine okur.
             val digits = with(LocalDensity.current) { 11.dp.toSp() }
-            Text(
-                text = if (count > 99) ":D" else count.toString(),
-                fontSize = digits,
-                lineHeight = digits,
-                fontWeight = FontWeight.Bold,
-            )
+            // Sayı değişince yeni rakam yönüne göre kayarak gelir (artınca yukarıdan, azalınca aşağıdan).
+            AnimatedContent(
+                targetState = count,
+                transitionSpec = {
+                    val from = if (targetState > initialState) -1 else 1
+                    ContentTransform(
+                        slideInVertically(tween(220)) { it * from } + fadeIn(tween(160)),
+                        slideOutVertically(tween(220)) { -it * from } + fadeOut(tween(120)),
+                        sizeTransform = null,
+                    )
+                },
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.clipToBounds(),
+                label = "sekme sayısı",
+            ) { shown ->
+                Text(
+                    text = if (shown > 99) ":D" else shown.toString(),
+                    fontSize = digits,
+                    lineHeight = digits,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
         }
         // Uzun basınca: yeni sekme, yeni gizli sekme, bu sekmeyi kapat, profil
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {

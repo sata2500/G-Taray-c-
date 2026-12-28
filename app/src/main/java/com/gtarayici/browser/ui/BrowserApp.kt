@@ -222,6 +222,10 @@ fun BrowserApp(
         }
     }
 
+    val tabsMotion = com.gtarayici.browser.ui.navigation.LocalTabsMotion.current
+    // Sayfa hangi yoldan açılırsa açılsın önceki seçimin yeri kalmasın.
+    LaunchedEffect(controller.overlay) { if (controller.overlay == Overlay.TABS) tabsMotion.opened() }
+
     GTarayiciTheme(mode = themeMode, private = private) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
             // Ana sayfa ve sekmeler renkli zemindedir: durum ve gezinme çubuğunun arkası da aynı zemin olsun.
@@ -244,7 +248,10 @@ fun BrowserApp(
                 if (dynamic.locked != barsVisibleOnly) dynamic.locked = barsVisibleOnly
             }
             // Sayfa değişince veya yüklenmeye başlayınca çubuk yeniden görünür.
-            LaunchedEffect(pageUrl, current?.loading, barsVisibleOnly) { dynamic.show() }
+            // Kısa video akışında adres her videoda değişir; çubuk orada kullanıcı isteyene kadar gizli kalır.
+            LaunchedEffect(pageUrl, current?.loading, barsVisibleOnly) { if (!dynamic.feed || barsVisibleOnly) dynamic.show() }
+            // Başka sekmeye geçince çubuk her zaman görünür.
+            LaunchedEffect(selectedTabId) { dynamic.show() }
             // Sayfada bul, arandığı sayfaya aittir: başka sekmeye geçince ya da yeni sayfa yüklenince kapanır. Yoksa eski
             // metinle açık kalıyor, sayfaya her dönüşte odağı alıp klavyeyi açıyordu.
             DisposableEffect(selectedTabId, current?.loading == true) {
@@ -309,7 +316,7 @@ fun BrowserApp(
                     ),
                     onUrlClick = { controller.open(Overlay.SEARCH) },
                     onReloadOrStop = { controller.reloadOrStop() },
-                    onTabsClick = { controller.open(Overlay.TABS) },
+                    onTabsClick = { tabsMotion.opened(); controller.open(Overlay.TABS) },
                     onMenuClick = { controller.menuOpen = true },
                     onProfileClick = { controller.profileSwitcherOpen = true },
                     onVpnClick = { controller.open(Overlay.VPN) },
@@ -331,7 +338,13 @@ fun BrowserApp(
                     // PiP sırasında da gizlenmez: sayfa çizilmeye devam etmeli (YouTube oynatıcısı buna bağlı).
                     AndroidView(factory = { engineView }, modifier = Modifier.fillMaxSize())
                     // Açılışta sekmeler geri yüklenirken (eklentiler/VPN beklenirken) ana sayfa bir anlığına görünmesin.
-                    if (showHome && !pictureInPicture && tabsRestored) {
+                    // Ana sayfa ile web sayfası arasında kısa bir solma: geçiş bir anda atlamaz.
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = showHome && !pictureInPicture && tabsRestored,
+                        enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180)),
+                        exit = if (pictureInPicture) androidx.compose.animation.ExitTransition.None
+                        else androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150)),
+                    ) {
                         // Yüzen cam çubuk ana sayfanın üstünde durur: duvar kâğıdı çubuğun arkasına kadar uzanır.
                         Box {
                             HomeScreen(
@@ -372,11 +385,15 @@ fun BrowserApp(
                             exit = androidx.compose.animation.fadeOut(),
                             modifier = Modifier.align(Alignment.BottomCenter),
                         ) {
-                            com.gtarayici.browser.ui.components.CollapsedToolbar(
-                                displayUrl = UrlInput.displayUrl(pageUrl),
-                                secure = current?.secure,
-                                onClick = { dynamic.show() },
-                            )
+                            if (dynamic.feed) {
+                                com.gtarayici.browser.ui.components.FeedHandle(onClick = { dynamic.show() })
+                            } else {
+                                com.gtarayici.browser.ui.components.CollapsedToolbar(
+                                    displayUrl = UrlInput.displayUrl(pageUrl),
+                                    secure = current?.secure,
+                                    onClick = { dynamic.show() },
+                                )
+                            }
                         }
                     }
                     if (floatingBars && !pictureInPicture) {
@@ -400,6 +417,13 @@ fun BrowserApp(
                 fullBleed = { it == Overlay.QR || it == Overlay.VIEWER || it == Overlay.VAULT },
                 // Tüm tam ekran sayfalar ana sayfa ve sekmelerle aynı yumuşak duvar kâğıdının üstünde durur.
                 backdrop = { true },
+                motion = {
+                    when (it) {
+                        Overlay.TABS -> tabsMotion.motion()
+                        Overlay.SEARCH -> com.gtarayici.browser.ui.navigation.PageMotion.Rise
+                        else -> com.gtarayici.browser.ui.navigation.PageMotion.Side
+                    }
+                },
                 // Kilit ekranı açıkken alttaki sayfa ekran okuyucuya görünmesin.
                 modifier = Modifier.semantics { if (lockKey != null) hideFromAccessibility() },
             ) { page ->

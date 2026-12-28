@@ -1,8 +1,6 @@
-## G Oynatıcı'ya altyazı geldi
+## Daha akıcı kullanım
 
-- **YouTube altyazıları:** Videonun altyazıları artık G Oynatıcı'da da var. Oynatıcının altındaki altyazı düğmesinden dil seçilir; konuşmadan otomatik üretilen altyazılar "otomatik" diye belirtilir.
-- **Türkçe altyazı:** Yabancı dildeki videonun Türkçe altyazısı varsa kendiliğinden açılır. Yoksa listeden otomatik Türkçe çeviri seçilebilir.
-- **Diğer siteler:** Sitenin oynatıcısının kullandığı altyazı dosyaları da G Oynatıcı'ya taşınır.
-- **Seçiminiz hatırlanır:** Seçtiğiniz dil ya da "Altyazı kapalı" sonraki videolarda da geçerlidir.
-- **Donma düzeltmesi:** Oynatıcıdan ya da küçük pencereden sayfaya dönünce uygulamanın yaklaşık 10 saniye donabilmesi giderildi.
-- **Bilinmesi gereken:** YouTube otomatik çeviriyi sık sık sınırlar; alınamazsa özgün dildeki altyazı gösterilir. Kopya korumalı videolar yalnızca sitenin kendi oynatıcısında izlenebilir.
+- **Shorts ve benzeri videolarda geri dönme:** YouTube Shorts gibi kısa video akışlarında aşağı kaydırınca artık sayfa yenilenmiyor, önceki video geliyor.
+- **Kısa videolarda tam ekran:** Shorts ve Reels gibi akışlarda sonraki videoya geçince adres çubuğu gizlenir ve video boydan boya görünür. Alttaki küçük oka dokununca çubuk geri gelir.
+- **Yanlışlıkla yenilemeye son:** Sayfayı yenilemek için artık daha uzun ve bilinçli çekmek gerekiyor. Hızlı kaydırma, çapraz hareket ve yakınlaştırma sayfayı yenilemez; yenileneceği an telefon hafifçe titrer.
+- **Animasyonlar:** Sekmeler sayfası sağ alttaki sekme düğmesinden büyüyerek açılır, geri gelince oraya küçülür; seçtiğiniz sekme karta yaklaşarak açılır. Diğer sayfaların sol üst köşeden gelmesi de düzeltildi. Sekme kapatma, adres çubuğu ve ana sayfa geçişleri daha akıcı.

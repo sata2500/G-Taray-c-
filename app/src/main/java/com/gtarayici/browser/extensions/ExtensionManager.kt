@@ -70,6 +70,11 @@ class ExtensionManager(
     /** Oynayan videonun sayfadaki son konumu (CSS pikseli); PiP geçiş animasyonu ve son kare için. */
     val videoRect: StateFlow<VideoRect?> = _videoRect.asStateFlow()
 
+    private val _pageGestures = MutableStateFlow(com.gtarayici.browser.engine.PageGestures())
+
+    /** Sayfaların dikey hareketlerle ilişkisi: kısa video akışı mı, aşağı çekerek yenilenebilir mi. */
+    val pageGestures: StateFlow<com.gtarayici.browser.engine.PageGestures> = _pageGestures.asStateFlow()
+
     private val _videoVisibility = MutableStateFlow(VideoVisibility())
 
     /**
@@ -260,6 +265,11 @@ class ExtensionManager(
             override fun onPortMessage(message: Any, port: Port) {
                 val json = message as? JSONObject ?: return
                 val page = json.optString("page").ifEmpty { null }
+                if (json.optString("type") == "page-gestures") {
+                    val gesture = com.gtarayici.browser.engine.PageGesture(json.optBoolean("feed"), json.optBoolean("pull", true))
+                    if (page != null) _pageGestures.value = _pageGestures.value.with(page, gesture)
+                    return
+                }
                 if (json.optString("type") == "video-rect" && json.optBoolean("hidden")) {
                     _videoVisibility.value = _videoVisibility.value.with(page, hidden = true)
                     if (samePage(_videoRect.value?.page, page)) _videoRect.value = null

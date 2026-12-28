@@ -38,7 +38,6 @@ import mozilla.components.feature.readerview.ReaderViewFeature
 import mozilla.components.feature.session.FullScreenFeature
 import mozilla.components.feature.session.SessionFeature
 import mozilla.components.feature.session.SwipeRefreshFeature
-import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import android.view.ViewGroup
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -77,7 +76,7 @@ class MainActivity : AppCompatActivity() {
     private val swipeRefreshFeature = ViewBoundFeatureWrapper<SwipeRefreshFeature>()
 
     /** Motor görünümünü saran "aşağı çekerek yenile" kabı. */
-    private lateinit var swipeRefresh: SwipeRefreshLayout
+    private lateinit var swipeRefresh: com.gtarayici.browser.ui.components.PullToRefreshLayout
 
     /** Kaydırmayı izleyip adres çubuğunu gizleyen/gösteren en dış kap. */
     private lateinit var scrollContainer: ScrollTrackingLayout
@@ -116,7 +115,7 @@ class MainActivity : AppCompatActivity() {
         miniPlayer = com.gtarayici.browser.media.InAppMiniPlayer(this, components, keeperHolder, mainView = { gecko.asView() })
         engineView = com.gtarayici.browser.media.SwitchAwareEngineView(gecko) { if (::miniPlayer.isInitialized) miniPlayer else null }
         engineView.setActivityContext(this)
-        swipeRefresh = SwipeRefreshLayout(this).apply {
+        swipeRefresh = com.gtarayici.browser.ui.components.PullToRefreshLayout(this).apply {
             addView(engineView.asView(), ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
         applyRefreshColors()
@@ -435,10 +434,17 @@ class MainActivity : AppCompatActivity() {
             owner = this,
             view = view,
         )
-        // Ekrana sığan kısa sayfada motor hareketi "işlenmedi" diye bildirir; orada da çekerek yenilenebilsin.
-        swipeRefresh.setOnChildScrollUpCallback { _, _ ->
+        // Ekrana sığan kısa sayfada motor hareketi "işlenmedi" diye bildirir; orada da çekerek yenilenebilsin. Aynı bildirim
+        // hareketi kendisi kullanan sayfalardan da gelir (Shorts): onlar yenilemeyi kapattığını eklentiyle bildirir.
+        swipeRefresh.pageAllows = {
             val detail = engineView.getInputResultDetail()
-            !detail.canOverscrollTop() && !detail.isTouchUnhandled()
+            (detail.canOverscrollTop() || detail.isTouchUnhandled()) && currentGesture().pull
+        }
+        lifecycleScope.launch {
+            kotlinx.coroutines.flow.combine(
+                store.flow().map { it.selectedTab?.content?.url },
+                components.extensions.pageGestures,
+            ) { url, gestures -> gestures.of(url).feed }.distinctUntilChanged().collect { controller.dynamicToolbar.feed = it }
         }
 
         readerViewFeature.set(
@@ -469,6 +475,9 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
+
+    private fun currentGesture() =
+        components.extensions.pageGestures.value.of(components.store.state.selectedTab?.content?.url)
 
     private fun sitePermissionRules(dataSaver: Boolean) = SitePermissionsRules(
         autoplayAudible = AutoplayAction.BLOCKED,

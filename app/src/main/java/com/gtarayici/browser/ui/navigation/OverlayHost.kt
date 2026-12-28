@@ -6,11 +6,16 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
@@ -37,7 +42,8 @@ import kotlinx.coroutines.launch
 /**
  * Tam ekran sayfaları (ayarlar, geçmiş, sekmeler…) tek yerden, animasyonlu açıp kapatan katman.
  *
- * - Açılış: sağdan kısa kayma + solma; kapanış ters yönde. Süreler ve yaylar Material 3 Expressive hareket
+ * - Açılış, sayfanın açıldığı yerden gelir ([PageMotion]): yandan, alttaki çubuktan ya da dokunulan düğmeden; kapanış
+ *   aynı yolu geri izler. Katmanın boyutu canlandırılmaz (yoksa her sayfa sol üst köşeden büyüyerek geliyordu). Süreler ve yaylar Material 3 Expressive hareket
  *   şemasından gelir (bkz. docs/DESIGN.md).
  * - Android 14+ öngörülü geri hareketi: sayfa parmakla birlikte küçülür ve kenara kayar; bırakılınca kapanır,
  *   vazgeçilince yaylanarak yerine döner. Sayfaların kendi iç geri işleyicileri (alt sayfa, klasör) önceliklidir.
@@ -57,12 +63,14 @@ fun <T> OverlayHost(
     fullBleed: (T) -> Boolean = { false },
     /** true dönen sayfalar renkli cam zeminde durur; zemin durum ve gezinme çubuğunun arkasına da uzanır. */
     backdrop: (T) -> Boolean = { false },
+    /** Sayfanın nereden açıldığı (bkz. [PageMotion]). */
+    motion: (T) -> PageMotion = { PageMotion.Side },
     content: @Composable (T) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val progress = remember { Animatable(0f) }
     var edge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
-    val spring = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val settle = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
 
     // Kapanan sayfanın durumu silinir; yeniden açılınca baştan başlar.
     val states = rememberSaveableStateHolder()
@@ -84,7 +92,7 @@ fun <T> OverlayHost(
             }
             onBack()
         } catch (e: CancellationException) {
-            scope.launch { progress.animateTo(0f, spring) }
+            scope.launch { progress.animateTo(0f, settle) }
             throw e
         }
     }
@@ -93,22 +101,39 @@ fun <T> OverlayHost(
     val fadeSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val fastFade = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     val shift = with(LocalDensity.current) { 48.dp.roundToPx() }
+    // Tam ekran büyüme zıplamadan biter: taşan sayfanın kenarları ekranın dışına çıkmasın.
+    val growSpec = spring<Float>(dampingRatio = 0.95f, stiffness = 420f)
 
     AnimatedContent(
         targetState = current,
-        modifier = modifier,
+        modifier = modifier.fillMaxSize(),
         transitionSpec = {
             if (targetState == none) {
-                // Kapanış: sayfa sağa kayarak kaybolur, altındaki tarayıcı zaten yerinde.
+                // Kapanış: sayfa geldiği yere döner, altındaki tarayıcı zaten yerinde.
                 ContentTransform(
                     targetContentEnter = EnterTransition.None,
-                    initialContentExit = slideOutHorizontally(offsetSpec) { shift } + fadeOut(fastFade),
+                    initialContentExit = when (val from = motion(initialState)) {
+                        PageMotion.Side -> slideOutHorizontally(offsetSpec) { shift } + fadeOut(fastFade)
+                        PageMotion.Rise -> slideOutVertically(offsetSpec) { shift } + fadeOut(fastFade)
+                        is PageMotion.Grow ->
+                            scaleOut(growSpec, targetScale = if (from.into) 1.5f else 0.35f, transformOrigin = from.exit) +
+                                fadeOut(tween(if (from.into) 170 else 200))
+                    },
                     targetContentZIndex = 0f,
+                    sizeTransform = null,
                 )
             } else {
-                (slideInHorizontally(offsetSpec) { shift } + fadeIn(fadeSpec))
-                    .togetherWith(fadeOut(fastFade))
-                    .apply { targetContentZIndex = 1f }
+                ContentTransform(
+                    targetContentEnter = when (val from = if (initialState == none) motion(targetState) else PageMotion.Side) {
+                        PageMotion.Side -> slideInHorizontally(offsetSpec) { shift } + fadeIn(fadeSpec)
+                        PageMotion.Rise -> slideInVertically(offsetSpec) { shift } + fadeIn(fadeSpec)
+                        is PageMotion.Grow ->
+                            scaleIn(growSpec, initialScale = 0.35f, transformOrigin = from.enter) + fadeIn(tween(160))
+                    },
+                    initialContentExit = fadeOut(fastFade),
+                    targetContentZIndex = 1f,
+                    sizeTransform = null,
+                )
             }
         },
         label = "tam ekran sayfa",

@@ -1089,7 +1089,106 @@ def freeze_player():
         time.sleep(14)
 
 
+def film(name, action, seconds=3):
+    """Kısa ekran kaydından kareler: geçişin nereden başladığı görülür."""
+    import subprocess, threading
+    out = f"{s.OUT}/{name}"
+    rec = threading.Thread(target=sh, args=(f"screenrecord --bit-rate 12000000 --time-limit {seconds} /sdcard/{name}.mp4", 30))
+    rec.start()
+    time.sleep(1)
+    action()
+    rec.join()
+    s.run("adb", "pull", f"/sdcard/{name}.mp4", out + ".mp4")
+    # Yalnız değişen kareler, dokuz karelik tek resim.
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", out + ".mp4", "-vf",
+                    "mpdecimate=hi=2000:lo=800:frac=0.02,scale=200:-1,tile=10x1", "-frames:v", "1", out + ".jpg"], capture_output=True)
+    if os.path.exists(out + ".jpg"):
+        print(f"==GORUNTU {name}==\n{base64.b64encode(open(out + '.jpg', 'rb').read()).decode()}\n==BITTI {name}==", flush=True)
+
+
+@step("Kısa video akışı: ileri, geri, çubuk")
+def short_feed():
+    open_url(f"{SITE}/akis-dikey.html", r"Video 1 · açılış 1")
+    see(r"Menü", 5)
+    swipe(0.7, 0.3, 200)
+    see(r"Video 2 · açılış 1", 8)
+    swipe(0.7, 0.3, 200)
+    see(r"Video 3 · açılış 1", 8)
+    time.sleep(1)
+    shot("akis-cubuk-gizli")
+    if find(r"Menü", 0):
+        raise Missing("akışta çubuk gizlenmedi")
+    # Yavaş ve hızlı geri kaydırma: önceki video gelir, sayfa yenilenmez.
+    swipe(0.3, 0.75, 700)
+    see(r"Video 2 · açılış 1", 8)
+    swipe(0.3, 0.7, 200)
+    see(r"Video 1 · açılış 1", 8)
+    if find(r"Menü", 0):
+        raise Missing("geri gidince çubuk açıldı")
+    tap(r"(Adres çubuğunu göster|.*çubu.*göster.*)", 5)
+    see(r"Menü", 5)
+    shot("akis-cubuk-acik")
+    open_url(f"{SITE}/ikinci.html", r"Buraya bağlantıyla.*")
+    see(r"Menü", 5)
+
+
+@step("Çekerek yenileme yalnız istenince")
+def pull_refresh():
+    for path, title in (("yenile-kisa.html", "Kısa Sayfa"), ("yenile-uzun.html", "Uzun Sayfa")):
+        open_url(f"{SITE}/{path}", title)
+        n = see(r"açılış \d+", 10)
+        first = int(re.search(r"\d+", n.text or n.desc)[0])
+        time.sleep(1)
+        swipe(0.25, 0.75, 120)   # fiske
+        swipe(0.25, 0.33, 500)   # kısa çekiş
+        sh(f"input swipe {int(s.W * .15)} {int(s.H * .3)} {int(s.W * .9)} {int(s.H * .5)} 500")  # çapraz
+        time.sleep(2)
+        see(f"açılış {first}", 8)
+        swipe(0.2, 0.75, 800)    # bilerek çekme
+        see(f"açılış {first + 1}", 12)
+    # Uzun sayfada başa hızlı kaydırma yenilemez.
+    swipe(0.8, 0.3, 200)
+    swipe(0.3, 0.8, 120)
+    sh(";".join(f"input swipe {s.W // 2} {int(s.H * .3)} {s.W // 2} {int(s.H * .8)} 120" for _ in range(4)))
+    time.sleep(2)
+    see(f"açılış {first + 1}", 8)
+
+
+@step("Geçiş animasyonları")
+def motion():
+    open_url(f"{SITE}/index.html", r"Deneme Sitesi")
+    x, y = see(r"Sekmeler: .*", 8).center
+    film("gecis-sekmeler-ac", lambda: click(x, y))
+    see(r"Yeni sekme.*", 8)
+    film("gecis-sekmeler-geri", lambda: sh("input keyevent KEYCODE_BACK"))
+    tap(r"Sekmeler: .*")
+    shot("sekmeler")
+    card = see(r"Deneme Sitesi", 8, ).center
+    film("gecis-sekme-sec", lambda: click(*card))
+    see(r"Menü", 8)
+    x, y = see(r"10\.0\.2\.2.*", 8).center
+    film("gecis-arama", lambda: click(x, y))
+    back(2)
+
+
+@step("Gerçek YouTube Shorts (ağ izin verirse)")
+def real_shorts():
+    open_url("https://m.youtube.com/shorts/")
+    time.sleep(15)
+    shot("shorts-1")
+    swipe(0.7, 0.3, 200)
+    time.sleep(5)
+    shot("shorts-2")
+    swipe(0.7, 0.3, 200)
+    time.sleep(5)
+    shot("shorts-3")
+    swipe(0.3, 0.75, 500)
+    time.sleep(5)
+    shot("shorts-geri")
+
+
 PARTS = {
+    "hareket": [short_feed, pull_refresh, motion, real_shorts],
     "donma": [player_setting, freeze_plain, freeze_player],
     "yenilik": [app_link, app_link_fallback, fake_link, danger_page, risky_file, reflex, player_setting, player_file, player_stream, player_background,
                 player_youtube, assistant],

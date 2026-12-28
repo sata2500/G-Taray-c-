@@ -1,16 +1,22 @@
 package com.gtarayici.browser.ui.components
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -36,6 +42,24 @@ class DynamicToolbarState {
 
     private var enabled = false
     private var animator: ValueAnimator? = null
+    private val handler = Handler(Looper.getMainLooper())
+
+    /** Son hareketin yönü (yumuşatılmış, piksel): bırakınca çubuk parmağın gittiği yöne tamamlanır. */
+    private var trend = 0f
+
+    /**
+     * Ekranı kaplayan kısa video akışı (Shorts, Reels, TikTok): sayfanın kökü kaymadığı için çubuk parmağı izleyemez;
+     * sonraki videoya geçilince iner ve kullanıcı isteyene ya da akıştan çıkana kadar inik kalır. Adres her videoda
+     * değişse de geri gelmez.
+     */
+    var feed: Boolean
+        get() = feedPage
+        set(value) {
+            if (feedPage == value) return
+            feedPage = value
+            if (!value) show()
+        }
+    private var feedPage by mutableStateOf(false)
 
     /**
      * Çubuğun geçici olarak hep görünür kalması gerekiyorsa (ana sayfa, sayfada arama, çeviri önerisi).
@@ -47,53 +71,101 @@ class DynamicToolbarState {
             if (value) show()
         }
 
+    /** Akışta çubuk gizliyken motora "çubuk yok" denir: sayfa boydan boya yeniden yerleşir, altta boşluk kalmaz. */
+    private var pageFull = false
+
     /** Gizleme özelliğinin açık olup olmadığını ve çubuk yüksekliğini motora bildirir. */
     fun configure(enabled: Boolean, heightPx: Int) {
         val changed = this.enabled != enabled || this.heightPx != heightPx
         this.enabled = enabled
         this.heightPx = heightPx
         if (!changed) return
-        engineView?.setDynamicToolbarMaxHeight(if (enabled) heightPx else 0)
-        if (!enabled) set(0f) else engineView?.setVerticalClipping(-offset.roundToInt())
+        if (!enabled) pageFull = false
+        applyMaxHeight()
+        if (!enabled) set(0f) else set(offset.coerceAtMost(heightPx.toFloat()))
+    }
+
+    private fun applyMaxHeight() {
+        engineView?.setDynamicToolbarMaxHeight(if (enabled && !pageFull) heightPx else 0)
     }
 
     /** Parmak [dy] kadar dikey hareket etti (aşağı pozitif): yukarı kaydırınca çubuk iner. */
     fun drag(dy: Float) {
-        if (!enabled || locked || heightPx == 0) return
+        if (!enabled || locked || heightPx == 0 || pageFull) return
         animator?.cancel()
+        trend = trend * 0.6f + dy * 0.4f
         set((offset - dy).coerceIn(0f, heightPx.toFloat()))
     }
 
-    /** Hareket bitince çubuk yarı yolda kalmaz: tamamen açılır veya kapanır. */
+    /** Hareket bitince çubuk yarı yolda kalmaz: hızlı harekette yönüne, yavaşta yakın olan uca gider. */
     fun settle() {
+        val moving = trend
+        trend = 0f
         if (!enabled || locked || offset == 0f || offset == heightPx.toFloat()) return
-        animateTo(if (offset > heightPx / 2f) heightPx.toFloat() else 0f)
+        val hide = if (abs(moving) > TREND_PX) moving < 0 else offset > heightPx / 2f
+        animateTo(if (hide) heightPx.toFloat() else 0f)
+    }
+
+    /** Akışta sonraki videoya geçildi. Sayfa kendi geçişini bitirsin diye kısa süre sonra gizlenir. */
+    fun feedAdvanced() {
+        if (!feed || !enabled || locked || heightPx == 0 || pageFull) return
+        handler.removeCallbacksAndMessages(null)
+        handler.postDelayed({
+            if (!feed || !enabled || locked || pageFull) return@postDelayed
+            pageFull = true
+            applyMaxHeight()
+            animateTo(heightPx.toFloat())
+        }, FEED_REST_MS)
+    }
+
+    /** Yeni dokunuş: akışta bekleyen gizleme, hareketin ortasında sayfayı yeniden yerleştirmesin. */
+    fun touched() {
+        trend = 0f
+        handler.removeCallbacksAndMessages(null)
     }
 
     /** Çubuğu göster (sayfa değişince, arama açılınca vb.). */
     fun show() {
-        if (offset != 0f) animateTo(0f)
+        handler.removeCallbacksAndMessages(null)
+        if (offset != 0f) animateTo(0f) else restorePage()
+    }
+
+    private fun restorePage() {
+        if (!pageFull) return
+        pageFull = false
+        applyMaxHeight()
+        engineView?.setVerticalClipping(-offset.roundToInt())
     }
 
     private fun animateTo(target: Float) {
         animator?.cancel()
+        // Kalan yol kısaysa süre de kısalır; hareket yavaşlayarak biter.
+        val part = if (heightPx == 0) 1f else abs(target - offset) / heightPx
         animator = ValueAnimator.ofFloat(offset, target).apply {
-            duration = ANIMATION_MS
+            duration = (MIN_ANIMATION_MS + (MAX_ANIMATION_MS - MIN_ANIMATION_MS) * part.coerceIn(0f, 1f)).toLong()
+            interpolator = DecelerateInterpolator(1.8f)
             addUpdateListener { set(it.animatedValue as Float) }
+            addListener(object : AnimatorListenerAdapter() {
+                private var cancelled = false
+                override fun onAnimationCancel(animation: Animator) { cancelled = true }
+                override fun onAnimationEnd(animation: Animator) { if (!cancelled && target == 0f) restorePage() }
+            })
             start()
         }
     }
 
     private fun set(value: Float) {
         offset = value
-        engineView?.setVerticalClipping(-value.roundToInt())
+        engineView?.setVerticalClipping(if (pageFull) 0 else -value.roundToInt())
     }
 
     private companion object {
-        const val ANIMATION_MS = 180L
+        const val MIN_ANIMATION_MS = 120L
+        const val MAX_ANIMATION_MS = 260L
+        const val TREND_PX = 3f
+        const val FEED_REST_MS = 380L
     }
 }
-
 /**
  * Motor görünümünü saran ve dokunmaları yalnızca izleyen (tüketmeyen) kap. Sayfa gerçekten
  * kaydırılıyorsa (dokunmayı tarayıcı işliyorsa; harita gibi siteler kendi işler) çubuğu hareket ettirir.
@@ -127,6 +199,7 @@ class ScrollTrackingLayout(
                 tracking = false
                 multiTouch = false
                 handedToRefresh = false
+                toolbar.touched()
             }
             // Yakınlaştırma hareketi: çubuk hareket etmez.
             MotionEvent.ACTION_POINTER_DOWN -> {
@@ -150,6 +223,10 @@ class ScrollTrackingLayout(
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 if (tracking) toolbar.settle()
+                val up = startY - ev.y
+                if (tracking && !multiTouch && ev.actionMasked == MotionEvent.ACTION_UP && up > FEED_SWIPE_DP * resources.displayMetrics.density) {
+                    toolbar.feedAdvanced()
+                }
                 tracking = false
             }
         }
@@ -158,19 +235,16 @@ class ScrollTrackingLayout(
 
     /**
      * Ekrana sığan sayfada motor kaydırılacak bir şey bulamaz ve hareketi bırakmaz; "aşağı çekerek yenile" hiç
-     * başlamıyordu. Motorun kaydırma isteği sonlandırılıp hareket yenileme kabına verilir.
+     * başlamıyordu. Hareket yenileme kabına açılır; alıp almayacağına o karar verir.
      */
     private fun handToRefresh() {
         val target = refresh ?: return
         handedToRefresh = true
-        nestedScroller(target)?.stopNestedScroll()
         target.requestDisallowInterceptTouchEvent(false)
     }
 
-    private fun nestedScroller(view: View): View? {
-        if (view !== refresh && view.hasNestedScrollingParent()) return view
-        return (view as? ViewGroup)?.let { group ->
-            (0 until group.childCount).firstNotNullOfOrNull { nestedScroller(group.getChildAt(it)) }
-        }
+    private companion object {
+        /** Akışta videoyu değiştiren hareketin en az boyu; dokunma ve titreme sayılmaz. */
+        const val FEED_SWIPE_DP = 40
     }
 }

@@ -11,7 +11,13 @@ import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.FolderOff
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.runtime.neverEqualPolicy
 import kotlin.math.abs
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.combinedClickable
@@ -74,11 +80,16 @@ internal fun TabCard(
     /** Seçim kipinde işaretli mi; null ise seçim kipi kapalıdır. */
     checked: Boolean? = null,
     onStartSelection: () -> Unit = {},
+    modifier: Modifier = Modifier,
 ) {
     var menu by remember { mutableStateOf(false) }
     val offset = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     var width by remember { mutableIntStateOf(1) }
+    // Seçilen karta yaklaşarak açılsın diye kartın ekrandaki yeri (yalnız dokununca okunur).
+    val tabsMotion = com.gtarayici.browser.ui.navigation.LocalTabsMotion.current
+    val screen = LocalView.current
+    var place by remember { mutableStateOf<LayoutCoordinates?>(null, neverEqualPolicy()) }
     val url = tab.content.url
     val isBlank = url.isBlank() || url == "about:blank"
     val title = tab.content.title.ifBlank {
@@ -105,9 +116,10 @@ internal fun TabCard(
             groupColor != null -> BorderStroke(2.dp, groupColor)
             else -> BorderStroke(1.dp, glass.edge)
         },
-        modifier = Modifier
+        modifier = modifier
             .padding(6.dp)
             .fillMaxWidth()
+            .onGloballyPositioned { place = it }
             .onSizeChanged { width = it.width.coerceAtLeast(1) }
             // Yana kaydırınca sekme kapanır.
             .graphicsLayer {
@@ -130,7 +142,14 @@ internal fun TabCard(
                 },
             )
             .combinedClickable(
-                onClick = { onSelect(tab.id) },
+                onClick = {
+                    if (checked == null) {
+                        place?.takeIf { it.isAttached }?.let {
+                            tabsMotion.cardChosen(it.boundsInRoot().center, IntSize(screen.width, screen.height))
+                        }
+                    }
+                    onSelect(tab.id)
+                },
                 onLongClick = { if (checked == null) menu = true },
             ),
     ) {

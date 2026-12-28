@@ -92,6 +92,19 @@ def build():
     open(p("uzun.vtt"), "w").write("WEBVTT\n\n00:00.000 --> 00:59.000\nAltyazı burada görünür\n")
     open(p("yayin.html"), "w").write(page("Uzun Yayın", "<video id=v playsinline style='width:100%'></video>" + play +
         "<script>fetch('uzun.m3u8').then(r=>r.text());fetch('uzun.webm').then(r=>r.blob()).then(b=>{v.src=URL.createObjectURL(b)})</script>"))
+    # Kısa video akışı: YouTube Shorts gibi kökü kaymayan, hareketi pasif dinleyiciyle kendisi izleyen sayfa.
+    open(p("akis-dikey.html"), "w").write("""<!doctype html><html lang=tr><meta charset=utf-8><meta name=viewport content='width=device-width'><title>Kısa Videolar</title>
+<style>html,body{margin:0;height:100%;overscroll-behavior:none;background:#fff}#k{position:fixed;inset:0;overflow:hidden;touch-action:manipulation}
+section{position:absolute;left:0;width:100%;height:100%;color:#fff;font:bold 34px sans-serif;transition:transform .25s}
+video{position:absolute;width:100%;height:100%;object-fit:cover}b{position:absolute;left:20px;top:40%}i{position:absolute;left:20px;bottom:0;font-size:20px}</style>
+<div id=k></div><script>let n=0,y=0,d=0;sessionStorage.a=+(sessionStorage.a||0)+1;const c=['#a33','#383','#33a','#a63','#638'];
+const s=c.map((r,i)=>{const e=document.createElement('section');e.style.background=r;e.innerHTML='<video muted playsinline></video><b></b><i>alt kenar</i>';k.append(e);return e});
+function ciz(m){s.forEach((e,i)=>{e.style.transform=`translateY(calc(${(i-n)*100}% + ${m||0}px))`;e.querySelector('b').textContent=i==n?`Video ${n+1} · açılış ${sessionStorage.a}`:''})}
+k.addEventListener('touchstart',e=>{y=e.touches[0].clientY;d=0},{passive:true});k.addEventListener('touchmove',e=>{d=e.touches[0].clientY-y;ciz(d)},{passive:true});
+k.addEventListener('touchend',()=>{if(d<-60&&n<4)n++;else if(d>60&&n>0)n--;history.replaceState(0,'','#v'+n);ciz()},{passive:true});k.addEventListener('touchcancel',()=>ciz(),{passive:true});ciz()</script></html>""")
+    count = "<p id=s></p><script>sessionStorage.b=+(sessionStorage.b||0)+1;s.textContent='açılış '+sessionStorage.b</script>"
+    open(p("yenile-kisa.html"), "w").write(page("Kısa Sayfa", count))
+    open(p("yenile-uzun.html"), "w").write(page("Uzun Sayfa", count + text))
     shutil.copy(p("buyuk.bin"), p("sinirli.bin"))
     for n in ("buyuk.bin", "yavas.bin"):
         print(n, hashlib.sha256(open(p(n), "rb").read()).hexdigest())
