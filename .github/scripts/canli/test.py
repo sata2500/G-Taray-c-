@@ -1240,7 +1240,7 @@ def shorts_compare():
 
 
 PARTS = {
-    "shorts": [shorts_compare],
+    "shorts": [real_shorts, shorts_compare],
     "hareket": [short_feed, pull_refresh, motion, real_shorts],
     "donma": [player_setting, freeze_plain, freeze_player],
     "yenilik": [app_link, app_link_fallback, fake_link, danger_page, risky_file, reflex, player_setting, player_file, player_stream, player_background,
