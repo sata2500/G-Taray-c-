@@ -1216,8 +1216,31 @@ def real_shorts():
         raise Missing(f"önceki videoya dönmedi: {seen}")
 
 
+@step("Shorts: çubuk gizleme kapalı ve açıkken karşılaştırma")
+def shorts_compare():
+    for state in ("kapali", "acik"):
+        open_url(f"{SITE}/ikinci.html", r"Buraya bağlantıyla.*")
+        menu(r"Ayarlar")
+        tap(r"Görünüm ve hareketler")
+        tap(r"Kaydırınca adres çubuğunu gizle", scroll=4)
+        shot(f"ayar-{state}")
+        back(2)
+        open_url("https://m.youtube.com/shorts/")
+        time.sleep(15)
+        click(s.W // 2, int(s.H * .45))
+        time.sleep(6)
+        shot(f"{state}-0")
+        for i in (1, 2):
+            swipe(0.7, 0.3, 200)
+            time.sleep(15)
+            shot(f"{state}-{i}")
+        swipe(0.3, 0.7, 300)
+        time.sleep(10)
+        shot(f"{state}-3-geri")
+
+
 PARTS = {
-    "shorts": [real_shorts],
+    "shorts": [shorts_compare],
     "hareket": [short_feed, pull_refresh, motion, real_shorts],
     "donma": [player_setting, freeze_plain, freeze_player],
     "yenilik": [app_link, app_link_fallback, fake_link, danger_page, risky_file, reflex, player_setting, player_file, player_stream, player_background,
