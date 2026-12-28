@@ -103,6 +103,11 @@ Kurallar: ekranlarda elle `dp`/`Color` yok; her bileşenin açık/koyu/gizli/bü
 - Oynatıcı kendiliğinden açılırken sayfanın videosu önce durdurulur (`takeover.js`), açılamazsa sayfaya geri verilir; ikisi hiçbir zaman birlikte oynamaz.
 - Altyazı: yayının içindekiler ile dışarıdan gelenler (YouTube, sayfadaki `<track>` ve .vtt/.srt dosyaları) aynı menüdedir; telefonun altyazı görünümüyle yazılır. Seçilen dil ya da "kapalı" hatırlanır. Otomatik çeviri yalnızca istenince alınır; alınamazsa özgün dil gösterilir ve söylenir.
 
+### Hareket ve geçişler (0.44.0)
+- Bir sayfa, onu açan düğmeden gelir ve oraya döner: sekmeler sayaçtan büyür, seçilen sekme kartına yaklaşarak açılır, arama alttan yükselir, diğer sayfalar yandan kayar (`PageMotion`). Tam ekran geçişlerinde boyut animasyonu kullanılmaz; sayfa boş boyuttan, sol üst köşeden büyüyordu.
+- **Kısa video akışı** (Shorts, Reels): sayfanın kökü kaymaz, videoyu site değiştirir. `gestures.js` bunu bildirir; yukarı kaydırınca çubuk gizlenir, video boydan boya olur, alttaki küçük ok çubuğu geri getirir.
+- **Çekerek yenileme** (`PullGesture`): belirgin biçimde aşağı, yeterince uzun ve yavaş çekiş gerekir; kaydırmanın hemen ardından, çapraz ve iki parmakla çalışmaz. Sayfa `overscroll-behavior` ya da `overflow: hidden` ile reddederse hareket sitede kalır.
+
 ## 8. Geri bildirim
 
 Tek mesaj kanalı (`ui/feedback/Messenger`): başarı / bilgi / uyarı / hata türleri, isteğe bağlı eylem ("Geri al",

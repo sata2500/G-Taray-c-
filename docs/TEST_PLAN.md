@@ -63,6 +63,9 @@ Her adımda: ekran görüntüsü (açık tema, koyu tema, gizli sekme), `logcat`
 - [ ] **Kaydırınca gizlenen adres çubuğu**: uzun bir sayfada aşağı/yukarı; harita sitesinde (çubuk kıpırdamamalı);
       YouTube'un alt menüsü çubukla birlikte hareket etmeli; kısa sayfada en alttaki öğe erişilebilir olmalı
 - [ ] Aşağı çekerek yenile; tam ekran videoda devre dışı
+- [ ] Hızlı, çapraz ve art arda kaydırma sayfayı yenilemez
+- [ ] YouTube Shorts, Instagram ve TikTok: ileri ve geri kaydırma, çubuğun gizlenmesi ve okla geri gelmesi (emülatör: `canli-hareket`; TikTok yalnız gerçek cihazda)
+- [ ] Sekmeler sayaçtan açılıp oraya kapanır
 - [ ] Adres çubuğunu sağa/sola kaydırarak sekme değiştirme (hassasiyet)
 - [ ] Sekme sayacına uzun basma (yeni / gizli / kapat), adres çubuğuna uzun basma (kopyala / yapıştır ve git)
 - [ ] Menü ızgarası ve sayfa işlemleri; menünün tek ekrana sığması
