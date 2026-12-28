@@ -62,7 +62,12 @@ class PullToRefreshLayout(context: Context) : SwipeRefreshLayout(context) {
             return super.onInterceptTouchEvent(ev).also { starting = false }
         }
         if (ev.actionMasked == MotionEvent.ACTION_MOVE && !gesture.accepts(ev.x, ev.y)) return false
-        return super.onInterceptTouchEvent(ev).also { if (it) pulling = true }
+        return super.onInterceptTouchEvent(ev).also {
+            if (it) {
+                pulling = true
+                trace("çekme başladı")
+            }
+        }
     }
 
     override fun onTouchEvent(ev: MotionEvent): Boolean {
@@ -73,10 +78,18 @@ class PullToRefreshLayout(context: Context) : SwipeRefreshLayout(context) {
                 if (ready && !armed) performHapticFeedback(READY_FEEDBACK)
                 armed = ready
             }
+            MotionEvent.ACTION_UP -> trace("bırakıldı: ${ev.eventTime - ev.downTime} ms, ${(ev.y - downY).toInt()} px, eşik ${2 * distance}")
+        }
+        when (ev.actionMasked) {
             MotionEvent.ACTION_UP -> if (pulling && !gesture.deliberate(ev.eventTime)) return release(ev)
             MotionEvent.ACTION_CANCEL -> if (pulling) return release(ev)
         }
         return super.onTouchEvent(ev)
+    }
+
+    /** Yalnız deneme sürümünde: canlı test hangi hareketin yenilediğini buradan görür. */
+    private fun trace(text: String) {
+        if (com.gtarayici.browser.BuildConfig.DEBUG) android.util.Log.i("GT-yenile", text)
     }
 
     /** Göstergeyi yenilemeden yerine döndürür. */

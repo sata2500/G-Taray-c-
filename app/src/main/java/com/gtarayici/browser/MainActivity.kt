@@ -126,7 +126,7 @@ class MainActivity : AppCompatActivity() {
             addView(swipeRefresh, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
         pageLock = com.gtarayici.browser.media.PipSizeLock(this, pageStack) { isInPictureInPictureMode }
-        scrollContainer = ScrollTrackingLayout(this, engineView, controller.dynamicToolbar, pageLock, swipeRefresh)
+        scrollContainer = ScrollTrackingLayout(this, engineView, controller.dynamicToolbar, pageLock, swipeRefresh) { currentGesture().pull }
         supportFragmentManager.registerFragmentLifecycleCallbacks(
             com.gtarayici.browser.ui.components.ReadableContextMenuTitle, false,
         )

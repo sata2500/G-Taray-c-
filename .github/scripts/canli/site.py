@@ -101,7 +101,7 @@ video{position:absolute;width:100%;height:100%;object-fit:cover}b{position:absol
 const s=c.map((r,i)=>{const e=document.createElement('section');e.style.background=r;e.innerHTML='<video muted playsinline></video><b></b><i>alt kenar</i>';k.append(e);return e});
 function ciz(m){s.forEach((e,i)=>{e.style.transform=`translateY(calc(${(i-n)*100}% + ${m||0}px))`;e.querySelector('b').textContent=i==n?`Video ${n+1} · açılış ${sessionStorage.a}`:''})}
 k.addEventListener('touchstart',e=>{y=e.touches[0].clientY;d=0},{passive:true});k.addEventListener('touchmove',e=>{d=e.touches[0].clientY-y;ciz(d)},{passive:true});
-k.addEventListener('touchend',()=>{if(d<-60&&n<4)n++;else if(d>60&&n>0)n--;history.replaceState(0,'','#v'+n);ciz()},{passive:true});k.addEventListener('touchcancel',()=>ciz(),{passive:true});ciz()</script></html>""")
+k.addEventListener('touchend',()=>{if(d<-60&&n<4)n++;else if(d>60&&n>0)n--;history.replaceState(0,'','#v'+n);ciz()},{passive:true});k.addEventListener('touchcancel',()=>{document.title='iptal '+d;ciz()},{passive:true});ciz()</script></html>""")
     count = "<p id=s></p><script>sessionStorage.b=+(sessionStorage.b||0)+1;s.textContent='açılış '+sessionStorage.b</script>"
     open(p("yenile-kisa.html"), "w").write(page("Kısa Sayfa", count))
     open(p("yenile-uzun.html"), "w").write(page("Uzun Sayfa", count + text))

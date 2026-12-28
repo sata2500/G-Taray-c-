@@ -177,6 +177,8 @@ class ScrollTrackingLayout(
     private val toolbar: DynamicToolbarState,
     content: View,
     private val refresh: ViewGroup? = null,
+    /** Sayfa aşağı çekerek yenilemeye izin veriyor mu; vermiyorsa hareket hiç elinden alınmaz. */
+    private val pullAllowed: () -> Boolean = { true },
 ) : FrameLayout(context) {
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private var startX = 0f
@@ -218,7 +220,7 @@ class ScrollTrackingLayout(
                     if (detail.isTouchHandledByBrowser() && (detail.canScrollToBottom() || detail.canScrollToTop())) {
                         toolbar.drag(dy)
                     }
-                    if (!handedToRefresh && ev.y > startY && detail.isTouchUnhandled()) handToRefresh()
+                    if (!handedToRefresh && ev.y > startY && detail.isTouchUnhandled() && pullAllowed()) handToRefresh()
                 }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {

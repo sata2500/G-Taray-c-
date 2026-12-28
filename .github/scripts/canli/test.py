@@ -2,7 +2,7 @@
 """Uygulamanın özelliklerini sırayla deneyen canlı test. Kullanım: test.py <apk> <gezinme|dosya|araclar>"""
 import base64, json, os, re, subprocess, sys, time
 import surucu as s
-from surucu import SITE, PKG, Missing, back, find, gone, hold, home, key, menu, open_url, say, see, sh, shot, start, step, swipe, tap, type_text
+from surucu import SITE, PKG, Missing, back, click, find, gone, hold, home, key, menu, open_url, say, see, sh, shot, start, step, swipe, tap, type_text
 
 
 @step("Tanıtım ve ana sayfa")
@@ -1089,6 +1089,13 @@ def freeze_player():
         time.sleep(14)
 
 
+def pulls():
+    """Uygulamanın çekme kaydı (GT-yenile); okununca silinir."""
+    out = [line.split(": ", 1)[-1].strip() for line in sh("logcat -d -s GT-yenile:I").splitlines() if "GT-yenile" in line]
+    sh("logcat -c")
+    return out
+
+
 def film(name, action, seconds=3):
     """Kısa ekran kaydından kareler: geçişin nereden başladığı görülür."""
     import subprocess, threading
@@ -1120,6 +1127,7 @@ def short_feed():
         raise Missing("akışta çubuk gizlenmedi")
     # Yavaş ve hızlı geri kaydırma: önceki video gelir, sayfa yenilenmez.
     swipe(0.3, 0.75, 700)
+    say(f"  geri: {pulls()} · {s.texts()[:3]}")
     see(r"Video 2 · açılış 1", 8)
     swipe(0.3, 0.7, 200)
     see(r"Video 1 · açılış 1", 8)
@@ -1139,18 +1147,31 @@ def pull_refresh():
         n = see(r"açılış \d+", 10)
         first = int(re.search(r"\d+", n.text or n.desc)[0])
         time.sleep(1)
-        swipe(0.25, 0.75, 120)   # fiske
-        swipe(0.25, 0.33, 500)   # kısa çekiş
-        sh(f"input swipe {int(s.W * .15)} {int(s.H * .3)} {int(s.W * .9)} {int(s.H * .5)} 500")  # çapraz
-        time.sleep(2)
-        see(f"açılış {first}", 8)
+        pulls()
+        for what, cmd in (
+            ("fiske", f"input swipe {s.W // 2} {int(s.H * .3)} {s.W // 2} {int(s.H * .65)} 60"),
+            ("kısa çekiş", f"input swipe {s.W // 2} {int(s.H * .25)} {s.W // 2} {int(s.H * .33)} 500"),
+            ("çapraz", f"input swipe {int(s.W * .15)} {int(s.H * .3)} {int(s.W * .9)} {int(s.H * .5)} 500"),
+        ):
+            sh(cmd)
+            time.sleep(2)
+            trace = pulls()
+            say(f"  {what}: {trace}")
+            # Yavaş emülatörde fiske uzayabilir; o zaman gerçekten uzun bir çekiştir ve sayılmaz.
+            slow = any(int(m[1]) >= 260 for t in trace if (m := re.search(r"bırakıldı: (\d+) ms", t)))
+            if what == "fiske" and slow:
+                first = int(re.search(r"\d+", next(t for t in s.texts() if t.startswith("açılış")))[0])
+                continue
+            see(f"açılış {first}", 5)
         swipe(0.2, 0.75, 800)    # bilerek çekme
         see(f"açılış {first + 1}", 12)
+        say(f"  bilerek: {pulls()}")
     # Uzun sayfada başa hızlı kaydırma yenilemez.
     swipe(0.8, 0.3, 200)
     swipe(0.3, 0.8, 120)
     sh(";".join(f"input swipe {s.W // 2} {int(s.H * .3)} {s.W // 2} {int(s.H * .8)} 120" for _ in range(4)))
     time.sleep(2)
+    say(f"  art arda fiske: {pulls()}")
     see(f"açılış {first + 1}", 8)
 
 
