@@ -267,6 +267,7 @@ class ExtensionManager(
                 val page = json.optString("page").ifEmpty { null }
                 if (json.optString("type") == "page-gestures") {
                     val gesture = com.gtarayici.browser.engine.PageGesture(json.optBoolean("feed"), json.optBoolean("pull", true))
+                    if (com.gtarayici.browser.BuildConfig.DEBUG) android.util.Log.i("GT-yenile", "sayfa: akış=${gesture.feed} çekme=${gesture.pull}")
                     if (page != null) _pageGestures.value = _pageGestures.value.with(page, gesture)
                     return
                 }

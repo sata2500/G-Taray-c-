@@ -1096,7 +1096,7 @@ def pulls():
     return out
 
 
-def film(name, action, seconds=3):
+def film(name, action, seconds=5):
     """Kısa ekran kaydından kareler: geçişin nereden başladığı görülür."""
     import subprocess, threading
     out = f"{s.OUT}/{name}"
@@ -1178,17 +1178,21 @@ def pull_refresh():
 @step("Geçiş animasyonları")
 def motion():
     open_url(f"{SITE}/index.html", r"Deneme Sitesi")
+    # Geçişler ağır çekimde: yavaş emülatör normal hızda yalnızca bir iki kare yakalıyor.
+    sh("settings put global animator_duration_scale 6")
     x, y = see(r"Sekmeler: .*", 8).center
     film("gecis-sekmeler-ac", lambda: click(x, y))
     see(r"Yeni sekme.*", 8)
     film("gecis-sekmeler-geri", lambda: sh("input keyevent KEYCODE_BACK"))
     tap(r"Sekmeler: .*")
+    time.sleep(4)
     shot("sekmeler")
     card = see(r"Deneme Sitesi", 8, ).center
     film("gecis-sekme-sec", lambda: click(*card))
     see(r"Menü", 8)
     x, y = see(r"10\.0\.2\.2.*", 8).center
     film("gecis-arama", lambda: click(x, y))
+    sh("settings put global animator_duration_scale 1")
     back(2)
 
 
@@ -1196,16 +1200,15 @@ def motion():
 def real_shorts():
     open_url("https://m.youtube.com/shorts/")
     time.sleep(15)
-    shot("shorts-1")
-    swipe(0.7, 0.3, 200)
-    time.sleep(5)
-    shot("shorts-2")
-    swipe(0.7, 0.3, 200)
-    time.sleep(5)
-    shot("shorts-3")
-    swipe(0.3, 0.75, 500)
-    time.sleep(5)
-    shot("shorts-geri")
+    pulls()
+    shot("shorts-0")
+    # Her hareketten sonra kayıt ve kanal adı: önceki videoya dönülüp dönülmediği buradan okunur.
+    for i, (what, a, b, ms) in enumerate((("ileri", .7, .3, 200), ("ileri", .7, .3, 200), ("geri", .3, .7, 200),
+                                          ("ileri", .7, .3, 300), ("geri", .3, .75, 500), ("geri", .3, .75, 800)), 1):
+        swipe(a, b, ms)
+        time.sleep(6)
+        say(f"  {i} {what} {ms}: {pulls()} · {[t[:30] for t in s.texts() if t.startswith('@') or 'YouTube' in t][:4]}")
+        shot(f"shorts-{i}-{what}")
 
 
 PARTS = {

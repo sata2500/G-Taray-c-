@@ -40,6 +40,16 @@ class PullGestureTest {
     }
 
     @Test
+    fun flickAfterAFlickIsStillScrolling() {
+        gesture.down(500f, 300f, 10_000)
+        gesture.accepts(500f, 1200f)
+        gesture.end(10_170, pulled = gesture.deliberate(10_170))
+        gesture.down(500f, 300f, 10_400)
+        gesture.accepts(500f, 1200f)
+        assertFalse(gesture.deliberate(10_750))
+    }
+
+    @Test
     fun repeatedPullsAreAllowed() {
         gesture.down(500f, 300f, 10_000)
         gesture.accepts(500f, 900f)

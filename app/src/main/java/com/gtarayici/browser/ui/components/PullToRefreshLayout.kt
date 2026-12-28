@@ -52,7 +52,10 @@ class PullToRefreshLayout(context: Context) : SwipeRefreshLayout(context) {
             MotionEvent.ACTION_MOVE -> if (!pulling) gesture.accepts(ev.x, ev.y)
         }
         val handled = super.dispatchTouchEvent(ev)
-        if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) gesture.end(ev.eventTime, pulling)
+        if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
+            // Hızlı fiske yenileme sayılmaz; ardından gelen fiskeler de kaydırmanın devamıdır.
+            gesture.end(ev.eventTime, pulling && gesture.deliberate(ev.eventTime))
+        }
         return handled
     }
 
