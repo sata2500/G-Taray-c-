@@ -1199,19 +1199,25 @@ def motion():
 @step("Gerçek YouTube Shorts (ağ izin verirse)")
 def real_shorts():
     open_url("https://m.youtube.com/shorts/")
-    time.sleep(15)
-    pulls()
+    time.sleep(20)
+    say(f"  başlangıç: {pulls()}")
     shot("shorts-0")
-    # Her hareketten sonra kayıt ve kanal adı: önceki videoya dönülüp dönülmediği buradan okunur.
-    for i, (what, a, b, ms) in enumerate((("ileri", .7, .3, 200), ("ileri", .7, .3, 200), ("geri", .3, .7, 200),
-                                          ("ileri", .7, .3, 300), ("geri", .3, .75, 500), ("geri", .3, .75, 800)), 1):
+    # Kayıttaki sayfa özeti (adresin kendisi yazılmaz) geri gidince önceki değerine dönmelidir.
+    seen = []
+    for i, (what, a, b, ms, wait) in enumerate((("ileri", .7, .3, 200, 25), ("ileri", .7, .3, 200, 25), ("ileri", .7, .3, 200, 10),
+                                                ("geri", .3, .7, 200, 15), ("geri", .3, .75, 500, 15)), 1):
         swipe(a, b, ms)
-        time.sleep(6)
-        say(f"  {i} {what} {ms}: {pulls()} · {[t[:30] for t in s.texts() if t.startswith('@') or 'YouTube' in t][:4]}")
+        time.sleep(wait)
+        ids = re.findall(r"sayfa (\w+):", " ".join(pulls()))
+        seen.append(ids[-1] if ids else "?")
+        say(f"  {i} {what}: {seen[-1]}")
         shot(f"shorts-{i}-{what}")
+    if seen[2] != "?" and len(set(seen[:3])) == 3 and seen[3:] != [seen[1], seen[0]]:
+        raise Missing(f"önceki videoya dönmedi: {seen}")
 
 
 PARTS = {
+    "shorts": [real_shorts],
     "hareket": [short_feed, pull_refresh, motion, real_shorts],
     "donma": [player_setting, freeze_plain, freeze_player],
     "yenilik": [app_link, app_link_fallback, fake_link, danger_page, risky_file, reflex, player_setting, player_file, player_stream, player_background,
