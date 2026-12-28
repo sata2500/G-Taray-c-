@@ -48,6 +48,7 @@ def feed():
     swipe(0.75, 0.25)
     shot("haber-kaydirinca")
     swipe(0.3, 0.85)
+    time.sleep(4)  # yavaş emülatörde kayma sürerken dokunuş alttaki karta denk geliyordu
     tap(r"Haber ayarları")
     see(r"Ana sayfada haber akışı")
 
