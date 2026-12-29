@@ -13,13 +13,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.FileOpen
 import androidx.compose.material.icons.rounded.FilterAlt
 import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -116,12 +114,7 @@ fun FiltersScreen(onBack: () -> Unit) {
             }
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { adding = true },
-                // Düğmenin yazısı ekran okuyucuya verilmez; adını simge taşır.
-                icon = { Icon(Icons.Rounded.Add, stringResource(R.string.filters_add)) },
-                text = { Text(stringResource(R.string.filters_add)) },
-            )
+            com.gtarayici.browser.ui.designsystem.AddFab(stringResource(R.string.filters_add)) { adding = true }
         },
     ) { modifier ->
         if (saved.isEmpty() && session.isEmpty()) {
