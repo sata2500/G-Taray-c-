@@ -8,7 +8,8 @@ sed -i '/^hw.ramSize/d;/^disk.dataPartition.size/d' "$ANDROID_AVD_HOME"/profil.a
 printf 'hw.ramSize=4096\ndisk.dataPartition.size=8000M\n' >> "$ANDROID_AVD_HOME"/profil.avd/config.ini
 emulator -avd profil -no-window -gpu swangle_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none > emulator.log 2>&1 &
 timeout 300 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 2; done' || { tail -40 emulator.log; exit 1; }
-adb root; sleep 5; adb wait-for-device; adb shell input keyevent 82; sleep 8
+# Android 13+ profil ve ölçüm için yönetici (root) kipi istemez; o kipte izleme dosyaları bulunamıyor.
+adb shell input keyevent 82; sleep 8
 
 TEST=com.gtarayici.browser.baselineprofile
 VARIANT=$([ "$1" = profil-uret ] && echo nonMinifiedRelease || echo benchmarkRelease)
@@ -26,10 +27,10 @@ if [ "$1" = profil-uret ]; then
   for f in $(find cikti -name '*-prof.txt' -o -name '*baseline-prof*.txt' | sort -u); do cp "$f" p/; wc -l "$f"; done
   echo "=== PROFIL-BASI"; tar cJ -C p . | base64 -w 200; echo "=== PROFIL-SONU"
 else
-  find cikti -name '*benchmarkData.json' -exec cat {} \; | python3 -c '
+  find cikti -name '*benchmarkData.json' -exec cat {} \; > olcum.json; [ -s olcum.json ] && python3 -c '
 import json,sys
 for b in json.load(sys.stdin)["benchmarks"]:
     for k,m in b["metrics"].items(): print(b["name"],k,{x:round(m[x],1) for x in ("minimum","median","maximum")})
-    for k,m in b.get("sampledMetrics",{}).items(): print(b["name"],k,{x:round(v,1) for x,v in m.items() if x!="runs"})'
+    for k,m in b.get("sampledMetrics",{}).items(): print(b["name"],k,{x:round(v,1) for x,v in m.items() if x!="runs"})' < olcum.json
 fi
 grep -q "FAILURES\|Process crashed" instrument.txt && exit 1 || exit 0

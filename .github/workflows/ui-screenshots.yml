@@ -52,7 +52,7 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;$BUILD_TOOLS" >/dev/null
 
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Hata ayıklama sürümünü derle
         run: ./gradlew --no-daemon :app:assembleDebug
@@ -84,7 +84,7 @@ jobs:
 
       - name: Sanal telefonu hazırla (ilk kez)
         if: steps.avd-cache.outputs.cache-hit != 'true'
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ env.API_LEVEL }}
           target: google_apis
@@ -98,7 +98,7 @@ jobs:
           script: echo "Sanal telefon hazır."
 
       - name: Ekran görüntülerini al
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
           APK_PATH: ${{ steps.apk.outputs.path }}
           SENARYO: ${{ github.event.inputs.senaryo || 'arayuz' }}

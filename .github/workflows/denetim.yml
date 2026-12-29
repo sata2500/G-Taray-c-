@@ -1,0 +1,41 @@
+# Her gönderimde birim testleri ve lint. Emülatör kullanmaz; canlı testler yalnızca elle başlatılır.
+# main'e yalnızca sınanmış commit'ler gider ve sürüm iş akışı testleri orada yeniden çalıştırır, bu yüzden main atlanır.
+name: Denetim
+
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - "app/**"
+      - "vpn-core/**"
+      - "gradle/**"
+      - "*.gradle.kts"
+      - "gradle.properties"
+      - ".github/workflows/denetim.yml"
+
+concurrency:
+  group: denetim-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  denetim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Android SDK bileşenleri
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" >/dev/null
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Birim testleri ve lint
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug

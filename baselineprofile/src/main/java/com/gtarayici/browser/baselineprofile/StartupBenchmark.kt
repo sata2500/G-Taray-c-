@@ -45,7 +45,15 @@ class StartupBenchmark {
         compilationMode = mode,
         iterations = 10,
         startupMode = StartupMode.COLD,
-        setupBlock = { pressHome() },
+        setupBlock = {
+            pressHome()
+            // Ölçülen açılış, tanıtımı geçmiş bir kullanıcınınki olsun.
+            if ((iteration ?: 0) == 0) {
+                startActivityAndWait()
+                skipOnboarding()
+                pressHome()
+            }
+        },
     ) {
         startActivityAndWait()
     }

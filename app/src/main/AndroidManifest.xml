@@ -147,9 +147,11 @@
             </intent-filter>
         </activity>
 
-        <!-- Ana ekran arama parçacığı -->
+        <!-- Ana ekran arama parçacığı. Ayrı süreçte: telefon açılınca gelen güncelleme yayını, tarayıcı motorunu
+             boş yere başlatmasın (bkz. GTarayiciApplication.onCreate). -->
         <receiver
             android:name=".widget.SearchWidget"
+            android:process=":widget"
             android:exported="false"
             android:label="@string/widget_search_label">
             <intent-filter>
