@@ -246,7 +246,7 @@ def private_keep():
     home()
     menu(r"Ayarlar")
     tap(r"Ayarlarda ara")
-    type_text("goruntusunu")
+    type_text("gizli sekmelerde")
     tap(r"Gizli sekmelerde ekran görüntüsünü engelle", 5)  # ekran görüntüleri siyah çıkmasın
     home()
     start(action="NEW_PRIVATE_TAB")
