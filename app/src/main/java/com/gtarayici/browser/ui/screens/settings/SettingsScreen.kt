@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -41,7 +42,7 @@ fun SettingsScreen(
     onOpenUrl: (String) -> Unit = {},
 ) {
     /** Girişten açık sayfaya giden yol; boşsa giriş. "İlgili ayarlar"dan geçilince de geri aynı yoldan dönülür. */
-    var trail by rememberSaveable { mutableStateOf(startPage.toTrail()) }
+    var trail by rememberSaveable(stateSaver = TrailSaver) { mutableStateOf(startPage.toTrail()) }
     // Ekranın durumu geri dönülünce korunur; belirli bir sayfa istenmişse (rehberdeki "Aç") o sayfa öne geçer.
     var shownStart by rememberSaveable { mutableStateOf(startPage) }
     if (shownStart != startPage) {
@@ -118,5 +119,8 @@ fun SettingsScreen(
 }
 
 private const val HOME = "giris"
+
+/** Yol düz metin olarak saklanır: listelerin her türü (ters çevrilmiş görünüm gibi) durum paketine konamıyor. */
+private val TrailSaver = Saver<List<String>, String>(save = { it.joinToString("/") }, restore = { text -> text.split('/').filter(String::isNotEmpty) })
 
 private fun SettingsPage?.toTrail(): List<String> = generateSequence(this) { it.parent }.map { it.name }.toList().asReversed()
