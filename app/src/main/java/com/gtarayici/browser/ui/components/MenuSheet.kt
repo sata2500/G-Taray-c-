@@ -242,16 +242,18 @@ fun MenuSheet(state: MenuState, controller: BrowserController) {
                 )
             }
 
-            Row(Modifier.fillMaxWidth().padding(top = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.layout.FlowRow(
+                Modifier.fillMaxWidth().padding(top = Spacing.xs),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+            ) {
                 if (editing) {
                     Pill(R.string.menu_edit_reset, null) { components.settings.setMenuPins(com.gtarayici.browser.settings.DEFAULT_MENU_PINS.split(',')) }
-                    Spacer(Modifier.weight(1f))
                     Pill(R.string.menu_edit_done, null, primary = true) { editing = false }
                 } else {
                     Pill(if (expanded) R.string.menu_less else R.string.menu_more, if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore) {
                         expanded = !expanded
                     }
-                    Spacer(Modifier.weight(1f))
                     Pill(R.string.menu_edit, Icons.Rounded.Edit) { editing = true }
                 }
             }
@@ -265,6 +267,7 @@ private fun TopBar(state: MenuState, controller: BrowserController) {
     val components = androidx.compose.ui.platform.LocalContext.current.components
     val profile by components.profiles.active.collectAsState()
     val colors = MaterialTheme.colorScheme
+    val large = androidx.compose.ui.platform.LocalDensity.current.fontScale > LARGE_FONT
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Surface(
             onClick = {
@@ -295,7 +298,7 @@ private fun TopBar(state: MenuState, controller: BrowserController) {
             color = colors.onSurface.copy(alpha = 0.05f),
             border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant),
         ) {
-            Row(Modifier.padding(start = 10.dp, end = 14.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(start = 10.dp, end = if (large) 10.dp else 14.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box {
                     Icon(
                         if (state.private) Icons.Rounded.VisibilityOff else Icons.Rounded.GppGood,
@@ -313,12 +316,14 @@ private fun TopBar(state: MenuState, controller: BrowserController) {
                         )
                     }
                 }
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    stringResource(if (state.private) R.string.menu_private_browsing else R.string.menu_safe_browsing),
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                )
+                // Büyük yazıda profil adına yer kalsın: durum yalnızca simgeyle gösterilir, ekran okuyucu yine okur.
+                val status = stringResource(if (state.private) R.string.menu_private_browsing else R.string.menu_safe_browsing)
+                if (large) {
+                    Spacer(Modifier.semantics { contentDescription = status })
+                } else {
+                    Spacer(Modifier.width(6.dp))
+                    Text(status, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                }
             }
         }
         IconButton(onClick = { controller.open(Overlay.SETTINGS) }) {
@@ -582,15 +587,7 @@ private fun MenuTile(item: MenuItem, modifier: Modifier, addMark: Boolean?, onTa
             }
         }
         Spacer(Modifier.height(6.dp))
-        Text(
-            stringResource(item.label),
-            style = MaterialTheme.typography.labelMedium,
-            color = colors.onSurface,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.heightIn(min = 28.dp),
-        )
+        com.gtarayici.browser.ui.designsystem.TileLabel(stringResource(item.label), Modifier.heightIn(min = 28.dp))
     }
 }
 
@@ -654,3 +651,6 @@ private fun GridDivider() {
 }
 
 private const val GRID_COLUMNS = 4
+
+/** Bu yazı ölçeğinden sonra yan yana duran metinler sıkışır. */
+private const val LARGE_FONT = 1.3f

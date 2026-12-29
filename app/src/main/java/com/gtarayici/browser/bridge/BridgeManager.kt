@@ -390,6 +390,11 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
             // Kablosuz hata ayıklamayı sonraki seferlerde ayarlara girmeden açıp kapatabilmek için (kullanıcı uygulama
             // bilgisinden göremez; kablosuz hata ayıklama eşlemesi silinince köprü zaten çalışmaz).
             if (!canChangeSettings()) adb.read("shell:pm grant ${context.packageName} android.permission.WRITE_SECURE_SETTINGS")
+            // Bazı telefonlar arka plandaki uygulamayı birkaç dakika sonra dondurur; izin yoksa oturum boyunca eklenir.
+            if (!runsInBackground()) {
+                adb.read("shell:cmd deviceidle whitelist +${context.packageName}", seconds = 5)
+                prefs.edit { putBoolean(KEY_EXEMPTED, true) }
+            }
             if (options.withoutWifi) switchToTcp(adb)
             if (options.ownScreen) screen = OwnScreen(client ?: adb).also { if (it.id == null) throw BridgeProblemException(BridgeProblem.OWN_SCREEN) }
         }
@@ -516,6 +521,12 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
         override fun release() {
             synchronized(this) { released = true }
             screen?.close()
+            if (prefs.getBoolean(KEY_EXEMPTED, false)) runCatching {
+                client?.let {
+                    it.read("shell:cmd deviceidle whitelist -${context.packageName}", seconds = 3)
+                    prefs.edit { remove(KEY_EXEMPTED) }
+                }
+            }
             client?.close()
             client = null
             if (turnedOn) runCatching { Settings.Global.putInt(context.contentResolver, WIRELESS, 0) }
@@ -579,6 +590,8 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
         private const val MAX_EVENTS = 300
         private const val MAX_SHOT = 64 * 1024 * 1024
         private const val KEY_PAIRED = "paired"
+        /** Pil izni bu köprü tarafından eklendi: oturum bitince kaldırılır, kullanıcının kendi verdiği izne dokunulmaz. */
+        private const val KEY_EXEMPTED = "exempted"
         private const val KEY_PORT = "port"
         private const val WIRELESS = "adb_wifi_enabled"
 

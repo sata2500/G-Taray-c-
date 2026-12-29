@@ -90,8 +90,9 @@ class ReaderControls(context: Context) : View(context), ReaderViewControlsView {
 
     fun selectScheme(scheme: ColorScheme) {
         currentScheme = scheme
-        onSchemeChosen()
         listener?.onColorSchemeChanged(scheme)
+        // Bileşene önce seçilen renk yazılır; uygulama temasının üstünlüğü ancak sonra kalkar (yeni renk o an gönderilir).
+        onSchemeChosen()
     }
 
     fun bigger() {

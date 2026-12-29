@@ -374,7 +374,7 @@ private fun WeatherChip() {
                         menu = true
                     },
                 )
-                .padding(start = 12.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
+                .padding(start = 12.dp, end = if (current == null && androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) 12.dp else 16.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val kind = current?.let { com.gtarayici.browser.weather.weatherKind(it.code) }
@@ -384,9 +384,12 @@ private fun WeatherChip() {
                 tint = weatherTint(kind, current?.day ?: true),
                 modifier = Modifier.size(24.dp),
             )
-            Spacer(Modifier.width(8.dp))
+            // Büyük yazıda selamlama sığsın diye çip kısalır: yalnızca simge ya da simge ve sıcaklık.
+            val large = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
+            val title = stringResource(R.string.weather_title)
+            if (!large || current != null) Spacer(Modifier.width(8.dp))
             if (current == null) {
-                Text(stringResource(R.string.weather_title), style = MaterialTheme.typography.labelLarge)
+                if (large) Spacer(Modifier.semantics { contentDescription = title }) else Text(title, style = MaterialTheme.typography.labelLarge)
             } else {
                 Column {
                     Text(
@@ -394,7 +397,7 @@ private fun WeatherChip() {
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                     )
-                    Text(
+                    if (!large) Text(
                         stringResource(weatherLabel(kind!!)),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

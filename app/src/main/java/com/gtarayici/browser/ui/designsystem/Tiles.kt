@@ -81,23 +81,25 @@ fun Tile(
 
 /**
  * Kutucuk etiketi: en fazla iki satır. Büyük yazıda tek bir kelime ("İndirilenler", "Wikipedia") kutu genişliğine
- * sığmıyorsa kelimenin ortadan bölünmesi yerine yazı en çok %30 küçültülür.
+ * sığmıyorsa kelimenin ortadan bölünmesi yerine yazı küçültülür. Android 14'ten beri büyük yazı orantılı büyümediği
+ * için (küçük punto daha çok büyür) sığan boyut hesaplanmaz, ölçülerek bulunur.
  */
 @Composable
-private fun TileLabel(label: String) {
+internal fun TileLabel(label: String, modifier: Modifier = Modifier) {
     val style = MaterialTheme.typography.labelMedium
     val measurer = rememberTextMeasurer()
-    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         val available = constraints.maxWidth
-        val widest = remember(label, style, available) {
-            label.split(' ').filter { it.isNotEmpty() }.maxOfOrNull {
-                measurer.measure(it, style, softWrap = false, maxLines = 1).size.width
-            } ?: 0
+        val fitted = remember(label, style, available, density) {
+            val words = label.split(' ').filter { it.isNotEmpty() }
+            LABEL_SCALES.map { style.copy(fontSize = style.fontSize * it, lineHeight = style.lineHeight * it) }.let { sizes ->
+                sizes.firstOrNull { size -> words.all { measurer.measure(it, size, softWrap = false, maxLines = 1).size.width <= available } } ?: sizes.last()
+            }
         }
-        val scale = if (widest > available && widest > 0) (available.toFloat() / widest).coerceAtLeast(MIN_LABEL_SCALE) else 1f
         Text(
             label,
-            style = if (scale < 1f) style.copy(fontSize = style.fontSize * scale, lineHeight = style.lineHeight * scale) else style,
+            style = fitted,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 2,
             minLines = 1,
@@ -107,7 +109,7 @@ private fun TileLabel(label: String) {
     }
 }
 
-private const val MIN_LABEL_SCALE = 0.7f
+private val LABEL_SCALES = listOf(1f, 0.92f, 0.85f, 0.78f, 0.7f, 0.62f)
 
 /** Kutucukları eşit genişlikte satırlara dizer; son satır boşluklarla tamamlanır. */
 @Composable

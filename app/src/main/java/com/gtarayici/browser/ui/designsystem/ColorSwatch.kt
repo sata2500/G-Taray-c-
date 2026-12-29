@@ -4,8 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -63,13 +64,19 @@ fun ColorSwatch(color: Color, index: Int, count: Int, selected: Boolean, onClick
     }
 }
 
-/** Renk seçeneklerini satıra sığmazsa alt satıra kaydırarak dizer. */
-@OptIn(ExperimentalLayoutApi::class)
+/** Renk seçeneklerini dizer; tek satıra sığmazsa satırlar eşit uzunlukta olur (8 renk 5+3 değil 4+4). */
 @Composable
 fun ColorPicker(colors: List<Color>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
-        colors.forEachIndexed { index, color ->
-            ColorSwatch(color, index, colors.size, index == selected) { onSelect(index) }
+    BoxWithConstraints(modifier) {
+        val fits = ((maxWidth + Spacing.xxs) / (Size.touchTarget + Spacing.xxs)).toInt().coerceAtLeast(1)
+        val rows = (colors.size + fits - 1) / fits
+        val perRow = if (rows == 0) 1 else (colors.size + rows - 1) / rows
+        Column {
+            colors.indices.chunked(perRow).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+                    row.forEach { index -> ColorSwatch(colors[index], index, colors.size, index == selected) { onSelect(index) } }
+                }
+            }
         }
     }
 }

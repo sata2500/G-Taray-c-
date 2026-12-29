@@ -186,8 +186,7 @@ class PageController(private val ctx: ControllerContext, private val tabs: TabAc
         }
         ctx.readerControls.onSchemeChosen = {
             prefs.edit { putBoolean(KEY_READER_SCHEME, true) }
-            // Bileşene önce seçilen renk yazılsın diye üstünlük sonradan kaldırılır.
-            ctx.readerControls.post { feature.colorSchemeOverride = null }
+            feature.colorSchemeOverride = null
         }
     }
 
