@@ -11,7 +11,7 @@ buluşturan sunucu ile aracın çalıştırdığı program vardır.
 Cloudflare'in ücretsiz planı yeterlidir. Hepsi telefondan yapılabilir; birini seçin:
 
 - **Düğmeyle:** [Cloudflare'e kur](https://deploy.workers.cloudflare.com/?url=https://github.com/sata2500/G-Taray-c-/tree/main/tools/device-bridge).
-  Cloudflare ve GitHub hesabınızla girip adımları onaylayın.
+  Cloudflare ve GitHub hesabınızla girin, **Build command** kutusuna `npm run hazirla` yazın, **Deploy**'a dokunun.
 - **GitHub Actions ile (bu deponun kopyasında):** Cloudflare'de "Edit Cloudflare Workers" şablonuyla bir API anahtarı
   oluşturun, depoda `CLOUDFLARE_API_TOKEN` ve `CLOUDFLARE_ACCOUNT_ID` gizli değerlerini tanımlayın, "Köprü sunucusunu
   yayınla" iş akışını çalıştırın.
