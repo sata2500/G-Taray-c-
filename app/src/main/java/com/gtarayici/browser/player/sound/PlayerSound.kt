@@ -159,7 +159,8 @@ class PlayerSound(private val context: Context) {
             }
             output.rewind()
             output.asFloatBuffer().get(spectrum)
-            val spent = (SystemClock.elapsedRealtimeNanos() - started) / 1e6f
+            // Tek bir takılma (bellek temizliği, başka uygulama) ortalamayı bozup özelliği kapattırmasın.
+            val spent = minOf((SystemClock.elapsedRealtimeNanos() - started) / 1e6f, FRAME_BUDGET_MS * 3)
             cost = if (runs == 0) spent else cost + (spent - cost) * 0.03f
             runs++
             return true
