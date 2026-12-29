@@ -1,47 +1,47 @@
 # Cihaz köprüsü: araştırma ve plan
 
-Amaç: Yapay zekâ asistanı (Claude) ve destekleyen siteler, telefon sahibinin izniyle, kablo ve bilgisayar olmadan
-telefona hata ayıklama bağlantısı kursun; uygulama yüklesin, günlük ve ekran görüntüsü alsın, dokunup yazsın.
+Amaç: Claude kendi bilgisayarında (bulut oturumu) bir program çalıştırsın; telefondaki G-Tarayıcı köprü olsun ve telefon
+sahibinin izniyle bu programı telefonun hata ayıklama sistemine (ADB) bağlasın. Kablo ve ayrı bilgisayar yok.
 
 Durum: araştırma bitti, geliştirme başlamadı. Aşağıdakilerin hiçbiri henüz gerçek telefonda denenmedi.
+Sitelerin WebUSB ile bağlanması (AI Studio) kapsam dışıdır.
 
-## Sonuç
+## Akış
 
-| Soru | Cevap |
-| --- | --- |
-| Uygulama kendi telefonunun hata ayıklama sistemine kablosuz bağlanabilir mi? | Evet, Android 11 ve üstünde. Shizuku ve LADB bunu yapıyor. |
-| Buluttaki Claude telefona ulaşabilir mi? | Evet, aradaki küçük bir aktarma sunucusuyla. Önce 0. adımla kanıtlanacak. |
-| Siteler doğrudan kullanabilir mi? | Kısmen. AI Studio WebUSB kullanıyor, Gecko'da WebUSB yok. Taklit katmanı yazılabilir; çalışacağı belirsiz. |
+1. Claude programı başlatır; program sohbete tek kullanımlık bir bağlantı ve kısa bir kod yazar.
+2. Bağlantıya dokunulunca G-Tarayıcı sorar: "Claude telefonunuzun hata ayıklama sistemini kullanmak istiyor", kodu gösterir.
+3. İzin verilince köprü açılır. Claude deneme sürümünü (`com.gtarayici.browser.debug`) asıl tarayıcının yanına kurar,
+   sınar, günlük ve ekran görüntüsü alır.
+4. Kalıcı bildirimdeki "Durdur" ya da süre sonu her şeyi kapatır.
 
 ## Yapı
 
-    Claude  →  aktarma sunucusu (kullanıcının Cloudflare hesabı)  ←  köprü uygulaması  →  telefonun adbd'si
+    Claude'un programı  →  buluşma noktası (kullanıcının Cloudflare hesabı)  ←  G-Tarayıcı  →  telefonun adbd'si
 
-- **Köprü ayrı bir uygulama olur** (VPN çekirdeği gibi, ayarlardan kurulur). Android bir uygulamayı güncellerken onu
-  kapatır; köprü tarayıcının içinde olsaydı yeni sürüm yüklenirken bağlantı kopardı. Ayrıca bu geniş yetki tarayıcıya
-  ve açtığı sitelere hiç girmez.
-- **Telefon dışarıya bağlanır**, dışarıdan telefona kapı açılmaz. Aktarma: Durable Object + WebSocket.
-- **Claude tarafı:** sunucu bir MCP sunucusudur ve claude.ai'ye özel bağlayıcı olarak eklenir. Bağlayıcı bulut
-  oturumunda görünmezse yedek yol, oturumdan aynı sunucuya HTTPS isteğidir (alan adı izni + ortam gizli değeri).
+- **Köprü tarayıcının içindedir.** Sınanan uygulama ayrı paket olduğu için kurulurken köprü kapanmaz; yalnızca asıl
+  tarayıcı güncellenince bağlantı kopar ve yeniden kurulur.
+- **Buluşma noktası zorunludur:** bulut oturumu da telefon da yalnızca dışarıya bağlanabilir. Bulut oturumunun vekil
+  sunucusu WebSocket desteklemez; program tarafı düz HTTPS (akan yanıt + POST), telefon tarafı WebSocket kullanır.
+  Cloudflare Durable Object iki ucu birleştirir.
+- **Uçtan uca şifreleme:** anahtar bağlantının `#` sonrasındaki bölümündedir, sunucuya gitmez. Sunucu yalnızca
+  şifreli veri taşır ve saklamaz.
+- **ADB vekili:** program bilgisayarda `localhost` üzerinde bir ADB cihazı gibi görünür, böylece gerçek `adb` ve
+  `.github/scripts/canli` adımları kullanılabilir. Tarayıcı akışları kendi eşleştirilmiş anahtarıyla adbd'ye açar; bu
+  yüzden her isteği görür, kurala göre geçirir ya da reddeder ve listeler.
 - **ADB istemcisi:** libadb-android (GPL-3.0 / Apache-2.0) ya da aynı protokolün küçük bir uygulaması. Kütüphane
   güvenlik denetiminden geçmemiş; seçmeden önce kodu incelenecek.
-- **Uygulama dosyası** bağlayıcıdan geçmez; köprü GitHub'dan indirir, SHA-256 ve imzasını denetleyip kurar.
-
-Araçlar: durum, ekran görüntüsü, ekrandaki öğeler, dokunma/kaydırma/yazma/tuş, uygulama açma/kapatma, kurma, günlük,
-işlemci ve bellek ölçümü. Serbest kabuk komutu ayrı bir izindir ve kapalı gelir.
 
 ## Güvenlik kuralları
 
-1. Oturum yalnızca telefondan başlar, süresi vardır (varsayılan 30 dk) ve kalıcı bildirimdeki "Durdur" ile hemen biter.
-2. Varsayılan kapsam yalnızca **deneme sürümüdür**: öndeki uygulama o değilse görüntü alınmaz, dokunulmaz.
-   Tüm telefon ayrı bir izindir.
-3. Kurma, veri silme ve serbest komut her seferinde telefonda onay ister.
+1. Özellik kapalı gelir; Ayarlar'da açılır. Her oturum telefonda ayrıca onaylanır, kod iki tarafta aynı olmalıdır.
+2. Web sayfaları köprüye erişemez; tek giriş, onay penceresini açan bağlantıdır.
+3. Varsayılan kapsam deneme sürümüdür: öndeki uygulama o değilse görüntü alınmaz, dokunulmaz. Tüm telefon ayrı izindir.
 4. Yapılan her iş telefonda listelenir.
 5. Android 14, 15 ve 16'da güvenlik yaması 2026-05-01'den eskiyse köprü açılmaz (CVE-2026-0073: aynı ağdaki biri
    kablosuz hata ayıklamaya izinsiz girebiliyor).
 6. Oturum bitince kablosuz hata ayıklama kapatılır; ortak Wi-Fi'de uyarı verilir.
-7. Ekran görüntüleri aktarma sunucusundan ve Anthropic'ten geçer; sunucu bunları saklamaz. Uçtan uca şifreli değildir.
-8. Ekranda görünen yazılar komut sayılmaz: bir sayfa asistana yön vermeye çalışabilir. 2. ve 3. kural bunun içindir.
+7. Ekran görüntüleri Claude'a, yani Anthropic'e gider.
+8. Ekranda görünen yazılar komut sayılmaz: bir sayfa Claude'a yön vermeye çalışabilir. 3. kural bunun içindir.
 
 ## Riskler
 
@@ -51,23 +51,19 @@ işlemci ve bellek ölçümü. Serbest kabuk komutu ayrı bir izindir ve kapalı
 - Android 17'de kablosuz hata ayıklama yenilendi (ADB Wi-Fi 2.0); kendine bağlanma için belgede bilgi yok.
 - Bağlantı noktası her açılışta değişir; mDNS ile bulunur. Wi-Fi bağlantısı gerekir.
 - Bazı üreticiler dokunma ve kurma için ek geliştirici ayarı ister.
+- Android arka plandaki tarayıcıyı kapatabilir; köprü kalıcı bildirimli bir hizmette çalışır.
 
 ## Adımlar
 
-0. **Kanıt:** yalnızca "merhaba" diyen aktarma sunucusu; bağlayıcı bulut oturumunda görünüyor mu?
-1. **Temel köprü:** eşleştirme, bağlanma, durum, ekran görüntüsü, günlük.
-2. **Denetim:** dokunma, yazma, ekrandaki öğeler, kurma; canlı test adımlarının köprüye uyarlanması.
-3. **Siteler:** tarayıcıda siteye özel izinle WebUSB taklidi; ilk deneme AI Studio.
-   USB ve ağ üzerindeki ADB iletileri aynı biçimdedir; sayfa bir telefon görür, köprü iletileri adbd'ye taşır.
-   Site tarayıcıyı ya da mobil ekranı reddederse bu adım çalışmaz.
+1. **Buluşma noktası ve program:** sunucu, şifreli kanal, sahte telefonla sınama.
+2. **Tarayıcıda köprü:** eşleştirme, onay penceresi, bildirim, "Durdur"; ilk iş ekran görüntüsü ve günlük.
+3. **Tam denetim:** kurma, dokunma, yazma; canlı test adımlarının telefonda çalışması.
+4. **Arka planda sınama:** deneme sürümünü sanal ekranda açmak, telefon kullanılırken test (denenecek).
 
 ## Kaynaklar
 
-- AI Studio, telefona kurma: <https://ai.google.dev/gemini-api/docs/aistudio-android>
-- Mozilla ve WebUSB: <https://theregister.com/2026/04/14/firefox_nightly_web_serial>
 - libadb-android: <https://github.com/MuntashirAkon/libadb-android>
 - ADB kısıtlama tartışması: <https://kitsumed.github.io/blog/posts/android-may-soon-restrict-on-device-adb/>
 - CVE-2026-0073: <https://source.android.com/docs/security/bulletin/2026/2026-05-01>
 - ADB Wi-Fi 2.0: <https://android-developers.googleblog.com/2026/09/wireless-debugging-adb-wifi-2.html>
-- Özel bağlayıcı: <https://claude.com/docs/connectors/custom/add-unlisted>, sınırlar: <https://claude.com/docs/connectors/building/index>
-- Bulut oturumunda bağlayıcılar: <https://code.claude.com/docs/en/cloud-environments>
+- Sanal ekran: <https://sources.debian.org/src/scrcpy/3.3.4-1/doc/virtual_display.md>
