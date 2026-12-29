@@ -181,4 +181,39 @@
         <item quantity="one">%1$d filtre</item>
         <item quantity="other">%1$d filtre</item>
     </plurals>
+
+    <!-- Gizli sekmelerde Tor -->
+    <string name="tor_title">Gizli sekmelerde Tor</string>
+    <string name="tor_summary">Gizli sekmeleri Tor ağından geçirir: siteler IP adresinizi görmez. Sayfalar yavaşlar, bazı siteler açılmayabilir</string>
+    <string name="tor_home_off">Siteler IP adresinizi görmesin; sayfalar yavaşlar</string>
+    <string name="tor_connecting">Tor\'a bağlanılıyor…</string>
+    <string name="tor_connecting_percent">Tor\'a bağlanılıyor… %%%1$d</string>
+    <string name="tor_connecting_bridge">Köprüyle bağlanılıyor… %%%1$d</string>
+    <string name="tor_waiting_vpn">Önce VPN\'in bağlanması bekleniyor…</string>
+    <string name="tor_connected">Tor bağlı</string>
+    <string name="tor_connected_bridge">Tor bağlı (köprüyle)</string>
+    <string name="tor_failed_short">Tor\'a bağlanılamadı</string>
+    <string name="tor_no_bridges">Geçerli köprü yok; Reflex ayarlarından ekleyin</string>
+    <string name="tor_waiting_text">Sayfa, bağlantı kurulunca kendiliğinden açılır. O zamana kadar siteye hiçbir istek gönderilmez.</string>
+    <string name="tor_failed_text">Ağınız Tor\'u engelliyor olabilir. Reflex ayarlarında bağlantı yolunu değiştirin ya da önce VPN\'i açın. Sayfa Tor\'suz açılmadı.</string>
+    <string name="tor_turn_off">Tor\'u kapat</string>
+    <string name="tor_ask_on">Tor açılsın mı?</string>
+    <string name="tor_ask_on_text">Açık gizli sekmeler kapatılacak; Tor yeni gizli sekmelerde kullanılacak.</string>
+    <string name="tor_ask_off">Tor kapatılsın mı?</string>
+    <string name="tor_ask_off_text">Açık gizli sekmeler kapatılacak. Açık kalsalardı siteler gerçek IP adresinizi görürdü.</string>
+    <string name="tor_ask_confirm">Sekmeleri kapat ve sürdür</string>
+    <string name="tor_path">Tor\'a bağlanma yolu</string>
+    <string name="tor_path_auto">Otomatik (engelliyse Snowflake)</string>
+    <string name="tor_path_snowflake">Snowflake köprüsü</string>
+    <string name="tor_path_custom">Kendi köprülerim</string>
+    <string name="tor_path_note">VPN açıkken Tor, VPN\'in içinden bağlanır ve köprü kullanılmaz.</string>
+    <string name="tor_bridges_text">Tor Projesi\'nden aldığınız köprü satırlarını yapıştırın (obfs4, WebTunnel ya da olağan köprü).</string>
+    <string name="tor_bridges_none">Geçerli köprü satırı bulunamadı</string>
+    <plurals name="tor_bridges_count">
+        <item quantity="one">%1$d köprü bulundu</item>
+        <item quantity="other">%1$d köprü bulundu</item>
+    </plurals>
+    <string name="menu_tile_new_circuit">Yeni Tor devresi</string>
+    <string name="tor_new_circuit_done">Yeni devre kullanılıyor; siteler sizi başka bir adresten görür</string>
+    <string name="errpage_tor_note">Sayfa Tor üzerinden açılıyor. Bazı siteler Tor\'u engeller; menüden yeni bir Tor devresi deneyebilirsiniz.</string>
 </resources>

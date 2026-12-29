@@ -50,6 +50,8 @@ import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.FilterAlt
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Route
+import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material.icons.rounded.Router
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Storage
@@ -114,6 +116,8 @@ internal fun settingsPages(
     val fingerprint by settings.fingerprintGuard.collectAsState()
     val localNetwork by settings.localNetworkGuard.collectAsState()
     val shortReferrer by settings.shortReferrer.collectAsState()
+    val torPrivate by settings.torPrivate.collectAsState()
+    val torPath by settings.torPath.collectAsState()
     val cleanLinks by settings.cleanLinks.collectAsState()
     val myFilters by components.myFilters.saved.collectAsState()
     val gpc by settings.globalPrivacyControl.collectAsState()
@@ -311,6 +315,12 @@ internal fun settingsPages(
             SettingSection(
                 s(R.string.settings_section_connection),
                 listOfNotNull(
+                    SettingItem.Toggle(s(R.string.tor_title), s(R.string.tor_summary), Icons.Rounded.TravelExplore, torPrivate) {
+                        components.tor.request(it)
+                    },
+                    if (torPrivate) {
+                        SettingItem.Action(s(R.string.tor_path), com.gtarayici.browser.ui.components.torPathLabel(torPath), Icons.Rounded.Route) { open(SettingsDialog.TOR_PATH) }
+                    } else null,
                     SettingItem.Toggle(s(R.string.settings_vpn_keep_alive), s(R.string.settings_vpn_keep_alive_summary), Icons.Rounded.VpnLock, vpnKeepAlive) {
                         settings.setVpnKeepAlive(it)
                         components.vpnNotifier.onKeepAliveChanged(it)

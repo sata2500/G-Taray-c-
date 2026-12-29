@@ -6,7 +6,6 @@ import kotlinx.coroutines.flow.update
 import android.content.Context
 import android.net.ConnectivityManager
 import androidx.core.content.edit
-import com.gtarayici.browser.engine.GeckoPrefs
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.Inet4Address
@@ -59,7 +58,14 @@ data class VpnTestResult(val ip: String?, val country: String?, val latencyMs: L
  *
  * Bağlantı koparsa trafik doğrudan internete düşmez (sızıntıya karşı "kapalı başarısızlık").
  */
-class VpnManager(private val context: Context, private val scope: CoroutineScope, private val core: VpnCore) {
+class VpnManager(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val core: VpnCore,
+    private val router: com.gtarayici.browser.tor.ProxyRouter,
+    /** Gizli sekmeler Tor kullanıyorsa o sekmelerden gelen isteklerin kapısı. */
+    private val torPort: () -> Int? = { null },
+) {
     private val logger = Logger("VpnManager")
     private val prefs = context.getSharedPreferences("gtarayici_vpn", Context.MODE_PRIVATE)
 
@@ -98,13 +104,11 @@ class VpnManager(private val context: Context, private val scope: CoroutineScope
     /** true ise VPN yalnızca gizli sekmelerde kullanılır; normal sekmeler doğrudan bağlanır. */
     val privateOnly: StateFlow<Boolean> = _privateOnly.asStateFlow()
 
-    private val _privateProxyPort = MutableStateFlow<Int?>(null)
-
     /**
-     * Yalnızca gizli sekmelere uygulanacak vekil portu (yardımcı eklenti gizli sekmelerin isteklerini buraya
-     * yönlendirir). null: gizli sekmeler için ayrı yönlendirme yok.
+     * Gizli sekme indirmelerinin geçeceği kapı: Tor ya da yalnızca gizli sekmelerde VPN. null: gizli sekmeler için ayrı
+     * yönlendirme yok.
      */
-    val privateProxyPort: StateFlow<Int?> = _privateProxyPort.asStateFlow()
+    fun privatePort(): Int? = torPort() ?: proxyPort.takeIf { _privateOnly.value }
 
     /** Uygulanan vekil portu (bağlıysa VPN'in yerel portu, bağlantı koptuysa ölü port); kapalıyken null. */
     private var proxyPort: Int? = null
@@ -241,7 +245,7 @@ class VpnManager(private val context: Context, private val scope: CoroutineScope
         runCatching {
             // Abonelik sunucu anahtarlarını taşır: şifresiz bağlantıyla indirilmez.
             require(url.startsWith("https://", ignoreCase = true)) { "Abonelik adresi https:// ile başlamalı" }
-            val connection = URL(url).openConnection(javaProxy()) as HttpURLConnection
+            val connection = URL(url).openConnection(vpnProxy()) as HttpURLConnection
             connection.connectTimeout = 15_000
             connection.readTimeout = 20_000
             connection.setRequestProperty("User-Agent", "G-Tarayici")
@@ -370,6 +374,11 @@ class VpnManager(private val context: Context, private val scope: CoroutineScope
      * sekmeden mi geldi.
      */
     fun javaProxy(private: Boolean = true): Proxy {
+        if (private) torPort()?.let { return Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", it)) }
+        return vpnProxy(private)
+    }
+
+    private fun vpnProxy(private: Boolean = true): Proxy {
         // VPN yalnızca gizli sekmelerdeyse normal sekmeden başlatılan işler (ör. YouTube indirmesi) doğrudan bağlanır.
         if (_privateOnly.value && !private) return Proxy.NO_PROXY
         val connected = status.value as? VpnStatus.Connected ?: return if (targetServerId != null) blackhole() else Proxy.NO_PROXY
@@ -380,7 +389,7 @@ class VpnManager(private val context: Context, private val scope: CoroutineScope
     suspend fun test(): Result<VpnTestResult> = withContext(Dispatchers.IO) {
         runCatching {
             val started = System.currentTimeMillis()
-            val connection = URL("https://cloudflare.com/cdn-cgi/trace").openConnection(javaProxy()) as HttpURLConnection
+            val connection = URL("https://cloudflare.com/cdn-cgi/trace").openConnection(vpnProxy()) as HttpURLConnection
             connection.connectTimeout = 10_000
             connection.readTimeout = 10_000
             val body = connection.inputStream.bufferedReader().use { it.readText() }
@@ -513,31 +522,7 @@ class VpnManager(private val context: Context, private val scope: CoroutineScope
     }
 
     /** Vekili tüm tarayıcıya ya da (ayara göre) yalnızca gizli sekmelere uygular. */
-    private fun routeProxy() {
-        val port = proxyPort
-        if (port == null) {
-            _privateProxyPort.value = null
-            GeckoPrefs.set("network.proxy.type", PROXY_NONE)
-            return
-        }
-        if (_privateOnly.value) {
-            GeckoPrefs.set("network.proxy.type", PROXY_NONE)
-            _privateProxyPort.value = port
-        } else {
-            _privateProxyPort.value = null
-            setGlobalProxy(port)
-        }
-    }
-
-    private fun setGlobalProxy(port: Int) {
-        GeckoPrefs.set("network.proxy.socks", "127.0.0.1")
-        GeckoPrefs.set("network.proxy.socks_port", port)
-        GeckoPrefs.set("network.proxy.socks_version", 5)
-        GeckoPrefs.set("network.proxy.socks_remote_dns", true)
-        GeckoPrefs.set("network.proxy.socks5_remote_dns", true)
-        GeckoPrefs.set("network.proxy.no_proxies_on", "")
-        GeckoPrefs.set("network.proxy.type", PROXY_MANUAL)
-    }
+    private fun routeProxy() = router.vpn(proxyPort, _privateOnly.value)
 
     private fun clearProxy() {
         proxyPort = null
@@ -619,9 +604,7 @@ class VpnManager(private val context: Context, private val scope: CoroutineScope
         private const val KEY_ENABLED = "enabled"
         private const val KEY_PRIVATE_ONLY = "private_only"
         private const val MAX_LOG_LINES = 200
-        private const val PROXY_NONE = 0
-        private const val PROXY_MANUAL = 1
-        private const val DEAD_PORT = 9
+        private const val DEAD_PORT = com.gtarayici.browser.tor.ProxyRouter.DEAD_PORT
         private const val FALLBACK_DNS = "1.1.1.1"
         private const val OPENVPN_TIMEOUT_MS = 60_000L
 

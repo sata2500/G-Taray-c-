@@ -209,6 +209,9 @@ dependencies {
     implementation(libs.media3.session)
     // Oynatıcıda konuşmayı müzikten ayıran ağın çalıştırıcısı (Apache-2.0)
     implementation(libs.litert)
+    // Gizli sekmeler için Tor ve engelli ağlarda köprü bağlantısı.
+    implementation(libs.tor.android)
+    implementation(libs.iptproxy)
     implementation(libs.androidx.swiperefreshlayout)
     // Cihazda üretilen web uygulaması APK'larını imzalamak için (Apache-2.0)
     implementation(libs.apksig)

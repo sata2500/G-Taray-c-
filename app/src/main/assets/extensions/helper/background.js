@@ -20,7 +20,7 @@ function connectNative() {
     nativePort = browser.runtime.connectNative("gtarayici");
     nativePort.onMessage.addListener((message) => {
       if (message && message.type === "save-data") setSaveData(message.on === true);
-      if (message && message.type === "private-proxy") setPrivateProxy(message.port);
+      if (message && message.type === "private-proxy") setPrivateProxy(message);
       if (message && message.type === "takeover") setTakeover(message);
       if (message && message.type === "filters") setFilters(message);
     });
@@ -72,23 +72,52 @@ function setSaveData(on) {
     .catch(() => {});
 }
 
-// Yalnızca gizli sekmelerde VPN: gizli sekmelerin istekleri uygulamanın yerel VPN vekiline (SOCKS5) gider, normal
-// sekmeler doğrudan bağlanır. Dinleyici yalnızca bu ayar açıkken kayıtlıdır; kapalıyken isteklere hiç uğranmaz.
-let privateProxyPort = null;
-function onProxyRequest(info) {
-  if (!info.incognito || privateProxyPort === null) return { type: "direct" };
-  return { type: "socks", host: "127.0.0.1", port: privateProxyPort, proxyDNS: true };
+// Gizli sekmelerin yolu: istekleri uygulamanın yerel vekiline (yalnızca gizli sekmelerde VPN ya da Tor) gider. Dinleyici
+// yalnızca bu ayarlardan biri açıkken kayıtlıdır; kapalıyken isteklere hiç uğranmaz.
+// "strict" (Tor): motorun kendi vekil ayarı ölü bir kapıdır. Normal sekmeler buradan doğrudan bağlantıya (null) ya da
+// VPN'e çıkarılır; bu dinleyicinin görmediği istek hiçbir yere gidemez.
+const DEAD_PORT = 9;
+let route = { port: null, normal: null, strict: false, salt: "" };
+const socks = (port, more) => Object.assign({ type: "socks", host: "127.0.0.1", port: port, proxyDNS: true }, more);
+
+// Her site ayrı Tor devresi: kimlik, sayfanın ait olduğu sitedir (gömülü çerçevede en üstteki sayfa).
+const SECOND_LEVEL = /^(com|co|org|net|gov|gob|edu|ac|mil|bel|k12|av|dr|gen|web|biz|info|name|tel|tv|pol|or|ne|go)$/;
+function siteOf(info) {
+  const above = info.frameAncestors && info.frameAncestors.length ? info.frameAncestors[info.frameAncestors.length - 1].url : null;
+  const page = info.type === "main_frame" ? info.url : above || info.documentUrl || info.originUrl || info.url;
+  let host = "";
+  try { host = new URL(page).hostname; } catch (e) {}
+  if (!host || /^[\d.]+$|:/.test(host)) return host || "yok";
+  const parts = host.split(".");
+  const keep = parts.length > 2 && parts[parts.length - 1].length === 2 && SECOND_LEVEL.test(parts[parts.length - 2]) ? 3 : 2;
+  return parts.slice(-keep).join(".");
 }
-function setPrivateProxy(port) {
-  privateProxyPort = typeof port === "number" && port > 0 ? port : null;
+
+function onProxyRequest(info) {
+  if (info.incognito) {
+    if (route.port === null) return route.strict ? socks(DEAD_PORT) : { type: "direct" };
+    if (!route.strict) return socks(route.port);
+    const site = siteOf(info).slice(0, 200);
+    return socks(route.port, { username: site, password: route.salt || "0", connectionIsolationKey: site + route.salt });
+  }
+  if (!route.strict) return { type: "direct" };
+  if (/^[a-z]+:\/\/[^/]*\.onion(:\d+)?(\/|$)/i.test(info.url)) return socks(DEAD_PORT);
+  return route.normal === null ? null : socks(route.normal);
+}
+function setPrivateProxy(message) {
+  const port = (value) => (typeof value === "number" && value > 0 ? value : null);
+  route = { port: port(message.port), normal: port(message.normal), strict: message.strict === true, salt: String(message.salt || "") };
   const proxy = browser.proxy;
   if (!proxy || !proxy.onRequest) return;
   const listening = proxy.onRequest.hasListener(onProxyRequest);
-  if (privateProxyPort !== null && !listening) {
+  const needed = route.port !== null || route.strict;
+  if (needed && !listening) {
     proxy.onRequest.addListener(onProxyRequest, { urls: ["<all_urls>"] });
-  } else if (privateProxyPort === null && listening) {
+  } else if (!needed && listening) {
     proxy.onRequest.removeListener(onProxyRequest);
   }
+  // Dinleyicinin kaydı ana sürece ulaştıktan sonra uygulamaya bildirilir (ileti aynı kanaldan, sırayla gider).
+  try { nativePort.postMessage(Object.assign({ type: "proxy-ready" }, route)); } catch (e) {}
 }
 
 // Uygulamanın oynatıcısı (bkz. takeover.js): ayar ve kullanılmayacak siteler uygulamadan gelir. Uygulama yeni açıldıysa

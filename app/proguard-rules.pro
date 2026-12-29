@@ -25,3 +25,9 @@
 # LiteRT'nin yerel kodu Java sınıflarına adıyla ulaşır (oynatıcıda konuşma ayırma).
 -keep class org.tensorflow.lite.** { *; }
 -dontwarn org.tensorflow.lite.**
+
+# Tor'un yerel kodu Java sınıfına ve alanlarına adıyla ulaşır.
+-keep class org.torproject.jni.TorService { *; }
+-keep class net.freehaven.tor.control.** { *; }
+-keep class go.** { *; }
+-keep class IPtProxy.** { *; }

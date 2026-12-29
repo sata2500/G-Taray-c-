@@ -113,6 +113,8 @@ fun BrowserApp(
     val profiles by components.profiles.profiles.collectAsState()
     val vpnStatus by components.vpn.status.collectAsState()
     val vpnPrivateOnly by components.vpn.privateOnly.collectAsState()
+    val torOn by components.settings.torPrivate.collectAsState()
+    val torStatus by components.tor.status.collectAsState()
     val privateLook by components.settings.privateLook.collectAsState()
     val lockPrivate by components.settings.lockPrivateTabs.collectAsState()
 
@@ -380,6 +382,10 @@ fun BrowserApp(
                             onRestore = { selectedTabId?.let { components.sessionUseCases.crashRecovery.invoke(listOf(it)) } },
                         )
                     }
+                    // Tor bağlanmadan gizli sayfa açılmaz; bu sırada boş sayfa yerine durum görünür.
+                    if (torOn && private && !showHome && torStatus !is com.gtarayici.browser.tor.TorStatus.Connected && !pictureInPicture) {
+                        com.gtarayici.browser.ui.components.TorWaiting()
+                    }
                     if (!pictureInPicture) TabSwipeLayer(tabSwipe)
                     if (floatingBars && !pictureInPicture && pageUrl != null) {
                         // Çubuk gizlenince sayfanın üstünde hiçbir şey kalmaz; sayfa aşağı kaydırılınca geri gelir. Kısa
@@ -481,6 +487,7 @@ fun BrowserApp(
                 selectedTabId = selectedTabId,
             )
 
+            if (!pictureInPicture) com.gtarayici.browser.ui.components.TorSwitchDialog()
             if (!pictureInPicture) com.gtarayici.browser.ui.screens.UnlockDialog()
 
             if (!pictureInPicture) {

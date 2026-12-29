@@ -19,6 +19,7 @@ def build():
         ("buyuk.bin", "Büyük dosya"), ("yavas.bin", "Yavaş dosya"), ("sinirli.bin", "Sınırlı dosya"), ("kitap.epub", "Kitap"), ("turkce.txt", "Metin"), ("ikinci.html", "İkinci sayfa")])
     open(p("index.html"), "w").write(page("Deneme Sitesi", links + text))
     open(p("ikinci.html"), "w").write(page("İkinci Sayfa", "<p>Buraya bağlantıyla gelindi.</p>"))
+    open(p("sizinti.html"), "w").write(page("Sızıntı Sayfası", "<p>Doğrudan bağlanıldı</p><img src=sizinti-resim.png>"))
     # Bölüm gizleme: iki benzer tanıtım, adı rastgele bir kutu ve ayrı dosyadan gelen ölçüm betiği.
     open(p("olcum.js"), "w").write("document.getElementById('d').textContent='ölçüm yüklendi'")
     open(p("filtre.html"), "w").write(page("Filtre Sayfası", "".join(
@@ -187,6 +188,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def do_GET(self):
         name = os.path.basename(self.path.split("?")[0])
+        if "sizinti" in name:  # Tor sınaması: gizli sekmeden buraya gelen her istek sızıntıdır
+            with open(os.path.join(ROOT, "sizinti.log"), "a") as log:
+                log.write(self.path + "\n")
         if name not in SLOTS:
             return self.answer()
         print(f"  site: {name} {self.headers.get('Range')}", flush=True)

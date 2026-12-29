@@ -225,6 +225,8 @@ fun HomeScreen(
                                     )
                                 }
                             }
+                            Spacer(Modifier.height(Spacing.md))
+                            GlassCard(Modifier.fillMaxWidth()) { com.gtarayici.browser.ui.components.TorHomeRow() }
                         }
                         return@LazyColumn
                     }

@@ -50,6 +50,26 @@ internal fun SettingsDialogs(
             onSelect = { settings.setFingerprintGuard(it); components.applyPrivacySettings(); onDismiss() },
             onDismiss = onDismiss,
         )
+        SettingsDialog.TOR_PATH -> ChoiceDialog(
+            title = stringResource(R.string.tor_path),
+            options = com.gtarayici.browser.tor.TorPath.entries.map { it to com.gtarayici.browser.ui.components.torPathLabel(it) },
+            selected = settings.torPath.collectAsState().value,
+            onSelect = {
+                // Kendi köprüleri, geçerli satır kaydedilince seçilmiş olur.
+                if (it == com.gtarayici.browser.tor.TorPath.CUSTOM) open(SettingsDialog.TOR_BRIDGES) else { settings.setTorPath(it); onDismiss() }
+            },
+            onDismiss = onDismiss,
+            note = stringResource(R.string.tor_path_note),
+        )
+        SettingsDialog.TOR_BRIDGES -> com.gtarayici.browser.ui.components.TorBridgesDialog(
+            initial = settings.torBridges.collectAsState().value,
+            onSave = {
+                settings.setTorBridges(it)
+                settings.setTorPath(com.gtarayici.browser.tor.TorPath.CUSTOM)
+                onDismiss()
+            },
+            onDismiss = onDismiss,
+        )
         SettingsDialog.THEME -> ChoiceDialog(
             title = stringResource(R.string.settings_theme),
             options = ThemeMode.entries.map { it to themeLabel(it) },

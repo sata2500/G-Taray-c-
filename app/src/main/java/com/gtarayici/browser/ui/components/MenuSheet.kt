@@ -72,6 +72,7 @@ import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material3.Badge
@@ -177,7 +178,7 @@ fun MenuSheet(state: MenuState, controller: BrowserController) {
     var expanded by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
 
-    val all = (if (state.hasPage) pageItems(state, controller) else emptyList()) + appItems(controller)
+    val all = (if (state.hasPage) pageItems(state, controller) else emptyList()) + torItems(state, components, controller) + appItems(controller)
     val contextual = all.filter { it.highlighted }
 
     fun togglePin(item: MenuItem) {
@@ -477,6 +478,18 @@ private fun pageItems(state: MenuState, controller: BrowserController): List<Men
     add(MenuItem("pdf", Icons.Rounded.PictureAsPdf, R.string.menu_tile_pdf, page = true) { controller.reading.saveAsPdf() })
     add(MenuItem("install", Icons.Rounded.InstallMobile, R.string.menu_tile_install, page = true) { controller.openInstallDialog() })
 }
+
+/** Tor üzerinden açılmış gizli sekmede: bütün siteler için yeni çıkış adresi. */
+private fun torItems(state: MenuState, components: com.gtarayici.browser.Components, controller: BrowserController): List<MenuItem> =
+    if (!state.private || !components.tor.enabled) emptyList()
+    else listOf(
+        MenuItem("tor_circuit", Icons.Rounded.TravelExplore, R.string.menu_tile_new_circuit, page = true, highlighted = true) {
+            controller.menuOpen = false
+            components.tor.newCircuits()
+            components.messenger.info(com.gtarayici.browser.ui.feedback.UiText.res(R.string.tor_new_circuit_done))
+            if (state.hasPage) controller.reloadOrStop()
+        },
+    )
 
 /** Uygulamanın bölümleri. */
 private fun appItems(controller: BrowserController): List<MenuItem> = listOf(

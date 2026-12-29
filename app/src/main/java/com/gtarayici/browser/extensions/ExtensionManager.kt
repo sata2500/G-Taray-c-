@@ -43,7 +43,7 @@ class ExtensionManager(
     /** Veri tasarrufu açıkken yardımcı eklenti sitelere `Save-Data: on` başlığını gönderir. */
     private val saveData: StateFlow<Boolean> = MutableStateFlow(false),
     /** VPN yalnızca gizli sekmelerde kullanılıyorsa yerel vekil portu: yardımcı eklenti gizli sekmeleri oraya yönlendirir. */
-    private val privateProxy: StateFlow<Int?> = MutableStateFlow(null),
+    private val router: com.gtarayici.browser.tor.ProxyRouter? = null,
     /** Videoların uygulamanın oynatıcısında açılması. */
     private val takeover: StateFlow<com.gtarayici.browser.player.TakeoverRules> = MutableStateFlow(com.gtarayici.browser.player.TakeoverRules()),
     /** Kullanıcının kendi filtreleri, yardımcı eklentinin beklediği biçimde (bkz. FilterRules.compile). */
@@ -236,8 +236,15 @@ class ExtensionManager(
     }
 
     private fun postPrivateProxy(port: Port? = helperPort) {
+        val route = router?.helper?.value ?: return
         runCatching {
-            port?.postMessage(JSONObject().put("type", "private-proxy").put("port", privateProxy.value ?: JSONObject.NULL))
+            port?.postMessage(
+                JSONObject().put("type", "private-proxy")
+                    .put("port", route.private ?: JSONObject.NULL)
+                    .put("normal", route.normal ?: JSONObject.NULL)
+                    .put("strict", route.strict)
+                    .put("salt", route.salt),
+            )
         }
     }
 
@@ -257,7 +264,7 @@ class ExtensionManager(
 
     private fun registerHelperMessages(extension: WebExtension) {
         scope.launch { saveData.collect { postSaveData() } }
-        scope.launch { privateProxy.collect { postPrivateProxy() } }
+        router?.let { scope.launch { it.helper.collect { postPrivateProxy() } } }
         scope.launch { takeover.collect { postTakeover() } }
         scope.launch {
             filters.collect {
@@ -275,12 +282,22 @@ class ExtensionManager(
             }
 
             override fun onPortDisconnected(port: Port) {
-                if (helperPort == port) helperPort = null
+                if (helperPort == port) {
+                    helperPort = null
+                    router?.onHelperLost()
+                }
             }
 
             override fun onPortMessage(message: Any, port: Port) {
                 val json = message as? JSONObject ?: return
                 val page = json.optString("page").ifEmpty { null }
+                if (json.optString("type") == "proxy-ready") {
+                    fun number(name: String) = if (json.isNull(name)) null else json.optInt(name)
+                    router?.onApplied(
+                        com.gtarayici.browser.tor.HelperRoute(number("port"), number("normal"), json.optBoolean("strict"), json.optString("salt")),
+                    )
+                    return
+                }
                 if (json.optString("type") == "page-gestures") {
                     val gesture = com.gtarayici.browser.engine.PageGesture(json.optBoolean("feed"), json.optBoolean("pull", true), json.optInt("bottom").coerceIn(0, 120))
                     if (com.gtarayici.browser.BuildConfig.DEBUG) android.util.Log.i("GT-yenile", "sayfa ${Integer.toHexString(page.hashCode())}: akış=${gesture.feed} çekme=${gesture.pull}")

@@ -29,6 +29,7 @@ class ErrorPageInterceptor(
     private val look: () -> com.gtarayici.browser.settings.PrivateLook,
     /** Bu oturumun trafiği VPN'den mi geçiyor: hata sunucudan kaynaklanıyor olabilir. */
     private val overVpn: (EngineSession) -> Boolean = { false },
+    private val overTor: (EngineSession) -> Boolean = { false },
     private val isPrivate: (EngineSession) -> Boolean = { false },
     /** VPN üzerinden açılan sayfa bağlantı hatası verdi: VPN sunucusu yeniden sınanır. */
     private val onNetworkError: () -> Unit = {},
@@ -95,7 +96,9 @@ class ErrorPageInterceptor(
             "yeniden" to context.getString(R.string.errpage_retry),
             "renkler" to colors(isPrivate(session)),
         )
-        if (text.network && overVpn(session)) {
+        if (text.network && overTor(session)) {
+            params["not"] = context.getString(R.string.errpage_tor_note)
+        } else if (text.network && overVpn(session)) {
             params["not"] = context.getString(R.string.errpage_vpn_note)
             onNetworkError()
         }

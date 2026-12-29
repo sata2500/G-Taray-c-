@@ -192,7 +192,8 @@ class PrivateTabs(
         val array = json.getJSONArray("tabs")
         val tabs = (0 until array.length()).map { array.getJSONObject(it) }.mapIndexed { index, tab ->
             RecoverableTab(
-                engineSessionState = tab.optJSONObject("state")?.let { runCatching { engine.createSessionState(it) }.getOrNull() },
+                // Tor açıkken oturum geri yüklenmez, adres yeniden açılır: bağlantı hazır olana kadar bekletilebilsin.
+                engineSessionState = tab.optJSONObject("state")?.takeUnless { settings.torPrivate.value }?.let { runCatching { engine.createSessionState(it) }.getOrNull() },
                 state = TabState(
                     id = tab.getString("id"),
                     url = tab.getString("url"),

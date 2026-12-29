@@ -77,6 +77,8 @@ class GTarayiciApplication : Application() {
         initExtensions()
         components.profileVpn.start(components.profiles.active)
         components.vpnNotifier.start()
+        components.tor.start()
+        components.torGate.start(components.applicationScope)
         com.gtarayici.browser.media.BackgroundPlayback(this, components.store, components.settings, components.applicationScope).start()
         reloadFailedPagesOnVpnConnect()
         components.mediaSessionFeature.start()

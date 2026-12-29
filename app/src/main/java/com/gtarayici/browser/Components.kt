@@ -148,10 +148,12 @@ class Components(private val context: Context) {
                 vpn.status.value.let { it is com.gtarayici.browser.vpn.VpnStatus.Connected || it is com.gtarayici.browser.vpn.VpnStatus.Error } &&
                     (!vpn.privateOnly.value || isPrivateSession(session))
             },
+            overTor = { session -> settings.torPrivate.value && isPrivateSession(session) },
             isPrivate = ::isPrivateSession,
             onNetworkError = { vpn.recheck() },
             beforeLoad = { session, request ->
-                reflexGuard.interceptPass(session, request.url)
+                torGate.intercept(session, request.url, request.subframe)
+                    ?: reflexGuard.interceptPass(session, request.url)
                     ?: reflexGuard.intercept(session, request.url, request.subframe)
                     ?: externalApps.intercept(session, request)
             },
@@ -326,7 +328,7 @@ class Components(private val context: Context) {
 
     val dataSaver by lazy { com.gtarayici.browser.network.DataSaver(context, settings, applicationScope) }
 
-    val extensions by lazy { ExtensionManager(context, engine, store, settings, applicationScope, dataSaver.active, vpn.privateProxyPort, takeoverRules, compiledFilters) }
+    val extensions by lazy { ExtensionManager(context, engine, store, settings, applicationScope, dataSaver.active, proxyRouter, takeoverRules, compiledFilters) }
 
     /** Reflex → Filtrelerim: kullanıcının gizlediği bölümler ve engellediği adresler. */
     val myFilters by lazy { com.gtarayici.browser.reflex.MyFilters(context).also { it.start(store, applicationScope) } }
@@ -361,7 +363,18 @@ class Components(private val context: Context) {
     }
 
     val vpnCore by lazy { com.gtarayici.browser.vpn.VpnCore(context, applicationScope) }
-    val vpn by lazy { VpnManager(context, applicationScope, vpnCore) }
+    val vpn by lazy { VpnManager(context, applicationScope, vpnCore, proxyRouter, torPort = { tor.portForPrivate() }) }
+
+    /** Trafiğin hangi yerel vekilden geçeceği (VPN, Tor). */
+    val proxyRouter by lazy {
+        com.gtarayici.browser.tor.ProxyRouter(com.gtarayici.browser.engine.GeckoPrefs::set, com.gtarayici.browser.engine.GeckoPrefs::clear)
+    }
+
+    /** Gizli sekmeler için isteğe bağlı Tor. */
+    val tor by lazy { com.gtarayici.browser.tor.TorManager(context, settings, store, proxyRouter, applicationScope) { tabsUseCases.removePrivateTabs() } }
+    val torGate by lazy {
+        com.gtarayici.browser.tor.TorGate({ store }, { tor }, proxyRouter) { tabId, url -> sessionUseCases.loadUrl(url, tabId) }
+    }
     /** Her profilin kendi VPN kuralı (genel ayarı izle, kapalı ya da belirli bir sunucu). */
     val profileVpn by lazy { com.gtarayici.browser.vpn.ProfileVpn(context, vpn, store, applicationScope) }
     val webApkInstaller by lazy { com.gtarayici.browser.webapk.WebApkInstaller(context, this) }
@@ -389,8 +402,8 @@ class Components(private val context: Context) {
             applicationScope,
             vault = vault,
             encryptPrivate = { settings.encryptPrivateDownloads.value },
-            // VPN yalnızca gizli sekmelerdeyse gizli sekme indirmeleri VPN'den, diğerleri doğrudan gider.
-            privateProxy = { vpn.privateProxyPort.value },
+            // Tor ya da yalnızca gizli sekmelerde VPN açıksa gizli sekme indirmeleri oradan gider.
+            privateProxy = { vpn.privatePort() },
             direct = { private -> com.gtarayici.browser.downloads.manager.ProxiedClient { vpn.javaProxy(private = private) } },
             userAgent = { runCatching { org.mozilla.geckoview.GeckoSession.getDefaultUserAgent() }.getOrNull() },
             prefs = downloadPrefs,

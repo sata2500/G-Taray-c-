@@ -142,6 +142,9 @@ class AppSettings(context: Context) {
     private val fingerprintPref = enum("fingerprint_guard", com.gtarayici.browser.reflex.FingerprintGuard.PRIVATE)
     private val localNetworkPref = bool("local_network_guard", false)
     private val shortReferrerPref = bool("short_referrer", false)
+    private val torPrivatePref = bool("tor_private", false)
+    private val torPathPref = enum("tor_path", com.gtarayici.browser.tor.TorPath.AUTO)
+    private val torBridgesPref = string("tor_bridges", "")
     private val cleanLinksPref = bool("clean_links", true)
     private val menuPinsPref = string("menu_pins_v3", DEFAULT_MENU_PINS)
 
@@ -202,6 +205,9 @@ class AppSettings(context: Context) {
     val shortReferrer get() = shortReferrerPref.flow
 
     /** Paylaşılan ve kopyalanan bağlantılardan izleme parametreleri çıkarılsın. */
+    val torPrivate get() = torPrivatePref.flow
+    val torPath get() = torPathPref.flow
+    val torBridges get() = torBridgesPref.flow
     val cleanLinks get() = cleanLinksPref.flow
     val appLinks get() = appLinksPref.flow
 
@@ -218,6 +224,9 @@ class AppSettings(context: Context) {
     fun setFingerprintGuard(value: com.gtarayici.browser.reflex.FingerprintGuard) = fingerprintPref.set(value)
     fun setLocalNetworkGuard(value: Boolean) = localNetworkPref.set(value)
     fun setShortReferrer(value: Boolean) = shortReferrerPref.set(value)
+    fun setTorPrivate(value: Boolean) = torPrivatePref.set(value)
+    fun setTorPath(value: com.gtarayici.browser.tor.TorPath) = torPathPref.set(value)
+    fun setTorBridges(value: String) = torBridgesPref.set(value)
     fun setCleanLinks(value: Boolean) = cleanLinksPref.set(value)
 
     /** Bağlantının paylaşılacak hali. */

@@ -1067,6 +1067,173 @@ def reflex_levels():
         shot("duzey-" + ("yerel" if "10.0" in url else "vikipedi"))
 
 
+def private_open(url):
+    """Yeni gizli sekmede adres açar; yavaş emülatör harf atlayabildiği için yazı denetlenir."""
+    start(action="NEW_PRIVATE_TAB")
+    see(r"Gizli arama yap veya adres gir", 25)
+    time.sleep(2)
+    for _ in range(5):
+        for i in range(0, len(url), 9):
+            type_text(url[i:i + 9])
+        time.sleep(1)
+        field = [n.text for n in s.nodes() if n.cls == "EditText"]
+        if field and field[0] == url:
+            break
+        say(f"  yazılan: {field}")
+        if find(r"Temizle", 1):
+            tap(r"Temizle", 2)
+    key("KEYCODE_ENTER")
+
+
+def leaks():
+    path = os.path.join(os.environ["SITE_KOK"], "sizinti.log")
+    return open(path).read().split() if os.path.exists(path) else []
+
+
+def listen(name):
+    """Telefondan çıkan bütün trafiği dosyaya yazar."""
+    subprocess.Popen(["adb", "shell", f"tcpdump -i any -n -s 0 -w /data/local/tmp/{name}.pcap 'not host 127.0.0.1' >/dev/null 2>&1"])
+    time.sleep(2)
+
+
+def heard(name):
+    sh("pkill -INT tcpdump")
+    time.sleep(2)
+    size = sh(f"stat -c %s /data/local/tmp/{name}.pcap").strip()
+    def count(what):
+        return int(sh(f"grep -a -o -i '{what}' /data/local/tmp/{name}.pcap | wc -l").strip() or 0)
+    udp = sh(f"tcpdump -n -r /data/local/tmp/{name}.pcap 'udp and not port 53 and not port 443 and not port 5353 and not port 123 and not port 67 and not port 68' 2>/dev/null | head -8").strip()
+    dns = sh(f"tcpdump -n -r /data/local/tmp/{name}.pcap 'port 53' 2>/dev/null | grep -oE '(A|AAAA|HTTPS|Type65)\\? [^ ]+' | sort | uniq -c | sort -rn | head -14").strip()
+    say(f"  dinleme {name}: {size} bayt\n  DNS: {dns}\n  başka UDP: {udp or 'yok'}")
+    return count, udp
+
+
+@step("Tor: açma ve bağlanma")
+def tor_on():
+    root()
+    menu(r"Ayarlar")
+    tap(r"Ayarlarda ara")
+    for _ in range(4):
+        type_text("gizli sekmelerde")
+        if find(r"Gizli sekmelerde ekran görüntüsünü engelle", 5):
+            break
+        tap(r"Temizle", 3)
+    tap(r"Gizli sekmelerde ekran görüntüsünü engelle", 5)
+    home()
+    start(action="NEW_PRIVATE_TAB")
+    see(r"Gizli arama yap veya adres gir", 25)
+    for _ in range(3):
+        if find(r"Sekmeler: \d+", 3):
+            break
+        back()
+        time.sleep(2)
+    tap(r"Gizli sekmelerde Tor", 10)
+    shot("tor-baglaniyor")
+    began = time.time()
+    see(r"Tor bağlı.*", 150)
+    shot("tor-bagli")
+    return f"{int(time.time() - began)} sn"
+
+
+@step("Tor: gizli sekme Tor'dan, normal sekme doğrudan")
+def tor_check():
+    s.killing = True
+    listen("gizli")
+    private_open("check.torproject.org")
+    see(r"Congratulations.*", 90)
+    shot("tor-sinama-gizli")
+    count, udp = heard("gizli")
+    if n := count("check.torproject.org"):
+        raise Missing(f"gizli sekmenin site adı Tor dışında göründü ({n})")
+    listen("normal")
+    open_url("https://check.torproject.org/", r"Sorry.*", 60)
+    shot("tor-sinama-normal")
+    count, _ = heard("normal")
+    if not count("check.torproject.org"):
+        raise Missing("dinleme çalışmıyor: normal sekmenin adı görünmedi")
+
+
+@step("Tor: WebRTC ve ad sızıntısı")
+def tor_webrtc():
+    listen("webrtc")
+    private_open("browserleaks.com/webrtc")
+    see(r".*WebRTC Leak.*", 90)
+    time.sleep(12)
+    swipe(0.7, 0.4)
+    shot("tor-webrtc")
+    say(f"  sayfa: {[t[:60] for t in s.texts()][:40]}")
+    count, udp = heard("webrtc")
+    if n := count("browserleaks"):
+        raise Missing(f"site adı Tor dışında göründü ({n})")
+    if udp:
+        raise Missing(f"WebRTC Tor dışına UDP gönderdi: {udp[:200]}")
+
+
+@step("Tor: yerel adres ve yeni devre")
+def tor_circuit():
+    before = len(leaks())
+    private_open("10.0.2.2:8099/sizinti.html")
+    time.sleep(12)
+    shot("tor-yerel-adres")
+    if len(leaks()) > before:
+        raise Missing(f"gizli sekme doğrudan bağlandı: {leaks()[before:]}")
+    private_open("check.torproject.org")
+    see(r"Congratulations.*", 90)
+    old = [t for t in s.texts() if re.search(r"\d+\.\d+\.\d+\.\d+", t)]
+    menu(r"Yeni Tor devresi", 6)
+    time.sleep(8)
+    see(r"Congratulations.*", 90)
+    say(f"  çıkış: {old} → {[t for t in s.texts() if re.search(r'[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+', t)]}")
+
+
+@step("Tor: soğuk açılışta sızıntı")
+def tor_cold():
+    s.killing = True
+    before = len(leaks())
+    for i in range(2):
+        key("KEYCODE_HOME")
+        time.sleep(2)
+        sh(f"kill -9 {s.pid()}")
+        time.sleep(1)
+        start(action="NEW_PRIVATE_TAB")
+        for _ in range(40):
+            if find(r"Gizli arama yap veya adres gir", 0):
+                break
+        for part in ("10.0.2.2:", "8099/", "sizinti", ".html"):
+            type_text(part)
+        key("KEYCODE_ENTER")
+        time.sleep(1)
+        shot(f"tor-soguk-{i}")
+        time.sleep(15)
+        if len(leaks()) > before:
+            raise Missing(f"açılışta gizli sekme doğrudan bağlandı: {leaks()[before:]}")
+    open_url(f"{SITE}/sizinti.html", r"Doğrudan bağlanıldı")  # normal sekme çalışıyor, sayaç da
+    if len(leaks()) == before:
+        raise Missing("sayaç çalışmıyor")
+
+
+@step("Tor: kapatma")
+def tor_off():
+    start(action="NEW_PRIVATE_TAB")
+    see(r"Gizli arama yap veya adres gir", 25)
+    for _ in range(3):
+        if find(r"Sekmeler: \d+", 3):
+            break
+        back()
+        time.sleep(2)
+    tap(r"Gizli sekmelerde Tor", 10)
+    see(r"Tor kapatılsın mı\?", 6)
+    shot("tor-kapatma")
+    tap(r"Sekmeleri kapat ve sürdür")
+    time.sleep(3)
+    before = len(leaks())
+    home()
+    private_open("10.0.2.2:8099/sizinti.html")
+    see(r"Doğrudan bağlanıldı", 30)
+    if len(leaks()) == before:
+        raise Missing("Tor kapandığı halde sayfa açılmadı")
+
+
 @step("Oynatıcı ayarı")
 def player_setting():
     menu(r"Ayarlar")
@@ -1530,6 +1697,7 @@ def shorts_compare():
 
 
 PARTS = {
+    "tor": [tor_on, tor_check, tor_webrtc, tor_circuit, tor_cold, tor_off, find_in_page],
     "reflex": [reflex, hide_part, my_filters, hide_part_private, reflex_levels, find_in_page],
     "shorts": [real_shorts, shorts_compare],
     "hareket": [short_feed, pull_refresh, motion, real_shorts],
