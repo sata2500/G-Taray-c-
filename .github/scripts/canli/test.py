@@ -1004,15 +1004,25 @@ def watch(page, title):
 
 def paused():
     """Duraklatır: denetimler o zaman gizlenmez, düğmelere adlarıyla dokunulabilir."""
-    time.sleep(5)
-    sh(f"input tap {s.W // 2} {int(s.H * .42)}; input tap {s.W // 2} {int(s.H * .42)}")
-    time.sleep(1.5)
-    for _ in range(3):
-        if find(r"Oynatıcı ayarları", 2):
-            break
-        s.click(s.W * 0.5, s.H * 0.3)
-        time.sleep(1)
-    see(r"Oynat", 5)
+    for _ in range(4):
+        time.sleep(5)  # açık denetimler gizlensin
+        if find(r"Duraklat", 0) is None and find(r"Oynat", 0):
+            return
+        sh(f"input tap {s.W // 2} {int(s.H * .3)}; input tap {s.W // 2} {s.H // 2}")
+        if find(r"Oynat", 4):
+            return
+    raise Missing("duraklatılamadı")
+
+
+def drag(name, x1, y1, x2, y2):
+    """Kesintisiz sürükleme; ortasında ekran görüntüsü alınır (ağır emülatörde bekleyen parmak basılı tutma sayılır)."""
+    import threading
+    move = threading.Thread(target=sh, args=(f"input swipe {int(x1)} {int(y1)} {int(x2)} {int(y2)} 4000",))
+    move.start()
+    time.sleep(2.2)
+    shot(name)
+    move.join()
+    time.sleep(1)
 
 
 def finger(name, moves, wait=1.2):
@@ -1037,8 +1047,9 @@ def player_controls():
     w, h = s.W, s.H
     finger("hiz", [(w * .5, h * .5), (w * .6, h * .5), (w * .7, h * .5), (w * .8, h * .5)])
     finger("hiz-sola", [(w * .5, h * .5), (w * .4, h * .5), (w * .3, h * .5)])
-    finger("ses", [(w * .8, h * .6), (w * .8, h * .55), (w * .8, h * .4), (w * .8, h * .2), (w * .8, h * .1)], 0)
-    finger("sar", [(w * .3, h * .55), (w * .35, h * .55), (w * .5, h * .55), (w * .6, h * .55)], 0)
+    drag("ses", w * .8, h * .7, w * .8, h * .1)
+    drag("parlaklik", w * .2, h * .3, w * .2, h * .6)
+    drag("sar", w * .2, h * .55, w * .8, h * .55)
     sh(";".join(f"input tap {int(w * .85)} {int(h * .5)}" for _ in range(3)))
     shot("cift-dokunma")
     paused()
@@ -1064,7 +1075,7 @@ def player_controls():
     if find(r"(Telefon bu işleme yetişemediği|Bu videonun ses biçiminde).*", 0):
         say("  not: ayıklama kullanılamadı")
     tap(r"Kapalı", 3)
-    back(2)
+    back()
     sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1")
     time.sleep(4)
     shot("denetimler-yatay")

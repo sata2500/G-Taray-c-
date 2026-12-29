@@ -168,6 +168,12 @@ internal fun PlayerScreen(
     var chrome by remember { mutableStateOf(true) }
     var locked by remember { mutableStateOf(false) }
     var panel by remember { mutableStateOf<PanelPage?>(null) }
+    /** Panelin açıldığı sayfa: düğmesinden doğrudan açılan sayfa geri tuşuyla kapanır, ana sayfaya uğramaz. */
+    var opened by remember { mutableStateOf(PanelPage.MAIN) }
+    fun open(page: PanelPage) {
+        opened = page
+        panel = page
+    }
     var hint by remember { mutableStateOf<Pair<ImageVector, String>?>(null) }
     var held by remember { mutableStateOf<Float?>(null) }
     var seeking by remember { mutableStateOf<Long?>(null) }
@@ -186,7 +192,7 @@ internal fun PlayerScreen(
     }
     LaunchedEffect(hint) { if (hint != null) { delay(900); hint = null } }
     LaunchedEffect(jump) { if (jump != null) { delay(700); jump = null } }
-    BackHandler(enabled = panel != null) { panel = if (panel == PanelPage.MAIN) null else PanelPage.MAIN }
+    BackHandler(enabled = panel != null) { panel = if (panel == PanelPage.MAIN || panel == opened) null else PanelPage.MAIN }
 
     fun preview(ms: Long) {
         seeking = ms
@@ -358,7 +364,7 @@ internal fun PlayerScreen(
                         GlassGroup {
                             if (!audioOnly) Action(Icons.Rounded.LockOpen, R.string.own_player_lock) { locked = true }
                             onPip?.let { Action(Icons.Rounded.PictureInPictureAlt, R.string.own_player_pip, onClick = it) }
-                            Action(Icons.Rounded.Tune, R.string.player_settings) { panel = PanelPage.MAIN }
+                            Action(Icons.Rounded.Tune, R.string.player_settings) { open(PanelPage.MAIN) }
                         }
                     }
 
@@ -383,7 +389,7 @@ internal fun PlayerScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) { Transport(state, waiting, onSkip) }
                         }
-                        TimeRow(state, seeking, chapters) { panel = PanelPage.CHAPTERS }
+                        TimeRow(state, seeking, chapters) { open(PanelPage.CHAPTERS) }
                         if (!state.live) {
                             SeekBar(
                                 position = seeking ?: state.position,
@@ -394,7 +400,7 @@ internal fun PlayerScreen(
                                 onDone = { gestures.dragEnd(Drag.SEEK, cancelled = false) },
                             )
                         }
-                        BottomRow(state, qualities, subtitles, audioOnly, onPanel = { panel = it }) {
+                        BottomRow(state, qualities, subtitles, audioOnly, onPanel = ::open) {
                             if (state.zoom != 1f) gestures.resetZoom() else state.resize = (state.resize + 1) % RESIZE.size
                             hint = Icons.Rounded.AspectRatio to resources.getString(RESIZE[state.resize].second)
                         }
