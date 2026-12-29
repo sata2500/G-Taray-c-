@@ -18,7 +18,7 @@ Global Privacy Control, çerez pencerelerini reddetme, zararlı bağlantı uyar�
 | Tor | `info.guardianproject:tor-android` 0.4.9.18.1, BSD lisanslı; arm64 kitaplığı sıkıştırılmış ~3 MB, 16 KB sayfalara uygun | Yapılabilir. 27 MB'lık ülke dosyaları pakete konmaz |
 | Tor'un sınırı | Brave bile Tor penceresinin Tor Browser'ın yerini tutmadığını söyler ([tartışma](https://www.triplebit.org/blog/2025/02/26/in-defense-of-braves-private-window-with-tor/)) | Arayüz bunu açıkça yazar: IP gizlenir, tam anonimlik için Tor Browser |
 
-## 1. aşama — Benim filtrelerim (0.46.0)
+## 1. aşama — Filtrelerim (0.46.0, yapıldı)
 
 - **Öğe gizle:** menüden açılır. Dokunulan bölüm çerçevelenir; "Genişlet / Daralt" ile üst ya da alt öğe seçilir,
   "Önizle" ile gizlenir, "Kaydet" ile kalıcı olur. Seçici: önce kararlı `id`, sonra sınıf, en son sıra; rastgele
@@ -26,16 +26,17 @@ Global Privacy Control, çerez pencerelerini reddetme, zararlı bağlantı uyar�
 - **Filtre listesi:** Reflex sayfasında siteye göre gruplu; aç/kapat, sil, elle ekle, dışa/içe aktar.
 - **Yazım:** `site##seçici` (gizle), `site#@#seçici` (istisna), `||alan^` (isteği engelle), `@@||alan^` (izin ver),
   `!` (açıklama). Desteklenmeyen satır sessizce yutulmaz, nedeni söylenir.
-- **Çalışma:** gizleme, sayfa çizilmeden önce `document_start`'ta stil olarak eklenir; istek engelleme `webRequest` ile.
+- **Çalışma:** gizleme, sayfa çizilmeden önce `document_start`'ta stil olarak eklenir; istek engelleme motorun kendi kural sistemiyle (declarativeNetRequest).
   Gizli sekmede kaydedilen filtre, siteyi ele vereceği için yalnız oturum boyunca tutulur; kalıcı kayıt ayrıca sorulur.
 - **Yedek:** filtreler uygulama yedeğine girer.
 
 ## 2. aşama — Daha fazla koruma (0.46.0)
 
 - Hazır düzeyler: **Dengeli · Güçlü · En üst**. Her düzeyin neyi değiştirdiği ve hangi siteleri bozabileceği yazılır.
-- Parmak izi koruması, yerel ağ koruması, kapatınca silme (çerez/geçmiş; seçilen siteler hariç), siteler arası
-  yönlendiren (Referer) bilgisini kısaltma, paylaşılan bağlantıdan izleme parametrelerini silme.
-- Site panelinde "Bu site bozuk görünüyor": korumaları o sitede tek dokunuşla gevşetir.
+- Parmak izi koruması, yerel ağ koruması, siteler arası yönlendiren (Referer) bilgisini kısaltma, paylaşılan
+  bağlantıdan izleme parametrelerini silme yapıldı.
+- Sonraya kaldı: kapatınca silme (motor "şu siteler hariç" silmeyi desteklemiyor; ayrı bir çözüm gerekiyor) ve site
+  panelinde bütün korumaları o sitede gevşeten tek düğme.
 
 ## 3. aşama — Tor (0.47.0, isteğe bağlı)
 

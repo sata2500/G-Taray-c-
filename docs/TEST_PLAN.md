@@ -91,6 +91,14 @@ Her adımda: ekran görüntüsü (açık tema, koyu tema, gizli sekme), `logcat`
 - [ ] Tarama verilerini temizle → "Geri al" kapanan sekmeleri getirmemeli
 - [ ] WebRTC sızıntı testi (ör. browserleaks.com/webrtc) VPN açık ve kapalıyken
 
+### 4b. Bölüm gizleme ve filtreler (0.46.0, `canli-reflex`)
+- [ ] Bölüm gizle: dokunma (bağlantı açılmaz), genişlet/daralt, benzerleri, önizleme, kaydetme, "Geri al"
+- [ ] Gizlenen bölüm sayfa yeniden açılınca hiç görünmez; filtre silinince geri gelir
+- [ ] Ekranı kaplayan pencere gizlenince sayfa kaydırılır
+- [ ] Gizli sekmede eklenen filtre diske yazılmaz, son gizli sekme kapanınca silinir, "Kalıcı yap" çalışır
+- [ ] `||alan^` isteği engeller; hatalı satırın nedeni yazar; dosyaya kaydet / dosyadan al; yedekten geri gelir
+- [ ] Koruma düzeyleri: En üst düzeyde büyük siteler açılıyor; paylaşılan bağlantıda izleme parametresi yok
+
 ### 4a. Reflex, bağlantılar ve G Oynatıcı (0.41.0)
 Emülatör: `ui-screenshots.yml` → `canli-yenilik` (elle). Gerçek cihazda denenecekler:
 - Google Play sayfası bağlantısı: sorulur, kabul edilince Play Store açılır; "Tarayıcıda kal" sayfada bırakır.

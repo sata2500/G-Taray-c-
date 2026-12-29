@@ -1,9 +1,9 @@
-## Yeni oynatıcı ve kalıcı gizli sekmeler
+## Reflex güçlendi: istemediğiniz bölümleri siz kaldırın
 
-- **Yenilenen G Oynatıcı:** Sayfadaki ve indirdiğiniz videolar artık aynı, daha şık oynatıcıda açılır. Bütün ayarlar videoyu kapatmayan tek bir panelde.
-- **Parmağınızla hız ayarı:** Videoya basılı tutunca 2 kat hızlanır; parmağınızı kaldırmadan sağa kaydırınca 4 kata kadar hızlanır, sola kaydırınca yavaşlar.
-- **Konuşmayı öne çıkar:** Müziği ve gürültüyü kısar ya da kaldırır, konuşmalar kalır. İşlem telefonunuzda yapılır. Şarkı sözleri de insan sesi olduğu için kalabilir.
-- **Daha fazlası:** %300'e kadar ses yükseltme, gece modu, ekolayzır, A–B tekrarı, uyku zamanlayıcısı, iki parmakla büyütme, altyazı boyutu ve gecikmesi, YouTube bölümleri.
-- **Gizli sekmeler siz isteyene kadar açık:** Sekmelerin ne zaman kapanacağını seçebilirsiniz: uygulama kapanınca, 15 dakika ile 1 hafta arasında ya da hiçbir zaman. Saklanan sekmeler telefonunuzda şifrelidir.
-- **Gizli sekme görünümü:** Artık temanız korunur, yalnız vurgular mor olur ve adres çubuğunda gizli işareti görünür. Ayarlardan değiştirebilirsiniz.
-- **Adres çubuğu yoldan çekildi:** Sayfayı kaydırınca küçük adres kutusu kalmaz; YouTube gibi sitelerin alt düğmeleri açıkta kalır.
+- **Bölüm gizle:** Sitede sizi rahatsız eden bir bölüme dokunun, gizleyin; bir daha görünmesin. Menüden ya da site bilgisinden açılır. Benzer bölümleri tek seferde seçebilir, gizlemeden önce önizleyebilirsiniz.
+- **Ekranı kaplayan pencereler:** Site bir pencere yüzünden kaydırmayı kapattıysa, pencereyi gizleyince kaydırma da açılır.
+- **Filtrelerim:** Gizledikleriniz Reflex sayfasında siteye göre listelenir. Kapatabilir, silebilir, kendiniz filtre yazabilir, istemediğiniz adresleri engelleyebilir, listeyi dosyaya kaydedip geri alabilirsiniz. Uygulama yedeğine de girer.
+- **Gizli sekmede iz bırakmaz:** Orada gizledikleriniz yalnızca gizli sekmeler açıkken geçerlidir; isterseniz kalıcı yaparsınız.
+- **Koruma düzeyleri:** Dengeli, Güçlü ve En üst arasından seçin; her birinin neyi değiştirdiği altında yazar.
+- **Yeni korumalar:** Parmak izi koruması, evinizdeki aygıtlara izinsiz erişimi engelleyen yerel ağ koruması ve geldiğiniz sayfayı gizleme.
+- **Temiz bağlantılar:** Paylaştığınız ve kopyaladığınız bağlantılardan izleme parametreleri çıkarılır.

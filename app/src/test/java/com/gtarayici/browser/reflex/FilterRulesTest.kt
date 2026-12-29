@@ -15,7 +15,7 @@ class FilterRulesTest {
         assertEquals(FilterRule.Hide(listOf("a.com", "b.com"), listOf("x.a.com"), "#kutu"), rule("a.com, b.com,~x.a.com###kutu"))
         assertEquals(FilterRule.Hide(emptyList(), emptyList(), ".ad"), rule("##.ad"))
         assertEquals(FilterRule.Hide(listOf("a.com"), emptyList(), ".ad", exception = true), rule("a.com#@#.ad"))
-        assertEquals(FilterRule.Hide(listOf("xn--rnek-5qa.com"), emptyList(), ".ad"), rule("örnek.com##.ad"))
+        assertEquals(FilterRule.Hide(listOf("xn--rnek-4qa.com"), emptyList(), ".ad"), rule("örnek.com##.ad"))
         assertEquals("a[href=\"x,{y}\"]:not(.b, .c)", (rule("a.com##a[href=\"x,{y}\"]:not(.b, .c)") as FilterRule.Hide).selector)
         assertEquals("div:has(> .reklam)", (rule("a.com##div:has(> .reklam)") as FilterRule.Hide).selector)
     }
