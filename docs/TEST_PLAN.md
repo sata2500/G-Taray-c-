@@ -85,7 +85,7 @@ Her adımda: ekran görüntüsü (açık tema, koyu tema, gizli sekme), `logcat`
 
 ### 4. Gizlilik ve güvenlik
 - [ ] Reklam/izleyici engelleme (ör. bir haber sitesi), çerez penceresinin otomatik reddi
-- [ ] Yalnızca HTTPS (http:// adresi), Global Privacy Control
+- [ ] Yalnızca HTTPS (http:// adresi), "Verilerimi satmayın isteği" (GPC)
 - [ ] Güvenli DNS: sağlayıcı seçimi, özel adres, katı mod
 - [ ] Uygulama parolası; kilitli gizli sekmeler; kilitli profil; gizli sekmelerde ekran görüntüsü engeli
 - [ ] Tarama verilerini temizle → "Geri al" kapanan sekmeleri getirmemeli
@@ -146,7 +146,11 @@ Emülatör: `ui-screenshots.yml` → `canli-yenilik` (elle). Gerçek cihazda den
 - [ ] Yer imleri: düzenle (ad, adres, klasör), klasöre taşı, klasör yeniden adlandır/kaldır, arama
 
 ### 11. Ayarlar
-- [ ] Kategoriler ve arama ("dns", "pip", "çubuk" gibi)
+- [ ] Girişteki durum satırları ayar değişince güncellenir; Reflex kartı kapalı korumaları adıyla yazar
+- [ ] Reflex: düzey seçimi, "Hepsini aç", alt sayfalar; "Gizli sekmeler"e geçip geri gelince Reflex'e dönülür
+- [ ] Reklam engelleyici anahtarı kapatıp açar (Eklentiler sayfasında da aynı durum görünür)
+- [ ] Satır içi seçenekler ve yazı boyutu kaydırıcısı; büyük yazıda seçenekler alt alta dizilir
+- [ ] Arama ("dns", "pip", "çubuk", "şifre", "gece" gibi)
 - [ ] Her anahtarın gerçekten etkili olması (özellikle hareketler, sekme uyutma, otomatik PiP)
 
 ### 12. VPN
@@ -156,7 +160,7 @@ Emülatör: `ui-screenshots.yml` → `canli-yenilik` (elle). Gerçek cihazda den
 - [ ] VPN koparsa trafik dışarı sızmamalı (sunucuyu kapatıp deneme)
 
 ### 13. Güncelleme
-- [ ] Ayarlar → Güncellemeler → denetle (hata ayıklama sürümünde otomatik denetim kapalıdır, elle denenir)
+- [ ] Ayarlar → Hakkında ve güncelleme → denetle (hata ayıklama sürümünde otomatik denetim kapalıdır, elle denenir)
 
 ### 14. Boyut ve hız deneyleri
 - [ ] `libmegazord.so` (8 MB) ve `libcrashtools.so` (2,4 MB) paketten çıkarılıp uygulamanın açıldığı ve

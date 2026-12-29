@@ -97,7 +97,7 @@ Kurallar: ekranlarda elle `dp`/`Color` yok; her bileşenin açık/koyu/gizli/bü
 `key` verilir, durum seçicileri dar tutulur.
 
 ### Reflex ve G Oynatıcı
-- **Reflex**, bütün güvenlik ve gizlilik korumalarının ortak adıdır; yazımı her yerde "Reflex"tir. Tek yeri ayarlardaki "Reflex koruması" sayfasıdır; menü, ana sayfa ve tanıtım oraya götürür.
+- **Reflex**, bütün güvenlik ve gizlilik korumalarının ortak adıdır; yazımı her yerde "Reflex"tir. Yeri ayarlardaki "Reflex koruması" sayfası ve üç alt sayfasıdır; menü, ana sayfa ve tanıtım oraya götürür.
 - **Bölüm gizle:** seçim sayfada, düğmeler uygulamanın çubuğundadır (adres çubuğunun yerinde). Site bu çubuğu göremez ve taklit edemez. Bütün sayfayı gizleyecek filtre kaydedilmez.
 - **Filtrelerim:** kullanılamayan satır sessizce atılmaz, nedeni yazılır. Gizli sekmede eklenenler diske yazılmaz.
 - **Tor:** bağlanana kadar gizli sayfanın yerinde yüzde ve bekleme nedeni görünür; bağlanamazsa nedeni ve çıkış yolu yazılır, sayfa hiçbir zaman sessizce Tor'suz açılmaz.
@@ -110,6 +110,14 @@ Kurallar: ekranlarda elle `dp`/`Color` yok; her bileşenin açık/koyu/gizli/bü
 - Sayfanın üstüne video düğmesi konmaz: "Videoyu indir" ve "Oynatıcıda aç" menünün başındadır. Yüklü web uygulamalarında menü olmadığı için tek küçük düğme (asistan) vardır; dokunulmazsa soluklaşıp kenara çekilir.
 - Oynatıcı kendiliğinden açılırken sayfanın videosu önce durdurulur (`takeover.js`), açılamazsa sayfaya geri verilir; ikisi hiçbir zaman birlikte oynamaz.
 - Altyazı: yayının içindekiler ile dışarıdan gelenler (YouTube, sayfadaki `<track>` ve .vtt/.srt dosyaları) aynı menüdedir; telefonun altyazı görünümüyle yazılır. Seçilen dil ya da "kapalı" hatırlanır. Otomatik çeviri yalnızca istenince alınır; alınamazsa özgün dil gösterilir ve söylenir.
+
+### Ayarların düzeni (0.48.0)
+- **Giriş durumu söyler:** en üstte Reflex kartı, altında üç başlıkta konu sayfaları vardır. Satırın açıklaması içindekileri saymaz, o sayfanın şu anki halini yazar ("Güvenli DNS: Cloudflare").
+- **Bir sayfa, bir konu:** sayfa bir iki ekranı geçerse bölünür. Yeni ayar `SettingsPage` ağacındaki konusuna eklenir; "Genel" ya da "Gelişmiş" gibi torba sayfa açılmaz.
+- **Reflex'te sıra:** durum → düzey seçimi → tek tek ayarlar (reklam ve izleyiciler, zararlı siteler, kimlik ve izler). Kapalı korumalar adıyla yazılır.
+- **Denetim seçimi:** aç/kapat → anahtar; iki üç kısa seçenek → satır içinde `SegmentedRow`; basamaklı değer → örnekli `StepsRow`; uzun liste → alttan açılan `ChoiceSheet`. Pencere yalnız yazı girişi ve geri alınamaz işler içindir.
+- **Açıklama tek cümledir**, sonucu anlatır. Grubun tamamını ilgilendiren gizlilik bilgisi kartın altındaki nottadır. Kapalı ayarın simgesi soluktur.
+- **Arama** satırı yerinde değiştirtir, bulunduğu yolu gösterir ve günlük sözcükleri de tanır ("şifre", "gece").
 
 ### Hareket ve geçişler (0.44.0)
 - Bir sayfa, onu açan düğmeden gelir ve oraya döner: sekmeler sayaçtan büyür, seçilen sekme kartına yaklaşarak açılır, arama alttan yükselir, diğer sayfalar yandan kayar (`PageMotion`). Tam ekran geçişlerinde boyut animasyonu kullanılmaz; sayfa boş boyuttan, sol üst köşeden büyüyordu.
