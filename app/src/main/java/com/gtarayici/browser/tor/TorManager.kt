@@ -9,9 +9,9 @@ import androidx.core.content.edit
 import com.gtarayici.browser.diagnostics.Diagnostics
 import com.gtarayici.browser.settings.AppSettings
 import java.io.File
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -68,7 +68,8 @@ class TorManager(
     private val attempt = MutableStateFlow(0)
 
     private var connection: ServiceConnection? = null
-    private var service: TorService? = null
+    private var control: TorControl? = null
+    private val socket by lazy { File(context.getDir("TorService", Context.MODE_PRIVATE), "data/ControlSocket") }
     private var running: Setup? = null
     private var socksPort: Int? = null
     private val transports by lazy { Transports(File(context.noBackupFilesDir, "tor-pt")) }
@@ -126,8 +127,8 @@ class TorManager(
     /** Bütün siteler için yeni devre (yeni çıkış adresi). */
     fun newCircuits() {
         router.tor(socksPort ?: ProxyRouter.DEAD_PORT, java.util.UUID.randomUUID().toString())
-        val tor = service ?: return
-        scope.launch(Dispatchers.IO) { runCatching { tor.torControlConnection?.signal("NEWNYM") } }
+        val tor = control ?: return
+        scope.launch(Dispatchers.IO) { tor.signal("NEWNYM") }
     }
 
     private suspend fun apply(want: Want) {
@@ -199,12 +200,12 @@ class TorManager(
             val ports = transports.start(bridges.mapNotNull(TorConfig::transport).toSet())
             TorService.getTorrc(context).writeText(TorConfig.torrc(bridges, ports, upstream))
         }
-        val tor = bind() ?: return null
+        bind()
         var last = -1
         var changed = System.nanoTime()
         while ((System.nanoTime() - changed) / 1_000_000 < patience) {
             val (progress, port) = withContext(Dispatchers.IO) {
-                if (tor.torControlConnection == null) return@withContext null to null
+                val tor = control ?: TorControl.open(socket)?.also { control = it } ?: return@withContext null to null
                 val now = TorConfig.progress(tor.getInfo("status/bootstrap-phase"))
                 now to if (now == 100) TorConfig.port(tor.getInfo("net/listeners/socks")) else null
             }
@@ -220,30 +221,34 @@ class TorManager(
         return null
     }
 
-    private suspend fun bind(): TorService? {
-        val bound = CompletableDeferred<TorService>()
+    /** Servis bağlanınca Tor kendi iş parçacığında başlar; denetim bağlantısını [TorControl] kurar. */
+    private suspend fun bind() {
         val link = object : ServiceConnection {
-            override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
-                (binder as? TorService.LocalBinder)?.service?.let(bound::complete)
-            }
-
+            override fun onServiceConnected(name: ComponentName?, binder: IBinder?) = Unit
             override fun onServiceDisconnected(name: ComponentName?) = Unit
         }
         connection = link
         withContext(Dispatchers.Main) { context.bindService(Intent(context, TorService::class.java), link, Context.BIND_AUTO_CREATE) }
-        return withTimeoutOrNull(BIND_MS) { bound.await() }.also { service = it }
     }
 
-    /** Önce trafik ölü kapıya çevrilir, sonra Tor kapatılır. */
+    /** Önce trafik ölü kapıya çevrilir, sonra Tor kapatılır ve gerçekten durması beklenir (süreçte tek Tor çalışabilir). */
     private suspend fun stop() {
-        if (connection == null) return
+        val link = connection ?: return
         socksPort = null
         running = null
-        service = null
         router.tor(ProxyRouter.DEAD_PORT)
-        connection?.let { link -> withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main) { runCatching { context.unbindService(link) } } }
-        connection = null
-        transports.stop()
+        withContext(NonCancellable) {
+            withContext(Dispatchers.IO) {
+                (control ?: TorControl.open(socket))?.shutdown()
+                control = null
+            }
+            withContext(Dispatchers.Main) { runCatching { context.unbindService(link) } }
+            connection = null
+            withContext(Dispatchers.IO) {
+                withTimeoutOrNull(STOP_MS) { while (TorControl.listening(socket)) delay(100) }
+                transports.stop()
+            }
+        }
     }
 
     /** Tor beklenmedik biçimde durursa yeniden bağlanır. */
@@ -251,7 +256,7 @@ class TorManager(
         var silent = 0
         while (true) {
             delay(CHECK_MS)
-            val alive = withContext(Dispatchers.IO) { service?.getInfo("version") } != null
+            val alive = withContext(Dispatchers.IO) { control?.getInfo("version") } != null
             silent = if (alive) 0 else silent + 1
             if (silent < 2) continue
             Diagnostics.log("durdu, yeniden bağlanıyor", "tor")
@@ -265,7 +270,7 @@ class TorManager(
         var last = -1L
         var quiet = 0
         while (quiet < IDLE_CHECKS) {
-            val read = withContext(Dispatchers.IO) { service?.getInfo("traffic/read") }?.toLongOrNull() ?: return
+            val read = withContext(Dispatchers.IO) { control?.getInfo("traffic/read") }?.toLongOrNull() ?: return
             quiet = if (last >= 0 && read - last < IDLE_BYTES) quiet + 1 else 0
             last = read
             delay(CHECK_MS)
@@ -276,7 +281,7 @@ class TorManager(
         const val KEY_LAST_GOOD = "last_good"
         const val FIRST_PATIENCE_MS = 20_000L
         const val LAST_PATIENCE_MS = 75_000L
-        const val BIND_MS = 15_000L
+        const val STOP_MS = 5_000L
         const val CHECK_MS = 15_000L
         const val IDLE_CHECKS = 8
         const val IDLE_BYTES = 200_000L
