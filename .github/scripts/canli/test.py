@@ -844,6 +844,27 @@ def completion():
     say(f"  silip yazınca: {typed()!r}")
 
 
+@step("Hızlı yazma")
+def fast_typing():
+    """Adres çubuğuna arka arkaya yazılan harflerin hiçbiri kaybolmamalı (tamamlama varken ve yokken)."""
+    bad = []
+    for i, want in enumerate(("10.0.2.2:8099/index.html", "ornek-adres.com/uzun/yol/sayfa.html", "bugun hava nasil olacak istanbul") * 5):
+        start(action="NEW_TAB")
+        time.sleep(1.5)
+        type_text(want)
+        got = None
+        for _ in range(8):
+            time.sleep(1)
+            if (got := typed()) == want:
+                break
+        if got != want:
+            bad.append((i, want, got))
+            say(f"  {i}. deneme: {got!r}")
+    if bad:
+        raise Missing(f"{len(bad)}/15 yazımda harf kayboldu: {bad[:3]}")
+    return "15 yazım eksiksiz"
+
+
 @step("Geçmişte arama")
 def history_search():
     menu(r"Geçmiş")
@@ -1893,7 +1914,7 @@ PARTS = {
     "hiz": [speed_file, speed_stream],
     "duraklat": [pause_resume, download_kill],
     "indirme": [download, detect_video, detect_stream, detect_dash],
-    "adres": [completion, history_search, undo_after_leaving, process_text, widget, backup],
+    "adres": [completion, fast_typing, history_search, undo_after_leaving, process_text, widget, backup],
     "ayarlar": [settings, reflex_settings, theme, settings_search, backup, password],
     "araclar": [settings, reflex_settings, theme, settings_search, extensions, adblock, translate, qr, guide, report, page_tools, menu_edit, hostile_intents,
                 backup, vpn, password, monkey],
