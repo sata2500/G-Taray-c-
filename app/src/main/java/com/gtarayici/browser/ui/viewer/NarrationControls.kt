@@ -56,6 +56,7 @@ import java.util.Locale
 internal fun NarrationBar(
     narrator: BookNarrator,
     color: Color,
+    background: Color,
     away: Boolean,
     onFollow: () -> Unit,
     onSettings: () -> Unit,
@@ -74,7 +75,7 @@ internal fun NarrationBar(
             FilledIconButton(
                 onClick = { narrator.toggle() },
                 modifier = Modifier.size(52.dp),
-                colors = IconButtonDefaults.filledIconButtonColors(containerColor = color, contentColor = MaterialTheme.colorScheme.surface),
+                colors = IconButtonDefaults.filledIconButtonColors(containerColor = color, contentColor = background),
             ) {
                 Icon(
                     if (narrator.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,

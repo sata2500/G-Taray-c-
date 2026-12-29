@@ -67,6 +67,7 @@ import com.gtarayici.browser.ui.components.observe
 import mozilla.components.browser.state.state.content.DownloadState
 import com.gtarayici.browser.downloads.manager.DownloadCategories
 import com.gtarayici.browser.downloads.manager.DownloadCategory
+import com.gtarayici.browser.downloads.manager.DownloadTask
 import com.gtarayici.browser.downloads.manager.TaskStatus
 import com.gtarayici.browser.downloads.manager.WaitReason
 import androidx.compose.foundation.horizontalScroll
@@ -313,14 +314,11 @@ fun DownloadsScreen(
                                 Text(
                                     if (download.status == DownloadState.Status.FAILED && !restored) {
                                         stringResource(R.string.dm_preparing)
-                                    } else if (yt != null) youtubeStatusText(yt, download.url) else listOfNotNull(
-                                        downloadStatusText(download, live?.remainingMs ?: remaining, waiting, live?.stalled == true),
-                                        live?.speed?.takeIf { it > 0 }?.let {
-                                            stringResource(R.string.dm_speed, android.text.format.Formatter.formatShortFileSize(context, it))
-                                        },
-                                        live?.connections?.takeIf { it > 1 }?.let { pluralStringResource(R.plurals.dm_connections, it, it) },
-                                    ).joinToString(" · "),
+                                    } else if (yt != null) youtubeStatusText(yt, download.url) else {
+                                        downloadStatusText(download, live?.remainingMs ?: remaining, waiting, live)
+                                    },
                                     maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                                 // Neden indirilemediği ve ne yapılabileceği.
                                 failure?.let {
@@ -428,7 +426,7 @@ fun DownloadsScreen(
 }
 
 @Composable
-private fun downloadStatusText(download: DownloadState, remainingMs: Long? = null, waiting: WaitReason? = null, stalled: Boolean = false): String {
+private fun downloadStatusText(download: DownloadState, remainingMs: Long? = null, waiting: WaitReason? = null, live: DownloadTask? = null): String {
     val context = LocalContext.current
     val total = download.contentLength
     val size = when {
@@ -445,7 +443,7 @@ private fun downloadStatusText(download: DownloadState, remainingMs: Long? = nul
         waiting == WaitReason.WIFI -> stringResource(R.string.dlx_waiting_wifi)
         waiting == WaitReason.RETRY -> stringResource(R.string.dlx_waiting_retry)
         waiting == WaitReason.NETWORK -> stringResource(R.string.dlx_waiting_network)
-        stalled -> stringResource(R.string.dm_stalled)
+        live?.stalled == true -> stringResource(R.string.dm_stalled)
         else -> null
     } ?: when (download.status) {
         DownloadState.Status.COMPLETED -> stringResource(R.string.download_completed)
@@ -454,7 +452,16 @@ private fun downloadStatusText(download: DownloadState, remainingMs: Long? = nul
         DownloadState.Status.PAUSED -> stringResource(R.string.download_paused)
         else -> stringResource(R.string.download_in_progress)
     }
-    return listOfNotNull(status, size, left, UrlInput.host(download.url).ifBlank { null }).joinToString(" · ")
+    val running = download.status == DownloadState.Status.DOWNLOADING && waiting == null
+    return listOfNotNull(
+        status,
+        size,
+        live?.speed?.takeIf { it > 0 }?.let { stringResource(R.string.dm_speed, Formatter.formatShortFileSize(context, it)) },
+        left,
+        live?.connections?.takeIf { it > 1 }?.let { pluralStringResource(R.plurals.dm_connections, it, it) },
+        // Sürerken yer hız ve süreye kalır; site bitince görünür.
+        UrlInput.host(download.url).ifBlank { null }.takeIf { !running },
+    ).joinToString(" · ")
 }
 
 /** Süren YouTube indirmesi: "İndiriliyor · 120 MB / 700 MB · 2,1 MB/sn · yaklaşık 4 dk kaldı · 8 bağlantı". */

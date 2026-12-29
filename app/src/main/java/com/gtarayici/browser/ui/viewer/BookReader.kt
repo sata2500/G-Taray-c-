@@ -111,6 +111,7 @@ import com.gtarayici.browser.viewer.FileKind
 import com.gtarayici.browser.viewer.FileSource
 import com.gtarayici.browser.viewer.ReadingPositions
 import com.gtarayici.browser.viewer.Span
+import com.gtarayici.browser.viewer.TurkishHyphenation
 import com.gtarayici.browser.viewer.ZipEntries
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -358,11 +359,19 @@ internal fun BookReader(source: FileSource, onClose: () -> Unit) {
         val first by remember(list) { derivedStateOf { list.firstVisibleItemIndex } }
         // Alt bilgi: bölüm ve ilerleme (her zaman ince, dokununca kaydırıcıyla). Sesli okumada oynatma çubuğu.
         // Alt bilgi metnin üstüne binmesin: zemini her zaman sayfanın rengindedir.
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(style.theme.background.copy(alpha = 0.96f)).navigationBarsPadding()) {
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(style.theme.background).navigationBarsPadding()) {
             if (chrome) {
                 Slider(
                     value = first.toFloat() / items.lastIndex.coerceAtLeast(1),
                     onValueChange = { v -> scope.launch { list.scrollToItem((v * items.lastIndex).toInt()) } },
+                    // Uygulamanın değil sayfanın renkleri: açık sayfada koyu temanın soluk renkleri seçilmiyordu.
+                    colors = androidx.compose.material3.SliderDefaults.colors(
+                        thumbColor = style.theme.text,
+                        activeTrackColor = style.theme.text.copy(alpha = 0.7f),
+                        inactiveTrackColor = style.theme.text.copy(alpha = 0.2f),
+                        inactiveTickColor = Color.Transparent,
+                        activeTickColor = Color.Transparent,
+                    ),
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
@@ -371,6 +380,7 @@ internal fun BookReader(source: FileSource, onClose: () -> Unit) {
                 NarrationBar(
                     narrator = narrator,
                     color = style.theme.text,
+                    background = style.theme.background,
                     away = away,
                     onFollow = { scope.launch { list.animateScrollToItem(narrator.item.coerceAtLeast(0), -with(density) { 96.dp.roundToPx() }) } },
                     onSettings = { listenSettings = true },
@@ -524,7 +534,7 @@ internal fun BlockView(block: Block, style: ReaderStyle, document: Document, lan
             modifier = Modifier.padding(top = 20.dp, bottom = 10.dp),
         )
         is Block.Paragraph -> {
-            val text = annotated(block.spans)
+            val text = remember(block, language) { annotated(block.spans, language) }
             when {
                 block.quote -> Row(Modifier.padding(vertical = 6.dp)) {
                     Box(Modifier.width(3.dp).heightIn(min = 24.dp).background(textColor.copy(alpha = 0.3f)))
@@ -579,8 +589,10 @@ internal fun BlockView(block: Block, style: ReaderStyle, document: Document, lan
     }
 }
 
-private fun annotated(spans: List<Span>): AnnotatedString = buildAnnotatedString {
-    spans.forEach { span ->
+/** [language]: Türkçe metne heceleme işaretleri eklenir (bkz. [TurkishHyphenation]); yalnızca görüntüyü etkiler. */
+private fun annotated(spans: List<Span>, language: String? = "en"): AnnotatedString = buildAnnotatedString {
+    val soft = TurkishHyphenation.appliesTo(language, if (language.isNullOrBlank()) spans.joinToString("") { it.text } else "")
+    spans.map { if (soft) it.copy(text = TurkishHyphenation.soften(it.text)) else it }.forEach { span ->
         if (span.bold || span.italic) {
             withStyle(SpanStyle(fontWeight = if (span.bold) FontWeight.Bold else null, fontStyle = if (span.italic) FontStyle.Italic else null)) { append(span.text) }
         } else {
