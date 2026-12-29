@@ -54,10 +54,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -118,6 +121,14 @@ fun AssistantSheet(tabId: String, hasVideo: Boolean, actions: AssistantActions, 
     val url = tab.content.url
     var scan by remember { mutableStateOf<PageScan?>(null) }
     var siteOpen by remember { mutableStateOf(false) }
+    val scroll = rememberScrollState()
+    val siteTop = remember { intArrayOf(0) }
+    // Açılan ayarlar ekranın altında kalıp dokunma boşa gitmiş gibi görünmesin.
+    LaunchedEffect(siteOpen) {
+        if (!siteOpen) return@LaunchedEffect
+        repeat(2) { withFrameNanos { } }
+        scroll.animateScrollTo(minOf(siteTop[0], scroll.maxValue))
+    }
     val ownPlayer by components.settings.ownPlayer.collectAsState()
     LaunchedEffect(url) { scan = tab.engineState.engineSession?.let { components.resourceScanner.scan(it) } }
     fun run(action: () -> Unit): () -> Unit = {
@@ -135,7 +146,7 @@ fun AssistantSheet(tabId: String, hasVideo: Boolean, actions: AssistantActions, 
         modifier = Modifier.padding(horizontal = 8.dp),
     ) {
         Column(
-            Modifier.navigationBarsPadding().verticalScroll(rememberScrollState())
+            Modifier.navigationBarsPadding().verticalScroll(scroll)
                 .padding(start = Spacing.screen, end = Spacing.screen, bottom = Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
@@ -201,8 +212,13 @@ fun AssistantSheet(tabId: String, hasVideo: Boolean, actions: AssistantActions, 
             )
             MenuGrid(items, editing = false, pinnedIds = emptyList(), onTap = { run(it.onClick)() }, onLongPress = {})
 
-            FoundRow(Icons.Rounded.Tune, stringResource(R.string.assistant_site), stringResource(R.string.assistant_site_summary)) { siteOpen = !siteOpen }
-            if (siteOpen) SiteControls(tab)
+            Column(
+                Modifier.onPlaced { siteTop[0] = it.positionInParent().y.toInt() },
+                verticalArrangement = Arrangement.spacedBy(Spacing.md),
+            ) {
+                FoundRow(Icons.Rounded.Tune, stringResource(R.string.assistant_site), stringResource(R.string.assistant_site_summary)) { siteOpen = !siteOpen }
+                if (siteOpen) SiteControls(tab)
+            }
         }
     }
 }
