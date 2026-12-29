@@ -57,6 +57,10 @@ class VpnCore(private val context: Context, private val scope: CoroutineScope) {
         _state.value = if (isReady()) VpnCoreState.Ready else VpnCoreState.Missing
     }
 
+    /** Bileşen çalışıyor ama daha yenisi var (hız ve kararlılık düzeltmeleri); güncellemek isteğe bağlıdır. */
+    fun updateAvailable(): Boolean = isReady() && !File(context.applicationInfo.nativeLibraryDir, SING_BOX).exists() &&
+        runCatching { context.packageManager.getPackageInfo(PACKAGE, 0).longVersionCode < LATEST_VERSION }.getOrDefault(false)
+
     fun canInstall(): Boolean = context.packageManager.canRequestPackageInstalls()
 
     /** Bileşeni indirir ve kurar (kullanıcıdan bir kez onay istenir). */
@@ -130,6 +134,8 @@ class VpnCore(private val context: Context, private val scope: CoroutineScope) {
         const val PACKAGE = "com.gtarayici.vpncore"
         /** Bu uygulamanın beklediği en düşük bileşen sürümü (vpn-core/build.gradle.kts versionCode). */
         const val REQUIRED_VERSION = 1L
+        /** Bu uygulamayla yayınlanan bileşen sürümü: kurulu olan daha eskiyse güncelleme önerilir. */
+        const val LATEST_VERSION = 2L
         const val SING_BOX = "libsingbox.so"
         const val OPENVPN = "libopenvpn.so"
         const val OPENVPN_BRIDGE = "libovpnbridge.so"

@@ -144,6 +144,7 @@ object HumanErrors {
     /** Hiçbir kural tutmadığında işe göre en olası açıklama. */
     private fun areaDefault(area: ErrorArea): Problem = when (area) {
         ErrorArea.VpnLink -> Problem.InvalidLink
+        ErrorArea.VpnConnect, ErrorArea.VpnTest -> Problem.Unreachable
         else -> Problem.Unknown
     }
 

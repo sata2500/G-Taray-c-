@@ -71,6 +71,18 @@ class ShareLinkParserTest {
         assertEquals("obfs=http;obfs-host=a.com", json.getString("plugin_opts"))
     }
 
+    /** WireGuard'da adlar tünelin içinden çözülür; yoksa ziyaret edilen siteler operatöre görünür. */
+    @Test
+    fun wireGuardResolvesNamesInsideTheTunnel() {
+        fun dns(text: String) = VpnManager.buildConfig(VpnServer("id", "a", "wireguard", text), 10808, "8.8.8.8").getJSONObject("dns")
+        val plain = dns(samples.getValue("wireguard"))
+        assertEquals("tunnel", plain.getString("final"))
+        assertEquals("ipv4_only", plain.getString("strategy"))
+        val server = dns(samples.getValue("wireguard").replace("[Peer]", "DNS = 10.8.8.8, ornek.local\n[Peer]")).getJSONArray("servers").getJSONObject(1)
+        assertEquals("10.8.8.8", server.getString("server"))
+        assertEquals("proxy", server.getString("detour"))
+    }
+
     @Test
     fun wireGuardKeepaliveAndBareAddress() {
         val config = samples.getValue("wireguard").replace("10.0.0.2/32", "10.0.0.2, fd00::2") + "\nPersistentKeepalive = 25"

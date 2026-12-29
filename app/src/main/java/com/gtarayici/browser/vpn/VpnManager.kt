@@ -503,7 +503,7 @@ class VpnManager(
         val config = File(workDir, "config.json")
         config.writeText(buildConfig(server, port, systemDns()).toString(2))
 
-        val started = launch(server, listOf(binary.absolutePath, "run", "-c", config.absolutePath, "-D", workDir.absolutePath))
+        val started = launch(server, listOf(binary.absolutePath, "--disable-color", "run", "-c", config.absolutePath, "-D", workDir.absolutePath))
 
         // Yerel port dinlemeye başlayana kadar bekle.
         repeat(50) {
@@ -534,7 +534,11 @@ class VpnManager(
     }
 
     private fun appendLog(line: String) {
-        _log.value = (_log.value + line).takeLast(MAX_LOG_LINES)
+        if ("packages.xml" in line) return // çekirdeğin zararsız, hep çıkan uyarısı
+        // Çekirdek, kullanıcı adını kendi günlüğüne açık yazar; ekranda ve bildirimlerde görünmesin.
+        val user = _servers.value.firstOrNull { it.id == targetServerId }?.username.orEmpty()
+        val safe = if (user.length > 2) line.replace(user, "•••") else line
+        _log.value = (_log.value + safe).takeLast(MAX_LOG_LINES)
     }
 
     private fun applyProxy(port: Int) {
@@ -656,6 +660,15 @@ class VpnManager(
                 )
             val direct = JSONObject().put("type", "direct").put("tag", "direct")
             if (parsed.isEndpoint) {
+                // WireGuard adları kendisi çözemez, çekirdek ona hazır IP verir. Tünelin içinden sorulmazsa ziyaret
+                // edilen adlar VPN dışından, operatörün DNS'inden çözülüyordu.
+                val dns = config.getJSONObject("dns")
+                dns.getJSONArray("servers").put(
+                    JSONObject().put("type", "udp").put("tag", "tunnel").put("server", parsed.dns ?: "1.1.1.1").put("detour", "proxy"),
+                )
+                dns.put("final", "tunnel")
+                val addresses = parsed.json.optJSONArray("address")
+                if (addresses != null && (0 until addresses.length()).none { ':' in addresses.optString(it) }) dns.put("strategy", "ipv4_only")
                 config.put("endpoints", JSONArray().put(proxy))
                 config.put("outbounds", JSONArray().put(direct))
             } else {

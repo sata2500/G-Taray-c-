@@ -44,14 +44,15 @@ func logf(format string, args ...any) { fmt.Printf("GTOVPN "+format+"\n", args..
 type tunnel struct {
 	mu   sync.RWMutex
 	net  *netstack.Net
+	dns  *resolver
 	dev  tun.Device
 	sock int
 }
 
-func (t *tunnel) current() *netstack.Net {
+func (t *tunnel) current() (*netstack.Net, *resolver) {
 	t.mu.RLock()
 	defer t.mu.RUnlock()
-	return t.net
+	return t.net, t.dns
 }
 
 type ifconfig struct {
@@ -297,6 +298,11 @@ func openTunnel(t *tunnel, cfg ifconfig) (int, error) {
 	if err != nil {
 		return -1, err
 	}
+	// Bu soket çifti dolunca OpenVPN paketi bekletmez, atar: varsayılan boyut hızlı indirmede yetmiyordu.
+	for _, fd := range fds {
+		_ = unix.SetsockoptInt(fd, unix.SOL_SOCKET, unix.SO_SNDBUF, 4<<20)
+		_ = unix.SetsockoptInt(fd, unix.SOL_SOCKET, unix.SO_RCVBUF, 4<<20)
+	}
 	addrs := []netip.Addr{cfg.local}
 	if cfg.local6.IsValid() {
 		addrs = append(addrs, cfg.local6)
@@ -322,6 +328,9 @@ func openTunnel(t *tunnel, cfg ifconfig) (int, error) {
 		_ = unix.Close(t.sock)
 	}
 	t.net, t.dev, t.sock = tnet, dev, fds[0]
+	t.dns = newResolver(func(server netip.Addr) (net.Conn, error) {
+		return tnet.DialUDPAddrPort(netip.AddrPort{}, netip.AddrPortFrom(server, 53))
+	}, dns, cfg.local6.IsValid())
 	t.mu.Unlock()
 
 	sock := fds[0]
@@ -455,14 +464,14 @@ func handleSocks(c net.Conn, t *tunnel) {
 	}
 	port := int(pb[0])<<8 | int(pb[1])
 
-	tnet := t.current()
+	tnet, dns := t.current()
 	if tnet == nil {
 		_, _ = c.Write([]byte{5, 1, 0, 1, 0, 0, 0, 0, 0, 0})
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	remote, err := tnet.DialContext(ctx, "tcp", net.JoinHostPort(host, fmt.Sprint(port)))
+	remote, err := dialHost(ctx, tnet, dns, host, uint16(port))
 	if err != nil {
 		_, _ = c.Write([]byte{5, 5, 0, 1, 0, 0, 0, 0, 0, 0})
 		return
@@ -475,4 +484,28 @@ func handleSocks(c net.Conn, t *tunnel) {
 	go func() { _, _ = copyBuffered(remote, r); done <- struct{}{} }()
 	go func() { _, _ = copyBuffered(c, remote); done <- struct{}{} }()
 	<-done
+}
+
+// dialHost: adı çözer ve adresleri sırayla dener; yanıt vermeyen bir adres ötekileri uzun süre bekletmez.
+func dialHost(ctx context.Context, tnet *netstack.Net, dns *resolver, host string, port uint16) (net.Conn, error) {
+	addrs, err := dns.lookup(ctx, host)
+	if err != nil {
+		return nil, err
+	}
+	for i, a := range addrs {
+		attempt, cancel := ctx, context.CancelFunc(func() {})
+		if i < len(addrs)-1 {
+			attempt, cancel = context.WithTimeout(ctx, 6*time.Second)
+		}
+		var conn net.Conn
+		conn, err = tnet.DialContextTCPAddrPort(attempt, netip.AddrPortFrom(a, port))
+		cancel()
+		if err == nil {
+			return conn, nil
+		}
+		if ctx.Err() != nil {
+			break
+		}
+	}
+	return nil, err
 }

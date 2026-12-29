@@ -164,7 +164,10 @@ internal fun PreviewDialog(
     var username by remember { mutableStateOf(credentials?.first.orEmpty()) }
     var password by remember { mutableStateOf(credentials?.second.orEmpty()) }
     val ready = names.all { it.isNotBlank() } && (!needsCredentials || username.isNotBlank())
+    // Bilgiler burada şifreli saklanır; telefonun parola yöneticisi araya kaydetme penceresi açmasın.
+    val autofill = androidx.compose.ui.platform.LocalAutofillManager.current
     val result = {
+        autofill?.cancel()
         servers.mapIndexed { i, server ->
             server.copy(
                 name = names[i].trim(),

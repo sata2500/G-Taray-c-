@@ -12,7 +12,7 @@ import org.json.JSONObject
  * WireGuard yapılandırma dosyası metni ve doğrudan sing-box outbound JSON'u.
  */
 object ShareLinkParser {
-    data class Parsed(val name: String, val protocol: String, val json: JSONObject, val isEndpoint: Boolean = false)
+    data class Parsed(val name: String, val protocol: String, val json: JSONObject, val isEndpoint: Boolean = false, val dns: String? = null)
 
     class ParseException(message: String) : Exception(message)
 
@@ -321,7 +321,8 @@ object ShareLinkParser {
             .put("private_key", iface["privatekey"] ?: throw ParseException("PrivateKey yok"))
             .put("peers", JSONArray().put(peerJson))
         iface["mtu"]?.toIntOrNull()?.let { json.put("mtu", it) }
-        return Parsed(host, "WireGuard", json, isEndpoint = true)
+        val dns = iface["dns"].orEmpty().split(',').map(String::trim).firstOrNull { it.isNotEmpty() && it.all { c -> c.isDigit() || c == '.' || c == ':' || c in 'a'..'f' } }
+        return Parsed(host, "WireGuard", json, isEndpoint = true, dns = dns)
     }
 
     /** Öneksiz adres ("10.0.0.2") tek adres sayılır; çekirdek önek ister. */

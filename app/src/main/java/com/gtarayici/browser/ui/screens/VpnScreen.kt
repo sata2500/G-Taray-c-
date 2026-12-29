@@ -86,6 +86,7 @@ fun VpnScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var step by remember { mutableStateOf<AddStep?>(null) }
     var renaming by remember { mutableStateOf<VpnServer?>(null) }
+    val coreUpdate = remember(coreState) { core.updateAvailable() }
     var showLog by remember { mutableStateOf(false) }
     var helpOpen by remember { mutableStateOf(servers.isEmpty()) }
     var testing by remember { mutableStateOf(false) }
@@ -134,8 +135,8 @@ fun VpnScreen(onBack: () -> Unit) {
     ) { modifier ->
         // Alttaki boşluk: "Sunucu ekle" düğmesi son satırları örtmesin.
         LazyColumn(modifier, contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp)) {
-            if (coreState !is VpnCoreState.Ready) {
-                item { VpnCoreCard(coreState, onInstall = { core.install() }) }
+            if (coreState !is VpnCoreState.Ready || coreUpdate) {
+                item { VpnCoreCard(coreState, coreUpdate, onInstall = { core.install() }) }
             }
             item {
                 ConnectionCard(
@@ -170,6 +171,7 @@ fun VpnScreen(onBack: () -> Unit) {
                         server = server,
                         selected = server.id == active?.id,
                         connected = connected,
+                        unreachable = connected && (status as? VpnStatus.Connected)?.unreachable == true,
                         connecting = status is VpnStatus.Connecting && server.id == vpn.activeServerId,
                         test = tests[server.id],
                         onConnect = { if (!connected) vpn.connect(server) },

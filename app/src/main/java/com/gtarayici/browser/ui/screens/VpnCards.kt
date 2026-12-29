@@ -209,6 +209,7 @@ internal fun ServerRow(
     selected: Boolean,
     connected: Boolean,
     connecting: Boolean,
+    unreachable: Boolean,
     test: VpnTestResult?,
     onConnect: () -> Unit,
     onRename: () -> Unit,
@@ -223,16 +224,20 @@ internal fun ServerRow(
         headline = { Text(server.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supporting = {
             val parts = listOfNotNull(
-                if (connected) stringResource(R.string.vpn_state_on) else null,
+                if (connected) stringResource(if (unreachable) R.string.vpn_state_silent else R.string.vpn_state_on) else null,
                 VpnLabels.protocol(server.protocol),
-                test?.let { listOfNotNull(VpnLabels.flag(it.country).ifBlank { null }, VpnLabels.country(it.country)).joinToString(" ").ifBlank { null } },
                 test?.let { stringResource(R.string.vpn_latency, it.latencyMs.toInt()) },
+                test?.let { listOfNotNull(VpnLabels.flag(it.country).ifBlank { null }, VpnLabels.country(it.country)).joinToString(" ").ifBlank { null } },
             )
             Text(
                 parts.joinToString(" · "),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                color = if (connected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = when {
+                    unreachable -> MaterialTheme.colorScheme.error
+                    connected -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                },
             )
         },
         trailing = {
@@ -292,7 +297,7 @@ internal fun HelpCard(open: Boolean, onToggle: () -> Unit) {
 
 /** VPN çekirdekleri ayrı paket olarak gelir; kurulu değilse bu kart gösterilir. */
 @Composable
-internal fun VpnCoreCard(state: VpnCoreState, onInstall: () -> Unit) {
+internal fun VpnCoreCard(state: VpnCoreState, update: Boolean, onInstall: () -> Unit) {
     Card(
         shape = com.gtarayici.browser.ui.designsystem.AppShape.xl,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
@@ -301,10 +306,10 @@ internal fun VpnCoreCard(state: VpnCoreState, onInstall: () -> Unit) {
         Column(Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.VpnKey, null)
-                Text(stringResource(R.string.vpn_core_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 12.dp))
+                Text(stringResource(if (update) R.string.vpn_core_update_title else R.string.vpn_core_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 12.dp))
             }
             Spacer(Modifier.height(8.dp))
-            Text(stringResource(R.string.vpn_core_body), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(if (update) R.string.vpn_core_update_body else R.string.vpn_core_body), style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(16.dp))
             when (state) {
                 is VpnCoreState.Downloading -> {
@@ -318,7 +323,7 @@ internal fun VpnCoreCard(state: VpnCoreState, onInstall: () -> Unit) {
                         ErrorNotice(message = HumanErrors.message(ErrorArea.VpnCore, state.message), detail = state.message)
                         Spacer(Modifier.height(8.dp))
                     }
-                    FilledTonalButton(onClick = onInstall) { Text(stringResource(R.string.vpn_core_install)) }
+                    FilledTonalButton(onClick = onInstall) { Text(stringResource(if (update) R.string.vpn_core_update else R.string.vpn_core_install)) }
                 }
             }
         }

@@ -15,9 +15,9 @@ android {
         applicationId = "com.gtarayici.vpncore"
         minSdk = 28
         targetSdk = 37
-        // Çekirdek sürümü değişince artırılır; ana uygulamadaki VpnCore.REQUIRED_VERSION ile birlikte.
-        versionCode = 1
-        versionName = "1 (sing-box 1.14.4, OpenVPN 2.7.8)"
+        // Çekirdek sürümü değişince artırılır; ana uygulamadaki VpnCore.LATEST_VERSION (uyumsuzsa REQUIRED_VERSION da) ile birlikte.
+        versionCode = 2
+        versionName = "2 (sing-box 1.14.4, OpenVPN 2.7.8)"
     }
 
     buildTypes {

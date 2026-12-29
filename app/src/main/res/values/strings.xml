@@ -414,6 +414,9 @@
     <string name="settings_toolbar_swipe_summary">Çubuğu sağa ya da sola kaydırınca komşu sekmeye geçer</string>
     <string name="vpn_core_title">VPN bileşeni gerekli</string>
     <string name="vpn_core_body">Tarayıcı VPN\'inin çekirdekleri, kullanmayanlar indirmesin diye ayrı bir paket olarak gelir. Bir kez yaklaşık 20 MB indirilir ve kurulur; uygulama listenizde "G-Tarayıcı VPN bileşeni" olarak görünür.</string>
+    <string name="vpn_core_update_title">VPN bileşeni güncellemesi</string>
+    <string name="vpn_core_update_body">Yeni bileşen, zayıf bağlantıda sayfaların takılmasını azaltır. Yaklaşık 20 MB indirilir; VPN bu sırada da çalışır.</string>
+    <string name="vpn_core_update">Güncelle</string>
     <string name="vpn_core_install">İndir ve kur</string>
     <string name="vpn_core_downloading">VPN bileşeni indiriliyor… %%%1$d</string>
     <string name="vpn_core_installing">Kuruluyor…</string>
@@ -571,6 +574,7 @@
     <string name="vpn_add_paste_summary">vless://, trojan://, ss://… ile başlayan bağlantı veya sunucu listesi</string>
     <string name="vpn_add_qr">QR kodu tara</string>
     <string name="vpn_add_qr_summary">Sağlayıcınızın sitesindeki veya uygulamasındaki QR kodu</string>
+    <string name="vpn_state_silent">Yanıt vermiyor</string>
     <string name="vpn_add_file">Dosyadan içe aktar</string>
     <string name="vpn_files_existing">Seçilen sunucular zaten listenizde</string>
     <string name="vpn_credentials_shared">Bu sunucular kullanıcı adı ve parola istiyor. Aynı bilgiler hepsinde kullanılır.</string>
