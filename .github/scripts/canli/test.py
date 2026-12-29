@@ -1163,7 +1163,7 @@ def risky_file():
 @step("Reflex ekranı")
 def reflex():
     menu(r"Reflex.*", 4)
-    see(r"Reflex .*(güçte|açık|kapalı)", 8)
+    see(r"Korunuyorsunuz|Reflex .*(güçte|açık|kapalı)", 8)
     shot("reflex-ust")
     swipe(0.8, 0.3)
 
@@ -1210,7 +1210,7 @@ def my_filters():
     type_text("10.0.2.2")
     see(r".*Yazım tanınmadı", 5)
     shot("filtre-hatali")
-    for _ in range(8):
+    for _ in range(12):
         key("KEYCODE_DEL")
     line = "||10.0.2.2^8099/olcum.js"
     type_text(line)

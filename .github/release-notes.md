@@ -4,6 +4,7 @@ Bu sürümdeki düzeltmelerin tamamı, uygulama gerçek bir telefonda cihaz köp
 
 **Video ve ses**
 - Dosyası açılırken hemen oynatılan videolarda küçük pencere, bildirimdeki düğmeler ve arka planda oynatma çalışır. Tarayıcı motorunun bir kusuru bu videoları görünmez yapıyordu.
+- "Konuşmayı öne çıkar" yaklaşık üçte bir daha hızlı çalışır; orta sınıf telefonlarda yetişemeyip kapanmaz. Uygulama 7 MB küçüldü.
 
 **VPN**
 - WireGuard kullanırken site adları artık tünelin içinden çözülür. Önceden telefonun kendi DNS'inden soruluyordu, yani operatörünüz hangi sitelere girdiğinizi görebiliyordu.

@@ -106,7 +106,7 @@ class PlayerSound(private val context: Context) {
         }
     }
 
-    /** DPDFNet (Ceva, Apache-2.0): konuşmayı müzik ve gürültüden ayıran küçük ağ. */
+    /** DPDFNet (Ceva, Apache-2.0): konuşmayı müzik ve gürültüden ayıran küçük ağ (ağırlıkları 8 bite indirildi). */
     private inner class SpeechModel : VoiceModel {
         private val lock = Any()
         @Volatile private var interpreter: Interpreter? = null
@@ -130,7 +130,9 @@ class PlayerSound(private val context: Context) {
                     val mapped = file.use { fd ->
                         FileInputStream(fd.fileDescriptor).use { it.channel.map(FileChannel.MapMode.READ_ONLY, fd.startOffset, fd.declaredLength) }
                     }
-                    Interpreter(mapped, Interpreter.Options().setNumThreads(1).setUseXNNPACK(true))
+                    // Ağ binlerce küçük işlemden oluşur: XNNPACK'e geçişler kazandırdığından çok zaman alıyor
+                    // (Snapdragon 695'te kare başına 5,9 ms; onunla 6,3 ms, 32 bitlik ağla 8,6 ms).
+                    Interpreter(mapped, Interpreter.Options().setNumThreads(1).setUseXNNPACK(false))
                 }.onFailure { Diagnostics.log("konuşma ağı açılamadı: ${it.javaClass.simpleName}", "oynatıcı") }.getOrNull()
                 synchronized(lock) {
                     loading = false
