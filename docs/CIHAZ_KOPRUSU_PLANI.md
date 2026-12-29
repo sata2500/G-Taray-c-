@@ -20,12 +20,21 @@ Bulut asistanını telefona bağlama fikri ilk değil. Bilgiler projelerin kendi
 
 | Proje | Ne yapıyor | Bizimkinden farkı |
 | --- | --- | --- |
-| [Phone Relay](https://github.com/werkeln/Phone-Relay) | Claude Code bulut oturumunu Cloudflare üzerinden telefona bağlar | Ayrı uygulama; kapsam kuralı yalnızca asistana tavsiye; uçtan uca şifreleme belirtilmiyor; lisans görülmedi (kodu alınmaz) |
+| [Phone Relay](https://github.com/werkeln/Phone-Relay) | Claude Code bulut oturumunu Cloudflare üzerinden telefona bağlar | Ayrı uygulama; telefonun tamamına erişir, uygulama kısıtı isteğe bağlı; sunucu içeriği görür; kurulumu bilgisayar ister; lisansı yok (kodu alınmaz) |
 | [Setu](https://github.com/SumukhaK/Setu) | Uçtan uca şifreli uzaktan ADB ve aktarma sunucusu (Apache-2.0) | Bilgisayardaki geliştirici için; ayrı uygulama |
 | [AI Termux WADB Toolkit](https://dev.to/jaskran0417/ai-termux-wadb-toolkit-let-cloud-ai-work-with-your-android-phone-no-pc-needed-4g90) | Bulut asistanına Termux içinde komut çalıştırtır (Apache-2.0) | Termux ve betiklerle kurulur |
 
 Bunu yapan bir **tarayıcı** bulunamadı. Phone Relay'in aynı ortamda (bulut oturumu, düz HTTPS, Cloudflare) çalıştığını
 belirtmesi yaklaşımın uygulanabilir olduğunu gösterir.
+
+Phone Relay'in kodu okundu (sürüm 08abcaa, çalıştırılmadı): kendi sunucusundan başka adrese bağlanmıyor, telefonda
+yalnızca belirli komutları çalıştırıyor. 127.0.0.1 üzerinden kendine bağlanma için libadb-android kullanıyor.
+
+## Şimdilik kullanılacak yol
+
+Claude'un resmi özelliği: Claude masaüstü uygulamasında "Let cloud sessions use this computer". Telefon USB ile
+bilgisayara takılır, bulut oturumu izinle o bilgisayarda `adb` çalıştırır
+(<https://code.claude.com/docs/en/claude-code-on-the-web>). Bu plan, bilgisayarsız bağlantı için sonraya kalır.
 
 ## Yapı
 
