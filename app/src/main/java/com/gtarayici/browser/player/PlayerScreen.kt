@@ -746,7 +746,7 @@ private fun PanelLayer(page: PanelPage?, onDismiss: () -> Unit, content: @Compos
                         .padding(12.dp)
                         .then(if (side) Modifier.width(380.dp).heightIn(max = this@BoxWithConstraints.maxHeight) else Modifier.fillMaxWidth().heightIn(max = this@BoxWithConstraints.maxHeight * 0.62f))
                         .clip(RoundedCornerShape(28.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.96f))
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
                         .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(28.dp))
                         .pointerInput(Unit) { awaitEachGesture { awaitFirstDown() } },
                 ) { content(last) }

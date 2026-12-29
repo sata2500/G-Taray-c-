@@ -246,7 +246,11 @@ def private_keep():
     home()
     menu(r"Ayarlar")
     tap(r"Ayarlarda ara")
-    type_text("gizli sekmelerde")
+    for _ in range(4):
+        type_text("gizli sekmelerde")
+        if find(r"Gizli sekmelerde ekran görüntüsünü engelle", 5):
+            break
+        tap(r"Temizle", 3)
     tap(r"Gizli sekmelerde ekran görüntüsünü engelle", 5)  # ekran görüntüleri siyah çıkmasın
     home()
     start(action="NEW_PRIVATE_TAB")
@@ -952,7 +956,11 @@ def reflex():
 def player_setting():
     menu(r"Ayarlar")
     tap(r"Ayarlarda ara")
-    type_text("oynat")
+    for _ in range(4):  # yavaş emülatör bir harfi iki kez yazabiliyor
+        type_text("oynat")
+        if find(r"G Oynatıcı", 5):
+            break
+        tap(r"Temizle", 3)
     shot("oynatici-arama")
     tap(r"G Oynatıcı", wait=2)
     if not find(r"Videoları doğrudan oynatıcıda aç", 3):

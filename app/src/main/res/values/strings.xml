@@ -1070,7 +1070,7 @@
     <string name="player_position">Oynatma konumu</string>
     <string name="player_sound_plain">Olağan</string>
     <string name="player_sound_custom">Özel</string>
-    <string name="player_ab">Bölümü tekrarla (A–B)</string>
+    <string name="player_ab">Aralığı tekrarla (A–B)</string>
     <string name="player_ab_start">Başlangıcı seç</string>
     <string name="player_ab_end">%1$s – bitişi seç</string>
     <string name="player_speed_hint">Video oynarken ekrana basılı tutmak 2× hızlandırır; parmağınızı kaldırmadan sağa kaydırınca hız artar, sola kaydırınca azalır.</string>
