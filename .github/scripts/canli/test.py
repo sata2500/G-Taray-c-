@@ -851,6 +851,9 @@ def fast_typing():
     for i, want in enumerate(("10.0.2.2:8099/index.html", "ornek-adres.com/uzun/yol/sayfa.html", "bugun hava nasil olacak istanbul") * 5):
         start(action="NEW_TAB")
         time.sleep(1.5)
+        if clear := find(r"Temizle", 0):  # arama zaten açıksa önceki metin durur
+            click(*clear.center)
+            time.sleep(0.5)
         type_text(want)
         got = None
         for _ in range(8):
