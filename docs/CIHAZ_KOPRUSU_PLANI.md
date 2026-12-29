@@ -14,6 +14,19 @@ Sitelerin WebUSB ile bağlanması (AI Studio) kapsam dışıdır.
    sınar, günlük ve ekran görüntüsü alır.
 4. Kalıcı bildirimdeki "Durdur" ya da süre sonu her şeyi kapatır.
 
+## Benzer projeler (Aralık 2026)
+
+Bulut asistanını telefona bağlama fikri ilk değil. Bilgiler projelerin kendi sayfalarından; hiçbiri denenmedi.
+
+| Proje | Ne yapıyor | Bizimkinden farkı |
+| --- | --- | --- |
+| [Phone Relay](https://github.com/werkeln/Phone-Relay) | Claude Code bulut oturumunu Cloudflare üzerinden telefona bağlar | Ayrı uygulama; kapsam kuralı yalnızca asistana tavsiye; uçtan uca şifreleme belirtilmiyor; lisans görülmedi (kodu alınmaz) |
+| [Setu](https://github.com/SumukhaK/Setu) | Uçtan uca şifreli uzaktan ADB ve aktarma sunucusu (Apache-2.0) | Bilgisayardaki geliştirici için; ayrı uygulama |
+| [AI Termux WADB Toolkit](https://dev.to/jaskran0417/ai-termux-wadb-toolkit-let-cloud-ai-work-with-your-android-phone-no-pc-needed-4g90) | Bulut asistanına Termux içinde komut çalıştırtır (Apache-2.0) | Termux ve betiklerle kurulur |
+
+Bunu yapan bir **tarayıcı** bulunamadı. Phone Relay'in aynı ortamda (bulut oturumu, düz HTTPS, Cloudflare) çalıştığını
+belirtmesi yaklaşımın uygulanabilir olduğunu gösterir.
+
 ## Yapı
 
     Claude'un programı  →  buluşma noktası (kullanıcının Cloudflare hesabı)  ←  G-Tarayıcı  →  telefonun adbd'si
