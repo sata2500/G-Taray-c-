@@ -114,6 +114,7 @@ fun BrowserApp(
     val vpnStatus by components.vpn.status.collectAsState()
     val vpnPrivateOnly by components.vpn.privateOnly.collectAsState()
     val torOn by components.settings.torPrivate.collectAsState()
+    val torWaiting by components.torGate.waiting.collectAsState()
     val torStatus by components.tor.status.collectAsState()
     val privateLook by components.settings.privateLook.collectAsState()
     val lockPrivate by components.settings.lockPrivateTabs.collectAsState()
@@ -383,8 +384,9 @@ fun BrowserApp(
                         )
                     }
                     // Tor bağlanmadan gizli sayfa açılmaz; bu sırada boş sayfa yerine durum görünür.
-                    if (torOn && private && !showHome && torStatus !is com.gtarayici.browser.tor.TorStatus.Connected && !pictureInPicture) {
-                        com.gtarayici.browser.ui.components.TorWaiting()
+                    val torHeld = selectedTabId in torWaiting
+                    if (torOn && private && (!showHome || torHeld) && torStatus !is com.gtarayici.browser.tor.TorStatus.Connected && !pictureInPicture) {
+                        com.gtarayici.browser.ui.components.TorWaiting(onCancel = { selectedTabId?.let(components.torGate::cancel) }, cancellable = showHome)
                     }
                     if (!pictureInPicture) TabSwipeLayer(tabSwipe)
                     if (floatingBars && !pictureInPicture && pageUrl != null) {

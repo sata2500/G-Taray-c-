@@ -1104,6 +1104,8 @@ def heard(name):
         return int(sh(f"grep -a -o -i '{what}' /data/local/tmp/{name}.pcap | wc -l").strip() or 0)
     udp = sh(f"tcpdump -n -r /data/local/tmp/{name}.pcap 'udp and not port 53 and not port 443 and not port 5353 and not port 123 and not port 67 and not port 68' 2>/dev/null | head -8").strip()
     dns = sh(f"tcpdump -n -r /data/local/tmp/{name}.pcap 'port 53' 2>/dev/null | grep -oE '(A|AAAA|HTTPS|Type65)\\? [^ ]+' | sort | uniq -c | sort -rn | head -14").strip()
+    pcap = count
+    count = lambda what: pcap(what) + dns.count(what)
     say(f"  dinleme {name}: {size} bayt\n  DNS: {dns}\n  başka UDP: {udp or 'yok'}")
     return count, udp
 
@@ -1227,6 +1229,7 @@ def tor_cold():
             type_text(part)
         key("KEYCODE_ENTER")
         time.sleep(1)
+        say(f"  bekleme ekranı: {bool(find(r'.*(bağlanılıyor|Sayfa, bağlantı).*', 0))}")
         shot(f"tor-soguk-{i}")
         time.sleep(15)
         if len(leaks()) > before:
@@ -1268,6 +1271,8 @@ def tor_off():
     tap(r"Sekmeleri kapat ve sürdür")
     time.sleep(3)
     before = len(leaks())
+    if sh("pidof com.gtarayici.browser.debug:tor").strip():
+        raise Missing("Tor kapanmadı")
     home()
     private_open("10.0.2.2:8099/sizinti.html")
     see(r"Doğrudan bağlanıldı", 30)

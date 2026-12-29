@@ -153,6 +153,12 @@
             android:exported="false" />
 
         <!-- Hızlı ayarlar düğmesi: tarayıcı VPN'ini açar/kapatır. -->
+        <!-- Tor ayrı süreçte: yerel kodu kapanırken çökebiliyor, tarayıcıyı etkilemesin. -->
+        <service
+            android:name="org.torproject.jni.TorService"
+            android:exported="false"
+            android:process=":tor" />
+
         <service
             android:name=".vpn.VpnTileService"
             android:exported="true"

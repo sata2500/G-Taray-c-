@@ -2,6 +2,7 @@ package com.gtarayici.browser.tor
 
 import android.net.LocalSocket
 import android.net.LocalSocketAddress
+import android.os.Process
 import java.io.File
 import net.freehaven.tor.control.TorControlConnection
 
@@ -10,6 +11,8 @@ import net.freehaven.tor.control.TorControlConnection
  * Tor henüz dinlemiyorsa vazgeçer; o Tor bir daha ne izlenebilir ne kapatılabilir. Buradaki bağlantı yeniden denenir.
  */
 internal class TorControl private constructor(private val socket: LocalSocket, private val connection: TorControlConnection) {
+    /** Tor'un süreci (uygulamanın ":tor" süreci). */
+    private val pid = getInfo("process/pid")?.trim()?.toIntOrNull()
 
     fun getInfo(key: String): String? = runCatching { connection.getInfo(key) }.getOrNull()
 
@@ -17,9 +20,15 @@ internal class TorControl private constructor(private val socket: LocalSocket, p
         runCatching { connection.signal(name) }
     }
 
+    /** Tor'a kapanmasını söyler; Tor önce durumunu (seçili giriş düğümlerini) diske yazar. */
     fun shutdown() {
         runCatching { connection.shutdownTor("SHUTDOWN") }
         runCatching { socket.close() }
+    }
+
+    /** Süreci sonlandırır: sonraki Tor temiz bir süreçte başlar. */
+    fun kill() {
+        if (pid != null && pid != Process.myPid()) Process.killProcess(pid)
     }
 
     companion object {

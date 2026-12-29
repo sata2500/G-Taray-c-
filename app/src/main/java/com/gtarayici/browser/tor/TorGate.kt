@@ -1,8 +1,13 @@
 package com.gtarayici.browser.tor
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.concept.engine.EngineSession
@@ -19,7 +24,13 @@ class TorGate(
     private val router: ProxyRouter,
     private val load: (tabId: String, url: String) -> Unit,
 ) {
-    private val waiting = LinkedHashMap<String, String>()
+    private val _waiting = MutableStateFlow<Map<String, String>>(emptyMap())
+
+    /** Bekletilen sayfalar: sekme → adres. */
+    val waiting: StateFlow<Map<String, String>> = _waiting.asStateFlow()
+
+    /** Bekleyen sayfadan vazgeçildi. */
+    fun cancel(tabId: String) = _waiting.update { it - tabId }
 
     fun open(): Boolean = router.isPrivateReady && (!tor().enabled || tor().status.value is TorStatus.Connected)
 
@@ -28,7 +39,7 @@ class TorGate(
         if (open()) return null
         val tab = store().state.tabs.firstOrNull { it.engineState.engineSession === session } ?: return null
         if (!tab.content.private) return null
-        if (!subframe) synchronized(waiting) { waiting[tab.id] = url }
+        if (!subframe) _waiting.update { it + (tab.id to url) }
         return InterceptionResponse.Deny
     }
 
@@ -36,7 +47,7 @@ class TorGate(
         scope.launch {
             combine(router.privateReady, tor().status) { _, _ -> open() }.distinctUntilChanged().collect { ready ->
                 if (!ready) return@collect
-                val held = synchronized(waiting) { waiting.toMap().also { waiting.clear() } }
+                val held = _waiting.getAndUpdate { emptyMap() }
                 val open = store().state.tabs.mapTo(HashSet()) { it.id }
                 held.forEach { (tabId, url) -> if (tabId in open) load(tabId, url) }
             }

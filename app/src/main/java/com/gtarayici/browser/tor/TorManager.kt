@@ -69,7 +69,10 @@ class TorManager(
 
     private var connection: ServiceConnection? = null
     private var control: TorControl? = null
-    private val socket by lazy { File(context.getDir("TorService", Context.MODE_PRIVATE), "data/ControlSocket") }
+
+    /** Kitaplığın klasörü. Yolu ondan sorulmaz: sınıfına dokunmak Tor'un yerel kodunu bu sürece de yüklerdi. */
+    private val home by lazy { context.getDir("TorService", Context.MODE_PRIVATE) }
+    private val socket by lazy { File(home, "data/ControlSocket") }
     private var running: Setup? = null
     private var socksPort: Int? = null
     private val transports by lazy { Transports(File(context.noBackupFilesDir, "tor-pt")) }
@@ -198,7 +201,7 @@ class TorManager(
         }
         withContext(Dispatchers.IO) {
             val ports = transports.start(bridges.mapNotNull(TorConfig::transport).toSet())
-            TorService.getTorrc(context).writeText(TorConfig.torrc(bridges, ports, upstream))
+            File(home, "torrc").writeText(TorConfig.torrc(bridges, ports, upstream))
         }
         bind()
         var last = -1
@@ -221,7 +224,7 @@ class TorManager(
         return null
     }
 
-    /** Servis bağlanınca Tor kendi iş parçacığında başlar; denetim bağlantısını [TorControl] kurar. */
+    /** Servis bağlanınca Tor kendi sürecinde (":tor") başlar; denetim bağlantısını [TorControl] kurar. */
     private suspend fun bind() {
         val link = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName?, binder: IBinder?) = Unit
@@ -231,21 +234,21 @@ class TorManager(
         withContext(Dispatchers.Main) { context.bindService(Intent(context, TorService::class.java), link, Context.BIND_AUTO_CREATE) }
     }
 
-    /** Önce trafik ölü kapıya çevrilir, sonra Tor kapatılır ve gerçekten durması beklenir (süreçte tek Tor çalışabilir). */
+    /** Önce trafik ölü kapıya çevrilir, sonra Tor kapatılır ve gerçekten durması beklenir (aynı klasörü iki Tor kullanamaz). */
     private suspend fun stop() {
         val link = connection ?: return
         socksPort = null
         running = null
         router.tor(ProxyRouter.DEAD_PORT)
         withContext(NonCancellable) {
-            withContext(Dispatchers.IO) {
-                (control ?: TorControl.open(socket))?.shutdown()
-                control = null
-            }
             withContext(Dispatchers.Main) { runCatching { context.unbindService(link) } }
             connection = null
             withContext(Dispatchers.IO) {
+                val old = control ?: TorControl.open(socket)
+                control = null
+                old?.shutdown()
                 withTimeoutOrNull(STOP_MS) { while (TorControl.listening(socket)) delay(100) }
+                old?.kill()
                 transports.stop()
             }
         }

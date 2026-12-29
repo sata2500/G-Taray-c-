@@ -84,9 +84,13 @@ fun TorHomeRow(modifier: Modifier = Modifier) {
     }
 }
 
-/** Tor bağlanana kadar gizli sayfanın üstünü kaplar; sayfa bu sırada hiçbir istek göndermez. */
+/**
+ * Tor bağlanana kadar gizli sayfanın üstünü kaplar; sayfa bu sırada hiçbir istek göndermez. [cancellable]: ana sayfadan
+ * yazılan adres bekliyor, geri tuşu ondan vazgeçirir.
+ */
 @Composable
-fun TorWaiting(modifier: Modifier = Modifier) {
+fun TorWaiting(onCancel: () -> Unit, cancellable: Boolean, modifier: Modifier = Modifier) {
+    androidx.activity.compose.BackHandler(enabled = cancellable, onBack = onCancel)
     val tor = LocalContext.current.components.tor
     val status by tor.status.collectAsState()
     val failed = status is TorStatus.Failed
@@ -117,7 +121,7 @@ fun TorWaiting(modifier: Modifier = Modifier) {
                 textAlign = TextAlign.Center,
             )
             if (failed) Button(onClick = { tor.retry() }) { Text(stringResource(R.string.errpage_retry)) }
-            TextButton(onClick = { tor.request(false) }) { Text(stringResource(R.string.tor_turn_off)) }
+            TextButton(onClick = { onCancel(); tor.request(false) }) { Text(stringResource(R.string.tor_turn_off)) }
         }
     }
 }
