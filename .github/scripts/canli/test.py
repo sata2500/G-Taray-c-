@@ -219,13 +219,22 @@ def groups():
     see(r".*Is.*", 6)
 
 
+def private_page():
+    """Yeni gizli sekmede sayfa açar; yavaş emülatörde yazı eksik kalabildiği için adres tamamlanmadan gidilmez."""
+    start(action="NEW_PRIVATE_TAB")
+    tap(r"Gizli arama yap veya adres gir", 25)
+    for _ in range(3):
+        type_text("10.0.2.2:8099/ikinci.html")
+        if find(r"10\.0\.2\.2:8099/ikinci\.html", 6):
+            break
+        sh("input keyevent KEYCODE_MOVE_END; input keyevent " + " ".join(["KEYCODE_DEL"] * 40))
+    key("KEYCODE_ENTER")
+    see(r"Buraya bağlantıyla.*", 25)
+
+
 @step("Gizli sekme")
 def private():
-    start(action="NEW_PRIVATE_TAB")
-    see(r"Gizli arama yap veya adres gir", 25)
-    tap(r"Gizli arama yap veya adres gir")
-    type_text("10.0.2.2:8099/ikinci.html", enter=True)
-    see(r"Buraya bağlantıyla.*", 25)
+    private_page()
     tap(r"Sekmeler: \d+")
     see(r"Sekmelerde ara")
 
@@ -234,19 +243,26 @@ def private():
 def private_keep():
     s.killing = True
     root()
+    home()
+    menu(r"Ayarlar")
+    tap(r"Ayarlarda ara")
+    type_text("goruntusunu")
+    tap(r"Gizli sekmelerde ekran görüntüsünü engelle", 5)  # ekran görüntüleri siyah çıkmasın
+    home()
     start(action="NEW_PRIVATE_TAB")
     see(r"Gizli arama yap veya adres gir", 25)
+    time.sleep(2)
     shot("gizli-vurgu")
+    if not find(r"Sekmeler: \d+", 2):
+        back()
     tap(r"Sekmeler: \d+")
     tap(r"Kapanma: .*", 8)
     shot("gizli-kapanma-secenek")
     tap(r"1 gün kullanılmayınca", 5)
     see(r"Kapanma: 1 gün.*", 5)
     home()
-    start(action="NEW_PRIVATE_TAB")
-    tap(r"Gizli arama yap veya adres gir", 25)
-    type_text("10.0.2.2:8099/ikinci.html", enter=True)
-    see(r"Buraya bağlantıyla.*", 25)
+    private_page()
+    shot("gizli-sayfa")
     time.sleep(5)
     say("  kayıt: " + sh(f"ls -l /data/data/{PKG}/no_backup/private-tabs").strip()[:300])
     leak = sh(f"grep -rl 'ikinci.html' /data/data/{PKG}/no_backup/private-tabs").strip()
