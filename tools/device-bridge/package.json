@@ -1,0 +1,11 @@
+{
+  "name": "gtarayici-kopru",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "hazirla": "cp kopru.mjs kopru.mjs.txt && cp kanal.mjs kanal.mjs.txt",
+    "deploy": "npm run hazirla && wrangler deploy",
+    "test": "npm run hazirla && node test.mjs"
+  },
+  "devDependencies": { "wrangler": "4.177.0" }
+}

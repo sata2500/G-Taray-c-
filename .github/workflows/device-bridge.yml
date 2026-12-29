@@ -1,0 +1,64 @@
+# Cihaz köprüsünün buluşma noktası (tools/device-bridge): her değişiklikte denetimleri çalıştırır.
+# Elle çalıştırınca (Actions → "Köprü sunucusunu yayınla" → Run workflow) ayrıca Cloudflare'e yayınlar.
+# Yayın için depoda CLOUDFLARE_API_TOKEN ve CLOUDFLARE_ACCOUNT_ID gizli değerleri gerekir (bkz. tools/device-bridge/README.md).
+name: Köprü sunucusunu yayınla
+
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths:
+      - tools/device-bridge/**
+      - .github/workflows/device-bridge.yml
+  pull_request:
+    paths:
+      - tools/device-bridge/**
+      - .github/workflows/device-bridge.yml
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Uçtan uca denetim (gerçek adb, sahte telefon)
+        working-directory: tools/device-bridge
+        run: |
+          npm install --no-package-lock --silent
+          export PATH="$PWD/node_modules/.bin:$ANDROID_HOME/platform-tools:$PATH"
+          npm test
+
+  deploy:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Yayınla
+        working-directory: tools/device-bridge
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "CLOUDFLARE_API_TOKEN ve CLOUDFLARE_ACCOUNT_ID tanımlı değil; yayın atlandı. Kurulum: tools/device-bridge/README.md" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          npm install --no-package-lock --silent
+          npm run deploy 2>&1 | tee deploy.log
+          url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1 || true)
+          {
+            echo "### Köprü sunucusu yayında"
+            [ -n "$url" ] && echo "Adres: $url (uygulamada Ayarlar → Geliştirici → Cihaz köprüsü)"
+          } >> "$GITHUB_STEP_SUMMARY"
