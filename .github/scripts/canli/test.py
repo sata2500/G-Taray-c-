@@ -1026,8 +1026,8 @@ def paused():
         time.sleep(5)  # açık denetimler gizlensin
         if find(r"Duraklat", 0) is None and find(r"Oynat", 0):
             return
-        sh(f"input tap {s.W // 2} {int(s.H * .3)}; input tap {s.W // 2} {s.H // 2}")
-        if find(r"Oynat", 4):
+        sh(f"input tap {s.W // 2} {int(s.H * .3)}; sleep 1; input tap {s.W // 2} {s.H // 2}")
+        if find(r"Oynat", 6):
             return
     raise Missing("duraklatılamadı")
 

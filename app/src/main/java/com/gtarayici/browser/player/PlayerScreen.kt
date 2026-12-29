@@ -428,7 +428,8 @@ private fun SubtitleLines(state: PlayerState, surface: PlayerView?, subtitles: S
         var shown: String? = null
         try {
             while (true) {
-                val text = SubtitleParser.at(subtitles.cues, state.player.currentPosition - state.subtitleDelayMs)
+                // Görüntünün boyutu bilinmeden yazılan altyazı bütün ekrana göre ölçeklenip dev gibi görünür.
+                val text = if (state.player.videoSize.height == 0) null else SubtitleParser.at(subtitles.cues, state.player.currentPosition - state.subtitleDelayMs)
                 if (text != shown) {
                     shown = text
                     target.setCues(text?.let { listOf(Cue.Builder().setText(it).build()) } ?: emptyList())
