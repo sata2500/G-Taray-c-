@@ -6,6 +6,7 @@
     android:minWidth="180dp"
     android:minHeight="48dp"
     android:minResizeWidth="110dp"
+    android:previewImage="@drawable/widget_preview"
     android:previewLayout="@layout/widget_search"
     android:resizeMode="horizontal"
     android:targetCellWidth="4"
