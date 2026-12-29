@@ -1,0 +1,52 @@
+# Reflex 2 planı (0.46.0 ve sonrası)
+
+Amaç: korumayı güçlendirmek, kullanıcının istemediği bölümleri kendisinin kaldırabilmesi, isteğe bağlı Tor bağlantısı.
+
+## Bugün olanlar
+
+uBlock Origin (paketle gelir), izleyici engelleme (olağan/katı), izleme parametrelerini adresten silme, yalnız HTTPS,
+Global Privacy Control, çerez pencerelerini reddetme, zararlı bağlantı uyarısı, güvenli DNS, gizli sekmelere özel VPN.
+
+## Araştırmanın sonucu
+
+| Konu | Bulgu | Karar |
+|---|---|---|
+| Özel filtre | uBlock'un öğe seçicisi Android'de çalışır ama küçük ekranda zordur; süzgeçleri kendi panosunda durur ([uBO wiki](https://github.com/uBlockOrigin/uBlock-issues/wiki/Element-picker)) | Kendi seçicimiz ve listemiz (yardımcı eklentide). uBlock ile aynı yazım biçiminin alt kümesi; ileri düzey için uBlock panosu bir dokunuş uzakta kalır |
+| Parmak izi | Motorda hazır: `fingerprintingProtection`, `baselineFingerprintingProtection` ([Mozilla](https://wiki.mozilla.org/Fingerprinting)). Güçlü koruma bazı siteleri bozabilir | Üç düzeyli ayar; siteye özel kapatma |
+| Yerel ağ | Motorda hazır: `lnaBlockingEnabled` (sitelerin evdeki yazıcı, modem gibi aygıtlara erişmesi) | Ayar olarak eklenir |
+| E-posta izleyicileri | Motorda hazır, yalnız gizli sekme için | Açılır |
+| Tor | `info.guardianproject:tor-android` 0.4.9.18.1, BSD lisanslı; arm64 kitaplığı sıkıştırılmış ~3 MB, 16 KB sayfalara uygun | Yapılabilir. 27 MB'lık ülke dosyaları pakete konmaz |
+| Tor'un sınırı | Brave bile Tor penceresinin Tor Browser'ın yerini tutmadığını söyler ([tartışma](https://www.triplebit.org/blog/2025/02/26/in-defense-of-braves-private-window-with-tor/)) | Arayüz bunu açıkça yazar: IP gizlenir, tam anonimlik için Tor Browser |
+
+## 1. aşama — Benim filtrelerim (0.46.0)
+
+- **Öğe gizle:** menüden açılır. Dokunulan bölüm çerçevelenir; "Genişlet / Daralt" ile üst ya da alt öğe seçilir,
+  "Önizle" ile gizlenir, "Kaydet" ile kalıcı olur. Seçici: önce kararlı `id`, sonra sınıf, en son sıra; rastgele
+  üretilmiş adlar kullanılmaz. Kaydedince "Geri al" çıkar.
+- **Filtre listesi:** Reflex sayfasında siteye göre gruplu; aç/kapat, sil, elle ekle, dışa/içe aktar.
+- **Yazım:** `site##seçici` (gizle), `site#@#seçici` (istisna), `||alan^` (isteği engelle), `@@||alan^` (izin ver),
+  `!` (açıklama). Desteklenmeyen satır sessizce yutulmaz, nedeni söylenir.
+- **Çalışma:** gizleme, sayfa çizilmeden önce `document_start`'ta stil olarak eklenir; istek engelleme `webRequest` ile.
+  Gizli sekmede kaydedilen filtre, siteyi ele vereceği için yalnız oturum boyunca tutulur; kalıcı kayıt ayrıca sorulur.
+- **Yedek:** filtreler uygulama yedeğine girer.
+
+## 2. aşama — Daha fazla koruma (0.46.0)
+
+- Hazır düzeyler: **Dengeli · Güçlü · En üst**. Her düzeyin neyi değiştirdiği ve hangi siteleri bozabileceği yazılır.
+- Parmak izi koruması, yerel ağ koruması, kapatınca silme (çerez/geçmiş; seçilen siteler hariç), siteler arası
+  yönlendiren (Referer) bilgisini kısaltma, paylaşılan bağlantıdan izleme parametrelerini silme.
+- Site panelinde "Bu site bozuk görünüyor": korumaları o sitede tek dokunuşla gevşetir.
+
+## 3. aşama — Tor (0.47.0, isteğe bağlı)
+
+- Yalnız gizli sekmelerde ("Tor ile gizli sekme"); varsayılan kapalı. Mevcut gizli sekme vekil yolu
+  (`private-proxy`) kullanılır; aynı anda VPN ile ikisinden biri seçilir.
+- Bağlanana kadar sayfa açılmaz; Tor koparsa istekler **doğrudan gitmez**, durur. Ad çözümleme Tor'dan yapılır,
+  WebRTC kapatılır, her site ayrı devre kullanır (SOCKS kullanıcı adıyla yalıtım). "Yeni kimlik" düğmesi.
+- Köprüler (engelli ağlar için) ilk sürümde yok; gereken ek kitaplığın boyutu ayrıca değerlendirilecek.
+- İndirmeler ve uygulamanın kendi istekleri de aynı yoldan gitmeli; gitmeyen her istek için sızıntı testi yazılır.
+
+## Doğrulama
+
+Birim: filtre çözümleme, seçici üretme, düzeylerin ayar karşılıkları. Emülatör (elle): öğe gizleme akışı, yeniden
+açılışta gizli kalma, istek engelleme, siteye özel gevşetme; Tor için vekil kapalıyken istek çıkmadığı.
