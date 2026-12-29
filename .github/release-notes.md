@@ -8,3 +8,4 @@
 - **Daha az dokunuş:** Tema, parmak izi koruması ve veri tasarrufu gibi seçimler satırın içinde. Yazı boyutu, örneğini görerek kaydırılıyor.
 - **Daha iyi arama:** "şifre", "gece" ya da "font" gibi günlük sözcükler de doğru ayarı bulur. Sonuçta ayarın yeri yazar.
 - Açıklamalar kısaldı. Hiçbir ayar kaldırılmadı, seçimleriniz olduğu gibi duruyor.
+- **Düzeltme:** Bir sayfa açıkken uygulamadan çıkıp dönünce, kapatılan sayfa sonradan eski yerinde açılıyordu; artık baştan açılıyor.
