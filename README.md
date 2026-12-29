@@ -17,6 +17,8 @@ sizi koruyan, reklamsız ve hızlı bir tarama deneyimi sunmaktır.
 - URL'lerdeki izleme parametrelerinin temizlenmesi
 - **Güvenli DNS (DNS-over-HTTPS):** Cloudflare, Quad9, AdGuard, Mullvad, NextDNS veya özel adres; katı mod
 - WebRTC IP sızıntısı koruması
+- **Gizli sekmelerde Tor (isteğe bağlı):** Tor bağlı değilken gizli sayfa açılmaz; engelli ağlar için Snowflake ve kendi
+  köprüleriniz (obfs4, WebTunnel). IP'yi gizler, Tor Browser kadar anonimlik sağlamaz
 - Gizlilik dostu varsayılan arama motoru (DuckDuckGo)
 
 ### Profiller ve kilit
@@ -136,6 +138,7 @@ WebAPK yüklemek için G-Tarayıcı'ya bir kez "bilinmeyen uygulamaları yüklem
 | Arayüz | Jetpack Compose (BOM 2026.12) + Material 3 Expressive (1.5) |
 | Veritabanı | Room 2.8 |
 | VPN çekirdeği | sing-box 1.14, OpenVPN 2.7.10 (OpenSSL 3.5 LTS) + Go/gVisor köprüsü |
+| Tor | tor-android 0.4.9 (BSD-3), köprüler için IPtProxy 5.11 |
 | YouTube çözümleme | NewPipe Extractor 0.27 |
 | Reklam engelleme | uBlock Origin 1.78 (hazır kurulu) |
 | Derleme | Gradle 9.9, Android Gradle Plugin 9.5 |
@@ -168,6 +171,7 @@ app/src/main/java/com/gtarayici/browser/
 ├── settings/                 # Uygulama ayarları
 ├── tabs/                     # Sekme grupları
 ├── thumbnails/               # Sekme önizlemeleri
+├── tor/                      # Gizli sekmeler için Tor: bağlantı, köprüler, sızıntıyı önleyen yönlendirme
 ├── translate/                # Sayfa çevirisi
 ├── update/                   # Uygulama içi güncelleme
 ├── vpn/                      # sing-box tabanlı tarayıcı VPN'i ve bağlantı ayrıştırıcı

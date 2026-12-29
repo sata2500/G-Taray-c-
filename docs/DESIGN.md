@@ -100,6 +100,7 @@ Kurallar: ekranlarda elle `dp`/`Color` yok; her bileşenin açık/koyu/gizli/bü
 - **Reflex**, bütün güvenlik ve gizlilik korumalarının ortak adıdır; yazımı her yerde "Reflex"tir. Tek yeri ayarlardaki "Reflex koruması" sayfasıdır; menü, ana sayfa ve tanıtım oraya götürür.
 - **Bölüm gizle:** seçim sayfada, düğmeler uygulamanın çubuğundadır (adres çubuğunun yerinde). Site bu çubuğu göremez ve taklit edemez. Bütün sayfayı gizleyecek filtre kaydedilmez.
 - **Filtrelerim:** kullanılamayan satır sessizce atılmaz, nedeni yazılır. Gizli sekmede eklenenler diske yazılmaz.
+- **Tor:** bağlanana kadar gizli sayfanın yerinde yüzde ve bekleme nedeni görünür; bağlanamazsa nedeni ve çıkış yolu yazılır, sayfa hiçbir zaman sessizce Tor'suz açılmaz.
 - **Koruma düzeyleri:** her düzeyin bedeli (hangi siteler etkilenebilir) hemen altında yazar; ayarlar tek tek değiştirilirse hiçbir düzey seçili görünmez.
 - Uyarılar engellemez, sorar: varsayılan düğme güvenli seçenektir, "Yine de aç" ikincildir.
 - **G Oynatıcı** isteğe bağlıdır; web videoları ile indirilen dosyalar aynı ekranı (`PlayerScreen`) kullanır. Denetimler videonun üstünde koyu cam gruplardır, ana düğme beyaz dairedir; yalnızca çalınan kısım ve açık olan özellikler vurgu rengindedir. İzlenen web videosunun adresi ve konumu saklanmaz.

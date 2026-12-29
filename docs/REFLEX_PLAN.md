@@ -38,14 +38,18 @@ Global Privacy Control, çerez pencerelerini reddetme, zararlı bağlantı uyar�
 - Sonraya kaldı: kapatınca silme (motor "şu siteler hariç" silmeyi desteklemiyor; ayrı bir çözüm gerekiyor) ve site
   panelinde bütün korumaları o sitede gevşeten tek düğme.
 
-## 3. aşama — Tor (0.47.0, isteğe bağlı)
+## 3. aşama — Tor (0.47.0, isteğe bağlı) — yapıldı
 
-- Yalnız gizli sekmelerde ("Tor ile gizli sekme"); varsayılan kapalı. Mevcut gizli sekme vekil yolu
-  (`private-proxy`) kullanılır; aynı anda VPN ile ikisinden biri seçilir.
-- Bağlanana kadar sayfa açılmaz; Tor koparsa istekler **doğrudan gitmez**, durur. Ad çözümleme Tor'dan yapılır,
-  WebRTC kapatılır, her site ayrı devre kullanır (SOCKS kullanıcı adıyla yalıtım). "Yeni kimlik" düğmesi.
-- Köprüler (engelli ağlar için) ilk sürümde yok; gereken ek kitaplığın boyutu ayrıca değerlendirilecek.
-- İndirmeler ve uygulamanın kendi istekleri de aynı yoldan gitmeli; gitmeyen her istek için sızıntı testi yazılır.
+- Yalnız gizli sekmelerde, varsayılan kapalı (`tor/`). Gizli ana sayfadaki anahtar ya da Reflex ayarları.
+- **Doğrudan bağlanma yok:** Tor bağlanana kadar gizli sayfa bekletilir (`TorGate`). Motorun genel vekili ölü bir kapıdır;
+  yardımcı eklenti yalnız normal sekmeleri doğrudan (ya da VPN'den) çıkarır, gizli sekmeleri Tor'un kapısına yollar.
+  Eklenti ya da Tor durursa gizli istekler başarısız olur (`ProxyRouter`).
+- Her site ayrı devre kullanır (SOCKS kullanıcı adıyla yalıtım). Menüde "Yeni Tor devresi".
+- Tor yalnız açık gizli sekme ya da süren gizli indirme varken çalışır; indirmeler de aynı kapıdan gider.
+- **Engelli ağlar:** Otomatik yol önce doğrudan, ilerlemezse Snowflake köprüsünü dener; kullanıcı kendi obfs4/WebTunnel
+  köprülerini ekleyebilir (IPtProxy). VPN açıksa Tor onun içinden bağlanır, köprü kullanılmaz.
+- Açık gizli sekmeler varken açıp kapatmak onay ister ve o sekmeleri kapatır; bir sayfa iki farklı adresten görünmez.
+- Sınırı: IP gizlenir ama tarayıcı parmak izi Tor Browser'ınki gibi herkesle aynı değildir.
 
 ## Doğrulama
 

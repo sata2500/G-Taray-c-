@@ -91,6 +91,13 @@ Her adımda: ekran görüntüsü (açık tema, koyu tema, gizli sekme), `logcat`
 - [ ] Tarama verilerini temizle → "Geri al" kapanan sekmeleri getirmemeli
 - [ ] WebRTC sızıntı testi (ör. browserleaks.com/webrtc) VPN açık ve kapalıyken
 
+### 4c. Gizli sekmelerde Tor (0.47.0, `canli-tor`)
+- [ ] Gizli ana sayfadan açılır, bağlanır; `check.torproject.org` gizlide "Congratulations", normalde "Sorry"
+- [ ] Ağ dinlemesinde gizli sekmenin site adı ve WebRTC UDP trafiği görünmez; yerel adrese istek gitmez
+- [ ] Uygulama öldürülüp gizli sekmeyle açılınca Tor bağlanmadan istek çıkmaz
+- [ ] "Yeni Tor devresi" çıkış adresini değiştirir; açık gizli sekme varken kapatmak onay ister
+- [ ] Gerçek cihaz: Türkiye'deki ağlarda doğrudan / Snowflake / kendi köprüsü; VPN açıkken; gizli indirme
+
 ### 4b. Bölüm gizleme ve filtreler (0.46.0, `canli-reflex`)
 - [ ] Bölüm gizle: dokunma (bağlantı açılmaz), genişlet/daralt, benzerleri, önizleme, kaydetme, "Geri al"
 - [ ] Gizlenen bölüm sayfa yeniden açılınca hiç görünmez; filtre silinince geri gelir

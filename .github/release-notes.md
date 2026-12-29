@@ -1,9 +1,8 @@
-## Reflex güçlendi: istemediğiniz bölümleri siz kaldırın
+## Gizli sekmelerde Tor
 
-- **Bölüm gizle:** Sitede sizi rahatsız eden bir bölüme dokunun, gizleyin; bir daha görünmesin. Menüden ya da site bilgisinden açılır. Benzer bölümleri tek seferde seçebilir, gizlemeden önce önizleyebilirsiniz.
-- **Ekranı kaplayan pencereler:** Site bir pencere yüzünden kaydırmayı kapattıysa, pencereyi gizleyince kaydırma da açılır.
-- **Filtrelerim:** Gizledikleriniz Reflex sayfasında siteye göre listelenir. Kapatabilir, silebilir, kendiniz filtre yazabilir, istemediğiniz adresleri engelleyebilir, listeyi dosyaya kaydedip geri alabilirsiniz. Uygulama yedeğine de girer.
-- **Gizli sekmede iz bırakmaz:** Orada gizledikleriniz yalnızca gizli sekmeler açıkken geçerlidir; isterseniz kalıcı yaparsınız.
-- **Koruma düzeyleri:** Dengeli, Güçlü ve En üst arasından seçin; her birinin neyi değiştirdiği altında yazar.
-- **Yeni korumalar:** Parmak izi koruması, evinizdeki aygıtlara izinsiz erişimi engelleyen yerel ağ koruması ve geldiğiniz sayfayı gizleme.
-- **Temiz bağlantılar:** Paylaştığınız ve kopyaladığınız bağlantılardan izleme parametreleri çıkarılır.
+- **İsteğe bağlı Tor:** Gizli ana sayfadaki anahtarla ya da Reflex ayarlarından açın. Gizli sekmeleriniz Tor ağından geçer, siteler IP adresinizi görmez. Normal sekmeler etkilenmez.
+- **Tor yoksa sayfa da yok:** Bağlantı kurulana kadar gizli sayfa açılmaz. Tor koparsa istekler doğrudan gitmez, durur.
+- **Engelli ağlar için köprüler:** Doğrudan bağlanamazsa kendiliğinden Snowflake köprüsünü dener. İsterseniz kendi köprülerinizi (obfs4, WebTunnel) ekleyebilirsiniz.
+- **VPN ile birlikte:** VPN açıksa Tor onun içinden bağlanır.
+- **Yeni Tor devresi:** Menüden tek dokunuşla siteler sizi başka bir adresten görür. Her site zaten ayrı bir devre kullanır.
+- **Bilmeniz gerekenler:** Tor sayfaları yavaşlatır, bazı siteler Tor'u engeller. IP adresinizi gizler ama Tor Browser kadar anonimlik sağlamaz. Köprü desteği uygulamayı yaklaşık 10 MB büyütür.
