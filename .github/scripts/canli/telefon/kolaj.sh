@@ -1,0 +1,3 @@
+#!/bin/bash
+# kolaj.sh çıktı.jpg resimler...
+o=$1; shift; montage "$@" -tile 4x -geometry 400x+6+6 -background '#888' $o
