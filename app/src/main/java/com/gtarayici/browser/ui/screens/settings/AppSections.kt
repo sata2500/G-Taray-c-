@@ -138,7 +138,6 @@ internal fun helpSections(actions: SettingsActions): List<SettingSection> {
                     }
                 } else null,
             ),
-            note = stringResource(R.string.note_log),
         ),
     )
 }

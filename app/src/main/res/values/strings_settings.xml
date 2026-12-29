@@ -103,7 +103,6 @@
     <string name="note_dns">DNS, yazdığınız site adının adresini bulur. Güvenli DNS bu sorguyu şifreler; internet sağlayıcınız hangi siteyi sorduğunuzu göremez.</string>
     <string name="note_vpn_keep">Bildirimlerde \"VPN açık\" durur ve biraz daha fazla bellek kullanılır.</string>
     <string name="note_suggestions">Öneriler için yazdığınız metin arama motoruna gider. Gizli sekmelerde hiç gönderilmez.</string>
-    <string name="note_log">Kayıtta site adresleri gizlenir. Siz paylaşmadıkça telefondan çıkmaz.</string>
     <string name="settings_vpn_servers">VPN sunucuları</string>
     <string name="settings_vpn_servers_summary">Sunucu ekle, seç, bağlan</string>
 
