@@ -2,18 +2,10 @@
 <resources>
     <!-- Reflex: bütün gizlilik ve güvenlik korumalarının ortak adı -->
     <string name="reflex_title">Reflex koruması</string>
-    <string name="reflex_level_full">Reflex tam güçte</string>
-    <string name="reflex_level_partial">Reflex kısmen açık</string>
-    <string name="reflex_level_low">Reflex\'in çoğu kapalı</string>
-    <string name="reflex_layers">%1$d / %2$d koruma açık</string>
-    <string name="reflex_intro">Reklamları, izleyicileri ve çerez pencerelerini engeller; sahte ya da zararlı bir bağlantıda açmadan önce sizi uyarır.</string>
-    <string name="reflex_count_trackers">izleyici engellendi</string>
-    <string name="reflex_count_warnings">uyarı gösterildi</string>
-    <string name="reflex_enable_all">Tüm korumaları aç</string>
     <string name="reflex_open_anyway">Yine de aç</string>
 
     <string name="settings_link_guard">Zararlı bağlantı uyarısı</string>
-    <string name="settings_link_guard_summary">Zararlı ya da sahte olabilecek sitelerde ve uygulama dosyalarında (APK) sizi uyarır; karar sizindir</string>
+    <string name="settings_link_guard_summary">Sahte ya da zararlı olabilecek site ve dosyaları açmadan önce uyarır</string>
 
     <string name="reflex_warning_title">Bu bağlantı güvenli görünmüyor</string>
     <string name="reflex_warning_question">Gerçekten açmak istiyor musunuz?</string>
@@ -33,9 +25,6 @@
 
     <!-- Bağlantıların telefondaki uygulamalarda açılması -->
     <string name="settings_app_links">Uygulama bağlantıları</string>
-    <string name="app_links_ask">Açmadan önce sor</string>
-    <string name="app_links_always">Her zaman uygulamada aç</string>
-    <string name="app_links_never">Tarayıcıda aç</string>
     <string name="settings_app_links_reset">Uygulama izinlerini sıfırla</string>
     <plurals name="settings_app_links_reset_summary">
         <item quantity="one">%1$d uygulama sorulmadan açılıyor</item>
@@ -56,9 +45,9 @@
 
     <!-- Uygulamanın video oynatıcısı -->
     <string name="settings_own_player">G Oynatıcı</string>
-    <string name="settings_own_player_summary">Sitelerdeki videoları hareketle ileri sarma, kalite, hız ve altyazı seçenekleri olan kendi oynatıcımızda açar</string>
+    <string name="settings_own_player_summary">Site videolarını hız, kalite ve altyazı seçenekli oynatıcımızda açar</string>
     <string name="settings_own_player_auto">Videoları doğrudan oynatıcıda aç</string>
-    <string name="settings_own_player_auto_summary">Bir siteye girip videoyu başlatınca, YouTube’da video sayfası açılınca sayfanın oynatıcısı yerine G Oynatıcı başlar. Kapalıyken üç nokta menüsünden açılır</string>
+    <string name="settings_own_player_auto_summary">Videoyu başlatınca kendiliğinden açılır. Kapalıyken menüden açarsınız.</string>
     <string name="own_player_open">Oynatıcıda aç</string>
     <string name="own_player_not_found">Bu video sitenin kendi oynatıcısı dışında açılamıyor</string>
     <string name="own_player_protected">Bu video kopya korumalı; yalnızca sitenin kendi oynatıcısında izlenebilir</string>
@@ -95,14 +84,9 @@
     <string name="assistant_site_summary">Yazı boyutu, küçük pencere, oynatıcı ve izinler</string>
 
     <!-- Hazır düzeyler -->
-    <string name="reflex_preset_title">Koruma düzeyi</string>
     <string name="reflex_preset_balanced">Dengeli</string>
     <string name="reflex_preset_strong">Güçlü</string>
     <string name="reflex_preset_max">En üst</string>
-    <string name="reflex_preset_balanced_text">Siteleri bozmadan korur. Parmak izi koruması yalnızca gizli sekmelerde açıktır.</string>
-    <string name="reflex_preset_strong_text">Siteler evdeki aygıtlara izinsiz erişemez, hangi sayfadan geldiğinizi göremez. Çoğu site etkilenmez.</string>
-    <string name="reflex_preset_max_text">Parmak izi koruması her yerde açıktır. Bazı siteler farklı görünebilir ya da daha sık doğrulama isteyebilir.</string>
-    <string name="reflex_preset_custom_text">Korumaları tek tek ayarlamışsınız. Bir düzey seçerseniz ayarlarınız ona göre değişir.</string>
 
     <string name="settings_fingerprint">Parmak izi koruması</string>
     <string name="fingerprint_off">Kapalı</string>
@@ -184,7 +168,7 @@
 
     <!-- Gizli sekmelerde Tor -->
     <string name="tor_title">Gizli sekmelerde Tor</string>
-    <string name="tor_summary">Gizli sekmeleri Tor ağından geçirir: siteler IP adresinizi görmez. Sayfalar yavaşlar, bazı siteler açılmayabilir</string>
+    <string name="tor_summary">Siteler IP adresinizi görmez. Sayfalar yavaşlar, bazı siteler açılmayabilir</string>
     <string name="tor_home_off">Siteler IP adresinizi görmesin; sayfalar yavaşlar</string>
     <string name="tor_connecting">Tor\'a bağlanılıyor…</string>
     <string name="tor_connecting_percent">Tor\'a bağlanılıyor… %%%1$d</string>
@@ -193,9 +177,9 @@
     <string name="tor_connected">Tor bağlı</string>
     <string name="tor_connected_bridge">Tor bağlı (köprüyle)</string>
     <string name="tor_failed_short">Tor\'a bağlanılamadı</string>
-    <string name="tor_no_bridges">Geçerli köprü yok; Reflex ayarlarından ekleyin</string>
+    <string name="tor_no_bridges">Geçerli köprü yok; Ayarlar → Gizli sekmeler bölümünden ekleyin</string>
     <string name="tor_waiting_text">Sayfa, bağlantı kurulunca kendiliğinden açılır. O zamana kadar siteye hiçbir istek gönderilmez.</string>
-    <string name="tor_failed_text">Ağınız Tor\'u engelliyor olabilir. Reflex ayarlarında bağlantı yolunu değiştirin ya da önce VPN\'i açın. Sayfa Tor\'suz açılmadı.</string>
+    <string name="tor_failed_text">Ağınız Tor\'u engelliyor olabilir. Ayarlar → Gizli sekmeler bölümünde bağlantı yolunu değiştirin ya da önce VPN\'i açın. Sayfa Tor\'suz açılmadı.</string>
     <string name="tor_turn_off">Tor\'u kapat</string>
     <string name="tor_ask_on">Tor açılsın mı?</string>
     <string name="tor_ask_on_text">Açık gizli sekmeler kapatılacak; Tor yeni gizli sekmelerde kullanılacak.</string>

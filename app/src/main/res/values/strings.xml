@@ -38,10 +38,6 @@
     <!-- Ana sayfa -->
     <string name="home_shortcuts">Yer imleri</string>
     <string name="home_private_title">Gizli sekmedesiniz</string>
-    <string name="settings_section_protection">Koruma</string>
-    <string name="settings_section_connection">Bağlantı</string>
-    <string name="settings_section_locks">Kilitler</string>
-    <string name="settings_section_data">Veriler</string>
     <string name="home_protection_on">Reflex: reklam ve izleyiciler engelleniyor</string>
     <string name="home_empty_hint">Sık ziyaret ettiğiniz siteler ve yer imleriniz burada görünecek.</string>
     <string name="home_private_body">Bu sekmeyi kapattığınızda geçmiş, çerezler ve site verileri silinir. İndirdiğiniz dosyalar ve eklediğiniz yer imleri korunur.</string>
@@ -77,21 +73,19 @@
     <string name="search_in_list">Ara</string>
 
     <!-- Ayarlar -->
-    <string name="settings_general">Genel</string>
     <string name="settings_search_engine">Arama motoru</string>
     <string name="settings_theme">Tema</string>
-    <string name="theme_system">Sistem varsayılanı</string>
     <string name="theme_light">Açık</string>
     <string name="theme_dark">Koyu</string>
     <string name="settings_default_browser">Varsayılan tarayıcı yap</string>
     <string name="settings_default_browser_summary">Bağlantılar G-Tarayıcı ile açılsın</string>
     <string name="settings_default_browser_active">G-Tarayıcı şu anda varsayılan tarayıcınız</string>
     <string name="settings_strict_tracking">Sıkı izleyici koruması</string>
-    <string name="settings_strict_tracking_summary">İzleyicileri, parmak izi toplayıcıları ve kripto madencilerini engeller. Nadiren bazı siteler bozulabilir.</string>
+    <string name="settings_strict_tracking_summary">İzleyicileri ve gizli madencileri engeller. Nadiren bir site bozulabilir.</string>
     <string name="settings_https_only">Yalnızca HTTPS</string>
-    <string name="settings_https_only_summary">Tüm bağlantıları şifreli HTTPS\'ye yükseltir</string>
-    <string name="settings_gpc">Global Privacy Control</string>
-    <string name="settings_gpc_summary">Sitelere verilerinizi satmamalarını ve paylaşmamalarını söyler</string>
+    <string name="settings_https_only_summary">Siteleri yalnızca şifreli bağlantıyla açar</string>
+    <string name="settings_gpc">Verilerimi satmayın isteği</string>
+    <string name="settings_gpc_summary">Sitelere verilerinizi satmamalarını ve paylaşmamalarını söyler (GPC)</string>
     <string name="settings_clear_data">Tarama verilerini temizle</string>
     <string name="settings_clear_data_summary">Geçmiş, çerezler, önbellek ve site verileri</string>
     <string name="settings_clear_data_confirm">Geçmiş, çerezler, önbellek ve tüm site verileri silinecek. Açık sekmeler kapatılacak.</string>
@@ -132,7 +126,7 @@
     <string name="lock_unlock">Kilidi aç</string>
     <string name="lock_no_screen_lock">Kilidi kullanmak için cihazınızda bir ekran kilidi (PIN, desen veya parmak izi) ayarlayın</string>
     <string name="settings_lock_private">Gizli sekmeleri kilitle</string>
-    <string name="settings_lock_private_summary">Gizli sekmelere dönerken parmak izi, yüz veya uygulama parolası istenir</string>
+    <string name="settings_lock_private_summary">Geri dönünce parmak izi, yüz ya da parola istenir</string>
     <string name="settings_private_keep">Gizli sekmeleri kendiliğinden kapat</string>
     <string name="settings_private_keep_note">Süre, gizli sekmeleri son kullandığınız andan sayılır. İlk seçenek dışında açık sekmeler bu telefonda şifreli saklanır; Android uygulamayı arka planda kapatsa da geri gelirler. Sitelerde açtığınız oturumlar saklanmaz, uygulama yeniden başlayınca tekrar giriş gerekebilir.</string>
     <string name="private_keep_app">Uygulama kapanınca</string>
@@ -145,11 +139,8 @@
     <string name="private_keep_row">Kapanma: %1$s</string>
     <string name="private_tabs_expired">Süresi dolan gizli sekmeler kapatıldı</string>
     <string name="settings_private_look">Gizli sekme görünümü</string>
-    <string name="private_look_accent">Temam kalsın, yalnız vurgular mor olsun</string>
-    <string name="private_look_full">Tüm arayüz koyu mor olsun</string>
-    <string name="private_look_none">Renk değişmesin (yalnız işaret)</string>
     <string name="settings_secure_private">Gizli sekmelerde ekran görüntüsünü engelle</string>
-    <string name="settings_secure_private_summary">Gizli sekmeler ekran görüntüsünde ve son uygulamalar listesinde görünmez</string>
+    <string name="settings_secure_private_summary">Son uygulamalar listesinde de görünmezler</string>
 
     <!-- Eklentiler -->
     <string name="menu_extensions">Eklentiler</string>
@@ -193,22 +184,21 @@
     <string name="extension_builtin">Hazır gelen</string>
 
     <!-- DNS ve çerez pencereleri -->
-    <string name="settings_dns">Güvenli DNS (DNS-over-HTTPS)</string>
+    <string name="settings_dns">Güvenli DNS</string>
     <string name="settings_dns_custom_hint">https://ornek.com/dns-query</string>
     <string name="settings_dns_custom_title">Özel DNS adresi</string>
-    <string name="settings_dns_strict">Katı DNS modu</string>
-    <string name="settings_dns_strict_summary">Güvenli DNS çalışmazsa sistemin DNS\'ine geri dönülmez</string>
-    <string name="settings_cookie_banner">Çerez pencerelerini otomatik reddet</string>
-    <string name="settings_cookie_banner_summary">Desteklenen sitelerde çerez onay pencereleri sizin yerinize reddedilir</string>
+    <string name="settings_dns_strict">Yalnızca güvenli DNS kullan</string>
+    <string name="settings_dns_strict_summary">Güvenli DNS çalışmazsa site açılmaz, şifresiz DNS\'e dönülmez</string>
+    <string name="settings_cookie_banner">Çerez pencerelerini reddet</string>
+    <string name="settings_cookie_banner_summary">Desteklenen sitelerde onay penceresini sizin yerinize reddeder</string>
 
     <!-- Medya -->
-    <string name="settings_media">Medya ve YouTube</string>
     <string name="settings_background_play">Arka planda oynatma</string>
-    <string name="settings_background_play_summary">Uygulamadan çıkınca veya ekran kapanınca YouTube ve diğer videolar çalmaya devam eder</string>
-    <string name="settings_sponsorblock">SponsorBlock</string>
-    <string name="settings_sponsorblock_summary">YouTube videolarındaki sponsor ve tanıtım bölümlerini otomatik atlar</string>
+    <string name="settings_background_play_summary">Uygulamadan çıkınca ya da ekran kapanınca ses sürer</string>
+    <string name="settings_sponsorblock">Sponsor bölümlerini atla</string>
+    <string name="settings_sponsorblock_summary">YouTube videolarındaki tanıtımları kendiliğinden geçer (SponsorBlock)</string>
     <string name="settings_auto_pip">Otomatik resim içinde resim</string>
-    <string name="settings_auto_pip_summary">Video oynarken uygulamadan çıkınca küçük pencerede devam eder</string>
+    <string name="settings_auto_pip_summary">Uygulamadan çıkınca video küçük pencerede sürer</string>
 
     <!-- YouTube indirme -->
     <string name="menu_download_video">Videoyu indir</string>
@@ -270,8 +260,8 @@
     <string name="lock_wrong_password">Parola yanlış</string>
     <string name="lock_wait">Çok fazla hatalı deneme. %1$d sn sonra tekrar deneyin.</string>
     <string name="settings_app_password">Uygulama parolası</string>
-    <string name="settings_app_password_off">Ayarlı değil: kilitler parmak izi, yüz veya cihaz ekran kilidiyle açılır</string>
-    <string name="settings_app_password_on">Ayarlı: kilitler bu parola veya parmak izi/yüz ile açılır</string>
+    <string name="settings_app_password_off">Ayarlı değil. Kilitler telefonun kendi kilidiyle açılır</string>
+    <string name="settings_app_password_on">Ayarlı. Kilitler bu parola, parmak izi ya da yüzle açılır</string>
     <string name="password_set_title">Uygulama parolası belirle</string>
     <string name="password_change_title">Uygulama parolası</string>
     <string name="password_current">Mevcut parola</string>
@@ -386,7 +376,7 @@
     <string name="update_invalid">İndirilen dosya geçerli bir G-Tarayıcı güncellemesi değil.</string>
     <string name="update_signature">İndirilen güncelleme farklı bir anahtarla imzalanmış; güvenlik nedeniyle kurulmadı.</string>
     <string name="settings_assistant">Web uygulamalarında asistan</string>
-    <string name="settings_assistant_summary">Ana ekrana yüklediğiniz sitelerde kenarda küçük bir düğme gösterir: video ve dosya indirme, PDF, VPN, Reflex ve sayfa araçları</string>
+    <string name="settings_assistant_summary">Ana ekrana yüklediğiniz sitelerde indirme ve araçlar için küçük bir düğme gösterir</string>
     <string name="menu_tile_new_tab">Yeni sekme</string>
     <string name="menu_tile_private_tab">Gizli sekme</string>
     <string name="toolbar_paste_and_go">Yapıştır ve git</string>
@@ -421,7 +411,7 @@
     <string name="settings_pull_to_refresh">Aşağı çekerek yenile</string>
     <string name="settings_pull_to_refresh_summary">Sayfanın en üstündeyken aşağı çekince sayfa yenilenir</string>
     <string name="settings_toolbar_swipe">Adres çubuğuyla sekme değiştir</string>
-    <string name="settings_toolbar_swipe_summary">Alttaki adres çubuğunu sağa veya sola kaydırarak önceki/sonraki sekmeye geçin</string>
+    <string name="settings_toolbar_swipe_summary">Çubuğu sağa ya da sola kaydırınca komşu sekmeye geçer</string>
     <string name="vpn_core_title">VPN bileşeni gerekli</string>
     <string name="vpn_core_body">Tarayıcı VPN\'inin çekirdekleri, kullanmayanlar indirmesin diye ayrı bir paket olarak gelir. Bir kez yaklaşık 20 MB indirilir ve kurulur; uygulama listenizde "G-Tarayıcı VPN bileşeni" olarak görünür.</string>
     <string name="vpn_core_install">İndir ve kur</string>
@@ -431,17 +421,12 @@
     <string name="vpn_core_not_found">VPN bileşeni sürüm sayfasında bulunamadı.</string>
     <string name="vpn_core_invalid">İndirilen dosya geçerli bir VPN bileşeni değil.</string>
     <string name="vpn_core_missing_error">VPN bileşeni yüklü değil. VPN ekranından kurun veya VPN\'i kapatın.</string>
-    <string name="settings_appearance">Görünüm ve hareketler</string>
     <string name="settings_search_hint">Ayarlarda ara</string>
-    <string name="settings_page_general_summary">Arama motoru, varsayılan tarayıcı, sekmeler, yedekleme</string>
-    <string name="settings_page_appearance_summary">Tema, adres çubuğu, kaydırma hareketleri</string>
     <string name="settings_page_privacy_summary">Reklam ve izleyici engelleme, zararlı bağlantı uyarısı, DNS, kilitler</string>
-    <string name="settings_page_media_summary">Arka planda oynatma, resim içinde resim, SponsorBlock</string>
-    <string name="settings_page_about_summary">Güncellemeler, rehber, sürüm</string>
     <string name="settings_hide_toolbar">Kaydırınca adres çubuğunu gizle</string>
     <string name="settings_hide_toolbar_summary">Sayfayı aşağı kaydırınca çubuk iner, yukarı kaydırınca geri gelir</string>
     <string name="settings_unload_tabs">Kullanılmayan sekmeleri uyut</string>
-    <string name="settings_unload_tabs_summary">30 dakikadır açılmayan sekmeler bellekten boşaltılır; dokununca yeniden yüklenir</string>
+    <string name="settings_unload_tabs_summary">30 dakika açılmayan sekme bellekten çıkar, dokununca yeniden yüklenir</string>
     <string name="onboarding_make_default">Varsayılan tarayıcı yap</string>
     <string name="onboarding_default_done">G-Tarayıcı varsayılan tarayıcınız</string>
     <string name="onboarding_start">Başla</string>
@@ -538,7 +523,6 @@
     <string name="diag_clear">Kaydı temizle</string>
     <string name="diag_cleared">Tanılama kaydı temizlendi</string>
     <string name="diag_log_title">Tanılama kaydı</string>
-    <string name="diag_section_report">Bildir</string>
     <string name="diag_section_log">Kayıt</string>
     <string name="report_title">Sorun bildir</string>
     <string name="report_summary">GitHub\'da önceden doldurulmuş bir bildirim açar veya dosya olarak paylaşır</string>
@@ -675,19 +659,15 @@
     <string name="report_rate_limited">Kısa sürede çok fazla bildirim gönderildi. Biraz sonra yeniden deneyin.</string>
     <string name="settings_data_saver">Veri tasarrufu</string>
     <string name="data_saver_off">Kapalı</string>
-    <string name="data_saver_auto">Mobil veride ve yavaş bağlantıda</string>
     <string name="data_saver_on">Her zaman</string>
-    <string name="data_saver_now_on">şu an açık</string>
-    <string name="data_saver_now_off">şu an kapalı</string>
-    <string name="settings_data_saver_images">Görselleri gösterme</string>
-    <string name="settings_data_saver_images_summary">Veri tasarrufu açıkken sayfalardaki görseller indirilmez. En çok tasarruf sağlar ama bazı siteler bozuk görünebilir.</string>
+    <string name="settings_data_saver_images">Veri tasarrufunda görselleri gösterme</string>
+    <string name="settings_data_saver_images_summary">En çok tasarrufu sağlar; bazı siteler eksik görünür</string>
     <string name="data_saver_connection">Bağlantı</string>
     <string name="data_saver_link_none">Bağlantı yok</string>
     <string name="data_saver_link_metered">Kotalı (mobil veri)</string>
     <string name="data_saver_link_unmetered">Kotasız (Wi-Fi)</string>
     <string name="data_saver_link_slow">yavaş</string>
     <string name="data_saver_link_system">Android veri tasarrufu açık</string>
-    <string name="settings_section_cache">Sayfa önbelleği</string>
     <string name="settings_cache_size">Önbellek boyutu</string>
     <string name="cache_size_auto">Otomatik (motorun seçimi)</string>
     <string name="settings_cache_clear">Önbelleği temizle</string>
@@ -737,7 +717,7 @@
     <string name="sync_new_help">Kendi Cloudflare eşitleme sunucunuzun adresini yazın. Kurulumdan sonra size bir eşitleme anahtarı gösterilir.</string>
     <string name="sync_new_action">Başlat</string>
     <string name="sync_join">Bu cihazı bağla</string>
-    <string name="sync_join_help">Öteki cihazda Ayarlar → Cihazlar arası eşitleme → Başka cihaz ekle\'deki kodu okutun ya da anahtarı yazın.</string>
+    <string name="sync_join_help">Öteki cihazda Ayarlar → Yedek ve eşitleme → Başka cihaz ekle\'deki kodu okutun ya da anahtarı yazın.</string>
     <string name="sync_join_action">Bağla</string>
     <string name="sync_scan">QR kodu okut</string>
     <string name="sync_server">Sunucu adresi</string>
@@ -835,7 +815,7 @@
     <string name="site_perm_autoplay_blocked">Engelli (videolar dokununca başlar)</string>
     <string name="settings_text_zoom">Sayfalarda yazı boyutu</string>
     <string name="settings_dark_sites">Sitelere karanlık tema</string>
-    <string name="settings_dark_sites_summary">Karanlık teması olmayan siteler de karartılır (Dark Reader eklentisi kurulur)</string>
+    <string name="settings_dark_sites_summary">Karanlık teması olmayan siteler de karartılır (Dark Reader kurulur)</string>
     <string name="settings_site_prefs">Siteye özel ayarlar</string>
     <string name="settings_site_prefs_none">Henüz yok; site bilgisi penceresinden ayarlanır</string>
     <string name="settings_site_prefs_empty">Hiçbir siteye özel yazı boyutu veya masaüstü görünümü ayarlanmamış. Adres çubuğunun solundaki site simgesine dokunup "Bu site için" bölümünden ayarlayabilirsiniz.</string>
@@ -852,7 +832,7 @@
     <string name="search_on_site">%1$s üzerinde ara</string>
     <string name="search_fill">Öneriyi düzenle</string>
     <string name="settings_search_suggestions">Arama önerileri</string>
-    <string name="settings_search_suggestions_summary">Yazarken arama motorundan tamamlama önerileri alınır. Yazdığınız metin arama motoruna gider; gizli sekmelerde hiç gönderilmez.</string>
+    <string name="settings_search_suggestions_summary">Yazarken arama motorundan tamamlama önerileri gelir</string>
     <string name="settings_search_shortcuts">Arama kısayolları</string>
     <string name="tabs_select">Seç</string>
     <string name="tabs_select_all">Tümünü seç</string>
@@ -890,7 +870,7 @@
     <string name="vpn_notification_connecting">Bağlanıyor…</string>
     <string name="vpn_notification_error">Bağlantı kurulamadı; tarayıcı trafiği güvenlik için durduruldu</string>
     <string name="settings_vpn_keep_alive">VPN arka planda açık kalsın</string>
-    <string name="settings_vpn_keep_alive_summary">VPN açıkken Android uygulamayı arka planda kapatmaz: VPN bağlı kalır, uygulama beklemeden açılır. Bildirimlerde "VPN açık" durur. Biraz daha fazla bellek kullanır.</string>
+    <string name="settings_vpn_keep_alive_summary">Uygulama arka plandayken de VPN bağlı kalır</string>
     <string name="site_pip">Küçük pencere (resim içinde resim)</string>
     <string name="site_pip_on">Uygulamadan çıkınca video küçük pencerede sürer</string>
     <string name="site_pip_off">Uygulamadan çıkınca küçük pencere açılmaz; ses arka planda çalar</string>
@@ -957,8 +937,6 @@
     <string name="onboarding_point_media">Videolar ve müzik arka planda çalar; YouTube videoları indirilebilir.</string>
     <string name="onboarding_point_swipe">Alttaki adres çubuğunu yana kaydırarak sekmeler arasında geçebilirsiniz.</string>
     <string name="onboarding_point_more">Gizli sekmeler, parolalar, VPN ve çeviri menüde.</string>
-    <string name="settings_advanced">Gelişmiş</string>
-    <string name="settings_page_advanced_summary">Veri tasarrufu, önbellek, tanılama</string>
     <string name="menu_tile_download_video">Videoyu indir</string>
     <string name="menu_tile_translate">Çevir</string>
     <string name="menu_tile_reader_settings">Okuma ayarı</string>
@@ -984,7 +962,7 @@
     <string name="menu_pinned">Ana menüye eklendi</string>
     <string name="menu_unpinned">"Daha fazla"ya taşındı</string>
     <string name="settings_in_app_pip">Uygulama içinde küçük pencere</string>
-    <string name="settings_in_app_pip_summary">Video oynarken başka sekmeye geçince veya ayarlar gibi bir menü açınca video küçük bir pencerede oynamaya devam eder</string>
+    <string name="settings_in_app_pip_summary">Başka sekmeye ya da menüye geçince video küçük pencerede sürer</string>
     <string name="mini_player_close">Küçük pencereyi kapat</string>
     <string name="mini_player_expand">Videonun sekmesine dön</string>
     <string name="vpn_private_only">Yalnızca gizli sekmelerde</string>
@@ -1015,7 +993,7 @@
     <string name="vault_empty">Kasa boş. Gizli sekmede indirdiğiniz dosyalar (ayar açıksa) ve eklediğiniz dosyalar burada şifreli saklanır.</string>
     <string name="vault_importing">Dosyalar şifrelenip ekleniyor…</string>
     <string name="vault_info">%1$s · Dosyalar bu cihaza özel bir anahtarla şifreli; kasa, gizli sekmelerin kilidiyle açılır. Şifreleri yalnızca açarken bellekte çözülür.</string>
-    <string name="vault_info_no_lock">%1$s · Dosyalar şifreli, ancak telefonda ekran kilidi ya da uygulama parolası olmadığı için kasa kilitlenemiyor. Ayarlar → Gizlilik bölümünden parola belirleyin.</string>
+    <string name="vault_info_no_lock">%1$s · Dosyalar şifreli, ancak telefonda ekran kilidi ya da uygulama parolası olmadığı için kasa kilitlenemiyor. Ayarlar → Kilit ve parolalar bölümünden parola belirleyin.</string>
     <string name="vault_filter_all">Tümü</string>
     <string name="vault_filter_photos">Görseller</string>
     <string name="vault_filter_videos">Videolar</string>
@@ -1038,7 +1016,7 @@
         <item quantity="other">%d dosya kasaya şifreli eklendi</item>
     </plurals>
     <string name="settings_encrypt_private_downloads">Gizli indirmeleri şifrele</string>
-    <string name="settings_encrypt_private_downloads_summary">Gizli sekmelerde indirilenler telefonun İndirilenler klasörü yerine gizli kasaya şifreli kaydedilir ve uygulamanın içinde açılır</string>
+    <string name="settings_encrypt_private_downloads_summary">Dosyalar İndirilenler klasörüne değil, şifreli gizli kasaya kaydedilir</string>
     <string name="menu_tile_vault">Gizli kasa</string>
     <string name="vault_filter_books">Kitaplar</string>
     <string name="menu_tile_library">Kitaplık</string>
@@ -1182,10 +1160,8 @@
     <string name="adblock_title">Reklam engelleyici</string>
     <string name="adblock_checking">Denetleniyor…</string>
     <string name="adblock_missing">Kurulu değil; yeniden kuruluyor</string>
-    <string name="adblock_off">uBlock Origin kapalı (Eklentiler\'den açabilirsiniz)</string>
-    <string name="adblock_on">uBlock Origin %1$s · açık. Dokununca filtre listeleri açılır; "Şimdi güncelle" ile hepsi hemen yenilenir.</string>
     <string name="adblock_update">Eklentileri şimdi güncelle</string>
-    <string name="adblock_update_summary">uBlock Origin ve diğer eklentilerin yeni sürümü varsa hemen kurulur (kendiliğinden de 12 saatte bir bakılır)</string>
+    <string name="adblock_update_summary">Reklam engelleyici de güncellenir; kendiliğinden 12 saatte bir bakılır</string>
     <string name="adblock_updating">Eklentiler güncelleniyor…</string>
     <string name="adblock_updated">%1$d eklenti güncellendi</string>
     <string name="adblock_up_to_date">Eklentiler güncel</string>

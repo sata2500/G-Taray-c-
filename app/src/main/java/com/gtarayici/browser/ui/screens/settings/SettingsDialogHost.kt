@@ -8,9 +8,8 @@ import com.gtarayici.browser.R
 import com.gtarayici.browser.components
 import com.gtarayici.browser.search.SearchEngine
 import com.gtarayici.browser.settings.CacheSize
-import com.gtarayici.browser.settings.DataSaverMode
 import com.gtarayici.browser.settings.DnsProvider
-import com.gtarayici.browser.settings.ThemeMode
+import com.gtarayici.browser.ui.designsystem.ChoiceSheet
 
 // Ayarlar ekranında açılan pencereler (seçim, DNS, parola, önbellek…).
 
@@ -25,7 +24,7 @@ internal fun SettingsDialogs(
     val settings = components.settings
     when (dialog) {
         null -> Unit
-        SettingsDialog.ENGINE -> ChoiceDialog(
+        SettingsDialog.ENGINE -> ChoiceSheet(
             title = stringResource(R.string.settings_search_engine),
             options = SearchEngine.entries.map { it to if (it == SearchEngine.CUSTOM) stringResource(R.string.search_engine_custom) else it.title },
             selected = settings.searchEngine.collectAsState().value,
@@ -43,14 +42,7 @@ internal fun SettingsDialogs(
             },
             onDismiss = onDismiss,
         )
-        SettingsDialog.FINGERPRINT -> ChoiceDialog(
-            title = stringResource(R.string.settings_fingerprint),
-            options = com.gtarayici.browser.reflex.FingerprintGuard.entries.map { it to fingerprintLabel(it) },
-            selected = settings.fingerprintGuard.collectAsState().value,
-            onSelect = { settings.setFingerprintGuard(it); components.applyPrivacySettings(); onDismiss() },
-            onDismiss = onDismiss,
-        )
-        SettingsDialog.TOR_PATH -> ChoiceDialog(
+        SettingsDialog.TOR_PATH -> ChoiceSheet(
             title = stringResource(R.string.tor_path),
             options = com.gtarayici.browser.tor.TorPath.entries.map { it to com.gtarayici.browser.ui.components.torPathLabel(it) },
             selected = settings.torPath.collectAsState().value,
@@ -70,14 +62,7 @@ internal fun SettingsDialogs(
             },
             onDismiss = onDismiss,
         )
-        SettingsDialog.THEME -> ChoiceDialog(
-            title = stringResource(R.string.settings_theme),
-            options = ThemeMode.entries.map { it to themeLabel(it) },
-            selected = settings.theme.collectAsState().value,
-            onSelect = { settings.setTheme(it); onDismiss() },
-            onDismiss = onDismiss,
-        )
-        SettingsDialog.DNS -> ChoiceDialog(
+        SettingsDialog.DNS -> ChoiceSheet(
             title = stringResource(R.string.settings_dns),
             options = DnsProvider.entries.map { it to it.title },
             selected = settings.dnsProvider.collectAsState().value,
@@ -99,37 +84,9 @@ internal fun SettingsDialogs(
         SettingsDialog.PASSWORD -> PasswordDialog(onDismiss)
         SettingsDialog.CLEAR_DATA -> ClearDataDialog(onConfirm = { onDismiss(); onClearData() }, onDismiss = onDismiss)
         SettingsDialog.LOG -> DiagnosticsLogDialog(onDismiss)
-        SettingsDialog.DATA_SAVER -> ChoiceDialog(
-            title = stringResource(R.string.settings_data_saver),
-            options = DataSaverMode.entries.map { it to dataSaverLabel(it) },
-            selected = settings.dataSaver.collectAsState().value,
-            onSelect = { settings.setDataSaver(it); onDismiss() },
-            onDismiss = onDismiss,
-        )
-        SettingsDialog.TEXT_ZOOM -> ChoiceDialog(
-            title = stringResource(R.string.settings_text_zoom),
-            options = com.gtarayici.browser.sites.TextZoom.CHOICES.map { it to "%$it" },
-            selected = settings.textZoom.collectAsState().value,
-            onSelect = { settings.setTextZoom(it); onDismiss() },
-            onDismiss = onDismiss,
-        )
-        SettingsDialog.APP_LINKS -> ChoiceDialog(
-            title = stringResource(R.string.settings_app_links),
-            options = com.gtarayici.browser.links.AppLinksMode.entries.map { it to appLinksLabel(it) },
-            selected = settings.appLinks.collectAsState().value,
-            onSelect = { settings.setAppLinks(it); onDismiss() },
-            onDismiss = onDismiss,
-        )
         SettingsDialog.PRIVATE_KEEP -> PrivateKeepDialog(settings, onDismiss)
-        SettingsDialog.PRIVATE_LOOK -> ChoiceDialog(
-            title = stringResource(R.string.settings_private_look),
-            options = com.gtarayici.browser.settings.PrivateLook.entries.map { it to privateLookLabel(it) },
-            selected = settings.privateLook.collectAsState().value,
-            onSelect = { settings.setPrivateLook(it); onDismiss() },
-            onDismiss = onDismiss,
-        )
         SettingsDialog.SITES -> SitePrefsDialog(onDismiss)
-        SettingsDialog.CACHE_SIZE -> ChoiceDialog(
+        SettingsDialog.CACHE_SIZE -> ChoiceSheet(
             title = stringResource(R.string.settings_cache_size),
             options = CacheSize.entries.map { it to cacheSizeLabel(it) },
             selected = settings.cacheSize.collectAsState().value,

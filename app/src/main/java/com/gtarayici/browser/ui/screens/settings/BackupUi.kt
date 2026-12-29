@@ -45,7 +45,7 @@ import com.gtarayici.browser.ui.screens.PASSWORDS_LOCK_KEY
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 
-/** Ayarlar → Genel → Yedekleme satırları ve pencereleri. */
+/** Ayarlar → Yedek ve eşitleme satırları ve pencereleri. */
 class BackupUi(
     val items: List<SettingItem>,
     val dialogs: @Composable () -> Unit,

@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -118,6 +119,8 @@ private fun RowLayout(
     summary: String?,
     modifier: Modifier,
     hue: Color? = null,
+    /** false: kapalı bir ayar; simge soluk durur, açık olanlar listede bir bakışta seçilir. */
+    active: Boolean = true,
     trailing: @Composable (() -> Unit)?,
 ) {
     Row(
@@ -129,7 +132,9 @@ private fun RowLayout(
     ) {
         if (icon != null) {
             if (iconStyle == RowIconStyle.Tonal) {
-                if (hue == null) {
+                if (!active) {
+                    RowIcon(icon, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceContainerHighest)
+                } else if (hue == null) {
                     RowIcon(icon)
                 } else {
                     val (tint, container) = hueColors(hue)
@@ -168,18 +173,25 @@ fun NavRow(
     iconStyle: RowIconStyle = RowIconStyle.Tonal,
     /** Simgenin konuya özgü rengi; verilmezse temanın ton rengi. */
     hue: Color? = null,
+    /** Sondaki simge: başka sayfa için ok, seçim listesi için aşağı ok. */
+    trailingIcon: ImageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
     onClick: () -> Unit,
 ) {
     RowLayout(iconStyle, icon, title, summary, Modifier.clickable(onClick = onClick), hue) {
         if (showChevron) {
             Icon(
-                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                trailingIcon,
                 null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
 }
+
+/** Dokunulmayan bilgi satırı (sürüm, bağlantı durumu…). */
+@Composable
+fun InfoRow(title: String, summary: String? = null, icon: ImageVector? = null) =
+    RowLayout(RowIconStyle.Tonal, icon, title, summary, Modifier.semantics(mergeDescendants = true) {}, trailing = null)
 
 /** Açık/kapalı bir ayar. Satırın tamamı dokunulabilir; ekran okuyucuya tek anahtar olarak okunur. */
 @Composable
@@ -201,6 +213,7 @@ fun SwitchRow(
             haptics.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
             onCheckedChange(it)
         },
+        active = checked,
     ) {
         Switch(checked = checked, onCheckedChange = null)
     }

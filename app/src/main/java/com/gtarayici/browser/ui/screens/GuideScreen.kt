@@ -73,8 +73,8 @@ fun GuideScreen(controller: BrowserController, onBack: () -> Unit) {
         GuideSection(
             R.string.guide_section_privacy,
             listOf(
-                GuideItem(Icons.Rounded.Shield, R.string.guide_blocking_title, R.string.guide_blocking_text) { controller.openSettings(SettingsPage.PRIVACY) },
-                GuideItem(Icons.Rounded.Lock, R.string.guide_private_title, R.string.guide_private_text) { controller.openSettings(SettingsPage.PRIVACY) },
+                GuideItem(Icons.Rounded.Shield, R.string.guide_blocking_title, R.string.guide_blocking_text) { controller.openSettings(SettingsPage.REFLEX) },
+                GuideItem(Icons.Rounded.Lock, R.string.guide_private_title, R.string.guide_private_text) { controller.openSettings(SettingsPage.PRIVATE) },
                 GuideItem(Icons.Rounded.Key, R.string.guide_passwords_title, R.string.guide_passwords_text) { controller.open(Overlay.PASSWORDS) },
                 GuideItem(Icons.Rounded.VpnKey, R.string.guide_vpn_title, R.string.guide_vpn_text) { controller.open(Overlay.VPN) },
                 GuideItem(Icons.Rounded.ManageAccounts, R.string.guide_profiles_title, R.string.guide_profiles_text) { controller.open(Overlay.PROFILES) },
@@ -93,7 +93,7 @@ fun GuideScreen(controller: BrowserController, onBack: () -> Unit) {
             R.string.guide_section_sites,
             listOf(
                 GuideItem(Icons.Rounded.Tune, R.string.guide_site_title, R.string.guide_site_text),
-                GuideItem(Icons.Rounded.DataSaverOn, R.string.guide_data_title, R.string.guide_data_text) { controller.openSettings(SettingsPage.ADVANCED) },
+                GuideItem(Icons.Rounded.DataSaverOn, R.string.guide_data_title, R.string.guide_data_text) { controller.openSettings(SettingsPage.STORAGE) },
                 GuideItem(Icons.Rounded.InstallMobile, R.string.guide_webapp_title, R.string.guide_webapp_text),
             ),
         ),
@@ -101,7 +101,7 @@ fun GuideScreen(controller: BrowserController, onBack: () -> Unit) {
             R.string.guide_section_tools,
             listOf(
                 GuideItem(Icons.Rounded.TouchApp, R.string.guide_quick_title, R.string.guide_quick_text),
-                GuideItem(Icons.Rounded.Backup, R.string.guide_backup_title, R.string.guide_backup_text) { controller.openSettings(SettingsPage.GENERAL) },
+                GuideItem(Icons.Rounded.Backup, R.string.guide_backup_title, R.string.guide_backup_text) { controller.openSettings(SettingsPage.BACKUP) },
                 GuideItem(Icons.Rounded.BugReport, R.string.guide_report_title, R.string.guide_report_text) { controller.openReport() },
             ),
         ),

@@ -150,7 +150,7 @@ class BrowserController private constructor(
     }
 
     /** Reflex: bütün koruma ayarları ve durumu. */
-    fun openReflex() = openSettings(com.gtarayici.browser.ui.screens.settings.SettingsPage.PRIVACY)
+    fun openReflex() = openSettings(com.gtarayici.browser.ui.screens.settings.SettingsPage.REFLEX)
 
     /** Tanıtım bitince çağrılır (ör. bildirim izni o zaman istenir). */
     var onOnboardingFinished: () -> Unit = {}

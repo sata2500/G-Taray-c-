@@ -70,9 +70,11 @@ import com.gtarayici.browser.ui.feedback.UiText
 import com.gtarayici.browser.ui.screens.PASSWORDS_LOCK_KEY
 import kotlinx.coroutines.launch
 
-/** Ayarlar → Genel → Cihazlar arası eşitleme satırları ve pencereleri. */
+/** Ayarlar → Yedek ve eşitleme satırları ve pencereleri. */
 class SyncUi(
     val items: List<SettingItem>,
+    /** Eşitlemenin tek satırlık durumu; kurulu değilse boş. */
+    val status: String,
     val dialogs: @Composable () -> Unit,
 )
 
@@ -215,7 +217,7 @@ fun rememberSyncUi(): SyncUi {
             )
         }
     }
-    return SyncUi(items, dialogs)
+    return SyncUi(items, statusText(status), dialogs)
 }
 
 @Composable

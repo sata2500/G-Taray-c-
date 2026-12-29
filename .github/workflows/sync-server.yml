@@ -64,5 +64,5 @@ jobs:
           url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1 || true)
           {
             echo "### Eşitleme sunucusu yayında"
-            [ -n "$url" ] && echo "Adres: $url (uygulamada Ayarlar → Genel → Cihazlar arası eşitleme)"
+            [ -n "$url" ] && echo "Adres: $url (uygulamada Ayarlar → Yedek ve eşitleme)"
           } >> "$GITHUB_STEP_SUMMARY"

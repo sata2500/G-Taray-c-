@@ -7,14 +7,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -39,79 +36,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import com.gtarayici.browser.components
 import com.gtarayici.browser.diagnostics.Diagnostics
 import com.gtarayici.browser.security.AppLock
-import com.gtarayici.browser.settings.ThemeMode
 import com.gtarayici.browser.settings.CacheSize
-import com.gtarayici.browser.settings.DataSaverMode
 import com.gtarayici.browser.network.DataSaverPolicy
 import com.gtarayici.browser.network.LinkInfo
+import com.gtarayici.browser.ui.designsystem.ChoiceSheet
 import com.gtarayici.browser.ui.designsystem.Spacing
 import com.gtarayici.browser.ui.feedback.InputValidation
 import com.gtarayici.browser.ui.feedback.UiText
 import com.gtarayici.browser.ui.screens.passwordError
-
-/** Tek seçimli liste penceresi (arama motoru, tema, DNS sağlayıcısı). */
-@Composable
-fun <T> ChoiceDialog(
-    title: String,
-    options: List<Pair<T, String>>,
-    selected: T,
-    onSelect: (T) -> Unit,
-    onDismiss: () -> Unit,
-    /** Seçeneklerin altındaki açıklama. */
-    note: String? = null,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                options.forEach { (value, label) ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .selectable(selected = value == selected, role = Role.RadioButton, onClick = { onSelect(value) }),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = value == selected, onClick = null)
-                        Text(label, modifier = Modifier.padding(start = Spacing.md))
-                    }
-                }
-                note?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.sm))
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
-    )
-}
-
-@Composable
-fun themeLabel(mode: ThemeMode) = stringResource(
-    when (mode) {
-        ThemeMode.SYSTEM -> R.string.theme_system
-        ThemeMode.LIGHT -> R.string.theme_light
-        ThemeMode.DARK -> R.string.theme_dark
-    },
-)
-
-@Composable
-fun fingerprintLabel(guard: com.gtarayici.browser.reflex.FingerprintGuard) = stringResource(
-    when (guard) {
-        com.gtarayici.browser.reflex.FingerprintGuard.OFF -> R.string.fingerprint_off
-        com.gtarayici.browser.reflex.FingerprintGuard.PRIVATE -> R.string.fingerprint_private
-        com.gtarayici.browser.reflex.FingerprintGuard.ALWAYS -> R.string.fingerprint_always
-    },
-)
-
-@Composable
-fun privateLookLabel(look: com.gtarayici.browser.settings.PrivateLook) = stringResource(
-    when (look) {
-        com.gtarayici.browser.settings.PrivateLook.ACCENT -> R.string.private_look_accent
-        com.gtarayici.browser.settings.PrivateLook.FULL -> R.string.private_look_full
-        com.gtarayici.browser.settings.PrivateLook.NONE -> R.string.private_look_none
-    },
-)
 
 @Composable
 fun privateKeepLabel(keep: com.gtarayici.browser.settings.PrivateTabsKeep) = stringResource(
@@ -128,31 +60,13 @@ fun privateKeepLabel(keep: com.gtarayici.browser.settings.PrivateTabsKeep) = str
 
 /** Gizli sekmelerin ne zaman kapanacağı; ayarlardan ve gizli sekmeler listesinden açılır. */
 @Composable
-fun PrivateKeepDialog(settings: com.gtarayici.browser.settings.AppSettings, onDismiss: () -> Unit) = ChoiceDialog(
+fun PrivateKeepDialog(settings: com.gtarayici.browser.settings.AppSettings, onDismiss: () -> Unit) = ChoiceSheet(
     title = stringResource(R.string.settings_private_keep),
     options = com.gtarayici.browser.settings.PrivateTabsKeep.entries.map { it to privateKeepLabel(it) },
     selected = settings.privateTabsKeep.collectAsState().value,
     onSelect = { settings.setPrivateTabsKeep(it); onDismiss() },
     onDismiss = onDismiss,
     note = stringResource(R.string.settings_private_keep_note),
-)
-
-@Composable
-fun appLinksLabel(mode: com.gtarayici.browser.links.AppLinksMode) = stringResource(
-    when (mode) {
-        com.gtarayici.browser.links.AppLinksMode.ASK -> R.string.app_links_ask
-        com.gtarayici.browser.links.AppLinksMode.ALWAYS -> R.string.app_links_always
-        com.gtarayici.browser.links.AppLinksMode.NEVER -> R.string.app_links_never
-    },
-)
-
-@Composable
-fun dataSaverLabel(mode: DataSaverMode) = stringResource(
-    when (mode) {
-        DataSaverMode.OFF -> R.string.data_saver_off
-        DataSaverMode.AUTO -> R.string.data_saver_auto
-        DataSaverMode.ON -> R.string.data_saver_on
-    },
 )
 
 @Composable

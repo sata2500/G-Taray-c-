@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ayarların düzeni: sayfa adları, canlı durum satırları ve satır içi seçenekler. -->
+<resources>
+    <!-- Sayfalar -->
+    <string name="page_group_privacy">Gizlilik ve güvenlik</string>
+    <string name="page_group_browser">Tarayıcı</string>
+    <string name="page_group_app">Verilerim ve uygulama</string>
+    <string name="page_trackers">Reklam ve izleyiciler</string>
+    <string name="page_trackers_summary">Reklamlar, izleyiciler, çerez pencereleri</string>
+    <string name="page_threats">Zararlı ve güvensiz siteler</string>
+    <string name="page_threats_summary">Sahte site uyarısı, şifreli bağlantı, evdeki aygıtlar</string>
+    <string name="page_identity">Kimliğim ve izlerim</string>
+    <string name="page_identity_summary">Parmak izi, geldiğim sayfa, paylaşılan bağlantılar</string>
+    <string name="page_private">Gizli sekmeler</string>
+    <string name="page_private_summary">Kilit, kendiliğinden kapanma, Tor, şifreli indirme</string>
+    <string name="page_locks">Kilit ve parolalar</string>
+    <string name="page_locks_summary">Uygulama parolası, kayıtlı parolalar</string>
+    <string name="page_connection">VPN ve DNS</string>
+    <string name="page_connection_summary">VPN sunucuları, güvenli DNS</string>
+    <string name="page_search">Arama ve bağlantılar</string>
+    <string name="page_search_summary">Arama motoru, varsayılan tarayıcı, uygulamada açma</string>
+    <string name="page_appearance">Görünüm</string>
+    <string name="page_appearance_summary">Tema, yazı boyutu, ana sayfa</string>
+    <string name="page_browsing">Gezinme ve sekmeler</string>
+    <string name="page_browsing_summary">Kaydırma hareketleri, adres çubuğu, siteye özel ayarlar</string>
+    <string name="page_media">Video ve ses</string>
+    <string name="page_media_summary">G Oynatıcı, arka planda oynatma, küçük pencere</string>
+    <string name="page_backup">Yedek ve eşitleme</string>
+    <string name="page_backup_summary">Cihazlar arası eşitleme, yedek dosyası, yer imlerini taşıma</string>
+    <string name="page_storage">Veri ve depolama</string>
+    <string name="page_storage_summary">Veri tasarrufu, önbellek, tarama verileri</string>
+    <string name="page_help">Yardım ve sorun giderme</string>
+    <string name="page_help_summary">Rehber, sorun bildirme, tanılama kaydı</string>
+    <string name="page_about">Hakkında ve güncelleme</string>
+    <string name="page_about_summary">Sürüm, güncellemeler, lisans</string>
+    <string name="search_pages">Sayfalar</string>
+    <string name="search_path">%1$s › %2$s</string>
+    <string name="search_try">\"%1$s\" için ayar bulunamadı. Daha kısa bir sözcük deneyin.</string>
+
+    <!-- Canlı durum -->
+    <string name="status_locked">kilitli</string>
+    <string name="status_tor">Tor açık</string>
+    <string name="status_closing">Kapanma: %1$s</string>
+    <string name="status_password_on">Uygulama parolası ayarlı</string>
+    <string name="status_password_off">Telefonun kilidiyle açılır</string>
+    <string name="status_dns">Güvenli DNS: %1$s</string>
+    <string name="status_dns_off">Güvenli DNS kapalı</string>
+    <string name="status_default_browser">varsayılan tarayıcı</string>
+    <string name="status_theme">Tema: %1$s · yazı %%%2$d</string>
+    <string name="status_player">G Oynatıcı açık</string>
+    <string name="status_background">arka planda çalar</string>
+    <string name="status_sync_off">Eşitleme kurulu değil</string>
+    <string name="status_saver">Veri tasarrufu: %1$s</string>
+    <string name="status_version">Sürüm %1$s</string>
+
+    <!-- Reflex -->
+    <string name="reflex_state_full">Korunuyorsunuz</string>
+    <string name="reflex_state_partial">Bazı korumalar kapalı</string>
+    <string name="reflex_state_low">Korumaların çoğu kapalı</string>
+    <string name="reflex_state_layers">%1$d temel korumanın hepsi açık</string>
+    <string name="reflex_state_off">Kapalı: %1$s</string>
+    <string name="reflex_blocked">%1$s izleyici engellendi</string>
+    <string name="reflex_warned">%1$s uyarı gösterildi</string>
+    <string name="reflex_turn_on">Hepsini aç</string>
+    <string name="reflex_level_header">Koruma düzeyi</string>
+    <string name="reflex_level_custom">Korumaları kendiniz ayarlamışsınız. Bir düzey seçerseniz ayarlarınız ona göre değişir.</string>
+    <string name="reflex_level_balanced">Günlük kullanım için. Siteler bozulmaz.</string>
+    <string name="reflex_level_strong">Geldiğiniz sayfa ve evdeki aygıtlar da gizlenir. Çoğu site etkilenmez.</string>
+    <string name="reflex_level_max">Sizi tanımak en zor hale gelir. Bazı siteler farklı görünebilir ya da sık doğrulama ister.</string>
+    <string name="reflex_details">Korumaları tek tek ayarla</string>
+    <string name="reflex_all_on">Hepsi açık</string>
+    <string name="reflex_some_on">%1$d açık, %2$d kapalı</string>
+    <string name="reflex_related">İlgili ayarlar</string>
+    <string name="layer_ads">reklam engelleyici</string>
+    <string name="layer_trackers">izleyici koruması</string>
+    <string name="layer_links">zararlı bağlantı uyarısı</string>
+    <string name="layer_https">yalnızca HTTPS</string>
+    <string name="layer_cookies">çerez reddi</string>
+    <string name="layer_gpc">satmayın isteği</string>
+    <string name="adblock_row_on">uBlock Origin %1$s</string>
+    <string name="adblock_row_off">Kapalı: sayfalarda reklamlar görünür</string>
+    <string name="adblock_lists">Reklam filtre listeleri</string>
+    <string name="adblock_lists_summary">uBlock Origin\'in liste sayfasını açar</string>
+    <string name="fingerprint_short">Sitelerin telefonunuzu ayırt etmesini zorlaştırır. \"Her yerde\" bazı siteleri bozabilir.</string>
+
+    <!-- Bölüm başlıkları ve notlar -->
+    <string name="section_lists">Listeler ve güncelleme</string>
+    <string name="section_when_leaving">Kapanma ve kilit</string>
+    <string name="section_hide_network">Ağ ve indirmeler</string>
+    <string name="section_colors">Renk ve yazı</string>
+    <string name="section_home">Ana sayfa ve ipuçları</string>
+    <string name="section_gestures">Hareketler ve adres çubuğu</string>
+    <string name="section_tabs_sites">Sekmeler ve siteler</string>
+    <string name="section_search">Arama</string>
+    <string name="section_open_with">Bağlantıları açma</string>
+    <string name="section_player">Oynatıcı</string>
+    <string name="section_leaving_video">Sayfadan ya da uygulamadan çıkınca</string>
+    <string name="section_youtube">YouTube ve web uygulamaları</string>
+    <string name="section_delete">Temizlik</string>
+    <string name="section_help">Yardım</string>
+    <string name="section_dns">DNS</string>
+    <string name="section_vpn">VPN</string>
+    <string name="note_dns">DNS, yazdığınız site adının adresini bulur. Güvenli DNS bu sorguyu şifreler; internet sağlayıcınız hangi siteyi sorduğunuzu göremez.</string>
+    <string name="note_vpn_keep">Bildirimlerde \"VPN açık\" durur ve biraz daha fazla bellek kullanılır.</string>
+    <string name="note_suggestions">Öneriler için yazdığınız metin arama motoruna gider. Gizli sekmelerde hiç gönderilmez.</string>
+    <string name="note_log">Kayıtta site adresleri gizlenir. Siz paylaşmadıkça telefondan çıkmaz.</string>
+    <string name="settings_vpn_servers">VPN sunucuları</string>
+    <string name="settings_vpn_servers_summary">Sunucu ekle, seç, bağlan</string>
+
+    <!-- Satır içi seçenekler (kısa) -->
+    <string name="opt_theme_system">Sistem</string>
+    <string name="opt_look_accent">Mor vurgu</string>
+    <string name="opt_look_full">Hep mor</string>
+    <string name="opt_look_none">Aynı kalsın</string>
+    <string name="opt_look_summary">Gizli sekmedeyken arayüzün rengi</string>
+    <string name="opt_apps_ask">Sor</string>
+    <string name="opt_apps_always">Uygulamada</string>
+    <string name="opt_apps_never">Tarayıcıda</string>
+    <string name="opt_apps_summary">Uygulaması yüklü olan bağlantılar nerede açılsın</string>
+    <string name="opt_saver_auto">Otomatik</string>
+    <string name="opt_saver_summary">Otomatik: mobil veride ve yavaş bağlantıda açılır</string>
+    <string name="text_zoom_sample">Sayfalardaki yazılar bu büyüklükte görünür.</string>
+    <string name="text_zoom_value">%%%1$d</string>
+</resources>

@@ -141,6 +141,7 @@ internal fun OverlayPage(
             onClearData = { controller.clearBrowsingData() },
             onPasswords = { controller.open(Overlay.PASSWORDS) },
             onFilters = { controller.open(Overlay.FILTERS) },
+            onVpn = { controller.open(Overlay.VPN) },
             onReport = { controller.openReport() },
             onBack = { controller.backFromOverlay() },
             onOpenUrl = { url -> controller.loadUrl(url, inNewTab = true) },

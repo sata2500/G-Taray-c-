@@ -706,29 +706,63 @@ def vault():
 # ================= araçlar ve ayarlar =================
 @step("Ayar sayfaları", False)
 def settings():
+    def pages(*names):
+        for page in names:
+            tap(re.escape(page), scroll=4, wait=2)
+            slug = page.lower().replace(" ", "-").translate(str.maketrans("çğıöşü", "cgiosu"))
+            shot(f"ayar-{slug}-1")
+            for i in range(2, 4):
+                before = s.texts()
+                swipe(0.8, 0.25)
+                if s.texts() == before:
+                    break
+                shot(f"ayar-{slug}-{i}")
+            back()
+
     menu(r"Ayarlar")
-    shot("ayarlar")
-    for page in ("Genel", "Görünüm ve hareketler", "Reflex koruması", "Medya ve YouTube", "Gelişmiş", "Hakkında"):
-        tap(re.escape(page), scroll=3, wait=2)
-        slug = page.lower().split()[0].translate(str.maketrans("çğıöşü", "cgiosu"))
-        shot(f"ayar-{slug}-1")
-        for i in range(2, 6):
-            before = s.texts()
-            swipe(0.8, 0.25)
-            if s.texts() == before:
-                break
-            shot(f"ayar-{slug}-{i}")
-        back()
+    shot("ayarlar-1")
+    pages("Reflex koruması")
+    swipe(0.8, 0.25)
+    shot("ayarlar-2")
+    pages("Gizli sekmeler", "Kilit ve parolalar", "VPN ve DNS", "Arama ve bağlantılar", "Görünüm", "Gezinme ve sekmeler", "Video ve ses",
+          "Yedek ve eşitleme", "Veri ve depolama", "Yardım ve sorun giderme", "Hakkında ve güncelleme")
+
+
+@step("Reflex: düzey seçimi, alt sayfalar ve geri dönüş")
+def reflex_settings():
+    menu(r"Ayarlar")
+    tap(r"Reflex koruması")
+    tap(r"Güçlü", scroll=4, wait=2)
+    tap(r"Zararlı ve güvensiz siteler", scroll=4, wait=2)
+    tap(r"Yalnızca HTTPS", wait=2)
+    back()
+    see(r"1 açık, 2 kapalı|2 açık, 1 kapalı", 5)
+    swipe(0.3, 0.9)
+    see(r"Kapalı: yalnızca HTTPS", 5)
+    shot("reflex-eksik")
+    tap(r"Hepsini aç", wait=2)
+    see(r"Korunuyorsunuz", 5)
+    tap(r"Reklam ve izleyiciler", scroll=4, wait=2)
+    tap(r"Reklam engelleyici", wait=5)
+    see(r"Kapalı: sayfalarda reklamlar görünür", 10)
+    tap(r"Reklam engelleyici", wait=5)
+    see(r"uBlock Origin [\d.]+", 15)
+    shot("reklam-engelleyici")
+    back()
+    tap(r"Gizli sekmeler", scroll=6, wait=2)
+    see(r"Gizli sekmeleri kilitle", 5)
+    back()
+    see(r"Koruma düzeyi|Korumaları tek tek ayarla|İlgili ayarlar", 5)
+    back()
+    see(r"Gizlilik ve güvenlik", 5)
 
 
 @step("Tema değiştirme")
 def theme():
     menu(r"Ayarlar")
-    tap(r"Görünüm ve hareketler")
-    tap(r"Tema")
+    tap(r"Görünüm", scroll=4)
     tap(r"(Koyu|Karanlık)", wait=3)
     shot("tema-koyu")
-    tap(r"Tema")
     tap(r"(Sistem.*|Telefon.*)", wait=3)
 
 
@@ -743,11 +777,13 @@ def settings_search():
 @step("Uygulama parolası ve kilit")
 def password():
     menu(r"Ayarlar")
-    tap(r"Reflex koruması")
+    tap(r"Kilit ve parolalar", scroll=4)
     tap(r"Uygulama parolası", scroll=6)
     fill_fields("2468", 2)
     shot("parola-belirle")
     tap(r"(Kaydet|Tamam)", wait=4)
+    back()
+    tap(r"Gizli sekmeler", scroll=4)
     tap(r"Gizli sekmeleri kilitle", scroll=4, wait=2)
     start(action="NEW_PRIVATE_TAB")
     time.sleep(2)
@@ -774,7 +810,7 @@ def password():
 @step("Yedek oluşturma")
 def backup():
     menu(r"Ayarlar")
-    tap(r"Genel")
+    tap(r"Yedek ve eşitleme", scroll=6)
     tap(r"Yedek oluştur", scroll=8)
     fill_fields("yedekparola", 2)
     shot("yedek")
@@ -1058,7 +1094,7 @@ def reflex_levels():
     see(r"Koruma düzeyi", 8)
     shot("duzey-dengeli")
     tap(r"En üst")
-    see(r"Parmak izi koruması her yerde açıktır.*", 5)
+    see(r"Sizi tanımak en zor hale gelir.*", 5)
     shot("duzey-en-ust")
     home()
     for url, title in ((f"{SITE}/filtre.html", r"Asıl yazı"), ("https://tr.wikipedia.org/wiki/Ankara", r"Menü")):
@@ -1141,7 +1177,7 @@ def tor_on():
     global tor_ready
     root()
     menu(r"Ayarlar")
-    tap(r"Reflex koruması")
+    tap(r"Gizli sekmeler", scroll=4)
     tap(r"Gizli sekmelerde ekran görüntüsünü engelle", scroll=30)
     home()
     private_home()
@@ -1243,7 +1279,7 @@ def tor_cold():
 def tor_bridge():
     need_tor()
     menu(r"Ayarlar")
-    tap(r"Reflex koruması")
+    tap(r"Gizli sekmeler", scroll=4)
     tap(r"Tor'a bağlanma yolu", scroll=30)
     tap(r"Snowflake köprüsü")
     began = time.time()
@@ -1724,7 +1760,7 @@ def shorts_compare():
     for state in ("kapali", "acik"):
         open_url(f"{SITE}/ikinci.html", r"Buraya bağlantıyla.*")
         menu(r"Ayarlar")
-        tap(r"Görünüm ve hareketler")
+        tap(r"Gezinme ve sekmeler", scroll=4)
         tap(r"Kaydırınca adres çubuğunu gizle", scroll=4)
         shot(f"ayar-{state}")
         back(2)
@@ -1760,7 +1796,8 @@ PARTS = {
     "hiz": [speed_file, speed_stream],
     "duraklat": [pause_resume, download_kill],
     "indirme": [download, detect_video, detect_stream, detect_dash],
-    "araclar": [settings, theme, settings_search, extensions, adblock, translate, qr, guide, report, page_tools, menu_edit, hostile_intents,
+    "ayarlar": [settings, reflex_settings, theme, settings_search, backup, password],
+    "araclar": [settings, reflex_settings, theme, settings_search, extensions, adblock, translate, qr, guide, report, page_tools, menu_edit, hostile_intents,
                 backup, vpn, password, monkey],
 }
 

@@ -187,10 +187,15 @@ class ExtensionManager(
     fun setEnabled(extension: WebExtension, enabled: Boolean) {
         // Kullanıcı reklam engelleyiciyi kendisi kapattıysa açılışta yeniden açılmaz.
         if (extension.id == UBLOCK_ID) prefs.edit { putBoolean(KEY_UBLOCK_USER_DISABLED, !enabled) }
+        val done = {
+            refresh()
+            // Ayarlardaki ve ana sayfadaki koruma durumu da hemen güncellensin.
+            if (extension.id == UBLOCK_ID) checkAdBlocker(mayEnable = false)
+        }
         if (enabled) {
-            engine.enableWebExtension(extension, onSuccess = { refresh() }, onError = { refresh() })
+            engine.enableWebExtension(extension, onSuccess = { done() }, onError = { done() })
         } else {
-            engine.disableWebExtension(extension, onSuccess = { refresh() }, onError = { refresh() })
+            engine.disableWebExtension(extension, onSuccess = { done() }, onError = { done() })
         }
     }
 
@@ -388,6 +393,12 @@ class ExtensionManager(
     fun enableAdBlocker() {
         prefs.edit { putBoolean(KEY_UBLOCK_USER_DISABLED, false) }
         ensureAdBlocker()
+    }
+
+    /** Ayarlardaki anahtar: engelleyiciyi açar (kurulu değilse kurar) ya da kullanıcı kararı olarak kapatır. */
+    fun setAdBlocker(on: Boolean) {
+        if (on) return enableAdBlocker()
+        engine.listInstalledWebExtensions(onSuccess = { list -> list.firstOrNull { it.id == UBLOCK_ID }?.let { setEnabled(it, false) } })
     }
 
     private fun checkAdBlocker(mayEnable: Boolean) {
