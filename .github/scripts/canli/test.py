@@ -92,6 +92,8 @@ def toolbar():
     swipe(0.8, 0.3)
     swipe(0.8, 0.3)
     shot("cubuk-kaydirinca")
+    if find(r"10\.0\.2\.2.*", 0):
+        raise Missing("gizli çubuğun adresi sayfanın üstünde kaldı")
     swipe(0.4, 0.7)
     see(r"Menü", 8)
 
@@ -226,6 +228,43 @@ def private():
     see(r"Buraya bağlantıyla.*", 25)
     tap(r"Sekmeler: \d+")
     see(r"Sekmelerde ara")
+
+
+@step("Gizli sekmeler: süreç ölünce geri gelme ve görünüm")
+def private_keep():
+    s.killing = True
+    root()
+    start(action="NEW_PRIVATE_TAB")
+    see(r"Gizli arama yap veya adres gir", 25)
+    shot("gizli-vurgu")
+    tap(r"Sekmeler: \d+")
+    tap(r"Kapanma: .*", 8)
+    shot("gizli-kapanma-secenek")
+    tap(r"1 gün kullanılmayınca", 5)
+    see(r"Kapanma: 1 gün.*", 5)
+    home()
+    start(action="NEW_PRIVATE_TAB")
+    tap(r"Gizli arama yap veya adres gir", 25)
+    type_text("10.0.2.2:8099/ikinci.html", enter=True)
+    see(r"Buraya bağlantıyla.*", 25)
+    time.sleep(5)
+    say("  kayıt: " + sh(f"ls -l /data/data/{PKG}/no_backup/private-tabs").strip()[:300])
+    leak = sh(f"grep -rl 'ikinci.html' /data/data/{PKG}/no_backup/private-tabs").strip()
+    if leak:
+        raise Missing("gizli sekme kaydı şifresiz")
+    key("KEYCODE_HOME")
+    time.sleep(3)
+    sh(f"am kill {PKG}")
+    time.sleep(2)
+    if s.pid():
+        sh(f"kill -9 {s.pid()}")
+        time.sleep(1)
+    start()
+    see(r"Buraya bağlantıyla.*", 40)
+    shot("gizli-geri-geldi")
+    tap(r"Sekmeler: \d+")
+    see(r"Kapanma: 1 gün.*", 8)
+    shot("gizli-sekmeler")
 
 
 @step("Profil ekle ve değiştir")
@@ -939,20 +978,118 @@ def watch(page, title):
     shot("oynatici-denetim-" + page)
 
 
+def paused():
+    """Duraklatır: denetimler o zaman gizlenmez, düğmelere adlarıyla dokunulabilir."""
+    time.sleep(5)
+    sh(f"input tap {s.W // 2} {int(s.H * .42)}; input tap {s.W // 2} {int(s.H * .42)}")
+    time.sleep(1.5)
+    for _ in range(3):
+        if find(r"Oynatıcı ayarları", 2):
+            break
+        s.click(s.W * 0.5, s.H * 0.3)
+        time.sleep(1)
+    see(r"Oynat", 5)
+
+
+def finger(name, moves, wait=1.2):
+    """Parmağı kaldırmadan sürükler; ortasında ekran görüntüsü alır."""
+    (x, y), rest = moves[0], moves[1:]
+    sh(f"input motionevent DOWN {int(x)} {int(y)}")
+    time.sleep(wait)
+    shot(name + "-basili")
+    for x, y in rest:
+        sh(f"input motionevent MOVE {int(x)} {int(y)}")
+        time.sleep(0.3)
+    time.sleep(0.5)
+    shot(name + "-kaydirinca")
+    sh(f"input motionevent UP {int(x)} {int(y)}")
+    time.sleep(1)
+
+
+@step("Oynatıcı: hareketler, panel, konuşmayı öne çıkarma")
+def player_controls():
+    watch("uzun.html", r"Uzun Video")
+    time.sleep(5)
+    w, h = s.W, s.H
+    finger("hiz", [(w * .5, h * .5), (w * .6, h * .5), (w * .7, h * .5), (w * .8, h * .5)])
+    finger("hiz-sola", [(w * .5, h * .5), (w * .4, h * .5), (w * .3, h * .5)])
+    finger("ses", [(w * .8, h * .6), (w * .8, h * .55), (w * .8, h * .4), (w * .8, h * .2), (w * .8, h * .1)], 0)
+    finger("sar", [(w * .3, h * .55), (w * .35, h * .55), (w * .5, h * .55), (w * .6, h * .55)], 0)
+    sh(";".join(f"input tap {int(w * .85)} {int(h * .5)}" for _ in range(3)))
+    shot("cift-dokunma")
+    paused()
+    shot("denetimler")
+    tap(r"Oynatıcı ayarları", 5)
+    shot("panel-ana")
+    tap(r"Oynatma hızı", 5)
+    shot("panel-hiz")
+    back()
+    tap(r"Ses", 5)
+    shot("panel-ses")
+    tap(r"Yalnız konuşma", 5)
+    time.sleep(2)
+    back(2)
+    tap(r"Oynat", 5)
+    time.sleep(8)
+    shot("yalniz-konusma")
+    if not sounding():
+        raise Missing("konuşma ayıklanırken ses kesildi")
+    paused()
+    tap(r"Konuşmayı öne çıkar", 5)
+    shot("panel-ses-sonra")
+    if find(r"(Telefon bu işleme yetişemediği|Bu videonun ses biçiminde).*", 0):
+        say("  not: ayıklama kullanılamadı")
+    tap(r"Kapalı", 3)
+    back(2)
+    sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1")
+    time.sleep(4)
+    shot("denetimler-yatay")
+    tap(r"Oynatıcı ayarları", 5)
+    shot("panel-yatay")
+    back(2)
+    sh("settings put system user_rotation 0")
+    time.sleep(3)
+
+
+@step("Dosya oynatıcısı: indirilen video")
+def player_local():
+    open_url(f"{SITE}/korumali.html", r"Korumalı Video")
+    tap(r"Oynat", wait=6)
+    if "PlayerActivity" in top():
+        back()
+        time.sleep(3)
+    menu(r"Videoyu indir", 3)
+    see(r".*WEBM.*", 10)
+    tap(r"İndir")
+    time.sleep(10)
+    start(action="OPEN_DOWNLOADS")
+    tap(r"Korumal.*", 15, wait=5)
+    if (n := find(r"(Aç|Oynat)", 1)) and not find(r"Oynatıcı ayarları", 0):
+        click(*n.center)
+        time.sleep(4)
+    shot("dosya-oynatici")
+    paused()
+    shot("dosya-oynatici-denetim")
+    see(r"Oynatma konumu", 3)
+    tap(r"Oynatıcı ayarları", 3)
+    shot("dosya-oynatici-panel")
+    back(2)
+
+
 @step("Oynatıcı: kendiliğinden açılma, dosya, küçük pencere")
 def player_file():
     watch("uzun.html", r"Uzun Video")
-    # Denetimler birkaç saniyede gizlendiği için altyazı düğmesine yeriyle dokunulur; liste açık kalmalı.
-    time.sleep(6)
-    s.click(s.W * 0.5, s.H * 0.3)
-    time.sleep(0.5)
-    s.click(s.W * 0.67, s.H * 0.96)
-    time.sleep(6)
+    paused()
+    tap(r"Altyazı ve ses", 10)
+    time.sleep(4)
     shot("oynatici-altyazi")
     see(r"Altyazı: Türkçe", 15)
+    tap(r"Büyük", 5)
     tap(r"Altyazı kapalı", 15)
-    time.sleep(2)
+    time.sleep(1)
     shot("oynatici-altyazi-kapali")
+    back()
+    tap(r"Oynat", 5)
     time.sleep(2)
     key("KEYCODE_HOME")
     time.sleep(4)
@@ -1134,6 +1271,8 @@ def short_feed():
     see(r"Video 1 · açılış 1", 8)
     if find(r"Menü", 0):
         raise Missing("geri gidince çubuk açıldı")
+    handle = find(r"(Adres çubuğunu göster|.*çubu.*göster.*)", 2)
+    say(f"  tutamak: {handle and handle.center} / {s.H}")
     tap(r"(Adres çubuğunu göster|.*çubu.*göster.*)", 5)
     see(r"Menü", 5)
     shot("akis-cubuk-acik")
@@ -1243,10 +1382,11 @@ def shorts_compare():
 PARTS = {
     "shorts": [real_shorts, shorts_compare],
     "hareket": [short_feed, pull_refresh, motion, real_shorts],
+    "gizli": [toolbar, private, private_keep, short_feed],
     "donma": [player_setting, freeze_plain, freeze_player],
     "yenilik": [app_link, app_link_fallback, fake_link, danger_page, risky_file, reflex, player_setting, player_file, player_stream, player_background,
                 player_youtube, assistant],
-    "oynatici": [player_setting, player_file, player_stream, player_background, player_youtube, assistant],
+    "oynatici": [player_setting, player_controls, player_local, player_file, player_stream, player_background, player_youtube, assistant],
     "gezinme": [feed, address, suggestions, links, toolbar, find_in_page, desktop, bookmarks, history, reading, reader, read_aloud,
                 site_info, permission, login, tabs, groups, profiles, private, rotate, accessibility, process_death, activity_death, offline],
     "dosya": [download, pause_resume, download_kill, book, text_file, page_files, detect_video, detect_stream, detect_dash, speed_file, speed_stream, pip, background_audio, vault],

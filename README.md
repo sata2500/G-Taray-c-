@@ -32,6 +32,8 @@ sizi koruyan, reklamsız ve hızlı bir tarama deneyimi sunmaktır.
 - Eklenti panelleri (ör. uBlock Origin) menüden alttan açılan sayfada
 
 ### Medya ve YouTube
+- **G Oynatıcı:** sayfadaki ve indirilen videolar için oynatıcı; basılı tutup kaydırarak hız, konuşmayı öne çıkarma
+  (müziği kısma), ses yükseltme, gece modu, ekolayzır, A–B tekrarı, uyku zamanlayıcısı, altyazı boyutu ve gecikmesi
 - **Arka planda oynatma:** uygulamadan çıkınca veya ekran kapanınca YouTube çalmaya devam eder
 - Bildirim ve kilit ekranında medya kontrolleri
 - **Resim içinde resim:** video oynarken uygulamadan çıkınca (tam ekran gerekmeden) küçük pencerede yalnızca video
@@ -246,4 +248,4 @@ Gerekli depo gizli değişkenleri: `GT_KEYSTORE_BASE64`, `GT_KEYSTORE_PASSWORD`.
 
 G-Tarayıcı, [GNU Genel Kamu Lisansı v3.0](LICENSE) (GPL-3.0-or-later) ile lisanslanmış özgür bir yazılımdır.
 GeckoView ve Mozilla Android Components MPL-2.0; sing-box, NewPipe Extractor ve uBlock Origin GPL-3.0;
-OpenVPN GPL-2.0 (OpenSSL istisnasıyla; uygulamayla birleştirilmez, ayrı bir program olarak çalıştırılır), OpenSSL Apache-2.0, WireGuard-go/gVisor MIT/Apache-2.0, ZXing ve CameraX Apache-2.0 lisanslıdır.
+OpenVPN GPL-2.0 (OpenSSL istisnasıyla; uygulamayla birleştirilmez, ayrı bir program olarak çalıştırılır), OpenSSL Apache-2.0, WireGuard-go/gVisor MIT/Apache-2.0, ZXing ve CameraX Apache-2.0 lisanslıdır. Konuşmayı ayıklayan [DPDFNet](https://github.com/ceva-ip/DPDFNet) modeli ve onu çalıştıran LiteRT de Apache-2.0 lisanslıdır.

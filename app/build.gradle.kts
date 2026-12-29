@@ -207,6 +207,8 @@ dependencies {
     implementation(libs.media3.exoplayer.dash)
     // Oynatıcının bildirimi ve arka planda sürmesi
     implementation(libs.media3.session)
+    // Oynatıcıda konuşmayı müzikten ayıran ağın çalıştırıcısı (Apache-2.0)
+    implementation(libs.litert)
     implementation(libs.androidx.swiperefreshlayout)
     // Cihazda üretilen web uygulaması APK'larını imzalamak için (Apache-2.0)
     implementation(libs.apksig)

@@ -63,6 +63,7 @@ data class YouTubeVideo(
     val liveUrl: String? = null,
     /** YouTube'un verdiği altyazılar; yalnızca oynatıcı için istenir. */
     val subtitles: List<com.gtarayici.browser.player.Subtitle> = emptyList(),
+    val chapters: List<com.gtarayici.browser.player.Chapter> = emptyList(),
 )
 
 /**
@@ -201,6 +202,12 @@ class YouTubeDownloader(private val context: Context, private val components: Co
                 )
             }
 
+        /** Videonun bölümleri; tek bölüm bölüm sayılmaz. */
+        private fun chapters(extractor: org.schabi.newpipe.extractor.stream.StreamExtractor) =
+            runCatching { extractor.streamSegments }.getOrNull().orEmpty()
+                .map { com.gtarayici.browser.player.Chapter(it.startTimeSeconds * 1000L, it.title) }
+                .takeIf { it.size > 1 }.orEmpty()
+
         /** Video sayfasını çözümler ve indirme seçeneklerini üretir (ağ isteği yapar). */
         fun extract(pageUrl: String, live: Boolean = false): YouTubeVideo {
             val extractor = serviceFor(pageUrl).getStreamExtractor(canonicalUrl(pageUrl))
@@ -254,7 +261,7 @@ class YouTubeDownloader(private val context: Context, private val components: Co
             }
             val liveUrl = if (live) runCatching { extractor.hlsUrl }.getOrNull()?.takeIf { it.isNotBlank() } else null
             check(options.isNotEmpty() || liveUrl != null) { "Bu video için indirilebilir bir biçim bulunamadı" }
-            return YouTubeVideo(extractor.name, extractor.uploaderName.orEmpty(), options, liveUrl, if (live) subtitles(extractor) else emptyList())
+            return YouTubeVideo(extractor.name, extractor.uploaderName.orEmpty(), options, liveUrl, if (live) subtitles(extractor) else emptyList(), if (live) chapters(extractor) else emptyList())
         }
 
         /**

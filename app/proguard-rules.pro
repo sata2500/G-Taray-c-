@@ -21,3 +21,7 @@
 
 # Sayfa yüzeyinin değiştiğini Gecko'ya kilitlenmeden bildirmek için (bkz. engine/SurfaceRelay).
 -keepclassmembers class org.mozilla.geckoview.GeckoView { *** mSurfaceWrapper; *** mDisplay; }
+
+# LiteRT'nin yerel kodu Java sınıflarına adıyla ulaşır (oynatıcıda konuşma ayırma).
+-keep class org.tensorflow.lite.** { *; }
+-dontwarn org.tensorflow.lite.**

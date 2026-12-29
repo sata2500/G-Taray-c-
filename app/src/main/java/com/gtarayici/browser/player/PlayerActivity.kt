@@ -21,11 +21,16 @@ import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.core.view.WindowCompat
@@ -40,6 +45,9 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.TrackSelectionParameters
+import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.dash.DashMediaSource
@@ -52,6 +60,9 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.session.MediaSession
 import com.gtarayici.browser.Components
 import com.gtarayici.browser.R
+import com.gtarayici.browser.player.sound.PlayerSound
+import com.gtarayici.browser.search.UrlInput
+import com.gtarayici.browser.settings.ThemeMode
 import com.gtarayici.browser.components
 import com.gtarayici.browser.diagnostics.Diagnostics
 import com.gtarayici.browser.downloads.manager.ProxiedClient
@@ -73,6 +84,8 @@ class PlayerActivity : AppCompatActivity() {
     private val components by lazy { applicationContext.components }
     private var video by mutableStateOf(WebVideo("", "", "", false, emptyList(), 0))
     private lateinit var player: ExoPlayer
+    private lateinit var screen: PlayerState
+    private val sound by lazy { PlayerSound(applicationContext) }
     private var session: MediaSession? = null
 
     /** YouTube'da atlanacak sponsor bölümleri. */
@@ -109,7 +122,8 @@ class PlayerActivity : AppCompatActivity() {
         }
 
         override fun onPlaybackStateChanged(state: Int) {
-            if (state == Player.STATE_ENDED && video.list && video.skippable && player.repeatMode == Player.REPEAT_MODE_OFF) skip(next = true)
+            // Bu dinleyici ekranınkinden önce eklenir: "video bitince dur" seçimi burada hâlâ okunabilir.
+            if (state == Player.STATE_ENDED && !screen.stopsAtEnd && video.list && video.skippable && player.repeatMode == Player.REPEAT_MODE_OFF) skip(next = true)
         }
 
         override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -154,12 +168,13 @@ class PlayerActivity : AppCompatActivity() {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
 
-        player = ExoPlayer.Builder(this)
+        player = ExoPlayer.Builder(this, sound.renderers)
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         player.addListener(listener)
+        screen = PlayerState(player, sound, lifecycleScope)
         session = MediaSession.Builder(this, SkippingPlayer(player, { video.skippable }, ::skip))
             .setId(video.key)
             .setSessionActivity(
@@ -174,30 +189,34 @@ class PlayerActivity : AppCompatActivity() {
         ContextCompat.registerReceiver(this, pipActions, IntentFilter(ACTION_TOGGLE), ContextCompat.RECEIVER_NOT_EXPORTED)
 
         setContent {
-            val mode by components.settings.theme.collectAsState()
-            GTarayiciTheme(mode = mode, private = video.private) {
+            // Denetimler videonun üstünde olduğu için oynatıcı her zaman koyu renktedir.
+            GTarayiciTheme(mode = ThemeMode.DARK, private = video.private, look = components.settings.privateLook.collectAsState().value) {
                 PlayerScreen(
-                    player = player,
-                    video = video,
-                    sourceIndex = index,
+                    state = screen,
+                    title = video.title,
+                    subtitle = UrlInput.displayUrl(video.pageUrl).substringBefore('/'),
                     loading = video.loading || skipping,
                     pictureInPicture = inPip,
-                    canPip = canPip,
-                    onSource = { load(it, player.currentPosition) },
-                    subtitle = subtitle,
-                    cues = cues,
-                    onSubtitle = { chooseSubtitle(it) },
-                    onPip = ::enterPip,
-                    onSkip = if (video.skippable) ::skip else null,
-                    onNeverHere = if (video.hold == null) null else ({
-                        components.siteSettings.setPlayer(video.pageUrl, false)
-                        close(resume = true)
-                    }),
-                    onDownload = {
-                        components.webPlayer.requestDownload(video)
-                        close(resume = false)
+                    qualities = qualities(player, screen.tracks, video, index, stringResource(R.string.own_player_auto)) { load(it, player.currentPosition) },
+                    subtitles = SubtitleChoice(video.subtitles, subtitle, cues, ::chooseSubtitle),
+                    chapters = video.chapters,
+                    actions = buildList {
+                        if (!screen.live) {
+                            add(PlayerAction(Icons.Rounded.Download, R.string.menu_download_video) {
+                                components.webPlayer.requestDownload(video)
+                                close(resume = false)
+                            })
+                        }
+                        add(PlayerAction(Icons.Rounded.Language, R.string.own_player_on_page) { close(resume = true) })
+                        if (video.hold != null) {
+                            add(PlayerAction(Icons.Rounded.Block, R.string.own_player_never_here) {
+                                components.siteSettings.setPlayer(video.pageUrl, false)
+                                close(resume = true)
+                            })
+                        }
                     },
-                    onWatchOnPage = { close(resume = true) },
+                    onPip = if (canPip) ::enterPip else null,
+                    onSkip = if (video.skippable) ::skip else null,
                     onClose = { close(resume = false) },
                 )
             }
@@ -400,7 +419,9 @@ class PlayerActivity : AppCompatActivity() {
             PlayerService.stop(this, it)
             it.release()
         }
+        screen.release()
         player.release()
+        sound.release()
     }
 
     private companion object {
@@ -424,6 +445,26 @@ private class SkippingPlayer(player: Player, private val skippable: () -> Boolea
     override fun seekToNextMediaItem() = if (skippable()) onSkip(true) else super.seekToNextMediaItem()
     override fun seekToPrevious() = if (skippable()) onSkip(false) else super.seekToPrevious()
     override fun seekToPreviousMediaItem() = if (skippable()) onSkip(false) else super.seekToPreviousMediaItem()
+}
+
+/** Yayının sunduğu çözünürlükler ya da (YouTube) ayrı kaynaklar; tek seçenek varsa boş. */
+internal fun qualities(player: ExoPlayer, tracks: Tracks, video: WebVideo, sourceIndex: Int, auto: String, onSource: (Int) -> Unit): List<QualityOption> {
+    if (video.sources.isNotEmpty() && video.sources.all { it.extracted && !it.stream }) {
+        return video.sources.mapIndexed { i, source -> QualityOption("${source.height}p", i == sourceIndex) { if (i != sourceIndex) onSource(i) } }
+    }
+    val group = tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_VIDEO } ?: return emptyList()
+    val heights = (0 until group.length).filter { group.isTrackSupported(it) && group.getTrackFormat(it).height > 0 }
+        .sortedWith(compareByDescending<Int> { group.getTrackFormat(it).height }.thenByDescending { group.getTrackFormat(it).bitrate })
+        .distinctBy { group.getTrackFormat(it).height }
+    if (heights.size < 2) return emptyList()
+    val chosen = player.trackSelectionParameters.overrides[group.mediaTrackGroup]?.trackIndices?.firstOrNull()?.let { group.getTrackFormat(it).height }
+    fun select(change: TrackSelectionParameters.Builder.() -> Unit) {
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().apply(change).build()
+    }
+    return listOf(QualityOption(auto, chosen == null) { select { clearOverridesOfType(C.TRACK_TYPE_VIDEO) } }) + heights.map { i ->
+        val height = group.getTrackFormat(i).height
+        QualityOption("${height}p", chosen == height) { select { setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, i)) } }
+    }
 }
 
 /** Kaynaktan oynatıcı kaynağı üretir. */

@@ -74,7 +74,9 @@ Her adımda: ekran görüntüsü (açık tema, koyu tema, gizli sekme), `logcat`
 - [ ] Sayfada bul, masaüstü sitesi, bağlantıyı kopyala, paylaş, yer imi ekle/kaldır
 
 ### 3. Sekmeler
+- [ ] Kaydırınca çubuk tümüyle gizlenir, sitenin alt düğmeleri açıkta kalır (YouTube alt çubuğu)
 - [ ] Sekme ekranı: önizlemeler, normal/gizli sekmeler, tümünü kapat
+- [ ] Gizli sekmelerin kapanma süresi: uygulama öldürülünce geri gelme, süre dolunca kapanma; üç görünüm seçeneği
 - [ ] Kartı yana kaydırarak kapatma + "Geri al" çubuğu
 - [ ] Sekme grupları: uzun bas → gruba ekle, yeni grup, renk, ad, daralt, gruba yeni sekme, grubu dağıt;
       gruptaki sekmeden açılan bağlantı gruba katılmalı; uygulama yeniden açılınca gruplar korunmalı
@@ -94,6 +96,7 @@ Emülatör: `ui-screenshots.yml` → `canli-yenilik` (elle). Gerçek cihazda den
 - Google Play sayfası bağlantısı: sorulur, kabul edilince Play Store açılır; "Tarayıcıda kal" sayfada bırakır.
 - Sahte adres (`http://paypal.com@…`) ve deneme sayfası `itisatrap.org`: uyarı, geri dönme ve "Yine de aç".
 - APK bağlantısında indirme penceresindeki uyarı.
+- G Oynatıcı 0.45.0: basılı tutup sağa/sola hız, biriken çift dokunuş, %100 üstü ses, iki parmakla büyütme, panel (dikey/yatay), konuşmayı öne çıkarma (müzikli bir videoda dinleyerek), A–B, uyku zamanlayıcısı, bölümler; aynı denetimler indirilen video ve ses dosyasında
 - G Oynatıcı: dosya ve yayın videosu, kalite, hız, hareketler, küçük pencere, kapatınca sayfada aynı yere dönüş ve duraklama; YouTube'da sayfaya girince açılma, sonraki/önceki, liste, canlı yayın; ekran kapalıyken ses; "Bu sitede kullanma"; menüden açma.
 - Altyazı (0.43.0): YouTube'da dil seçme, otomatik altyazı, Türkçe çeviri (alınamazsa özgün dil ve uyarı), kapatma, seçimin sonraki videoda sürmesi; `<track>` içeren sitede altyazının gelmesi; küçük pencerede görünmesi.
 

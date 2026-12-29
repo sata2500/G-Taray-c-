@@ -317,6 +317,7 @@ class WebPlayer(private val components: Components) {
             title = video.title,
             sources = sources,
             subtitles = SubtitleChooser.withTranslation(video.subtitles),
+            chapters = video.chapters,
             startMs = if (sources.first().live) 0 else opening.startMs,
             loading = false,
         )

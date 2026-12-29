@@ -123,6 +123,7 @@ fun FileViewer(sources: List<FileSource>, start: Int, onClose: () -> Unit, onAct
         return
     }
     val pager = rememberPagerState(initialPage = start.coerceIn(0, sources.lastIndex)) { sources.size }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     var chrome by remember { mutableStateOf(true) }
     val current = sources.getOrNull(pager.currentPage)
     // İçeriği kendi hareketlerini kullanan sayfalarda (video, PDF, kitap) yana kaydırma sayfa değiştirmez.
@@ -141,7 +142,17 @@ fun FileViewer(sources: List<FileSource>, start: Int, onClose: () -> Unit, onAct
             val toggle = { chrome = !chrome }
             when (source.kind) {
                 FileKind.IMAGE -> ImagePage(source, onTap = toggle, onDismiss = onClose)
-                FileKind.VIDEO, FileKind.AUDIO -> if (active) MediaPlayer(source, chrome, toggle) else Loading()
+                FileKind.VIDEO, FileKind.AUDIO -> if (active) {
+                    MediaPlayer(
+                        source,
+                        place = if (sources.size > 1) "${page + 1} / ${sources.size}" else null,
+                        onSkip = if (sources.size > 1) ({ next -> scope.launch { pager.animateScrollToPage((page + if (next) 1 else -1).coerceIn(0, sources.lastIndex)) } }) else null,
+                        onMore = onActions?.let { { it(source) } },
+                        onClose = onClose,
+                    )
+                } else {
+                    Loading()
+                }
                 FileKind.PDF -> if (active) PdfPage(source, chrome, toggle) else Loading()
                 FileKind.EPUB, FileKind.FB2 -> if (active) BookReader(source, onClose) else Loading()
                 FileKind.COMIC -> if (active) ComicPage(source, toggle) else Loading()
@@ -149,8 +160,8 @@ fun FileViewer(sources: List<FileSource>, start: Int, onClose: () -> Unit, onAct
                 FileKind.OTHER -> OtherPage(source) { onActions?.invoke(source) }
             }
         }
-        // Kitap okuyucunun kendi üst çubuğu var.
-        if (current != null && current.kind != FileKind.EPUB && current.kind != FileKind.FB2) {
+        // Kitap okuyucunun ve oynatıcının kendi üst çubuğu var.
+        if (current != null && current.kind !in setOf(FileKind.EPUB, FileKind.FB2, FileKind.VIDEO, FileKind.AUDIO)) {
             AnimatedVisibility(chrome, enter = fadeIn(), exit = fadeOut()) {
                 TopBar(
                     current.name,

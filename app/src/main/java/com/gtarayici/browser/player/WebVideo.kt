@@ -29,6 +29,7 @@ data class WebVideo(
     val list: Boolean = false,
     /** Dışarıdan yüklenen altyazılar. */
     val subtitles: List<Subtitle> = emptyList(),
+    val chapters: List<Chapter> = emptyList(),
 ) {
     /** Sayfanın "sonraki/önceki" düğmeleri kullanılabilir. */
     val skippable: Boolean get() = youtubeId != null && hold != null

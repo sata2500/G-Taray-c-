@@ -51,7 +51,7 @@ Deneysel `LoadingIndicator` yalnızca tek bir yerde (YouTube video bilgisi alın
 - **Dinamik renk** (Android 12+) korunur: tarayıcı kullanıcının duvar kâğıdı tonunu alır.
 - **Yedek marka paleti** (Android 9–11 ve dinamik renk kapalıyken): şu anki Google mavisine çok benziyor. Öneri:
   derin camgöbeği–yeşil bir marka tonu (güven + sakinlik; tohum `#00696D`). **Onaylandı.**
-- **Gizli mod:** mevcut mor palet korunur, ancak `surfaceContainer*` tonları tamamlanır ve tüm metinlere içerik
+- **Gizli mod:** varsayılan olarak kullanıcının teması kalır, yalnız vurgular mordur ve adres çubuğunda "gizli" simgesi vardır; ayarlardan tüm arayüz mor yapılabilir ya da renk hiç değişmez (simge her zaman kalır). Tam mor görünümde `surfaceContainer*` tonları tamamlanır ve tüm metinlere içerik
   rengi garanti edilir (G1/G2'nin kökü).
 - Karşıtlık: metin/zemin en az 4.5:1; renkler yalnızca `MaterialTheme.colorScheme` üzerinden (ekranlarda `Color(0x…)`
   yasak).
@@ -74,8 +74,9 @@ Deneysel `LoadingIndicator` yalnızca tek bir yerde (YouTube video bilgisi alın
 - **Duvar kâğıdı** (`GlassBackdrop`): temadan gelen üç yumuşak renk lekesi; Android 12+ dinamik renkle cihaza uyar.
   Ana sayfa ve sekmeler ekranında kullanılır.
 - **Yüzen adres çubuğu:** kenarlardan içeride cam hap. Solda geri (ana sayfada yeni sekme), ortada site simgesi ve
-  alan adı, sağda sekme sayacı ve menü. Yükleme çizgisi camın alt kenarında. Sayfa kaydırılınca çubuk iner ve yerinde
-  küçük bir alan adı hapı kalır; dokununca çubuk geri gelir.
+  alan adı, sağda sekme sayacı ve menü. Yükleme çizgisi camın alt kenarında. Sayfa kaydırılınca çubuk iner ve
+  yerinde hiçbir şey kalmaz: sitelerin kendi düğmeleri de alttadır. Yukarı kaydırınca ya da kaymayan sayfada aşağı
+  çekince çubuk geri gelir. Yalnız kısa video akışlarında küçük ok kalır; sitenin alt çubuğunun üstünde durur.
 - **Tek arama noktası:** ana sayfada ayrı arama kutusu yoktur; arama alttaki çubuktandır (iki arama kutusu sorunu, M5).
   QR okuyucu selamlamanın yanındaki cam düğmede.
 - Ana sayfa: tarih + selamlama, cam kutucuklarda sık ziyaret edilenler ve yer imleri, "Kaldığın yerden devam et",
@@ -98,7 +99,10 @@ Kurallar: ekranlarda elle `dp`/`Color` yok; her bileşenin açık/koyu/gizli/bü
 ### Reflex ve G Oynatıcı
 - **Reflex**, bütün güvenlik ve gizlilik korumalarının ortak adıdır; yazımı her yerde "Reflex"tir. Tek yeri ayarlardaki "Reflex koruması" sayfasıdır; menü, ana sayfa ve tanıtım oraya götürür.
 - Uyarılar engellemez, sorar: varsayılan düğme güvenli seçenektir, "Yine de aç" ikincildir.
-- **G Oynatıcı** isteğe bağlıdır. Denetimler siyah zeminde beyazdır; yalnızca ana düğme ve çalınan kısım temanın vurgu rengindedir. İzlenen videonun adresi ve konumu saklanmaz.
+- **G Oynatıcı** isteğe bağlıdır; web videoları ile indirilen dosyalar aynı ekranı (`PlayerScreen`) kullanır. Denetimler videonun üstünde koyu cam gruplardır, ana düğme beyaz dairedir; yalnızca çalınan kısım ve açık olan özellikler vurgu rengindedir. İzlenen web videosunun adresi ve konumu saklanmaz.
+- Ayarlar tek paneldedir (yatayda sağda, dikeyde altta); video görünür kalır. Ekrandaki düğmeler panelin ilgili sayfasını açan kısa yollardır.
+- Basılı tutma 2× ile başlar; parmak kaldırılmadan sağa/sola kaydırmak hızı basamaklarla (0,25–4×) değiştirir, her basamakta titreşim olur. Çift dokunuş birikir. Ses hareketi telefonun sınırında bir an durur, sonra %200'e kadar yükseltir.
+- **Konuşmayı öne çıkar:** müzik ve gürültü cihazda, DPDFNet modeliyle ayıklanır (`player/sound`). Şarkı sözü de insan sesidir, kalabilir; arayüz bunu söyler. Telefon yetişemezse kendiliğinden kapanır, ses kesilmez.
 - Sayfanın üstüne video düğmesi konmaz: "Videoyu indir" ve "Oynatıcıda aç" menünün başındadır. Yüklü web uygulamalarında menü olmadığı için tek küçük düğme (asistan) vardır; dokunulmazsa soluklaşıp kenara çekilir.
 - Oynatıcı kendiliğinden açılırken sayfanın videosu önce durdurulur (`takeover.js`), açılamazsa sayfaya geri verilir; ikisi hiçbir zaman birlikte oynamaz.
 - Altyazı: yayının içindekiler ile dışarıdan gelenler (YouTube, sayfadaki `<track>` ve .vtt/.srt dosyaları) aynı menüdedir; telefonun altyazı görünümüyle yazılır. Seçilen dil ya da "kapalı" hatırlanır. Otomatik çeviri yalnızca istenince alınır; alınamazsa özgün dil gösterilir ve söylenir.
