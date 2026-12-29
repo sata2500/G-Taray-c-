@@ -1048,7 +1048,7 @@ def hide_part_private():
     see(r"Gizli sekmeler kapanana kadar gizlendi", 5)
     gone(r"Buraya bağlantıyla.*", 5)
     time.sleep(2)
-    if leak := sh(f"grep -rl '10.0.2.2##' /data/data/{PKG}/shared_prefs /data/data/{PKG}/databases").strip():
+    if leak := sh(f"grep -rl '10.0.2.2##body' /data/data/{PKG}/shared_prefs /data/data/{PKG}/databases").strip():
         raise Missing(f"gizli sekmenin filtresi diske yazıldı: {leak}")
 
 

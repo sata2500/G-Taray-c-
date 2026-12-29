@@ -118,7 +118,8 @@ fun FiltersScreen(onBack: () -> Unit) {
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { adding = true },
-                icon = { Icon(Icons.Rounded.Add, null) },
+                // Düğmenin yazısı ekran okuyucuya verilmez; adını simge taşır.
+                icon = { Icon(Icons.Rounded.Add, stringResource(R.string.filters_add)) },
                 text = { Text(stringResource(R.string.filters_add)) },
             )
         },
