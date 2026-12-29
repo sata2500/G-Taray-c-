@@ -1,6 +1,10 @@
 package com.gtarayici.browser.ui.screens.settings
 
 import android.net.Uri
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.heightIn
@@ -212,8 +216,8 @@ private fun BackupOptionsDialog(onConfirm: (BackupOptions) -> Unit, onDismiss: (
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(stringResource(R.string.backup_contents), style = MaterialTheme.typography.bodyMedium)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = history, onCheckedChange = { history = it })
+                Row(Modifier.fillMaxWidth().toggleable(history, role = Role.Checkbox) { history = it }, verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = history, onCheckedChange = null, modifier = Modifier.padding(14.dp))
                     Text(stringResource(R.string.backup_include_history))
                 }
                 OutlinedTextField(

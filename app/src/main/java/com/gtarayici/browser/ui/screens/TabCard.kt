@@ -1,5 +1,7 @@
 package com.gtarayici.browser.ui.screens
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.border
@@ -198,7 +200,12 @@ internal fun TabCard(
             ) {
                 Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
                     if (checked != null) {
-                        androidx.compose.material3.Checkbox(checked = checked, onCheckedChange = { onSelect(tab.id) })
+                        val name = tab.content.title.ifBlank { tab.content.url }
+                        androidx.compose.material3.Checkbox(
+                            checked = checked,
+                            onCheckedChange = { onSelect(tab.id) },
+                            modifier = Modifier.semantics { contentDescription = name },
+                        )
                     } else {
                         IconButton(
                             onClick = { onClose(tab.id) },

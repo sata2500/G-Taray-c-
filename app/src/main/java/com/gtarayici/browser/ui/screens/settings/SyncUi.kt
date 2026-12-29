@@ -4,6 +4,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.graphics.Bitmap
 import android.text.format.DateUtils
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -387,8 +389,11 @@ private fun DisconnectDialog(onConfirm: (Boolean) -> Unit, onDismiss: () -> Unit
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.sync_disconnect_help), style = MaterialTheme.typography.bodyMedium)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = deleteRemote, onCheckedChange = { deleteRemote = it }, enabled = !busy)
+                Row(
+                    Modifier.fillMaxWidth().toggleable(deleteRemote, enabled = !busy, role = Role.Checkbox) { deleteRemote = it },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(checked = deleteRemote, onCheckedChange = null, modifier = Modifier.padding(14.dp), enabled = !busy)
                     Text(stringResource(R.string.sync_delete_remote))
                 }
             }

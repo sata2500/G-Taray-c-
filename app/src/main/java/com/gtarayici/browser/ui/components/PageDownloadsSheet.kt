@@ -2,6 +2,8 @@ package com.gtarayici.browser.ui.components
 
 import com.gtarayici.browser.catching
 import android.text.format.Formatter
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -323,10 +325,10 @@ private fun GroupHeader(kind: MediaKind, count: Int, allSelected: Boolean, onTog
 private fun ResourceRow(resource: PageResource, title: String, size: Long?, estimated: Boolean, blocked: Int?, checked: Boolean, onToggle: () -> Unit) {
     val context = LocalContext.current
     Row(
-        Modifier.fillMaxWidth().clickable(enabled = blocked == null, onClick = onToggle).padding(horizontal = 12.dp, vertical = 4.dp),
+        Modifier.fillMaxWidth().toggleable(checked && blocked == null, enabled = blocked == null, role = Role.Checkbox) { onToggle() }.padding(horizontal = 12.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Checkbox(checked = checked && blocked == null, onCheckedChange = { onToggle() }, enabled = blocked == null)
+        Checkbox(checked = checked && blocked == null, onCheckedChange = null, modifier = Modifier.padding(14.dp), enabled = blocked == null)
         Column(Modifier.weight(1f).padding(start = 4.dp, end = 12.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val details = listOfNotNull(

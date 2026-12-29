@@ -1,5 +1,7 @@
 package com.gtarayici.browser.ui.screens
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Spacer
 import com.gtarayici.browser.ui.designsystem.NavRow
@@ -254,10 +256,10 @@ fun ExtensionPrompts() {
                             if (permissions.size > 12) Text("• …", style = MaterialTheme.typography.bodySmall)
                         }
                         Row(
-                            Modifier.fillMaxWidth().clickable { allowPrivate = !allowPrivate }.padding(top = 12.dp),
+                            Modifier.fillMaxWidth().padding(top = 12.dp).toggleable(allowPrivate, role = Role.Checkbox) { allowPrivate = it },
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Checkbox(checked = allowPrivate, onCheckedChange = { allowPrivate = it })
+                            Checkbox(checked = allowPrivate, onCheckedChange = null, modifier = Modifier.padding(14.dp))
                             Text(stringResource(R.string.extension_allow_private))
                         }
                     }
