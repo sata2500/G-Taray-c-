@@ -21,7 +21,7 @@ const key = (der) => crypto.createPublicKey({ key: der, format: "der", type: "sp
 
 const wrangler = spawn(process.env.WRANGLER ?? "wrangler", ["dev", "--port", String(port), "--ip", "127.0.0.1", "--log-level", "error", "--persist-to", `${dir}/durum`], { cwd: here, stdio: "ignore", detached: true, env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" } });
 const [cmd, ...rest] = (process.env.GRADLE ?? "./gradlew").split(" ");
-const gradle = spawn(cmd, [...rest, ":app:testDebugUnitTest", "--tests", "*BridgeInteropTest", "-q", ...(process.env.GRADLE_EK ?? "").split(" ").filter(Boolean)], { cwd: path.join(here, "../.."), stdio: ["ignore", "inherit", "inherit"], env: { ...process.env, KOPRU_DIR: dir, KOPRU_SERVER: server } });
+const gradle = spawn(cmd, [...rest, ":app:testDebugUnitTest", "--rerun", "--tests", "*BridgeInteropTest", "-q", ...(process.env.GRADLE_EK ?? "").split(" ").filter(Boolean)], { cwd: path.join(here, "../.."), stdio: ["ignore", "inherit", "inherit"], env: { ...process.env, KOPRU_DIR: dir, KOPRU_SERVER: server } });
 const finished = new Promise((r) => gradle.on("close", r));
 let failed = 0;
 const step = async (name, fn) => { const at = Date.now(); try { await fn(); console.log(`TAMAM ${name} (${Date.now() - at} ms)`); } catch (e) { failed++; console.error(`BAŞARISIZ ${name}: ${e.stack ?? e}`); } };
