@@ -220,14 +220,23 @@ def groups():
 
 
 def private_page():
-    """Yeni gizli sekmede sayfa açar; yavaş emülatörde yazı eksik kalabildiği için adres tamamlanmadan gidilmez."""
+    """Yeni gizli sekmede sayfa açar; arama alanı kendiliğinden açılır. Yavaş emülatör harf atlayabildiği için yazı denetlenir."""
     start(action="NEW_PRIVATE_TAB")
-    tap(r"Gizli arama yap veya adres gir", 25)
-    for _ in range(3):
-        type_text("10.0.2.2:8099/ikinci.html")
-        if find(r"10\.0\.2\.2:8099/ikinci\.html", 6):
+    see(r"Gizli arama yap veya adres gir", 25)
+    time.sleep(3)
+    for i in range(4):
+        for part in ("10.0.2.2:8099", "/ikinci", ".html"):
+            type_text(part)
+        time.sleep(1)
+        field = [n.text for n in s.nodes() if n.cls == "EditText"]
+        say(f"  yazılan: {field} klavye: {'mInputShown=true' in sh('dumpsys input_method')}")
+        if field and field[0] == "10.0.2.2:8099/ikinci.html":
             break
-        sh("input keyevent KEYCODE_MOVE_END; input keyevent " + " ".join(["KEYCODE_DEL"] * 40))
+        if field and field[0].strip() and find(r"Temizle", 1):
+            tap(r"Temizle", 2)
+        else:
+            tap(r"Gizli arama yap veya adres gir", 2)
+        time.sleep(1)
     key("KEYCODE_ENTER")
     see(r"Buraya bağlantıyla.*", 25)
 
@@ -257,8 +266,11 @@ def private_keep():
     see(r"Gizli arama yap veya adres gir", 25)
     time.sleep(2)
     shot("gizli-vurgu")
-    if not find(r"Sekmeler: \d+", 2):
+    for _ in range(3):  # önce klavye, sonra arama alanı kapanır
+        if find(r"Sekmeler: \d+", 2):
+            break
         back()
+    shot("gizli-ana-sayfa")
     tap(r"Sekmeler: \d+")
     tap(r"Kapanma: .*", 8)
     shot("gizli-kapanma-secenek")
