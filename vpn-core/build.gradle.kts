@@ -17,7 +17,7 @@ android {
         targetSdk = 37
         // Çekirdek sürümü değişince artırılır; ana uygulamadaki VpnCore.LATEST_VERSION (uyumsuzsa REQUIRED_VERSION da) ile birlikte.
         versionCode = 2
-        versionName = "2 (sing-box 1.14.4, OpenVPN 2.7.8)"
+        versionName = "2 (sing-box 1.14.10, OpenVPN 2.7.10)"
     }
 
     buildTypes {

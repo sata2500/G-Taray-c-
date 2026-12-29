@@ -1,13 +1,24 @@
-## Cihaz köprüsü (deneysel, geliştiriciler için)
+## Gerçek telefonda baştan sona deneme
 
-Bir yapay zekâ aracı ya da geliştirici, siz izin verince telefonunuzda uygulama kurup deneyebilir, günlüğünü ve ekranını görebilir. Bilgisayara bağlı kalmanız gerekmez. Ayarlar > Cihaz köprüsü.
+Bu sürümdeki düzeltmelerin tamamı, uygulama gerçek bir telefonda cihaz köprüsüyle adım adım denenirken bulundu.
 
-- **Tek kullanımlık bağlantı:** Tarayıcı her oturum için yeni, uçtan uca şifreli bir bağlantı üretir. Araç bağlanınca telefonda izin penceresi ve iki tarafta aynı olması gereken bir kod çıkar.
-- **Neye dokunabileceğini siz seçersiniz:** Yalnızca G-Tarayıcı'nın deneme sürümü, aracın bu oturumda kurduğu uygulamalar ya da tüm telefon. Tüm telefon için kimliğinizi doğrulamanız istenir.
-- **Ayrı ekran (deneysel):** Denenen uygulama görünmeyen ikinci bir ekranda çalışabilir, siz telefonu kullanmayı sürdürürsünüz.
-- **Mobil veriyle çalışır:** Yalnızca kurulumda, telefon her yeniden başladığında bir kez, kısa süreliğine Wi-Fi (başka bir telefonun erişim noktası olabilir) ya da bilgisayar gerekir.
-- **Her an durdurabilirsiniz:** "Durdur" sürekli bildirimdedir, süre dolunca kendiliğinden kapanır, aracın yaptıkları ekranda listelenir.
+**Video ve ses**
+- Dosyası açılırken hemen oynatılan videolarda küçük pencere, bildirimdeki düğmeler ve arka planda oynatma çalışır. Tarayıcı motorunun bir kusuru bu videoları görünmez yapıyordu.
 
-Kullanmak için bir buluşma noktası (ücretsiz Cloudflare hesabı yeterli) ve Android 12 ya da yenisi gerekir. Android 14-16'da güvenlik yaması Mayıs 2026 ya da daha yeni olmalıdır. Açmadığınız sürece hiçbir şey çalışmaz.
+**VPN**
+- WireGuard kullanırken site adları artık tünelin içinden çözülür. Önceden telefonun kendi DNS'inden soruluyordu, yani operatörünüz hangi sitelere girdiğinizi görebiliyordu.
+- OpenVPN'de zayıf bağlantıda sayfaların saniyelerce beklemesi azaltıldı. Bunun için VPN ekranındaki "VPN bileşeni güncellemesi"ne bir kez dokunun.
+- Birden çok yapılandırma dosyası birlikte eklenir, sunucular dosya adından anlaşılır adlar alır, aynı sağlayıcının giriş bilgileri kendiliğinden dolar.
+- Yanıt vermeyen sunucu listede "Yanıt vermiyor" diye görünür. VPN günlüğünde kullanıcı adınız gizlenir.
 
-Bu özellik gerçek bir telefonda henüz denenmedi; ilk denemelerde sorun çıkabilir.
+**Okuma**
+- Kitaplarda satır sonu kelimeleri Türkçe hecelerden bölünür, dinleme çubuğu sayfanın renklerini alır.
+- Okuma görünümü yazıyı başından gösterir. Okuma listesinde site adı başlığın altındadır, sekmeler ekranında yazının doğru resmi görünür.
+
+**Arayüz**
+- Büyük yazı boyutunda menü ve ana sayfa taşmaz, haber konuları ve renk seçici düzenlendi, arama önerileri Türkçe gelir.
+- İndirme satırında hız ve kalan süre rahat okunur. PDF olarak kaydedilen sayfa, sayfanın başlığıyla adlandırılır.
+- Ana ekran arama çubuğu eklenirken önizlemesi görünür. Onay kutuları ekran okuyucuda adıyla okunur.
+
+**Cihaz köprüsü**
+- Gerçek telefonda ve mobil veride denendi; kopmalara dayanıklılığı artırıldı.
