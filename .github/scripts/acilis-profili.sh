@@ -16,7 +16,7 @@ VARIANT=$([ "$1" = profil-uret ] && echo nonMinifiedRelease || echo benchmarkRel
 app="$(ls app/build/outputs/apk/"$VARIANT"/*x86_64*.apk | head -1)"
 test="$(ls baselineprofile/build/outputs/apk/"$VARIANT"/*.apk | head -1)"
 echo "uygulama: $app · test: $test"
-adb install -r -t "$app" && adb install -r -t "$test" || exit 1
+adb install -r -g -t "$app" && adb install -r -t "$test" || exit 1
 CLASS=$([ "$1" = profil-uret ] && echo BaselineProfileGenerator || echo StartupBenchmark)
 # additionalTestOutputDir verilmez: aynı klasörün başka yazımı verilince araç çıktıyı kendi üstüne kopyalamadan önce siliyor.
 adb shell am instrument -w -r -e class "$TEST.$CLASS" -e androidx.benchmark.suppressErrors EMULATOR,LOW-BATTERY,UNLOCKED,NOT-PROFILEABLE \
@@ -25,7 +25,9 @@ adb pull "/sdcard/Android/media/$TEST" cikti >/dev/null; find cikti -type f | he
 if [ "$1" = profil-uret ]; then
   # Profil küçüktür (sıkıştırılmış ~200 KB); eser kotası harcamamak için günlüğe basılır.
   mkdir -p p
-  for f in $(find cikti -name '*-prof.txt' -o -name '*baseline-prof*.txt' | sort -u); do cp "$f" p/; wc -l "$f"; done
+  for f in $(find cikti -name '*-prof.txt'); do cp "$f" p/; wc -l "$f"; done
+  # Ekranlar gerçekten gezildi mi?
+  for k in SearchScreen HistoryScreen DownloadsScreen screens/settings NewsFeed; do echo "$k: $(grep -c "gtarayici/browser/.*$k" p/*baseline-prof.txt)"; done
   echo "=== PROFIL-BASI"; tar cJ -C p . | base64 -w 200; echo "=== PROFIL-SONU"
 else
   find cikti -name '*benchmarkData.json' -exec cat {} \; > olcum.json; [ -s olcum.json ] && python3 -c '

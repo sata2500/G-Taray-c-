@@ -37,6 +37,7 @@ class BaselineProfileGenerator {
         pressHome()
         startActivityAndWait()
         skipOnboarding()
+        feedJourney()
         commonJourney()
         browseJourney()
         settingsJourney()
