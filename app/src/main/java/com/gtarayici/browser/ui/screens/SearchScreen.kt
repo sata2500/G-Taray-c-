@@ -232,7 +232,7 @@ fun SearchScreen(
             }
             return@LaunchedEffect
         }
-        delay(80)
+        delay(120)
         val list = mutableListOf<Suggestion>()
         val shortcut = SearchShortcuts.resolve(query)
         if (shortcut != null) {
