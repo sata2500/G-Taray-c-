@@ -46,6 +46,7 @@ import com.google.android.material.color.MaterialColors
 import kotlinx.coroutines.launch
 import mozilla.components.browser.state.selector.selectedTab
 import mozilla.components.lib.state.ext.flow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import mozilla.components.feature.sitepermissions.SitePermissionsFeature
@@ -430,6 +431,16 @@ class MainActivity : AppCompatActivity() {
             owner = this,
             view = view,
         )
+        // Okuma görünümü kendi çizilmeden resmi alınıyordu; sekmeler ekranında kart boş kalıyordu.
+        lifecycleScope.launch {
+            store.flow().map { state -> state.selectedTab?.takeIf { it.readerState.active && !it.content.loading }?.id }
+                .distinctUntilChanged()
+                .collectLatest { id ->
+                    if (id == null) return@collectLatest
+                    kotlinx.coroutines.delay(READER_PAINT_MS)
+                    thumbnailsFeature.get()?.requestScreenshot(BrowserThumbnailsFacts.CaptureAttemptedTriggers.EXTERNAL_REQUEST)
+                }
+        }
 
         swipeRefreshFeature.set(
             feature = SwipeRefreshFeature(store, components.sessionUseCases.reload, swipeRefresh),
@@ -617,5 +628,6 @@ class MainActivity : AppCompatActivity() {
         const val ACTION_NEW_PRIVATE_TAB = "com.gtarayici.browser.NEW_PRIVATE_TAB"
         const val ACTION_SCAN_QR = "com.gtarayici.browser.SCAN_QR"
         private const val UPDATE_CHECK_DELAY_MS = 8_000L
+        private const val READER_PAINT_MS = 900L
     }
 }

@@ -113,7 +113,7 @@ private fun ArticleView(article: Article?, onOpenUrl: (String) -> Unit, onSpeak:
     val components = LocalContext.current.components
     var scale by rememberSaveable { mutableFloatStateOf(1f) }
     OverlayScaffold(
-        title = article?.site.orEmpty(),
+        title = "", // dört düğmenin yanına site adı sığmıyordu; başlığın altında yazar
         onBack = onBack,
         actions = {
             if (article != null) {
@@ -132,7 +132,13 @@ private fun ArticleView(article: Article?, onOpenUrl: (String) -> Unit, onSpeak:
                         article.title,
                         style = MaterialTheme.typography.headlineSmall,
                         fontSize = MaterialTheme.typography.headlineSmall.fontSize * scale,
-                        modifier = Modifier.padding(top = 12.dp, bottom = 16.dp),
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+                    Text(
+                        article.site,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
                     )
                 }
                 itemsIndexed(article.blocks) { index, block ->
