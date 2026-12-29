@@ -8,7 +8,7 @@ sed -i '/^hw.ramSize/d;/^disk.dataPartition.size/d' "$ANDROID_AVD_HOME"/profil.a
 printf 'hw.ramSize=4096\ndisk.dataPartition.size=8000M\n' >> "$ANDROID_AVD_HOME"/profil.avd/config.ini
 emulator -avd profil -no-window -gpu swangle_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none > emulator.log 2>&1 &
 timeout 300 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 2; done' || { tail -40 emulator.log; exit 1; }
-# Android 13+ profil ve ölçüm için yönetici (root) kipi istemez; o kipte izleme dosyaları bulunamıyor.
+# Android 13+ profil ve ölçüm için yönetici (root) kipi istemez.
 adb shell input keyevent 82; sleep 8
 
 TEST=com.gtarayici.browser.baselineprofile
@@ -18,8 +18,9 @@ test="$(ls baselineprofile/build/outputs/apk/"$VARIANT"/*.apk | head -1)"
 echo "uygulama: $app · test: $test"
 adb install -r -t "$app" && adb install -r -t "$test" || exit 1
 CLASS=$([ "$1" = profil-uret ] && echo BaselineProfileGenerator || echo StartupBenchmark)
+# additionalTestOutputDir verilmez: aynı klasörün başka yazımı verilince araç çıktıyı kendi üstüne kopyalamadan önce siliyor.
 adb shell am instrument -w -r -e class "$TEST.$CLASS" -e androidx.benchmark.suppressErrors EMULATOR,LOW-BATTERY,UNLOCKED,NOT-PROFILEABLE \
-  -e additionalTestOutputDir "/sdcard/Android/media/$TEST" "$TEST/androidx.test.runner.AndroidJUnitRunner" | tee instrument.txt | grep -E "INSTRUMENTATION_STATUS: (test|stack|android.studio)|Error|OK|FAIL|timeToInitial|frame" | cut -c1-400
+  "$TEST/androidx.test.runner.AndroidJUnitRunner" | tee instrument.txt | grep -E "INSTRUMENTATION_STATUS: (test|stack|android.studio)|Error|OK|FAIL|timeToInitial|frame" | cut -c1-400
 adb pull "/sdcard/Android/media/$TEST" cikti >/dev/null; find cikti -type f | head -30
 if [ "$1" = profil-uret ]; then
   # Profil küçüktür (sıkıştırılmış ~200 KB); eser kotası harcamamak için günlüğe basılır.
