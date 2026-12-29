@@ -781,7 +781,11 @@ def password():
     fill_fields("2468", 2)
     shot("parola-belirle")
     tap(r"(Kaydet|Tamam)", wait=4)
-    back()
+    for i in range(3):  # klavye kapanırken basılan ilk geri tuşu Android 14'te yutulabiliyor
+        say(f"  geri {i + 1}: klavye {'mInputShown=true' in sh('dumpsys input_method')}")
+        back()
+        if find(r"Ayarlarda ara", 3):
+            break
     tap(r"Gizli sekmeler", scroll=4)
     tap(r"Gizli sekmeleri kilitle", scroll=4, wait=2)
     start(action="NEW_PRIVATE_TAB")
@@ -1795,7 +1799,7 @@ PARTS = {
     "hiz": [speed_file, speed_stream],
     "duraklat": [pause_resume, download_kill],
     "indirme": [download, detect_video, detect_stream, detect_dash],
-    "ayarlar": [settings, reflex_settings, theme, settings_search, backup, password],
+    "ayarlar": [password, reflex_settings, theme, settings_search, backup, private_keep, settings],
     "araclar": [settings, reflex_settings, theme, settings_search, extensions, adblock, translate, qr, guide, report, page_tools, menu_edit, hostile_intents,
                 backup, vpn, password, monkey],
 }
