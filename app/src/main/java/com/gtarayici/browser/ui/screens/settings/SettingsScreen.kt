@@ -44,7 +44,7 @@ enum class SettingsPage(val icon: ImageVector, val title: Int, val summary: Int,
 }
 
 /** Açık pencere: her seferinde en fazla biri. */
-internal enum class SettingsDialog { ENGINE, CUSTOM_ENGINE, THEME, DNS, DNS_CUSTOM, PASSWORD, CLEAR_DATA, LOG, DATA_SAVER, CACHE_SIZE, TEXT_ZOOM, SITES, APP_LINKS }
+internal enum class SettingsDialog { ENGINE, CUSTOM_ENGINE, THEME, DNS, DNS_CUSTOM, PASSWORD, CLEAR_DATA, LOG, DATA_SAVER, CACHE_SIZE, TEXT_ZOOM, SITES, APP_LINKS, PRIVATE_KEEP, PRIVATE_LOOK }
 
 @Composable
 fun SettingsScreen(

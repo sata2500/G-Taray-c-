@@ -16,6 +16,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import com.gtarayici.browser.settings.PrivateLook
 import com.gtarayici.browser.settings.ThemeMode
 
 // Yedek marka paleti (dinamik renk yokken: Android 9–11). Tohum renk #00696D, camgöbeği–yeşil.
@@ -92,6 +93,27 @@ private val PrivateColors = darkColorScheme(
     surfaceContainerHighest = Color(0xFF3D334A),
 )
 
+/** Gizli sekmede temanız korunurken değişen vurgular (düğme, seçili öğe, simge). */
+private fun ColorScheme.withPrivateAccent(dark: Boolean): ColorScheme = if (dark) {
+    copy(
+        primary = PrivateColors.primary,
+        onPrimary = PrivateColors.onPrimary,
+        primaryContainer = PrivateColors.primaryContainer,
+        onPrimaryContainer = PrivateColors.onPrimaryContainer,
+        secondaryContainer = PrivateColors.secondaryContainer,
+        onSecondaryContainer = PrivateColors.onSecondaryContainer,
+    )
+} else {
+    copy(
+        primary = Color(0xFF6750A4),
+        onPrimary = Color.White,
+        primaryContainer = Color(0xFFEADDFF),
+        onPrimaryContainer = Color(0xFF21005D),
+        secondaryContainer = Color(0xFFE8DEF8),
+        onSecondaryContainer = Color(0xFF1D192B),
+    )
+}
+
 @Composable
 fun isDarkTheme(mode: ThemeMode): Boolean = when (mode) {
     ThemeMode.SYSTEM -> isSystemInDarkTheme()
@@ -100,23 +122,27 @@ fun isDarkTheme(mode: ThemeMode): Boolean = when (mode) {
 }
 
 /** Uygulamanın renkleri; arayüz dışında (hata sayfası gibi) da aynı renkler kullanılır. */
-fun appColorScheme(context: Context, dark: Boolean, private: Boolean): ColorScheme = when {
-    private -> PrivateColors
-    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-        if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-    dark -> DarkColors
-    else -> LightColors
+fun appColorScheme(context: Context, dark: Boolean, private: Boolean, look: PrivateLook = PrivateLook.ACCENT): ColorScheme {
+    if (private && look == PrivateLook.FULL) return PrivateColors
+    val scheme = when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        dark -> DarkColors
+        else -> LightColors
+    }
+    return if (private && look == PrivateLook.ACCENT) scheme.withPrivateAccent(dark) else scheme
 }
 
 @Composable
 fun GTarayiciTheme(
     mode: ThemeMode,
     private: Boolean = false,
+    look: PrivateLook = PrivateLook.ACCENT,
     content: @Composable () -> Unit,
 ) {
     val dark = isDarkTheme(mode)
     val context = LocalContext.current
-    val scheme = appColorScheme(context, dark, private)
+    val scheme = appColorScheme(context, dark, private, look)
     MaterialTheme(
         colorScheme = scheme,
         // Material 3 Expressive hareket şeması: konum için yaylı, renk/opaklık için sönümlü geçişler.

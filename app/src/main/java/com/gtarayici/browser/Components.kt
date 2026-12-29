@@ -143,6 +143,7 @@ class Components(private val context: Context) {
         com.gtarayici.browser.engine.ErrorPageInterceptor(
             context,
             dark = ::isDarkTheme,
+            look = { settings.privateLook.value },
             overVpn = { session ->
                 vpn.status.value.let { it is com.gtarayici.browser.vpn.VpnStatus.Connected || it is com.gtarayici.browser.vpn.VpnStatus.Error } &&
                     (!vpn.privateOnly.value || isPrivateSession(session))
@@ -294,6 +295,11 @@ class Components(private val context: Context) {
         )
     }
 
+    val privateTabs by lazy {
+        com.gtarayici.browser.tabs.PrivateTabs(context, store, engine, tabsUseCases, settings, messenger, applicationScope) {
+            webPlayer.current.value?.private == true
+        }
+    }
     val tabUnloader by lazy { com.gtarayici.browser.tabs.TabUnloader(store, settings, applicationScope) }
     val tabGroups by lazy { com.gtarayici.browser.tabs.TabGroups(context, store, applicationScope) }
 

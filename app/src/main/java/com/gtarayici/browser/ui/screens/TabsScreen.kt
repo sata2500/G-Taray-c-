@@ -16,6 +16,7 @@ import androidx.compose.material.icons.rounded.ClearAll
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.Tab
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import com.gtarayici.browser.ui.designsystem.GlassLevel
@@ -201,6 +202,7 @@ fun TabsScreen(
                 },
                 onSelect = { showPrivate = it },
             )
+            if (showPrivate && !locked) PrivateKeepRow()
             if (searching && !locked) FilterField(query, autoFocus = true) { query = it }
             if (locked) {
                 LockScreen(
@@ -467,3 +469,20 @@ private fun SegmentedSwitch(
 
 /** Bu süredir açılmamış sekmeler "eski" sayılır (7 gün). */
 private const val OLD_TAB_MS = 7L * 24 * 60 * 60 * 1000
+
+/** Gizli sekmelerin ne zaman kapanacağını söyler; dokununca değiştirilir. */
+@Composable
+private fun PrivateKeepRow() {
+    val settings = LocalContext.current.components.settings
+    val keep by settings.privateTabsKeep.collectAsState()
+    var open by remember { mutableStateOf(false) }
+    androidx.compose.material3.TextButton(onClick = { open = true }, modifier = Modifier.padding(horizontal = 12.dp)) {
+        Icon(Icons.Rounded.Timer, null, Modifier.size(18.dp))
+        Text(
+            stringResource(R.string.private_keep_row, com.gtarayici.browser.ui.screens.settings.privateKeepLabel(keep)),
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(start = 8.dp),
+        )
+    }
+    if (open) com.gtarayici.browser.ui.screens.settings.PrivateKeepDialog(settings) { open = false }
+}

@@ -57,6 +57,8 @@ fun <T> ChoiceDialog(
     selected: T,
     onSelect: (T) -> Unit,
     onDismiss: () -> Unit,
+    /** Seçeneklerin altındaki açıklama. */
+    note: String? = null,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -75,6 +77,9 @@ fun <T> ChoiceDialog(
                         Text(label, modifier = Modifier.padding(start = Spacing.md))
                     }
                 }
+                note?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.sm))
+                }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
@@ -88,6 +93,39 @@ fun themeLabel(mode: ThemeMode) = stringResource(
         ThemeMode.LIGHT -> R.string.theme_light
         ThemeMode.DARK -> R.string.theme_dark
     },
+)
+
+@Composable
+fun privateLookLabel(look: com.gtarayici.browser.settings.PrivateLook) = stringResource(
+    when (look) {
+        com.gtarayici.browser.settings.PrivateLook.ACCENT -> R.string.private_look_accent
+        com.gtarayici.browser.settings.PrivateLook.FULL -> R.string.private_look_full
+        com.gtarayici.browser.settings.PrivateLook.NONE -> R.string.private_look_none
+    },
+)
+
+@Composable
+fun privateKeepLabel(keep: com.gtarayici.browser.settings.PrivateTabsKeep) = stringResource(
+    when (keep) {
+        com.gtarayici.browser.settings.PrivateTabsKeep.APP_CLOSED -> R.string.private_keep_app
+        com.gtarayici.browser.settings.PrivateTabsKeep.MINUTES_15 -> R.string.private_keep_15m
+        com.gtarayici.browser.settings.PrivateTabsKeep.HOUR_1 -> R.string.private_keep_1h
+        com.gtarayici.browser.settings.PrivateTabsKeep.HOURS_12 -> R.string.private_keep_12h
+        com.gtarayici.browser.settings.PrivateTabsKeep.DAY_1 -> R.string.private_keep_1d
+        com.gtarayici.browser.settings.PrivateTabsKeep.WEEK_1 -> R.string.private_keep_1w
+        com.gtarayici.browser.settings.PrivateTabsKeep.ALWAYS -> R.string.private_keep_always
+    },
+)
+
+/** Gizli sekmelerin ne zaman kapanacağı; ayarlardan ve gizli sekmeler listesinden açılır. */
+@Composable
+fun PrivateKeepDialog(settings: com.gtarayici.browser.settings.AppSettings, onDismiss: () -> Unit) = ChoiceDialog(
+    title = stringResource(R.string.settings_private_keep),
+    options = com.gtarayici.browser.settings.PrivateTabsKeep.entries.map { it to privateKeepLabel(it) },
+    selected = settings.privateTabsKeep.collectAsState().value,
+    onSelect = { settings.setPrivateTabsKeep(it); onDismiss() },
+    onDismiss = onDismiss,
+    note = stringResource(R.string.settings_private_keep_note),
 )
 
 @Composable

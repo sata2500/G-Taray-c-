@@ -133,6 +133,21 @@
     <string name="lock_no_screen_lock">Kilidi kullanmak için cihazınızda bir ekran kilidi (PIN, desen veya parmak izi) ayarlayın</string>
     <string name="settings_lock_private">Gizli sekmeleri kilitle</string>
     <string name="settings_lock_private_summary">Gizli sekmelere dönerken parmak izi, yüz veya uygulama parolası istenir</string>
+    <string name="settings_private_keep">Gizli sekmeleri kendiliğinden kapat</string>
+    <string name="settings_private_keep_note">Süre, gizli sekmeleri son kullandığınız andan sayılır. İlk seçenek dışında açık sekmeler bu telefonda şifreli saklanır; Android uygulamayı arka planda kapatsa da geri gelirler. Sitelerde açtığınız oturumlar saklanmaz, uygulama yeniden başlayınca tekrar giriş gerekebilir.</string>
+    <string name="private_keep_app">Uygulama kapanınca</string>
+    <string name="private_keep_15m">15 dakika kullanılmayınca</string>
+    <string name="private_keep_1h">1 saat kullanılmayınca</string>
+    <string name="private_keep_12h">12 saat kullanılmayınca</string>
+    <string name="private_keep_1d">1 gün kullanılmayınca</string>
+    <string name="private_keep_1w">1 hafta kullanılmayınca</string>
+    <string name="private_keep_always">Hiçbir zaman (ben kapatana kadar)</string>
+    <string name="private_keep_row">Kapanma: %1$s</string>
+    <string name="private_tabs_expired">Süresi dolan gizli sekmeler kapatıldı</string>
+    <string name="settings_private_look">Gizli sekme görünümü</string>
+    <string name="private_look_accent">Temam kalsın, yalnız vurgular mor olsun</string>
+    <string name="private_look_full">Tüm arayüz koyu mor olsun</string>
+    <string name="private_look_none">Renk değişmesin (yalnız işaret)</string>
     <string name="settings_secure_private">Gizli sekmelerde ekran görüntüsünü engelle</string>
     <string name="settings_secure_private_summary">Gizli sekmeler ekran görüntüsünde ve son uygulamalar listesinde görünmez</string>
 

@@ -73,6 +73,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.widthIn
@@ -221,12 +222,14 @@ fun BottomToolbar(
 
 /**
  * Kısa video akışında gizlenen çubuğun yerinde kalan küçük tutamak: videonun başlığını kapatmaz, dokununca çubuk gelir.
+ * [bottom]: sitenin altta sabit duran düğmelerinin yüksekliği; tutamak onların üstünde durur.
  */
 @Composable
-fun FeedHandle(onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun FeedHandle(onClick: () -> Unit, modifier: Modifier = Modifier, bottom: Dp = 0.dp) {
     val label = stringResource(R.string.toolbar_show)
     Box(
         modifier
+            .padding(bottom = bottom)
             .size(width = 72.dp, height = 28.dp)
             .clickable(interactionSource = null, indication = null, onClickLabel = label, onClick = onClick)
             .semantics { contentDescription = label },
@@ -240,41 +243,6 @@ fun FeedHandle(onClick: () -> Unit, modifier: Modifier = Modifier) {
                 .padding(bottom = 3.dp)
                 .size(width = 40.dp, height = 16.dp)
                 .background(Color.Black.copy(alpha = 0.35f), CircleShape),
-        )
-    }
-}
-
-/**
- * Sayfa kaydırılınca adres çubuğunun yerine kalan küçük cam hap: yalnızca alan adı.
- * Dokununca çubuk geri gelir.
- */
-@Composable
-fun CollapsedToolbar(displayUrl: String, secure: Boolean?, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val glass = glassColors(GlassLevel.Dense)
-    val host = displayUrl.substringBefore('/').removePrefix("www.").ifBlank { displayUrl }
-    Row(
-        modifier
-            .padding(bottom = 6.dp)
-            .glass(CircleShape, glass, elevation = 4.dp)
-            .clickable(onClickLabel = stringResource(R.string.toolbar_show), onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (secure == false) {
-            Icon(
-                Icons.Rounded.Warning,
-                contentDescription = stringResource(R.string.insecure_connection),
-                tint = MaterialTheme.colorScheme.error,
-                modifier = Modifier.size(12.dp),
-            )
-            Spacer(Modifier.width(6.dp))
-        }
-        Text(
-            host,
-            style = MaterialTheme.typography.labelMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 220.dp),
         )
     }
 }
@@ -370,6 +338,15 @@ private fun UrlPill(
             fontWeight = if (isHome) FontWeight.Normal else FontWeight.Medium,
             modifier = Modifier.weight(1f),
         )
+        // Gizli sekme, renkler nasıl seçilmiş olursa olsun hep bu işaretle belli olur.
+        if (state.private) {
+            Icon(
+                Icons.Rounded.VisibilityOff,
+                contentDescription = stringResource(R.string.menu_tile_private_tab),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 6.dp).size(18.dp),
+            )
+        }
         // VPN: adres alanının içinde küçük bir işaret (bağlıyken sakin, hatada kırmızı).
         if (state.vpn != VpnIndicator.OFF) {
             Box(Modifier.size(32.dp).clip(CircleShape).clickable(onClick = onVpnClick), contentAlignment = Alignment.Center) {

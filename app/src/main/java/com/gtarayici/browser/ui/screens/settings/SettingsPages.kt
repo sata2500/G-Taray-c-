@@ -51,6 +51,8 @@ import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Swipe
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.VpnLock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -112,6 +114,8 @@ internal fun settingsPages(
     val dnsCustom by settings.dnsCustomUrl.collectAsState()
     val dnsStrict by settings.dnsStrict.collectAsState()
     val lockPrivate by settings.lockPrivateTabs.collectAsState()
+    val privateKeep by settings.privateTabsKeep.collectAsState()
+    val privateLook by settings.privateLook.collectAsState()
     val securePrivate by settings.securePrivateTabs.collectAsState()
     val encryptPrivate by settings.encryptPrivateDownloads.collectAsState()
     val backgroundPlay by settings.backgroundPlay.collectAsState()
@@ -200,6 +204,7 @@ internal fun settingsPages(
                 null,
                 listOf(
                     SettingItem.Action(s(R.string.settings_theme), themeLabel(theme), Icons.Rounded.Palette) { open(SettingsDialog.THEME) },
+                    SettingItem.Action(s(R.string.settings_private_look), privateLookLabel(privateLook), Icons.Rounded.VisibilityOff) { open(SettingsDialog.PRIVATE_LOOK) },
                     SettingItem.Toggle(s(R.string.settings_dark_sites), s(R.string.settings_dark_sites_summary), Icons.Rounded.DarkMode, darkSites) {
                         settings.setDarkSites(it)
                     },
@@ -301,6 +306,7 @@ internal fun settingsPages(
                         if (components.appLock.hasPassword) open(SettingsDialog.PASSWORD)
                         else guarded(AppLock.APP_PASSWORD, resources.getString(R.string.settings_app_password)) { open(SettingsDialog.PASSWORD) }
                     },
+                    SettingItem.Action(s(R.string.settings_private_keep), privateKeepLabel(privateKeep), Icons.Rounded.Timer) { open(SettingsDialog.PRIVATE_KEEP) },
                     SettingItem.Toggle(s(R.string.settings_lock_private), s(R.string.settings_lock_private_summary), Icons.Rounded.LockPerson, lockPrivate) {
                         // Kilidi kapatmak, kilidi açabilmeyi gerektirir.
                         if (it) settings.setLockPrivateTabs(true)

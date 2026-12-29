@@ -26,6 +26,7 @@ import mozilla.components.concept.engine.request.RequestInterceptor
 class ErrorPageInterceptor(
     private val context: Context,
     private val dark: () -> Boolean = { false },
+    private val look: () -> com.gtarayici.browser.settings.PrivateLook,
     /** Bu oturumun trafiği VPN'den mi geçiyor: hata sunucudan kaynaklanıyor olabilir. */
     private val overVpn: (EngineSession) -> Boolean = { false },
     private val isPrivate: (EngineSession) -> Boolean = { false },
@@ -121,7 +122,7 @@ class ErrorPageInterceptor(
 
     /** Hata sayfasının sırasıyla beklediği renkler (bkz. assets/hata/hata.js). */
     private fun colors(private: Boolean): String {
-        val scheme = appColorScheme(context, dark(), private)
+        val scheme = appColorScheme(context, dark(), private, look())
         return listOf(
             scheme.surface, scheme.surfaceContainer, scheme.onSurface, scheme.onSurfaceVariant,
             scheme.primary, scheme.onPrimary, scheme.secondaryContainer, scheme.onSecondaryContainer,

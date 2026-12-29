@@ -93,6 +93,14 @@ internal fun SettingsDialogs(
             onSelect = { settings.setAppLinks(it); onDismiss() },
             onDismiss = onDismiss,
         )
+        SettingsDialog.PRIVATE_KEEP -> PrivateKeepDialog(settings, onDismiss)
+        SettingsDialog.PRIVATE_LOOK -> ChoiceDialog(
+            title = stringResource(R.string.settings_private_look),
+            options = com.gtarayici.browser.settings.PrivateLook.entries.map { it to privateLookLabel(it) },
+            selected = settings.privateLook.collectAsState().value,
+            onSelect = { settings.setPrivateLook(it); onDismiss() },
+            onDismiss = onDismiss,
+        )
         SettingsDialog.SITES -> SitePrefsDialog(onDismiss)
         SettingsDialog.CACHE_SIZE -> ChoiceDialog(
             title = stringResource(R.string.settings_cache_size),

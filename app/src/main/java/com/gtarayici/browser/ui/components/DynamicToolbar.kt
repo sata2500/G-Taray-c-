@@ -118,6 +118,14 @@ class DynamicToolbarState {
         }, FEED_REST_MS)
     }
 
+    /**
+     * Çubuk gizliyken sayfa kaymıyorsa (ör. sitenin kendi penceresi açıldı) parmağı belirgin biçimde aşağı çekmek de
+     * çubuğu geri getirir; gizli çubuğun yerinde dokunulacak bir şey kalmadığı için başka yolu yoktur.
+     */
+    fun pulledDown() {
+        if (!feed && enabled && offset == heightPx.toFloat() && offset > 0f) show()
+    }
+
     /** Yeni dokunuş: akışta bekleyen gizleme, hareketin ortasında sayfayı yeniden yerleştirmesin. */
     fun touched() {
         trend = 0f
@@ -217,6 +225,7 @@ class ScrollTrackingLayout(
                 }
                 if (tracking) {
                     val detail = engineView.getInputResultDetail()
+                    if (ev.y - startY > RECALL_DP * resources.displayMetrics.density) toolbar.pulledDown()
                     if (detail.isTouchHandledByBrowser() && (detail.canScrollToBottom() || detail.canScrollToTop())) {
                         toolbar.drag(dy)
                     }
@@ -248,5 +257,8 @@ class ScrollTrackingLayout(
     private companion object {
         /** Akışta videoyu değiştiren hareketin en az boyu; dokunma ve titreme sayılmaz. */
         const val FEED_SWIPE_DP = 40
+
+        /** Kaymayan sayfada gizli çubuğu geri çağıran hareketin boyu. */
+        const val RECALL_DP = 96
     }
 }

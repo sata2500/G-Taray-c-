@@ -113,6 +113,7 @@ fun BrowserApp(
     val profiles by components.profiles.profiles.collectAsState()
     val vpnStatus by components.vpn.status.collectAsState()
     val vpnPrivateOnly by components.vpn.privateOnly.collectAsState()
+    val privateLook by components.settings.privateLook.collectAsState()
     val lockPrivate by components.settings.lockPrivateTabs.collectAsState()
 
     val selected by store.observe { state ->
@@ -212,7 +213,7 @@ fun BrowserApp(
     }
 
     val view = LocalView.current
-    val darkChrome = private || isDarkTheme(themeMode)
+    val darkChrome = private && privateLook == com.gtarayici.browser.settings.PrivateLook.FULL || isDarkTheme(themeMode)
     // Yalnız renk değişince uygulanır: dosya görüntüleyici gibi ekranlar kendi durum çubuğu rengini ayarlar.
     LaunchedEffect(darkChrome) {
         val window = (view.context as? Activity)?.window ?: return@LaunchedEffect
@@ -226,7 +227,7 @@ fun BrowserApp(
     // Sayfa hangi yoldan açılırsa açılsın önceki seçimin yeri kalmasın.
     LaunchedEffect(controller.overlay) { if (controller.overlay == Overlay.TABS) tabsMotion.opened() }
 
-    GTarayiciTheme(mode = themeMode, private = private) {
+    GTarayiciTheme(mode = themeMode, private = private, look = privateLook) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
             // Ana sayfa ve sekmeler renkli zemindedir: durum ve gezinme çubuğunun arkası da aynı zemin olsun.
             if (!fullscreen && (showHome || controller.overlay == Overlay.TABS)) {
@@ -375,25 +376,19 @@ fun BrowserApp(
                     }
                     if (!pictureInPicture) TabSwipeLayer(tabSwipe)
                     if (floatingBars && !pictureInPicture && pageUrl != null) {
-                        // Çubuk kaydırılıp gizlenince yerinde küçük bir alan adı hapı kalır; dokununca çubuk geri gelir.
-                        val collapsed by remember(dynamic) {
-                            derivedStateOf { dynamic.heightPx > 0 && dynamic.offset >= dynamic.heightPx * 0.85f }
+                        // Çubuk gizlenince sayfanın üstünde hiçbir şey kalmaz; sayfa aşağı kaydırılınca geri gelir. Kısa
+                        // video akışında aşağı kaydırmak önceki videoyu açtığı için küçük bir tutamak bırakılır.
+                        val handle by remember(dynamic) {
+                            derivedStateOf { dynamic.feed && dynamic.heightPx > 0 && dynamic.offset >= dynamic.heightPx * 0.85f }
                         }
+                        val gestures by components.extensions.pageGestures.collectAsState()
                         androidx.compose.animation.AnimatedVisibility(
-                            visible = collapsed,
-                            enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.9f),
+                            visible = handle,
+                            enter = androidx.compose.animation.fadeIn(),
                             exit = androidx.compose.animation.fadeOut(),
                             modifier = Modifier.align(Alignment.BottomCenter),
                         ) {
-                            if (dynamic.feed) {
-                                com.gtarayici.browser.ui.components.FeedHandle(onClick = { dynamic.show() })
-                            } else {
-                                com.gtarayici.browser.ui.components.CollapsedToolbar(
-                                    displayUrl = UrlInput.displayUrl(pageUrl),
-                                    secure = current?.secure,
-                                    onClick = { dynamic.show() },
-                                )
-                            }
+                            com.gtarayici.browser.ui.components.FeedHandle(onClick = { dynamic.show() }, bottom = gestures.of(pageUrl).bottom.dp)
                         }
                     }
                     if (floatingBars && !pictureInPicture) {

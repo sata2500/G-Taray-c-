@@ -6,6 +6,8 @@ data class PageGesture(
     val feed: Boolean = false,
     /** Aşağı çekerek yenileme bu sayfada olabilir mi. */
     val pull: Boolean = true,
+    /** Sitenin ekranın altında sabit duran düğme çubuğunun yüksekliği (dp); yoksa 0. */
+    val bottom: Int = 0,
 )
 
 /**

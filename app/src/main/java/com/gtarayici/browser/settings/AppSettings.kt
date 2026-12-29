@@ -10,6 +10,22 @@ import kotlinx.coroutines.flow.asStateFlow
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
+/** Gizli sekmelerin görünümü: temanız korunup yalnız vurgular mor, tümü koyu mor ya da hiç renk değişmez. */
+enum class PrivateLook { ACCENT, FULL, NONE }
+
+/**
+ * Gizli sekmeler ne zaman kendiliğinden kapanır: uygulama kapanınca ([minutes] 0), son kullanımdan bu kadar dakika sonra
+ * ya da hiçbir zaman (null).
+ */
+enum class PrivateTabsKeep(val minutes: Long?) {
+    APP_CLOSED(0), MINUTES_15(15), HOUR_1(60), HOURS_12(12 * 60), DAY_1(24 * 60), WEEK_1(7 * 24 * 60), ALWAYS(null);
+
+    /** Sekmeler uygulama kapansa da kalsın diye (şifreli) saklanır mı. */
+    val stored get() = this != APP_CLOSED
+
+    fun expired(lastUsed: Long, now: Long): Boolean = stored && minutes != null && now - lastUsed > minutes * 60_000
+}
+
 /** Menünün ana ızgarasında varsayılan olarak duran öğeler (en sık kullanılanlar). */
 const val DEFAULT_MENU_PINS = "find,desktop,save_later,print,bookmarks,history,downloads,vpn,new_tab,private_tab,reading,settings,qr,extensions,library,vault"
 
@@ -92,6 +108,8 @@ class AppSettings(context: Context) {
     private val dnsStrictPref = bool("dns_strict", false)
     private val lockPrivatePref = bool("lock_private_tabs", false)
     private val securePrivatePref = bool("secure_private_tabs", true)
+    private val privateKeepPref = enum("private_tabs_keep", PrivateTabsKeep.APP_CLOSED)
+    private val privateLookPref = enum("private_look", PrivateLook.ACCENT)
     private val encryptPrivateDownloadsPref = bool("encrypt_private_downloads", false)
     private val backgroundPlayPref = bool("background_play", true)
     private val sponsorBlockPref = bool("sponsorblock", true)
@@ -134,6 +152,8 @@ class AppSettings(context: Context) {
     val dnsStrict get() = dnsStrictPref.flow
     val lockPrivateTabs get() = lockPrivatePref.flow
     val securePrivateTabs get() = securePrivatePref.flow
+    val privateTabsKeep get() = privateKeepPref.flow
+    val privateLook get() = privateLookPref.flow
     /** Gizli sekmelerde indirilenler gizli kasaya şifreli kaydedilir. */
     val encryptPrivateDownloads get() = encryptPrivateDownloadsPref.flow
     val backgroundPlay get() = backgroundPlayPref.flow
@@ -196,6 +216,8 @@ class AppSettings(context: Context) {
     fun setDnsStrict(value: Boolean) = dnsStrictPref.set(value)
     fun setLockPrivateTabs(value: Boolean) = lockPrivatePref.set(value)
     fun setSecurePrivateTabs(value: Boolean) = securePrivatePref.set(value)
+    fun setPrivateTabsKeep(value: PrivateTabsKeep) = privateKeepPref.set(value)
+    fun setPrivateLook(value: PrivateLook) = privateLookPref.set(value)
     fun setEncryptPrivateDownloads(value: Boolean) = encryptPrivateDownloadsPref.set(value)
     fun setBackgroundPlay(value: Boolean) = backgroundPlayPref.set(value)
     fun setSponsorBlock(value: Boolean) = sponsorBlockPref.set(value)

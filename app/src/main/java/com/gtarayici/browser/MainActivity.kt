@@ -316,12 +316,14 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         components.webPlayer.browserVisible = true
+        components.privateTabs.visible = true
     }
 
     /** Uygulama arka plana geçince kilitli profiller ve gizli sekmeler yeniden kilitlenir. */
     override fun onStop() {
         super.onStop()
         components.webPlayer.browserVisible = false
+        components.privateTabs.visible = false
         // Üstte kendi oynatıcımız açıksa uygulamadan çıkılmamıştır; o kapanınca ya da arka plana geçince kilit onda.
         if (!isChangingConfigurations && !components.appLock.authenticating && !inPictureInPicture && !components.webPlayer.showing) {
             components.appLock.lockAll()
