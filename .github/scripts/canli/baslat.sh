@@ -11,7 +11,7 @@ export SITE_KOK="$PWD/canli-site" CIKTI="$PWD/canli"
 python3 "$HERE/site.py" "$SITE_KOK" --build || exit 1
 python3 "$HERE/site.py" "$SITE_KOK" & SITE_PID=$!
 
-if [ "$PART" = araclar ] && [ -n "${GH_TOKEN:-}" ]; then
+if [[ "$PART" =~ ^(araclar|vpn)$ ]] && [ -n "${GH_TOKEN:-}" ]; then
   gh release download --repo "$GITHUB_REPOSITORY" --pattern 'G-Tarayici-VPN-x86_64-core.apk' --output vpn-core.apk && export VPN_APK="$PWD/vpn-core.apk"
   V=1.14.10
   curl -fsSL "https://github.com/SagerNet/sing-box/releases/download/v$V/sing-box-$V-linux-amd64.tar.gz" | tar xz --strip-components=1 "sing-box-$V-linux-amd64/sing-box"

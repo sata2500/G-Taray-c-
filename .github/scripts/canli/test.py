@@ -1236,6 +1236,26 @@ def tor_cold():
         raise Missing("sayaç çalışmıyor")
 
 
+@step("Tor: Snowflake köprüsü")
+def tor_bridge():
+    need_tor()
+    menu(r"Ayarlar")
+    tap(r"Reflex koruması")
+    tap(r"Tor'a bağlanma yolu", scroll=12)
+    tap(r"Snowflake köprüsü")
+    began = time.time()
+    home()
+    private_open("check.torproject.org")
+    time.sleep(1)
+    shot("tor-bekleme")
+    see(r"Congratulations.*", 200)
+    took = int(time.time() - began)
+    private_home()
+    see(r"Tor bağlı \(köprüyle\)", 10)
+    shot("tor-kopru")
+    return f"{took} sn"
+
+
 @step("Tor: kapatma")
 def tor_off():
     need_tor()
@@ -1718,7 +1738,8 @@ def shorts_compare():
 
 
 PARTS = {
-    "tor": [tor_on, tor_check, tor_webrtc, tor_circuit, tor_cold, tor_off, find_in_page],
+    "tor": [tor_on, tor_check, tor_webrtc, tor_circuit, tor_cold, tor_bridge, tor_off, find_in_page],
+    "vpn": [vpn, find_in_page],
     "reflex": [reflex, hide_part, my_filters, hide_part_private, reflex_levels, find_in_page],
     "shorts": [real_shorts, shorts_compare],
     "hareket": [short_feed, pull_refresh, motion, real_shorts],
