@@ -12,14 +12,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Buluşma noktası üzerinden sıralı, kayıpsız, şifreli ileti kanalı (düz HTTPS). */
 export class Tunnel {
-  constructor(link, { onMessage, onPhone, onEnd, log = () => {} }) {
+  constructor(link, { onMessage, onPhone, onEnd, onReset, log = () => {} }) {
     const { server, secret, phoneKey, room } = parseLink(link);
-    Object.assign(this, { server, room, onMessage, onPhone, onEnd, log });
+    Object.assign(this, { server, room, onMessage, onPhone, onEnd, onReset, log });
     this.token = crypto.randomBytes(24).toString("hex");
     const ecdh = newKeys();
     this.key = publicKey(ecdh);
     this.code = shortCode(this.key);
-    this.keys = deriveKeys(ecdh, phoneKey, secret, this.key, phoneKey);
+    this.epoch = 0;
+    this.derive = () => deriveKeys(ecdh, phoneKey, secret, this.key, phoneKey, this.epoch);
+    this.keys = this.derive();
     this.received = 0;
     this.sent = 0;
     this.out = [];
@@ -29,7 +31,7 @@ export class Tunnel {
 
   request(path, init = {}) {
     return fetch(`${this.server}/r/${this.room}/${path}`, {
-      ...init, headers: { "x-token": this.token, "x-key": this.key }, signal: AbortSignal.timeout(60_000),
+      ...init, headers: { "x-token": this.token, "x-key": this.key, "x-epoch": String(this.epoch) }, signal: AbortSignal.timeout(60_000),
     });
   }
 
@@ -42,6 +44,21 @@ export class Tunnel {
     await first.arrayBuffer();
     void this.receive();
     return this;
+  }
+
+  /** Sunucu yeniden başlamış: yalnızca ileri giden dönem kabul edilir (aynı anahtar ve sıra bir daha kullanılmasın). */
+  async renew(res) {
+    const { epoch } = await res.json().catch(() => ({}));
+    if (!Number.isSafeInteger(epoch) || epoch <= this.epoch) return false;
+    this.epoch = epoch;
+    this.keys = this.derive();
+    this.sent = this.received = 0;
+    this.out = [];
+    this.outBytes = 0;
+    this.phone = false;
+    this.log("sunucu yeniden başladı; oturum sürüyor, yarım kalan komutlar yinelenmeli");
+    this.onReset?.();
+    return true;
   }
 
   end(reason) {
@@ -62,8 +79,11 @@ export class Tunnel {
     let failures = 0;
     while (!this.ended) {
       try {
+        const { epoch } = this;
         const res = await this.request(`down?after=${this.received}&wait=25&phone=${this.phone ? 1 : 0}`);
         if (res.status === 410 || res.status === 404) return this.end((await res.json().catch(() => ({}))).error ?? "oda kapandı");
+        if (res.status === 409) { await this.renew(res); continue; }
+        if (epoch !== this.epoch) { await res.arrayBuffer(); continue; }
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const body = Buffer.from(await res.arrayBuffer());
         failures = 0;
@@ -101,6 +121,7 @@ export class Tunnel {
     this.posting = true;
     let failures = 0;
     while (this.out.length && !this.ended) {
+      const { epoch } = this;
       const parts = [];
       let size = 0;
       while (this.out.length && size < 1024 * 1024) {
@@ -114,6 +135,7 @@ export class Tunnel {
       for (;;) { // aynı sıra numaralarıyla yinelenir; sunucu gelmiş olanı atlar
         try {
           const res = await this.request("up", { method: "POST", body });
+          if (res.status === 409 && (epoch !== this.epoch || await this.renew(res.clone()))) break;
           await res.arrayBuffer();
           if (res.status === 410 || res.status === 404) { this.end("oda kapandı"); break; }
           if (res.status === 409 || res.status === 400) { this.end(`sunucu reddetti: ${res.status}`); break; }
@@ -154,6 +176,7 @@ export class Bridge {
     this.tunnel = new Tunnel(link, {
       log,
       onMessage: (m) => this.message(m),
+      onReset: () => this.dropAll(true),
       onPhone: (on) => log(on ? "telefon bağlandı" : "telefonun bağlantısı koptu, bekleniyor"),
       onEnd: (why) => { log(`köprü kapandı: ${why}`); this.adb?.destroy(); this.server?.close(); this.onEnd?.(why); },
     });
@@ -192,8 +215,12 @@ export class Bridge {
     socket.on("close", () => { if (this.adb === socket) { this.adb = null; this.dropAll(); } });
   }
 
-  dropAll() {
-    for (const [id, s] of this.streams) { if (s.adbId !== undefined) { this.tunnel.send(T.CLOSE, id); this.streams.delete(id); } }
+  dropAll(lost = false) {
+    for (const [id, s] of this.streams) {
+      if (!lost) this.tunnel.send(T.CLOSE, id);
+      else if (s.adbId !== null) this.toAdb(A.CLSE, s.opened ? id : 0, s.adbId);
+      this.streams.delete(id);
+    }
   }
 
   toAdb(cmd, a0, a1, data) { this.adb?.write(packet(cmd, a0, a1, data)); }
@@ -202,7 +229,7 @@ export class Bridge {
     if (cmd === A.CNXN) {
       const i = this.info;
       const clean = (v) => String(v ?? "").replace(/[^\w.-]/g, "_");
-      const features = "shell_v2,cmd,stat_v2,ls_v2,fixed_push_mkdir,abb,abb_exec";
+      const features = i.features ?? "shell_v2,cmd,stat_v2,ls_v2,fixed_push_mkdir,abb,abb_exec";
       return this.toAdb(A.CNXN, 0x01000001, MAX_DATA,
         Buffer.from(`device::ro.product.name=${clean(i.product)};ro.product.model=${clean(i.model)};ro.product.device=${clean(i.device)};features=${features}`));
     }
@@ -242,6 +269,7 @@ export class Bridge {
     if (type === T.HELLO) {
       this.info = JSON.parse(payload.toString("utf8"));
       this.log(`izin verildi: ${this.info.model}, Android ${this.info.release}, kapsam: ${this.info.scope}`);
+      if (this.info.note) this.log(this.info.note);
       return this.onReady?.(this.info);
     }
     if (type === T.BYE) { this.log(`telefon: ${payload}`); return this.tunnel.end(payload.toString("utf8")); }

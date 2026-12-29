@@ -9,6 +9,7 @@ const MAX_BODY = 2 * 1024 * 1024;       // tek istekte ana taraftan gelebilecek 
 const MAX_QUEUE = 16 * 1024 * 1024;     // bir yönde bekleyebilecek en çok veri
 const MAX_BATCH = 1024 * 1024;          // tek yanıtta ana tarafa verilen veri
 const HOST_SILENT_MS = 15 * 60 * 1000;  // ana taraf bu kadar susarsa oda kapanır
+const DAY_MS = 24 * 60 * 60 * 1000;
 const PHONE_GONE_MS = 10 * 60 * 1000;   // telefon bu kadar dönmezse oda kapanır
 
 const KEY = /^[A-Za-z0-9_-]{80,100}$/;
@@ -71,8 +72,26 @@ export class Room extends DurableObject {
     this.toHost = new Queue();
     this.waiting = null;
     this.hostSeen = 0;
+    this.phoneSeen = Date.now();
     this.closed = null;
+    this.epoch = 0;
+    // Cloudflare nesneyi yeniden başlatabilir; kuyruklar yalnızca bellektedir ve kaybolur. Kimlikler saklanır, iki uç
+    // yeni dönemle (yeni anahtar, sıfırdan sıra) sürdürür; yarım kalan komutlar kopmuş görünür, oturum yaşar.
+    ctx.blockConcurrencyWhile(async () => {
+      const saved = await ctx.storage.get("oda");
+      if (!saved) return;
+      Object.assign(this, saved);
+      this.epoch++;
+      this.hostSeen = Date.now();
+      this.save();
+      this.watch();
+    });
   }
+
+  save() { void this.ctx.storage.put("oda", { hostToken: this.hostToken, phoneToken: this.phoneToken, hostKey: this.hostKey, epoch: this.epoch }); }
+
+  /** Kimse dönmediyse saklananları temizler. */
+  async alarm() { if (!this.phone) this.end("süre doldu"); else await this.ctx.storage.setAlarm(Date.now() + DAY_MS); }
 
   async fetch(request) {
     const url = new URL(request.url);
@@ -88,10 +107,12 @@ export class Room extends DurableObject {
       if (!KEY.test(key)) return json(400, { error: "anahtar" });
       this.hostToken = token;
       this.hostKey = key;
+      this.save();
       this.greet();
     }
     if (token !== this.hostToken) return json(403, { error: "dolu" });
     this.hostSeen = Date.now();
+    if (Number(request.headers.get("x-epoch") ?? 0) !== this.epoch) return json(409, { epoch: this.epoch });
     if (action === "down") return this.down(url);
     if (action === "up") return this.up(request);
     if (action === "close") { this.end("bitti"); return json(200, {}); }
@@ -105,10 +126,12 @@ export class Room extends DurableObject {
     }, 60_000);
   }
 
-  greet() { if (this.hostKey) this.send(JSON.stringify({ host: this.hostKey })); }
+  greet() { if (this.hostKey) this.send(JSON.stringify({ host: this.hostKey, epoch: this.epoch })); }
 
   end(reason) {
     this.closed = reason;
+    void this.ctx.storage.deleteAlarm();
+    void this.ctx.storage.deleteAll();
     clearInterval(this.timer);
     try { this.phone?.close(4000, reason); } catch { /* zaten kapalı */ }
     this.phone = null;
@@ -171,6 +194,8 @@ export class Room extends DurableObject {
     if (this.phoneToken === null) {
       if (url.searchParams.get("new") !== "1") return json(410, { error: "oda kapandı" });
       this.phoneToken = token;
+      this.save();
+      void this.ctx.storage.setAlarm(Date.now() + DAY_MS);
       this.watch();
     }
     if (token !== this.phoneToken) return json(403, { error: "dolu" });
@@ -183,8 +208,8 @@ export class Room extends DurableObject {
     const gone = () => { if (this.phone === server) { this.phone = null; this.phoneSeen = Date.now(); this.wake(); } };
     server.addEventListener("close", gone);
     server.addEventListener("error", gone);
-    this.toPhone.ack(Number(url.searchParams.get("have") ?? 0));
-    server.send(JSON.stringify({ have: this.toHost.last }));
+    if (Number(url.searchParams.get("epoch") ?? 0) === this.epoch) this.toPhone.ack(Number(url.searchParams.get("have") ?? 0));
+    server.send(JSON.stringify({ have: this.toHost.last, epoch: this.epoch }));
     this.greet();
     for (const f of this.toPhone.frames) this.send(f.data);
     this.wake();

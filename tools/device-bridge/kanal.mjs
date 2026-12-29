@@ -21,9 +21,9 @@ export const roomOf = (secret) => crypto.createHash("sha256").update(`gt-kopru-o
  * İki yönün AES-256-GCM anahtarları: ECDH (P-256) + bağlantıdaki gizli, HKDF-SHA256 ile. Gizli sayesinde araya giren
  * sunucu kendini araç gibi gösteremez.
  */
-export function deriveKeys(ecdh, peer, secret, hostKey, phoneKey) {
+export function deriveKeys(ecdh, peer, secret, hostKey, phoneKey, epoch = 0) {
   const shared = ecdh.computeSecret(Buffer.from(peer, "base64url"));
-  const make = (dir) => Buffer.from(crypto.hkdfSync("sha256", shared, Buffer.from(secret, "base64url"), `gt-kopru-1 ${dir} ${hostKey} ${phoneKey}`, 32));
+  const make = (dir) => Buffer.from(crypto.hkdfSync("sha256", shared, Buffer.from(secret, "base64url"), `gt-kopru-1 ${dir} ${hostKey} ${phoneKey}${epoch ? ` ${epoch}` : ""}`, 32));
   return { toPhone: make("ana>telefon"), toHost: make("telefon>ana") };
 }
 

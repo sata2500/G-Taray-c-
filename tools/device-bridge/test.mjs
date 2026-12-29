@@ -25,11 +25,11 @@ class FakePhone {
     this.link = `${server}/k#${this.secret}.${this.key}`;
     this.token = crypto.randomBytes(24).toString("hex");
     this.asked = new Promise((r) => (this.onAsk = r));
-    this.received = 0; this.sent = 0; this.unacked = []; this.streams = new Map(); this.next = 2; this.allow = allow; this.reconnects = -1;
+    this.received = 0; this.sent = 0; this.unacked = []; this.streams = new Map(); this.next = 2; this.allow = allow; this.reconnects = -1; this.epoch = 0;
   }
   connect() {
     return new Promise((resolve, reject) => {
-      const ws = new WebSocket(`${server.replace("http", "ws")}/r/${this.room}/phone?have=${this.received}${this.reconnects < 0 ? "&new=1" : ""}`, { headers: { "x-token": this.token } });
+      const ws = new WebSocket(`${server.replace("http", "ws")}/r/${this.room}/phone?epoch=${this.epoch}&have=${this.received}${this.reconnects < 0 ? "&new=1" : ""}`, { headers: { "x-token": this.token } });
       ws.binaryType = "arraybuffer";
       this.ws = ws; this.reconnects++;
       ws.onerror = () => reject(new Error("katılamadı"));
@@ -37,8 +37,15 @@ class FakePhone {
       ws.onmessage = ({ data }) => {
         if (this.ws !== ws) return;
         if (typeof data === "string") {
-          const { have, host } = JSON.parse(data);
-          if (host) { this.keys ??= deriveKeys(this.ecdh, host, this.secret, host, this.key); return this.onAsk(shortCode(host)); }
+          const { have, host, epoch } = JSON.parse(data);
+          if (epoch > this.epoch) {
+            Object.assign(this, { epoch, received: 0, sent: 0, unacked: [] });
+            for (const s of this.streams.values()) s.kill();
+            this.streams.clear();
+            this.keys = this.host && deriveKeys(this.ecdh, this.host, this.secret, this.host, this.key, epoch);
+          }
+          if (host && !this.host) { this.host = host; this.keys = deriveKeys(this.ecdh, host, this.secret, host, this.key, this.epoch); this.onAsk(shortCode(host)); }
+          if (have === undefined) return;
           this.unacked = this.unacked.filter((f) => f.seq > have);
           if (!ws.synced) { ws.synced = true; for (const f of this.unacked) ws.send(f.data); }
           return;
@@ -206,6 +213,19 @@ test("adb reverse: telefon bu bilgisayardaki siteyi açabiliyor", async () => {
   assert.equal(got, "yanıt:selam");
   phone.listener.close(); site.close();
 });
+test("sunucu yeniden başlayınca oturum sürüyor", async () => {
+  const half = adb("shell", "sleep 30");
+  await sleep(300);
+  stopWrangler();
+  await until(() => phone.closed, "bağlantı kopmadı");
+  startWrangler();
+  await until(() => fetch(server).then((r) => r.ok, () => false), "sunucu dönmedi", 30000);
+  phone.closed = false;
+  await phone.connect();
+  assert.notEqual((await half).code, 0);
+  assert.equal(String((await adb("shell", "echo yine")).out), "yine\n");
+  assert.equal(phone.epoch, 1);
+});
 test("telefon kapatınca köprü ve adb kapanıyor", async () => {
   const ended = new Promise((r) => (bridge.onEnd = r));
   phone.send(T.BYE, 0, "Durdur");
@@ -213,7 +233,11 @@ test("telefon kapatınca köprü ve adb kapanıyor", async () => {
   await until(async () => !/\tdevice/.test(String((await adb("devices")).out)), "adb cihazı bırakmadı");
 });
 
-const wrangler = spawn(process.env.WRANGLER ?? "wrangler", ["dev", "--port", String(port), "--ip", "127.0.0.1", "--log-level", "error"], { cwd: here, stdio: ["ignore", "inherit", "inherit"], detached: true, env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" } });
+const state = fs.mkdtempSync(path.join(os.tmpdir(), "kopru-durum-"));
+let wrangler;
+const stopWrangler = () => { try { process.kill(-wrangler.pid, "SIGKILL"); } catch { /* kapanmış */ } };
+const startWrangler = () => { wrangler = spawn(process.env.WRANGLER ?? "wrangler", ["dev", "--persist-to", state, "--port", String(port), "--ip", "127.0.0.1", "--log-level", "error"], { cwd: here, stdio: ["ignore", "inherit", "inherit"], detached: true, env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" } }); };
+startWrangler();
 let failed = 0;
 try {
   await until(() => fetch(server).then((r) => r.ok, () => false), "wrangler dev açılmadı", 60000);
@@ -224,7 +248,8 @@ try {
   }
 } finally {
   await adb("kill-server");
-  try { process.kill(-wrangler.pid); } catch { /* kapanmış */ }
+  stopWrangler();
+  fs.rmSync(state, { recursive: true, force: true });
 }
 console.log(failed ? `${failed} denetim başarısız` : `${tests.length} denetim geçti`);
 process.exit(failed ? 1 : 0);
