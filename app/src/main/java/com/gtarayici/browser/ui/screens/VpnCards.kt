@@ -323,7 +323,7 @@ internal fun VpnCoreCard(state: VpnCoreState, update: Boolean, onInstall: () -> 
                         ErrorNotice(message = HumanErrors.message(ErrorArea.VpnCore, state.message), detail = state.message)
                         Spacer(Modifier.height(8.dp))
                     }
-                    FilledTonalButton(onClick = onInstall) { Text(stringResource(if (update) R.string.vpn_core_update else R.string.vpn_core_install)) }
+                    androidx.compose.material3.Button(onClick = onInstall) { Text(stringResource(if (update) R.string.vpn_core_update else R.string.vpn_core_install)) }
                 }
             }
         }

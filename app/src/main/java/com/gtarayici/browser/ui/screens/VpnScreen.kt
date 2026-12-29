@@ -135,8 +135,8 @@ fun VpnScreen(onBack: () -> Unit) {
     ) { modifier ->
         // Alttaki boşluk: "Sunucu ekle" düğmesi son satırları örtmesin.
         LazyColumn(modifier, contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp)) {
-            if (coreState !is VpnCoreState.Ready || coreUpdate) {
-                item { VpnCoreCard(coreState, coreUpdate, onInstall = { core.install() }) }
+            if (coreState !is VpnCoreState.Ready && !coreUpdate) {
+                item { VpnCoreCard(coreState, update = false, onInstall = { core.install() }) }
             }
             item {
                 ConnectionCard(
@@ -162,6 +162,8 @@ fun VpnScreen(onBack: () -> Unit) {
                     onAdd = { step = AddStep.Choose },
                 )
             }
+            // Çalışan bileşenin isteğe bağlı güncellemesi bağlantı kartını aşağı itmesin.
+            if (coreUpdate) item { VpnCoreCard(coreState, update = true, onInstall = { core.install() }) }
             item { PrivateOnlyRow(vpn) }
             if (servers.isNotEmpty()) {
                 item { SectionHeader(stringResource(R.string.vpn_my_servers), Modifier.padding(top = 8.dp)) }
