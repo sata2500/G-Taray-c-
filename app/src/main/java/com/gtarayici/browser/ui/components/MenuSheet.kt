@@ -52,6 +52,7 @@ import com.gtarayici.browser.components
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FindInPage
+import androidx.compose.material.icons.rounded.HighlightAlt
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.Lightbulb
@@ -466,6 +467,7 @@ private fun pageItems(state: MenuState, controller: BrowserController): List<Men
         controller.menuOpen = false
         controller.pageDownloadsOpen = true
     })
+    add(MenuItem("hide_part", Icons.Rounded.HighlightAlt, R.string.menu_tile_hide_part, page = true) { controller.picker.start() })
     if (state.hasApp) add(MenuItem("open_app", Icons.AutoMirrored.Rounded.Launch, R.string.menu_tile_open_app, page = true) { controller.openInApp(state.url) })
     if (!state.readerActive) add(MenuItem("save_later", Icons.Rounded.BookmarkAdd, R.string.menu_tile_save_later, page = true) { controller.reading.saveForLater() })
     if (!state.readerActive) add(MenuItem("read_aloud", Icons.Rounded.RecordVoiceOver, R.string.menu_tile_read_aloud, page = true) { controller.reading.readAloud() })

@@ -2,6 +2,7 @@ package com.gtarayici.browser.ui.screens.settings
 
 import android.text.format.Formatter
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.CallSplit
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -46,6 +47,10 @@ import androidx.compose.material.icons.rounded.ReportProblem
 import androidx.compose.material.icons.rounded.ScreenLockPortrait
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.FilterAlt
+import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Router
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Swipe
@@ -88,6 +93,7 @@ internal fun settingsPages(
     open: (SettingsDialog) -> Unit,
     onReport: () -> Unit,
     onPasswords: () -> Unit,
+    onFilters: () -> Unit,
     onGuide: () -> Unit,
     backup: BackupUi,
     sync: SyncUi,
@@ -105,6 +111,11 @@ internal fun settingsPages(
     val appLinksAllowed by settings.appLinksAllowed.collectAsState()
     val ownPlayer by settings.ownPlayer.collectAsState()
     val ownPlayerAuto by settings.ownPlayerAuto.collectAsState()
+    val fingerprint by settings.fingerprintGuard.collectAsState()
+    val localNetwork by settings.localNetworkGuard.collectAsState()
+    val shortReferrer by settings.shortReferrer.collectAsState()
+    val cleanLinks by settings.cleanLinks.collectAsState()
+    val myFilters by components.myFilters.saved.collectAsState()
     val gpc by settings.globalPrivacyControl.collectAsState()
     val cookieBanner by settings.cookieBannerReject.collectAsState()
     val adBlocker by components.extensions.adBlocker.collectAsState()
@@ -232,6 +243,19 @@ internal fun settingsPages(
         ),
         SettingsPage.PRIVACY to listOf(
             SettingSection(
+                null,
+                listOf(
+                    SettingItem.Action(
+                        s(R.string.filters_title),
+                        if (myFilters.isEmpty()) s(R.string.filters_summary_none)
+                        else pluralStringResource(R.plurals.filters_summary, myFilters.size, myFilters.size),
+                        Icons.Rounded.FilterAlt,
+                        opensPage = true,
+                        onClick = onFilters,
+                    ),
+                ),
+            ),
+            SettingSection(
                 s(R.string.settings_section_protection),
                 listOf(
                     SettingItem.Toggle(s(R.string.settings_strict_tracking), s(R.string.settings_strict_tracking_summary), Icons.Rounded.Shield, strict) {
@@ -248,6 +272,16 @@ internal fun settingsPages(
                     },
                     SettingItem.Toggle(s(R.string.settings_cookie_banner), s(R.string.settings_cookie_banner_summary), Icons.Rounded.Cookie, cookieBanner) {
                         settings.setCookieBannerReject(it); applyPrivacy()
+                    },
+                    SettingItem.Action(s(R.string.settings_fingerprint), fingerprintLabel(fingerprint), Icons.Rounded.Fingerprint) { open(SettingsDialog.FINGERPRINT) },
+                    SettingItem.Toggle(s(R.string.settings_local_network), s(R.string.settings_local_network_summary), Icons.Rounded.Router, localNetwork) {
+                        settings.setLocalNetworkGuard(it); applyPrivacy()
+                    },
+                    SettingItem.Toggle(s(R.string.settings_short_referrer), s(R.string.settings_short_referrer_summary), Icons.AutoMirrored.Rounded.CallSplit, shortReferrer) {
+                        settings.setShortReferrer(it); applyPrivacy()
+                    },
+                    SettingItem.Toggle(s(R.string.settings_clean_links), s(R.string.settings_clean_links_summary), Icons.Rounded.Link, cleanLinks) {
+                        settings.setCleanLinks(it)
                     },
                     SettingItem.Action(
                         s(R.string.adblock_title),

@@ -92,7 +92,7 @@ class PageController(private val ctx: ControllerContext, private val tabs: TabAc
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_SUBJECT, tab.content.title)
-            putExtra(Intent.EXTRA_TEXT, addressOf(tab))
+            putExtra(Intent.EXTRA_TEXT, components.settings.shareable(addressOf(tab)))
         }
         activity.startActivity(Intent.createChooser(send, null))
     }
@@ -100,7 +100,7 @@ class PageController(private val ctx: ControllerContext, private val tabs: TabAc
     override fun copyLink() {
         val tab = ctx.selectedTab ?: return
         ctx.ui.menuOpen = false
-        activity.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("URL", addressOf(tab)))
+        activity.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("URL", components.settings.shareable(addressOf(tab))))
         ctx.messenger.copied(UiText.res(R.string.link_copied))
     }
 

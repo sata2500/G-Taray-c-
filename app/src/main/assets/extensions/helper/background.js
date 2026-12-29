@@ -22,6 +22,7 @@ function connectNative() {
       if (message && message.type === "save-data") setSaveData(message.on === true);
       if (message && message.type === "private-proxy") setPrivateProxy(message.port);
       if (message && message.type === "takeover") setTakeover(message);
+      if (message && message.type === "filters") setFilters(message);
     });
     nativePort.onDisconnect.addListener(() => {
       nativePort = null;

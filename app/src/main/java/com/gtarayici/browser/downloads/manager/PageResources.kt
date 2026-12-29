@@ -185,7 +185,21 @@ class ResourceScanner(private val store: BrowserStore, private val scope: Corout
     /** Sekme → o sayfada oynatıcının yüklediği video/ses sayısı (indirme düğmesi için). */
     val detected: StateFlow<Map<EngineSession, Detected>> = _detected.asStateFlow()
 
+    /** Bölüm seçicinin sayfadan gelen durumu; bağlantı koptuysa (sayfa değişti) null gelir. */
+    var onPicker: ((EngineSession, JSONObject?) -> Unit)? = null
+
+    /** Sayfanın betiğine ileti gönderir; sayfayla bağlantı yoksa false. */
+    fun send(session: EngineSession, message: JSONObject): Boolean {
+        val port = extension?.getConnectedPort(APP, session) ?: return false
+        port.postMessage(message)
+        return true
+    }
+
     private val handler = object : MessageHandler {
+        override fun onPortDisconnected(port: Port) {
+            port.engineSession?.let { onPicker?.invoke(it, null) }
+        }
+
         override fun onPortMessage(message: Any, port: Port) {
             val json = message as? JSONObject ?: return
             when (json.optString("type")) {
@@ -193,6 +207,7 @@ class ResourceScanner(private val store: BrowserStore, private val scope: Corout
                 "media-found" -> port.engineSession?.let { session ->
                     _detected.update { it + (session to Detected(json.optInt("count"), json.optString("page"))) }
                 }
+                "picker" -> port.engineSession?.let { onPicker?.invoke(it, json) }
                 "article" -> articles.remove(json.optInt("id"))?.complete(json.optJSONObject("article"))
             }
         }

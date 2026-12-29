@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cookie
+import androidx.compose.material.icons.rounded.HighlightAlt
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.RestartAlt
@@ -61,7 +62,7 @@ import mozilla.components.support.ktx.kotlin.getOrigin
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SiteInfoSheet(tabId: String, onDismiss: () -> Unit) {
+fun SiteInfoSheet(tabId: String, onHidePart: (() -> Unit)? = null, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val components = context.components
     val scope = rememberCoroutineScope()
@@ -165,6 +166,14 @@ fun SiteInfoSheet(tabId: String, onDismiss: () -> Unit) {
                 )
                 Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                     Column(Modifier.padding(vertical = 6.dp)) { SiteControls(current) }
+                }
+            }
+
+            if (onHidePart != null && url.startsWith("http")) {
+                FilledTonalButton(onClick = onHidePart, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Rounded.HighlightAlt, null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.site_hide_part))
                 }
             }
 

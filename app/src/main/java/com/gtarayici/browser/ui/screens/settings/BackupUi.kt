@@ -188,6 +188,7 @@ private fun summaryText(context: android.content.Context, s: RestoreSummary): St
         if (s.passwords > 0) add(r.getQuantityString(R.plurals.backup_n_passwords, s.passwords, s.passwords))
         if (s.history > 0) add(r.getQuantityString(R.plurals.backup_n_history, s.history, s.history))
         if (s.profiles > 0) add(r.getQuantityString(R.plurals.backup_n_profiles, s.profiles, s.profiles))
+        if (s.filters > 0) add(r.getQuantityString(R.plurals.backup_n_filters, s.filters, s.filters))
         if (s.vpnServers > 0) add(r.getQuantityString(R.plurals.backup_n_vpn, s.vpnServers, s.vpnServers))
     }
     val added = if (parts.isEmpty()) context.getString(R.string.backup_restored_nothing_new) else parts.joinToString(", ")

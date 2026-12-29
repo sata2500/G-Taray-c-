@@ -139,6 +139,10 @@ class AppSettings(context: Context) {
     private val appLinksAllowedPref = strings("app_links_allowed")
     private val ownPlayerPref = bool("own_player", false)
     private val ownPlayerAutoPref = bool("own_player_auto", true)
+    private val fingerprintPref = enum("fingerprint_guard", com.gtarayici.browser.reflex.FingerprintGuard.PRIVATE)
+    private val localNetworkPref = bool("local_network_guard", false)
+    private val shortReferrerPref = bool("short_referrer", false)
+    private val cleanLinksPref = bool("clean_links", true)
     private val menuPinsPref = string("menu_pins_v3", DEFAULT_MENU_PINS)
 
     val searchEngine get() = searchEnginePref.flow
@@ -189,6 +193,16 @@ class AppSettings(context: Context) {
 
     /** Zararlı site, sahte adres ve riskli dosya uyarıları (Reflex). */
     val linkGuard get() = linkGuardPref.flow
+    val fingerprintGuard get() = fingerprintPref.flow
+
+    /** Siteler evdeki modem, yazıcı gibi yerel ağ aygıtlarına izinsiz erişemesin. */
+    val localNetworkGuard get() = localNetworkPref.flow
+
+    /** Başka siteye geçerken yalnızca site adı gönderilsin (Referer). */
+    val shortReferrer get() = shortReferrerPref.flow
+
+    /** Paylaşılan ve kopyalanan bağlantılardan izleme parametreleri çıkarılsın. */
+    val cleanLinks get() = cleanLinksPref.flow
     val appLinks get() = appLinksPref.flow
 
     /** "Her zaman bu uygulamada aç" denen uygulamaların paket adları. */
@@ -201,6 +215,13 @@ class AppSettings(context: Context) {
     val ownPlayerAuto get() = ownPlayerAutoPref.flow
 
     fun setLinkGuard(value: Boolean) = linkGuardPref.set(value)
+    fun setFingerprintGuard(value: com.gtarayici.browser.reflex.FingerprintGuard) = fingerprintPref.set(value)
+    fun setLocalNetworkGuard(value: Boolean) = localNetworkPref.set(value)
+    fun setShortReferrer(value: Boolean) = shortReferrerPref.set(value)
+    fun setCleanLinks(value: Boolean) = cleanLinksPref.set(value)
+
+    /** Bağlantının paylaşılacak hali. */
+    fun shareable(url: String): String = if (cleanLinks.value) com.gtarayici.browser.reflex.LinkCleaner.clean(url) else url
     fun setAppLinks(value: com.gtarayici.browser.links.AppLinksMode) = appLinksPref.set(value)
     fun setAppLinksAllowed(value: Set<String>) = appLinksAllowedPref.set(value)
     fun setOwnPlayer(value: Boolean) = ownPlayerPref.set(value)

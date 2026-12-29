@@ -93,4 +93,92 @@
     <string name="assistant_vpn_private_only">Yalnızca gizli sekmelerde</string>
     <string name="assistant_site">Site ayarları</string>
     <string name="assistant_site_summary">Yazı boyutu, küçük pencere, oynatıcı ve izinler</string>
+
+    <!-- Hazır düzeyler -->
+    <string name="reflex_preset_title">Koruma düzeyi</string>
+    <string name="reflex_preset_balanced">Dengeli</string>
+    <string name="reflex_preset_strong">Güçlü</string>
+    <string name="reflex_preset_max">En üst</string>
+    <string name="reflex_preset_balanced_text">Siteleri bozmadan korur. Parmak izi koruması yalnızca gizli sekmelerde açıktır.</string>
+    <string name="reflex_preset_strong_text">Siteler evdeki aygıtlara izinsiz erişemez, hangi sayfadan geldiğinizi göremez. Çoğu site etkilenmez.</string>
+    <string name="reflex_preset_max_text">Parmak izi koruması her yerde açıktır. Bazı siteler farklı görünebilir ya da daha sık doğrulama isteyebilir.</string>
+    <string name="reflex_preset_custom_text">Korumaları tek tek ayarlamışsınız. Bir düzey seçerseniz ayarlarınız ona göre değişir.</string>
+
+    <string name="settings_fingerprint">Parmak izi koruması</string>
+    <string name="fingerprint_off">Kapalı</string>
+    <string name="fingerprint_private">Gizli sekmelerde</string>
+    <string name="fingerprint_always">Her yerde</string>
+    <string name="settings_local_network">Yerel ağ koruması</string>
+    <string name="settings_local_network_summary">Siteler evinizdeki modem, yazıcı ve kamera gibi aygıtlara siz izin vermeden erişemez</string>
+    <string name="settings_short_referrer">Geldiğim sayfayı gizle</string>
+    <string name="settings_short_referrer_summary">Başka bir siteye geçerken o siteye hangi sayfadan geldiğiniz değil, yalnızca site adı gider</string>
+    <string name="settings_clean_links">Paylaşırken bağlantıyı temizle</string>
+    <string name="settings_clean_links_summary">Paylaştığınız ve kopyaladığınız bağlantılardan izleme parametrelerini çıkarır</string>
+
+    <!-- Filtrelerim ve bölüm gizleme -->
+    <string name="menu_tile_hide_part">Bölüm gizle</string>
+    <string name="site_hide_part">Bu sitede bir bölümü gizle</string>
+    <string name="picker_title">Gizlenecek bölüme dokunun</string>
+    <string name="picker_hint">Sayfayı kaydırabilirsiniz; seçerken bağlantılar açılmaz</string>
+    <string name="picker_adjust">Çerçeveyi büyütüp küçültebilir, önizleyebilirsiniz</string>
+    <string name="picker_big">Bu, sayfanın büyük bölümü. Daha küçük bir yer seçin</string>
+    <string name="picker_unlock">Sayfa kaydırması da yeniden açılacak</string>
+    <plurals name="picker_count">
+        <item quantity="one">%1$d bölüm seçildi</item>
+        <item quantity="other">%1$d bölüm seçildi</item>
+    </plurals>
+    <plurals name="picker_similar">
+        <item quantity="one">Benzerlerini de seç (%1$d)</item>
+        <item quantity="other">Benzerlerini de seç (%1$d)</item>
+    </plurals>
+    <string name="picker_shrink">Daralt</string>
+    <string name="picker_grow">Genişlet</string>
+    <string name="picker_preview">Önizle</string>
+    <string name="picker_preview_end">Önizlemeyi bitir</string>
+    <string name="picker_save">Gizle</string>
+    <string name="picker_saved">Bölüm gizlendi</string>
+    <string name="picker_saved_private">Gizli sekmeler kapanana kadar gizlendi</string>
+    <string name="picker_keep">Kalıcı yap</string>
+    <string name="picker_failed">Bu bölüm gizlenemedi, başka bir yer seçin</string>
+    <string name="picker_unavailable">Bu sayfada bölüm gizlenemiyor</string>
+
+    <string name="filters_title">Filtrelerim</string>
+    <string name="filters_summary_none">Sitelerde istemediğiniz bölümleri gizleyin, adresleri engelleyin</string>
+    <plurals name="filters_summary">
+        <item quantity="one">%1$d filtre</item>
+        <item quantity="other">%1$d filtre</item>
+    </plurals>
+    <string name="filters_empty">Henüz filtre yok. Bir sitede menüden \"Bölüm gizle\" seçeneğiyle başlayabilirsiniz.</string>
+    <string name="filters_everywhere">Bütün siteler</string>
+    <string name="filters_requests">Adresler</string>
+    <string name="filters_session">Yalnızca açık gizli sekmelerde</string>
+    <string name="filters_add">Filtre ekle</string>
+    <string name="filters_add_confirm">Ekle</string>
+    <string name="filters_import">Dosyadan al</string>
+    <string name="filters_export">Dosyaya kaydet</string>
+    <string name="filters_help">Her satıra bir filtre yazın.\n\n||alan.com^ o adresi engeller\nsite.com##.sinif o bölümü gizler\nsite.com#@#.sinif o sitede gizlemez</string>
+    <string name="filters_kind_hide">Bölüm gizli</string>
+    <string name="filters_kind_exception">Bu sitede gizlenmez</string>
+    <string name="filters_kind_unlock">Sayfa kaydırması açık</string>
+    <string name="filters_kind_block">Engelli</string>
+    <string name="filters_kind_allow">İzinli</string>
+    <string name="filters_deleted">Filtre silindi</string>
+    <string name="filters_exported">Filtreler kaydedildi</string>
+    <string name="filters_file_failed">Dosya açılamadı</string>
+    <string name="filters_already">Yeni filtre yok</string>
+    <string name="filters_none_added">Hiçbir satır eklenemedi</string>
+    <string name="filters_added_some">%1$d filtre eklendi, %2$d satır kullanılamadı</string>
+    <plurals name="filters_added">
+        <item quantity="one">%1$d filtre eklendi</item>
+        <item quantity="other">%1$d filtre eklendi</item>
+    </plurals>
+    <string name="filters_bad_syntax">Yazım tanınmadı</string>
+    <string name="filters_bad_site">Site adı geçersiz</string>
+    <string name="filters_bad_selector">Seçici eksik ya da hatalı</string>
+    <string name="filters_bad_broad">Bütün sayfayı gizler</string>
+    <string name="filters_bad_advanced">Bu tür desteklenmiyor; uBlock Origin\'in kendi filtrelerine ekleyebilirsiniz</string>
+    <plurals name="backup_n_filters">
+        <item quantity="one">%1$d filtre</item>
+        <item quantity="other">%1$d filtre</item>
+    </plurals>
 </resources>

@@ -96,6 +96,15 @@ fun themeLabel(mode: ThemeMode) = stringResource(
 )
 
 @Composable
+fun fingerprintLabel(guard: com.gtarayici.browser.reflex.FingerprintGuard) = stringResource(
+    when (guard) {
+        com.gtarayici.browser.reflex.FingerprintGuard.OFF -> R.string.fingerprint_off
+        com.gtarayici.browser.reflex.FingerprintGuard.PRIVATE -> R.string.fingerprint_private
+        com.gtarayici.browser.reflex.FingerprintGuard.ALWAYS -> R.string.fingerprint_always
+    },
+)
+
+@Composable
 fun privateLookLabel(look: com.gtarayici.browser.settings.PrivateLook) = stringResource(
     when (look) {
         com.gtarayici.browser.settings.PrivateLook.ACCENT -> R.string.private_look_accent

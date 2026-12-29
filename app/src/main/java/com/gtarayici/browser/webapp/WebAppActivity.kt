@@ -343,11 +343,11 @@ class WebAppActivity : AppCompatActivity() {
         override fun share() {
             val send = Intent(Intent.ACTION_SEND).setType("text/plain")
                 .putExtra(Intent.EXTRA_SUBJECT, tab?.content?.title.orEmpty())
-                .putExtra(Intent.EXTRA_TEXT, url)
+                .putExtra(Intent.EXTRA_TEXT, components.settings.shareable(url))
             startActivity(Intent.createChooser(send, null))
         }
         override fun copyLink() {
-            getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("URL", url))
+            getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("URL", components.settings.shareable(url)))
             components.messenger.copied(UiText.res(R.string.link_copied))
         }
         override fun openInBrowser() = openInBrowser(url)

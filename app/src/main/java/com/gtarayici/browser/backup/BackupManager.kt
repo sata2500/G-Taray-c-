@@ -26,6 +26,7 @@ data class RestoreSummary(
     val vpnServers: Int = 0,
     val passwords: Int = 0,
     val settings: Boolean = false,
+    val filters: Int = 0,
 )
 
 /**
@@ -41,6 +42,7 @@ class BackupManager(private val context: Context, private val components: Compon
             .put("app", BuildConfig.VERSION_NAME)
             .put("created", System.currentTimeMillis())
             .put("settings", settingsJson(components.settings.exportAll()))
+            .put("filters", components.myFilters.export())
             .put("profiles", JSONArray(db.profiles().list().filter { it.id != com.gtarayici.browser.data.DEFAULT_PROFILE_ID }.map(::profileJson)))
             .put("bookmarks", JSONArray(db.bookmarks().everything().map(::bookmarkJson)))
         if (options.history) content.put("history", JSONArray(db.history().everything().map(::historyJson)))
@@ -72,6 +74,8 @@ class BackupManager(private val context: Context, private val components: Compon
             }
             summary = summary.copy(settings = values.isNotEmpty())
         }
+
+        val filters = withContext(Dispatchers.Main) { components.myFilters.import(content.optJSONArray("filters")) }
 
         val existingProfiles = db.profiles().list().map { it.id }.toSet()
         var profiles = 0
@@ -142,7 +146,7 @@ class BackupManager(private val context: Context, private val components: Compon
             if (components.passwords.import(row, o.optString("username"), o.optString("password"))) passwords++
         }
 
-        summary.copy(bookmarks = bookmarks, history = history, profiles = profiles, vpnServers = newServers.size, passwords = passwords)
+        summary.copy(bookmarks = bookmarks, history = history, profiles = profiles, vpnServers = newServers.size, passwords = passwords, filters = filters)
     }
 
     // --- Yer imleri (HTML, diğer tarayıcılarla alışveriş) ------------------------------------

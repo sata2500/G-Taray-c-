@@ -206,6 +206,7 @@ class Components(private val context: Context) {
             requestInterceptor = errorPages
             // Giriş formlarının algılanması (kaydet/doldur). Açıp kapatma ayarları passwords/ tarafında uygulanır.
             loginAutofillEnabled = true
+            emailTrackerBlockingPrivateBrowsing = true
             applyDns(this)
         }
     }
@@ -214,6 +215,7 @@ class Components(private val context: Context) {
         GeckoEngine(context, engineSettings, runtime).also {
             // DefaultSettings bu ayarı kabul etmez (hata fırlatır); yalnızca kurulmuş motora verilebilir.
             it.settings.safeBrowsingPolicy = safeBrowsing(settings.linkGuard.value)
+            applyDeepProtection(it.settings)
         }
     }
 
@@ -324,7 +326,16 @@ class Components(private val context: Context) {
 
     val dataSaver by lazy { com.gtarayici.browser.network.DataSaver(context, settings, applicationScope) }
 
-    val extensions by lazy { ExtensionManager(context, engine, store, settings, applicationScope, dataSaver.active, vpn.privateProxyPort, takeoverRules) }
+    val extensions by lazy { ExtensionManager(context, engine, store, settings, applicationScope, dataSaver.active, vpn.privateProxyPort, takeoverRules, compiledFilters) }
+
+    /** Reflex → Filtrelerim: kullanıcının gizlediği bölümler ve engellediği adresler. */
+    val myFilters by lazy { com.gtarayici.browser.reflex.MyFilters(context).also { it.start(store, applicationScope) } }
+
+    private val compiledFilters by lazy {
+        kotlinx.coroutines.flow.combine(myFilters.saved, myFilters.session) { saved, session ->
+            com.gtarayici.browser.reflex.FilterRules.compile(saved.filter { it.on }.map { it.text }, session)
+        }
+    }
 
     private val takeoverRules by lazy {
         kotlinx.coroutines.flow.combine(settings.ownPlayer, settings.ownPlayerAuto, siteSettings.sites, com.gtarayici.browser.player.TakeoverRules::of)
@@ -421,7 +432,19 @@ class Components(private val context: Context) {
         engine.settings.globalPrivacyControlEnabled = settings.globalPrivacyControl.value
         engine.settings.safeBrowsingPolicy = safeBrowsing(settings.linkGuard.value)
         applyDns(engine.settings)
+        applyDeepProtection(engine.settings)
         applyGeckoPrefs()
+    }
+
+    /** Parmak izi ve yerel ağ koruması; izleyici ilkesi parmak izi ayarını da yazdığından ondan sonra uygulanır. */
+    private fun applyDeepProtection(target: mozilla.components.concept.engine.Settings) {
+        val fingerprint = settings.fingerprintGuard.value
+        target.fingerprintingProtection = fingerprint == com.gtarayici.browser.reflex.FingerprintGuard.ALWAYS
+        target.fingerprintingProtectionPrivateBrowsing = fingerprint != com.gtarayici.browser.reflex.FingerprintGuard.OFF
+        val localNetwork = settings.localNetworkGuard.value
+        target.lnaFeatureEnabled = localNetwork
+        target.lnaBlockingEnabled = localNetwork
+        target.lnaTrackerBlockingEnabled = localNetwork
     }
 
     /** Motor ayarlarında karşılığı olmayan Gecko tercihleri (çerez pencereleri vb.). */
@@ -429,6 +452,8 @@ class Components(private val context: Context) {
         val cookieMode = if (settings.cookieBannerReject.value) COOKIE_BANNER_REJECT else COOKIE_BANNER_DISABLED
         GeckoPrefs.set("cookiebanners.service.mode", cookieMode)
         GeckoPrefs.set("cookiebanners.service.mode.privateBrowsing", cookieMode)
+        // Başka siteye giderken hangi sayfadan gelindiği değil, yalnızca site adı gönderilir.
+        GeckoPrefs.set("network.http.referer.XOriginTrimmingPolicy", if (settings.shortReferrer.value) 2 else 0)
         // WebRTC'nin VPN/vekil sunucuyu atlayıp gerçek IP'yi sızdırmasını önler.
         GeckoPrefs.set("media.peerconnection.ice.proxy_only_if_behind_proxy", true)
         GeckoPrefs.set("media.peerconnection.ice.default_address_only", true)

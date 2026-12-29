@@ -19,6 +19,12 @@ def build():
         ("buyuk.bin", "Büyük dosya"), ("yavas.bin", "Yavaş dosya"), ("sinirli.bin", "Sınırlı dosya"), ("kitap.epub", "Kitap"), ("turkce.txt", "Metin"), ("ikinci.html", "İkinci sayfa")])
     open(p("index.html"), "w").write(page("Deneme Sitesi", links + text))
     open(p("ikinci.html"), "w").write(page("İkinci Sayfa", "<p>Buraya bağlantıyla gelindi.</p>"))
+    # Bölüm gizleme: iki benzer tanıtım, adı rastgele bir kutu ve ayrı dosyadan gelen ölçüm betiği.
+    open(p("olcum.js"), "w").write("document.getElementById('d').textContent='ölçüm yüklendi'")
+    open(p("filtre.html"), "w").write(page("Filtre Sayfası", "".join(
+        f"<div class='tanitim-kutusu' style='padding:28px;margin:12px 0;background:#fdd'><p>Tanıtım {i}</p></div>" for i in ("bir", "iki"))
+        + "<a href=ikinci.html style='display:block;padding:24px;background:#def'>Asıl yazı</a><p id=d>bekliyor</p>"
+        + "<script src=olcum.js onerror=\"d.textContent='ölçüm engellendi'\"></script>"))
     open(p("video.html"), "w").write(page("Video Sayfası", "<video id=v src=video.webm controls playsinline loop style='width:100%'></video>"
         "<p><button onclick='v.play()' style='font-size:28px;padding:20px'>Oynat</button></p><p id=d>durum: bekliyor</p>"
         "<script>v.onerror=()=>d.textContent='durum: hata '+v.error.code+' '+v.error.message;"

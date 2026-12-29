@@ -27,7 +27,7 @@ import mozilla.components.concept.engine.EngineSession
 import mozilla.components.feature.readerview.ReaderViewFeature
 
 /** Tam ekran kaplayan ikincil ekranlar. */
-enum class Overlay { NONE, SEARCH, TABS, HISTORY, BOOKMARKS, DOWNLOADS, SETTINGS, PROFILES, EXTENSIONS, VPN, QR, REPORT, PASSWORDS, READING, GUIDE, VAULT, LIBRARY, VIEWER }
+enum class Overlay { NONE, SEARCH, TABS, HISTORY, BOOKMARKS, DOWNLOADS, SETTINGS, PROFILES, EXTENSIONS, VPN, QR, REPORT, PASSWORDS, READING, GUIDE, VAULT, LIBRARY, VIEWER, FILTERS }
 
 /**
  * Arayüzün tarayıcı üzerinde yaptığı işlemlerin tek giriş noktası. İşin kendisi parçalara ayrılmıştır
@@ -168,6 +168,9 @@ class BrowserController private constructor(
     val loginPicker = com.gtarayici.browser.ui.components.LoginPickerState()
 
     /** Sonra oku, sesli okuma, ekran görüntüsü, PDF. */
+    /** Bölüm gizle: sayfada istenmeyen bir bölümü seçip kaldırma. */
+    val picker = com.gtarayici.browser.ui.controller.PickerController(ctx.components, { ctx.selectedTab }, { ctx.ui.menuOpen = false; ctx.ui.siteInfoOpen = false })
+
     val reading = com.gtarayici.browser.ui.controller.ReadingController(
         ctx.components, ctx.activity, { ctx.selectedTab }, { ctx.ui.menuOpen = false }, { dynamicToolbar.engineView }, { open(Overlay.READING) },
     )
@@ -292,6 +295,7 @@ class BrowserController private constructor(
             profileSwitcherOpen -> profileSwitcherOpen = false
             youtubeUrl != null -> youtubeUrl = null
             overlay != Overlay.NONE -> backFromOverlay()
+            picker.state != null -> picker.stop()
             findInPageOpen -> closeFindInPage()
             readerFeature()?.onBackPressed() == true -> Unit
             // Başka bir uygulamadan açılan sayfada geri, o uygulamaya döner.

@@ -140,6 +140,7 @@ internal fun OverlayPage(
             onGuide = { controller.open(Overlay.GUIDE) },
             onClearData = { controller.clearBrowsingData() },
             onPasswords = { controller.open(Overlay.PASSWORDS) },
+            onFilters = { controller.open(Overlay.FILTERS) },
             onReport = { controller.openReport() },
             onBack = { controller.backFromOverlay() },
             onOpenUrl = { url -> controller.loadUrl(url, inNewTab = true) },
@@ -147,6 +148,7 @@ internal fun OverlayPage(
         Overlay.PROFILES -> ProfilesScreen(controller, onBack = { controller.backFromOverlay() })
         Overlay.EXTENSIONS -> ExtensionsScreen(controller, onBack = { controller.backFromOverlay() })
         Overlay.VPN -> VpnScreen(onBack = { controller.backFromOverlay() })
+        Overlay.FILTERS -> com.gtarayici.browser.ui.screens.FiltersScreen(onBack = { controller.backFromOverlay() })
         Overlay.GUIDE -> com.gtarayici.browser.ui.screens.GuideScreen(controller, onBack = { controller.backFromOverlay() })
         Overlay.READING -> com.gtarayici.browser.ui.screens.ReadingListScreen(
             onOpenUrl = { controller.loadUrl(it, inNewTab = true) },
@@ -302,7 +304,7 @@ internal fun BrowserSheets(controller: BrowserController, menuState: () -> MenuS
         }
     }
     if (controller.siteInfoOpen) {
-        selectedTabId?.let { id -> SiteInfoSheet(id) { controller.siteInfoOpen = false } }
+        selectedTabId?.let { id -> SiteInfoSheet(id, onHidePart = controller.picker::start) { controller.siteInfoOpen = false } }
     }
     selectedTabId?.let { LinkSheets(it) }
     controller.downloadPrompt?.let { com.gtarayici.browser.ui.components.DownloadConfirmSheet(it) }

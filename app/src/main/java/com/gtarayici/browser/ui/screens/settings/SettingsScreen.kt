@@ -44,7 +44,7 @@ enum class SettingsPage(val icon: ImageVector, val title: Int, val summary: Int,
 }
 
 /** Açık pencere: her seferinde en fazla biri. */
-internal enum class SettingsDialog { ENGINE, CUSTOM_ENGINE, THEME, DNS, DNS_CUSTOM, PASSWORD, CLEAR_DATA, LOG, DATA_SAVER, CACHE_SIZE, TEXT_ZOOM, SITES, APP_LINKS, PRIVATE_KEEP, PRIVATE_LOOK }
+internal enum class SettingsDialog { ENGINE, CUSTOM_ENGINE, THEME, DNS, DNS_CUSTOM, PASSWORD, CLEAR_DATA, LOG, DATA_SAVER, CACHE_SIZE, TEXT_ZOOM, SITES, APP_LINKS, PRIVATE_KEEP, PRIVATE_LOOK, FINGERPRINT }
 
 @Composable
 fun SettingsScreen(
@@ -52,6 +52,7 @@ fun SettingsScreen(
     onReport: () -> Unit,
     onBack: () -> Unit,
     onPasswords: () -> Unit = {},
+    onFilters: () -> Unit = {},
     onGuide: () -> Unit = {},
     startPage: SettingsPage? = null,
     onOpenUrl: (String) -> Unit = {},
@@ -70,7 +71,7 @@ fun SettingsScreen(
     }
     val backup = rememberBackupUi()
     val sync = rememberSyncUi()
-    val pages = settingsPages(open = { dialog = it }, onReport = onReport, onPasswords = onPasswords, onGuide = onGuide, backup = backup, sync = sync, onOpenUrl = onOpenUrl)
+    val pages = settingsPages(open = { dialog = it }, onReport = onReport, onPasswords = onPasswords, onFilters = onFilters, onGuide = onGuide, backup = backup, sync = sync, onOpenUrl = onOpenUrl)
 
     OverlayScaffold(
         title = page?.let { stringResource(it.title) } ?: stringResource(R.string.menu_settings),

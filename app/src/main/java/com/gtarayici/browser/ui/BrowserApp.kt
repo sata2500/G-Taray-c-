@@ -236,13 +236,13 @@ fun BrowserApp(
             val chrome = if (fullscreen) Modifier else Modifier.systemBarsPadding()
             // Kaydırınca gizlenen adres çubuğu: çubuk sayfanın üstünde durur, motor görünümü tam boydur.
             // Sayfada ararken çubuklar sayfanın altında ayrı yer kaplar; yoksa son eşleşme çubuğun arkasında kalır.
-            val floatingBars = hideToolbar && !fullscreen && !(controller.findInPageOpen && !showHome)
+            val floatingBars = hideToolbar && !fullscreen && !((controller.findInPageOpen || controller.picker.state != null) && !showHome)
             val offering = current?.offerTranslate == true && !current.translated && dismissedOffer != pageUrl
             val showTranslateBar = pageUrl != null && !controller.translateOpen &&
                 (offering || current?.translating == true || (current?.translated == true && dismissedTranslated != pageUrl))
             val dynamic = controller.dynamicToolbar
             var toolbarHeight by remember { mutableIntStateOf(0) }
-            val barsVisibleOnly = controller.findInPageOpen || showHome || pictureInPicture ||
+            val barsVisibleOnly = controller.findInPageOpen || controller.picker.state != null || showHome || pictureInPicture ||
                 offering || current?.translating == true
             SideEffect {
                 dynamic.configure(enabled = floatingBars, heightPx = toolbarHeight)
@@ -264,7 +264,13 @@ fun BrowserApp(
                     }
                 }
             }
-            val bars: @Composable () -> Unit = {
+            // Bölüm seçici, açıldığı sayfaya aittir.
+            DisposableEffect(selectedTabId, pageUrl) { onDispose { controller.picker.stop() } }
+            val bars: @Composable () -> Unit = bars@{
+                controller.picker.state?.let {
+                    com.gtarayici.browser.ui.components.PickerBar(it, controller.picker)
+                    return@bars
+                }
                 com.gtarayici.browser.ui.components.LoginPickerBar(controller.loginPicker)
                 com.gtarayici.browser.ui.components.SpeakerBar(components.speaker)
                 if (controller.findInPageOpen && pageUrl != null) {

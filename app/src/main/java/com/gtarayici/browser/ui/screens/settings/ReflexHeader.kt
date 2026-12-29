@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.gtarayici.browser.R
 import com.gtarayici.browser.components
 import com.gtarayici.browser.reflex.ReflexLevel
+import com.gtarayici.browser.reflex.ReflexPreset
 import com.gtarayici.browser.ui.designsystem.AppShape
 import com.gtarayici.browser.ui.designsystem.Spacing
 import java.text.NumberFormat
@@ -82,6 +83,7 @@ internal fun ReflexHeader() {
                 Count(totals.trackers, stringResource(R.string.reflex_count_trackers))
                 Count(totals.warnings, stringResource(R.string.reflex_count_warnings))
             }
+            Presets()
             if (!full) {
                 Button(onClick = {
                     settings.setStrictTracking(true)
@@ -94,6 +96,64 @@ internal fun ReflexHeader() {
                 }) { Text(stringResource(R.string.reflex_enable_all)) }
             }
         }
+    }
+}
+
+/** Hazır düzeyler; ayarlar tek tek değiştirildiyse hiçbiri seçili görünmez. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun Presets() {
+    val components = LocalContext.current.components
+    val settings = components.settings
+    val basics = listOf(
+        settings.strictTracking.collectAsState().value, settings.linkGuard.collectAsState().value, settings.httpsOnly.collectAsState().value,
+        settings.globalPrivacyControl.collectAsState().value, settings.cookieBannerReject.collectAsState().value,
+    ).all { it }
+    val current = ReflexPreset.of(
+        basics, settings.fingerprintGuard.collectAsState().value, settings.localNetworkGuard.collectAsState().value, settings.shortReferrer.collectAsState().value,
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Text(stringResource(R.string.reflex_preset_title), style = MaterialTheme.typography.titleSmall)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            ReflexPreset.entries.forEach { preset ->
+                androidx.compose.material3.FilterChip(
+                    selected = preset == current,
+                    onClick = {
+                        settings.setStrictTracking(true)
+                        settings.setLinkGuard(true)
+                        settings.setHttpsOnly(true)
+                        settings.setCookieBannerReject(true)
+                        settings.setGlobalPrivacyControl(true)
+                        settings.setFingerprintGuard(preset.fingerprint)
+                        settings.setLocalNetworkGuard(preset.localNetwork)
+                        settings.setShortReferrer(preset.shortReferrer)
+                        components.applyPrivacySettings()
+                    },
+                    label = {
+                        Text(
+                            stringResource(
+                                when (preset) {
+                                    ReflexPreset.BALANCED -> R.string.reflex_preset_balanced
+                                    ReflexPreset.STRONG -> R.string.reflex_preset_strong
+                                    ReflexPreset.MAXIMUM -> R.string.reflex_preset_max
+                                },
+                            ),
+                        )
+                    },
+                )
+            }
+        }
+        Text(
+            stringResource(
+                when (current) {
+                    ReflexPreset.BALANCED -> R.string.reflex_preset_balanced_text
+                    ReflexPreset.STRONG -> R.string.reflex_preset_strong_text
+                    ReflexPreset.MAXIMUM -> R.string.reflex_preset_max_text
+                    null -> R.string.reflex_preset_custom_text
+                },
+            ),
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }
 

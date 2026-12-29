@@ -46,6 +46,8 @@ class ExtensionManager(
     private val privateProxy: StateFlow<Int?> = MutableStateFlow(null),
     /** Videoların uygulamanın oynatıcısında açılması. */
     private val takeover: StateFlow<com.gtarayici.browser.player.TakeoverRules> = MutableStateFlow(com.gtarayici.browser.player.TakeoverRules()),
+    /** Kullanıcının kendi filtreleri, yardımcı eklentinin beklediği biçimde (bkz. FilterRules.compile). */
+    private val filters: kotlinx.coroutines.flow.Flow<JSONObject> = kotlinx.coroutines.flow.emptyFlow(),
 ) {
     private val logger = Logger("ExtensionManager")
     private val prefs = context.getSharedPreferences("gtarayici_extensions", Context.MODE_PRIVATE)
@@ -246,16 +248,30 @@ class ExtensionManager(
         }
     }
 
+    private var lastFilters: JSONObject? = null
+
+    private fun postFilters(port: Port? = helperPort) {
+        val message = lastFilters ?: return
+        runCatching { port?.postMessage(message) }
+    }
+
     private fun registerHelperMessages(extension: WebExtension) {
         scope.launch { saveData.collect { postSaveData() } }
         scope.launch { privateProxy.collect { postPrivateProxy() } }
         scope.launch { takeover.collect { postTakeover() } }
+        scope.launch {
+            filters.collect {
+                lastFilters = it.put("type", "filters")
+                postFilters()
+            }
+        }
         val handler = object : MessageHandler {
             override fun onPortConnected(port: Port) {
                 helperPort = port
                 postSaveData(port)
                 postPrivateProxy(port)
                 postTakeover(port)
+                postFilters(port)
             }
 
             override fun onPortDisconnected(port: Port) {

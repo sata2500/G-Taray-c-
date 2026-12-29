@@ -296,6 +296,12 @@
         try { port.postMessage({ type: "article", id: message.id, article: article }); } catch (e) {}
         return;
       }
+      if (message && message.type === "picker") {
+        gtPicker.command(message, (state) => {
+          try { port.postMessage(Object.assign({ type: "picker", page: location.href }, state)); } catch (e) {}
+        });
+        return;
+      }
       if (!message || message.type !== "collect") return;
       Promise.all([collectWithFrames(message.id, 800), sniffed(true)]).then(([result, network]) => {
         // Ağdan gelenler önce: oynatıcının gerçekten kullandığı adres ve başlıklar bunlardır.
@@ -308,6 +314,7 @@
       });
     });
     port.onDisconnect.addListener(() => {
+      gtPicker.stop();
       // Uygulama dinleyiciyi sekme açıldıktan sonra kaydetmiş olabilir: birkaç kez yeniden dene.
       if (++attempts <= 5) setTimeout(connect, 1000 * attempts);
     });

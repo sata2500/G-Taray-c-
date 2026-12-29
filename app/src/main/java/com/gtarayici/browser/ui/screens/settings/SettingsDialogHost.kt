@@ -43,6 +43,13 @@ internal fun SettingsDialogs(
             },
             onDismiss = onDismiss,
         )
+        SettingsDialog.FINGERPRINT -> ChoiceDialog(
+            title = stringResource(R.string.settings_fingerprint),
+            options = com.gtarayici.browser.reflex.FingerprintGuard.entries.map { it to fingerprintLabel(it) },
+            selected = settings.fingerprintGuard.collectAsState().value,
+            onSelect = { settings.setFingerprintGuard(it); components.applyPrivacySettings(); onDismiss() },
+            onDismiss = onDismiss,
+        )
         SettingsDialog.THEME -> ChoiceDialog(
             title = stringResource(R.string.settings_theme),
             options = ThemeMode.entries.map { it to themeLabel(it) },

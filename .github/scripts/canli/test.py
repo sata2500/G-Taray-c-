@@ -970,6 +970,103 @@ def reflex():
     swipe(0.8, 0.3)
 
 
+@step("Reflex: bölüm gizleme")
+def hide_part():
+    open_url(f"{SITE}/filtre.html", r"Tanıtım bir")
+    see(r"ölçüm yüklendi")
+    menu(r"Bölüm gizle", 1)
+    see(r"Gizlenecek bölüme dokunun")
+    shot("secici-bos")
+    tap(r"Asıl yazı")
+    see(r"1 bölüm seçildi", 6)
+    see(r"Asıl yazı", 1)  # bağlantı açılmadı
+    tap(r"Tanıtım bir")
+    see(r"1 bölüm seçildi", 6)
+    tap(r"Genişlet")
+    see(r"Benzerlerini de seç \(2\)", 6)
+    shot("secici-genis")
+    tap(r"Benzerlerini de seç.*")
+    see(r"2 bölüm seçildi", 6)
+    tap(r"Önizle")
+    gone(r"Tanıtım (bir|iki)")
+    shot("secici-onizleme")
+    tap(r"Gizle", wait=0.5)
+    shot("secici-kaydedildi")
+    time.sleep(1)
+    gone(r"Tanıtım (bir|iki)", 5)
+    open_url(f"{SITE}/ikinci.html", r"Buraya bağlantıyla.*")
+    open_url(f"{SITE}/filtre.html", r"Asıl yazı")
+    time.sleep(2)
+    gone(r"Tanıtım (bir|iki)", 2)
+    shot("filtre-yeniden-acilis")
+
+
+@step("Reflex: filtre listesi ve istek engelleme")
+def my_filters():
+    menu(r"Reflex.*", 4)
+    tap(r"Filtrelerim", scroll=3)
+    see(r"Bölüm gizli", 8)
+    shot("filtrelerim")
+    tap(r"Filtre ekle")
+    tap(r"\|\|reklam\.example\^", 4)
+    type_text("10.0.2.2")
+    see(r".*Yazım tanınmadı", 5)
+    shot("filtre-hatali")
+    for _ in range(8):
+        key("KEYCODE_DEL")
+    line = "||10.0.2.2^8099/olcum.js"
+    type_text(line)
+    shot("filtre-ekle")
+    if not find(re.escape(line), 3):
+        raise Missing(f"yazı farklı: {s.texts()}")
+    tap(r"Ekle")
+    see(r"Engelli", 6)
+    shot("filtrelerim-iki")
+    home()
+    open_url(f"{SITE}/filtre.html", r"Asıl yazı")
+    see(r"ölçüm engellendi", 12)
+    # Silince bölüm açık sayfaya hemen geri döner.
+    menu(r"Reflex.*", 4)
+    tap(r"Filtrelerim", scroll=3)
+    see(r"Bölüm gizli", 8)
+    tap(r"Sil", 5)
+    tap(r"Sil", 5)
+    see(r"Henüz filtre yok.*", 8)
+    home()
+    open_url(f"{SITE}/filtre.html", r"Tanıtım bir")
+    see(r"ölçüm yüklendi", 12)
+
+
+@step("Reflex: gizli sekmede bölüm gizleme")
+def hide_part_private():
+    root()
+    private_page()
+    menu(r"Bölüm gizle", 1)
+    tap(r"Buraya bağlantıyla.*")
+    see(r"1 bölüm seçildi", 6)
+    tap(r"Gizle", wait=0.5)
+    see(r"Gizli sekmeler kapanana kadar gizlendi", 5)
+    gone(r"Buraya bağlantıyla.*", 5)
+    time.sleep(2)
+    if leak := sh(f"grep -rl '10.0.2.2##' /data/data/{PKG}/shared_prefs /data/data/{PKG}/databases").strip():
+        raise Missing(f"gizli sekmenin filtresi diske yazıldı: {leak}")
+
+
+@step("Reflex: koruma düzeyleri")
+def reflex_levels():
+    menu(r"Reflex.*", 4)
+    see(r"Koruma düzeyi", 8)
+    shot("duzey-dengeli")
+    tap(r"En üst")
+    see(r"Parmak izi koruması her yerde açıktır.*", 5)
+    shot("duzey-en-ust")
+    home()
+    for url, title in ((f"{SITE}/filtre.html", r"Asıl yazı"), ("https://tr.wikipedia.org/wiki/Ankara", r"Menü")):
+        open_url(url, title)
+        time.sleep(4)
+        shot("duzey-" + ("yerel" if "10.0" in url else "vikipedi"))
+
+
 @step("Oynatıcı ayarı")
 def player_setting():
     menu(r"Ayarlar")
@@ -1433,6 +1530,7 @@ def shorts_compare():
 
 
 PARTS = {
+    "reflex": [reflex, hide_part, my_filters, hide_part_private, reflex_levels, find_in_page],
     "shorts": [real_shorts, shorts_compare],
     "hareket": [short_feed, pull_refresh, motion, real_shorts],
     "gizli": [toolbar, private, private_keep, short_feed],
