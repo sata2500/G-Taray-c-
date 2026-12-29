@@ -24,11 +24,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -139,6 +142,7 @@ fun <T> OverlayHost(
         label = "tam ekran sayfa",
     ) { page ->
         if (page == none) return@AnimatedContent
+        states.ForgetWhenGone(page as Any) { page == current || page in retained }
         val p = progress.value
         val dragged = Modifier.graphicsLayer {
             val scale = 1f - 0.08f * p
@@ -169,4 +173,15 @@ fun <T> OverlayHost(
             }
         }
     }
+}
+
+/**
+ * Kapanan sayfanın durumunu, sayfa ekrandan tümüyle kalkınca siler; [SaveableStateHolder.SaveableStateProvider]'dan önce
+ * çağrılır. Yalnız kapanırken silmek yetmiyordu: uygulama arka plana geçtiğinde alınan kopya kalıyor, sayfa yeniden
+ * açılınca eski yerinden sürüyordu.
+ */
+@Composable
+internal fun SaveableStateHolder.ForgetWhenGone(key: Any, stillOpen: () -> Boolean) {
+    val open by rememberUpdatedState(stillOpen)
+    DisposableEffect(key) { onDispose { if (!open()) removeState(key) } }
 }

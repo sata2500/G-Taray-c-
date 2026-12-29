@@ -51,7 +51,7 @@ internal fun SettingsHome(reflex: ReflexState, sync: SyncUi, actions: SettingsAc
             row
         }
         val clear = @Composable {
-            NavRow(stringResource(R.string.settings_clear_data), stringResource(R.string.settings_clear_data_summary), Icons.Rounded.CleaningServices, showChevron = false) {
+            NavRow(stringResource(R.string.settings_clear_data), stringResource(R.string.settings_clear_data_summary), Icons.Rounded.CleaningServices, showChevron = false, hue = Color(0xFFC9524B)) {
                 actions.open(SettingsDialog.CLEAR_DATA)
             }
         }
@@ -104,4 +104,4 @@ private fun pageStatus(page: SettingsPage, sync: SyncUi): String {
     }
 }
 
-private fun joined(vararg parts: String?) = parts.filterNotNull().joinToString(" · ")
+private fun joined(vararg parts: String?) = parts.filterNotNull().joinToString(" · ").replaceFirstChar { it.titlecase(java.util.Locale.forLanguageTag("tr")) }

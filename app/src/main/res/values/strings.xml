@@ -422,7 +422,7 @@
     <string name="vpn_core_invalid">İndirilen dosya geçerli bir VPN bileşeni değil.</string>
     <string name="vpn_core_missing_error">VPN bileşeni yüklü değil. VPN ekranından kurun veya VPN\'i kapatın.</string>
     <string name="settings_search_hint">Ayarlarda ara</string>
-    <string name="settings_page_privacy_summary">Reklam ve izleyici engelleme, zararlı bağlantı uyarısı, DNS, kilitler</string>
+    <string name="settings_page_privacy_summary">Reklam ve izleyici engelleme, sahte site uyarısı, koruma düzeyi</string>
     <string name="settings_hide_toolbar">Kaydırınca adres çubuğunu gizle</string>
     <string name="settings_hide_toolbar_summary">Sayfayı aşağı kaydırınca çubuk iner, yukarı kaydırınca geri gelir</string>
     <string name="settings_unload_tabs">Kullanılmayan sekmeleri uyut</string>

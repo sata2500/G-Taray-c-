@@ -145,6 +145,7 @@ internal fun ReflexPage(state: ReflexState, actions: SettingsActions) {
                 stringResource(R.string.filters_title),
                 if (filters.isEmpty()) stringResource(R.string.filters_summary_none) else pluralStringResource(R.plurals.filters_summary, filters.size, filters.size),
                 Icons.Rounded.FilterAlt,
+                hue = Color(SettingsPage.PRIVATE.hue),
                 onClick = actions.onFilters,
             )
         },

@@ -42,7 +42,7 @@
     <string name="status_tor">Tor açık</string>
     <string name="status_closing">Kapanma: %1$s</string>
     <string name="status_password_on">Uygulama parolası ayarlı</string>
-    <string name="status_password_off">Telefonun kilidiyle açılır</string>
+    <string name="status_password_off">Uygulama parolası ayarlı değil</string>
     <string name="status_dns">Güvenli DNS: %1$s</string>
     <string name="status_dns_off">Güvenli DNS kapalı</string>
     <string name="status_default_browser">varsayılan tarayıcı</string>

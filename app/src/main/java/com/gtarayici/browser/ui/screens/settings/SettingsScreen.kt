@@ -28,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import com.gtarayici.browser.R
 import com.gtarayici.browser.ui.designsystem.OverlayScaffold
 import com.gtarayici.browser.ui.designsystem.Spacing
+import com.gtarayici.browser.ui.navigation.ForgetWhenGone
 
 @Composable
 fun SettingsScreen(
@@ -54,13 +55,8 @@ fun SettingsScreen(
     val scrolls = rememberSaveableStateHolder()
 
     fun back() {
-        val leaving = trail.lastOrNull()
         when {
-            leaving != null -> {
-                // Çıkılan sayfa yeniden açılınca baştan başlar; dönülen sayfa kaldığı yerde durur.
-                scrolls.removeState(leaving)
-                trail = trail.dropLast(1)
-            }
+            trail.isNotEmpty() -> trail = trail.dropLast(1)
             query.isNotEmpty() -> query = ""
             else -> onBack()
         }
@@ -96,6 +92,8 @@ fun SettingsScreen(
             label = "ayar-sayfasi",
         ) { path ->
             val name = path.lastOrNull()
+            // Çıkılan sayfa yeniden açılınca baştan başlar; dönülen sayfa kaldığı yerde durur.
+            scrolls.ForgetWhenGone(name ?: HOME) { name == null || name in trail }
             scrolls.SaveableStateProvider(name ?: HOME) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
                     when (val page = name?.let(SettingsPage::valueOf)) {

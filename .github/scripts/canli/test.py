@@ -722,10 +722,9 @@ def settings():
     menu(r"Ayarlar")
     shot("ayarlar-1")
     pages("Reflex koruması")
-    swipe(0.8, 0.25)
-    shot("ayarlar-2")
     pages("Gizli sekmeler", "Kilit ve parolalar", "VPN ve DNS", "Arama ve bağlantılar", "Görünüm", "Gezinme ve sekmeler", "Video ve ses",
           "Yedek ve eşitleme", "Veri ve depolama", "Yardım ve sorun giderme", "Hakkında ve güncelleme")
+    shot("ayarlar-2")
 
 
 @step("Reflex: düzey seçimi, alt sayfalar ve geri dönüş")
