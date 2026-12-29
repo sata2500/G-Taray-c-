@@ -1108,35 +1108,56 @@ def heard(name):
     return count, udp
 
 
-@step("Tor: açma ve bağlanma")
-def tor_on():
-    root()
-    menu(r"Ayarlar")
-    tap(r"Ayarlarda ara")
-    for _ in range(4):
-        type_text("gizli sekmelerde")
-        if find(r"Gizli sekmelerde ekran görüntüsünü engelle", 5):
-            break
-        tap(r"Temizle", 3)
-    tap(r"Gizli sekmelerde ekran görüntüsünü engelle", 5)
-    home()
+tor_ready = False
+
+
+def need_tor():
+    """Tor açılmadıysa sızıntı adımları anlamsızdır: koruma kapalıyken her bağlantı doğrudandır."""
+    if not tor_ready:
+        raise Missing("denenmedi: Tor açılamadı")
+
+
+def private_home():
+    """Yeni gizli sekme açar, arama alanını kapatıp gizli ana sayfayı gösterir."""
     start(action="NEW_PRIVATE_TAB")
     see(r"Gizli arama yap veya adres gir", 25)
-    for _ in range(3):
-        if find(r"Sekmeler: \d+", 3):
-            break
-        back()
+    time.sleep(2)
+    for _ in range(4):
+        if find(r"Gizli sekmelerde Tor", 2):
+            return
+        if find(r"Sekmeler: \d+", 1):
+            swipe(0.7, 0.35)
+        elif arrow := find(r"Geri", 1):  # klavye açıkken geri tuşu Android 14'te yutuluyor
+            click(*arrow.center)
+        else:
+            back()
         time.sleep(2)
+
+
+@step("Tor: açma ve bağlanma")
+def tor_on():
+    global tor_ready
+    root()
+    menu(r"Ayarlar")
+    tap(r"Reflex koruması")
+    tap(r"Gizli sekmelerde ekran görüntüsünü engelle", scroll=12)
+    home()
+    private_home()
     tap(r"Gizli sekmelerde Tor", 10)
+    if find(r"Tor açılsın mı\?", 3):
+        tap(r"Sekmeleri kapat ve sürdür")
+        private_home()
     shot("tor-baglaniyor")
     began = time.time()
     see(r"Tor bağlı.*", 150)
     shot("tor-bagli")
+    tor_ready = True
     return f"{int(time.time() - began)} sn"
 
 
 @step("Tor: gizli sekme Tor'dan, normal sekme doğrudan")
 def tor_check():
+    need_tor()
     s.killing = True
     listen("gizli")
     private_open("check.torproject.org")
@@ -1155,6 +1176,7 @@ def tor_check():
 
 @step("Tor: WebRTC ve ad sızıntısı")
 def tor_webrtc():
+    need_tor()
     listen("webrtc")
     private_open("browserleaks.com/webrtc")
     see(r".*WebRTC Leak.*", 90)
@@ -1171,6 +1193,7 @@ def tor_webrtc():
 
 @step("Tor: yerel adres ve yeni devre")
 def tor_circuit():
+    need_tor()
     before = len(leaks())
     private_open("10.0.2.2:8099/sizinti.html")
     time.sleep(12)
@@ -1188,6 +1211,7 @@ def tor_circuit():
 
 @step("Tor: soğuk açılışta sızıntı")
 def tor_cold():
+    need_tor()
     s.killing = True
     before = len(leaks())
     for i in range(2):
@@ -1214,13 +1238,10 @@ def tor_cold():
 
 @step("Tor: kapatma")
 def tor_off():
-    start(action="NEW_PRIVATE_TAB")
-    see(r"Gizli arama yap veya adres gir", 25)
-    for _ in range(3):
-        if find(r"Sekmeler: \d+", 3):
-            break
-        back()
-        time.sleep(2)
+    need_tor()
+    private_open("check.torproject.org")  # açık bir gizli sayfa varken onay sorulmalı
+    see(r"Congratulations.*", 90)
+    private_home()
     tap(r"Gizli sekmelerde Tor", 10)
     see(r"Tor kapatılsın mı\?", 6)
     shot("tor-kapatma")
