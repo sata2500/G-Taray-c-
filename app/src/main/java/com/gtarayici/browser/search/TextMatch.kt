@@ -32,10 +32,15 @@ object TextMatch {
 
     /** [query], [texts]'ten birinde geçiyor mu? */
     fun containsAny(query: String, vararg texts: String): Boolean {
-        val q = fold(query.trim())
-        if (q.isEmpty()) return true
-        val variants = listOfNotNull(q, softened(q))
+        val variants = variants(query)
+        if (variants.isEmpty()) return true
         return texts.any { text -> val t = fold(text); variants.any { t.contains(it) } }
+    }
+
+    /** Katlanmış sorgu ve (varsa) son ünsüzü yumuşamış biçimi; boş sorguda boş liste. */
+    fun variants(query: String): List<String> {
+        val q = fold(query.trim())
+        return if (q.isEmpty()) emptyList() else listOfNotNull(q, softened(q))
     }
 
     /**

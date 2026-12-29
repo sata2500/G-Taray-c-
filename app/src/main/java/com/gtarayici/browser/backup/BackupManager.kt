@@ -12,6 +12,7 @@ import com.gtarayici.browser.vpn.VpnServer
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.room.withTransaction
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -77,45 +78,49 @@ class BackupManager(private val context: Context, private val components: Compon
 
         val filters = withContext(Dispatchers.Main) { components.myFilters.import(content.optJSONArray("filters")) }
 
-        val existingProfiles = db.profiles().list().map { it.id }.toSet()
+        // Tek işlem: yarıda kalırsa hiçbiri yazılmaz, tamamlanırsa binlerce kayıt tek seferde yazılır.
         var profiles = 0
-        content.optJSONArray("profiles").objects().forEach { o ->
-            val profile = Profile(
-                id = o.getString("id"),
-                name = o.getString("name"),
-                colorIndex = o.optInt("colorIndex"),
-                contextId = o.optString("contextId").ifEmpty { null },
-                locked = o.optBoolean("locked"),
-                createdAt = o.optLong("createdAt", System.currentTimeMillis()),
-            )
-            if (profile.id !in existingProfiles) {
-                db.profiles().upsert(profile)
-                profiles++
-            }
-        }
-        // Yedekteki profil artık yoksa (silinmişse) kayıtları varsayılan profile girer.
-        val knownProfiles = db.profiles().list().map { it.id }.toSet() + com.gtarayici.browser.data.DEFAULT_PROFILE_ID
-        fun profileOf(o: JSONObject) = o.optString("profileId").takeIf { it in knownProfiles } ?: com.gtarayici.browser.data.DEFAULT_PROFILE_ID
-
-        val existingBookmarks = db.bookmarks().everything().map { it.profileId to it.url }.toMutableSet()
         var bookmarks = 0
-        content.optJSONArray("bookmarks").objects().forEach { o ->
-            val profileId = profileOf(o)
-            val url = o.optString("url")
-            if (url.isEmpty() || !existingBookmarks.add(profileId to url)) return@forEach
-            db.bookmarks().upsert(
-                Bookmark(profileId = profileId, url = url, title = o.optString("title"), createdAt = o.optLong("createdAt"), folder = o.optString("folder")),
-            )
-            bookmarks++
-        }
-
         var history = 0
-        content.optJSONArray("history").objects().forEach { o ->
-            val profileId = profileOf(o)
-            val url = o.optString("url")
-            if (url.isEmpty() || db.history().find(profileId, url) != null) return@forEach
-            db.history().upsert(HistoryEntry(profileId, url, o.optString("title"), o.optLong("lastVisited"), o.optInt("visitCount", 1)))
-            history++
+        // Yedekteki profil artık yoksa (silinmişse) kayıtları varsayılan profile girer.
+        var knownProfiles = emptySet<String>()
+        fun profileOf(o: JSONObject) = o.optString("profileId").takeIf { it in knownProfiles } ?: com.gtarayici.browser.data.DEFAULT_PROFILE_ID
+        db.withTransaction {
+            val existingProfiles = db.profiles().list().map { it.id }.toSet()
+            content.optJSONArray("profiles").objects().forEach { o ->
+                val profile = Profile(
+                    id = o.getString("id"),
+                    name = o.getString("name"),
+                    colorIndex = o.optInt("colorIndex"),
+                    contextId = o.optString("contextId").ifEmpty { null },
+                    locked = o.optBoolean("locked"),
+                    createdAt = o.optLong("createdAt", System.currentTimeMillis()),
+                )
+                if (profile.id !in existingProfiles) {
+                    db.profiles().upsert(profile)
+                    profiles++
+                }
+            }
+            knownProfiles = db.profiles().list().map { it.id }.toSet() + com.gtarayici.browser.data.DEFAULT_PROFILE_ID
+
+            val existingBookmarks = db.bookmarks().everything().map { it.profileId to it.url }.toMutableSet()
+            content.optJSONArray("bookmarks").objects().forEach { o ->
+                val profileId = profileOf(o)
+                val url = o.optString("url")
+                if (url.isEmpty() || !existingBookmarks.add(profileId to url)) return@forEach
+                db.bookmarks().upsert(
+                    Bookmark(profileId = profileId, url = url, title = o.optString("title"), createdAt = o.optLong("createdAt"), folder = o.optString("folder")),
+                )
+                bookmarks++
+            }
+
+            content.optJSONArray("history").objects().forEach { o ->
+                val profileId = profileOf(o)
+                val url = o.optString("url")
+                if (url.isEmpty() || db.history().find(profileId, url) != null) return@forEach
+                db.history().upsert(HistoryEntry(profileId, url, o.optString("title"), o.optLong("lastVisited"), o.optInt("visitCount", 1)))
+                history++
+            }
         }
 
         val existingLinks = components.vpn.servers.value.map { it.link }.toSet()

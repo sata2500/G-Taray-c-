@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ana ekran arama çubuğu (RemoteViews): renkler telefonun duvar kâğıdından gelir (Android 12+). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_gravity="center"
+        android:background="@drawable/widget_background"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingEnd="4dp">
+
+        <TextView
+            android:id="@+id/widget_search"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="?android:attr/selectableItemBackground"
+            android:drawablePadding="12dp"
+            android:ellipsize="end"
+            android:gravity="center_vertical"
+            android:maxLines="1"
+            android:paddingStart="20dp"
+            android:paddingEnd="8dp"
+            android:text="@string/search_hint"
+            android:textColor="@color/widget_text"
+            android:textSize="16sp" />
+
+        <ImageButton
+            android:id="@+id/widget_private"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/menu_new_private_tab"
+            android:src="@drawable/ic_widget_private" />
+
+        <ImageButton
+            android:id="@+id/widget_qr"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/menu_scan_qr"
+            android:src="@drawable/ic_widget_qr" />
+    </LinearLayout>
+</FrameLayout>

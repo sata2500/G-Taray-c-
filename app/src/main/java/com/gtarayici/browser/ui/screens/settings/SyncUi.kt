@@ -40,7 +40,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -92,7 +91,8 @@ fun rememberSyncUi(): SyncUi {
     val components = context.components
     val sync = components.sync
     val messenger = components.messenger
-    val scope = rememberCoroutineScope()
+    // Ekran kapansa da iş yarıda kalmaz (silme, içe aktarma, "Geri al").
+    val scope = components.applicationScope
     val status by sync.status.collectAsState()
     val choices by sync.choices.collectAsState()
     var dialog by remember { mutableStateOf<SyncDialog?>(null) }

@@ -1,5 +1,6 @@
 package com.gtarayici.browser.vpn
 
+import com.gtarayici.browser.catching
 import com.gtarayici.browser.ui.feedback.UiText
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -68,7 +69,7 @@ class VpnCore(private val context: Context, private val scope: CoroutineScope) {
         }
         job = scope.launch {
             _state.value = VpnCoreState.Downloading(0f)
-            val result = runCatching {
+            val result = catching {
                 withContext(Dispatchers.IO) {
                     val suffix = "-VPN-${Updater.preferredAbi()}-core.apk"
                     val version = BuildConfig.VERSION_NAME.substringBefore('-')

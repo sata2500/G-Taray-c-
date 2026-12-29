@@ -1,5 +1,6 @@
 package com.gtarayici.browser.update
 
+import com.gtarayici.browser.catching
 import com.gtarayici.browser.components
 import com.gtarayici.browser.ui.feedback.UiText
 import android.content.BroadcastReceiver
@@ -77,7 +78,7 @@ class Updater(private val context: Context, private val settings: AppSettings, p
         if (job?.isActive == true) return
         job = scope.launch {
             _state.value = UpdateState.Checking
-            val result = runCatching { withContext(Dispatchers.IO) { fetchLatest() } }
+            val result = catching { withContext(Dispatchers.IO) { fetchLatest() } }
             // Başarısız denetim bir günü harcamaz: bağlantı yokken açılan uygulama birkaç saat sonra yeniden dener.
             val now = System.currentTimeMillis()
             prefs.edit { putLong(KEY_LAST_CHECK, if (result.isSuccess) now else now - FAILED_CHECK_CREDIT_MS) }
@@ -127,7 +128,7 @@ class Updater(private val context: Context, private val settings: AppSettings, p
         job = scope.launch {
             _prompt.value = true
             _state.value = UpdateState.Downloading(release, 0f)
-            val result = runCatching {
+            val result = catching {
                 withContext(Dispatchers.IO) {
                     val file = download(release)
                     verify(file)

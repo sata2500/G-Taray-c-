@@ -35,7 +35,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -58,7 +57,8 @@ fun BookmarksScreen(onOpen: (String) -> Unit, onBack: () -> Unit) {
     val dao = context.components.database.bookmarks()
     val profileId = context.components.profiles.active.collectAsState().value.id
     val bookmarks by remember(profileId) { dao.all(profileId) }.collectAsState(initial = emptyList())
-    val scope = rememberCoroutineScope()
+    // Ekran kapansa da iş yarıda kalmaz (silme, içe aktarma, "Geri al").
+    val scope = context.components.applicationScope
     var filter by remember { mutableStateOf("") }
     var folder by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf<Bookmark?>(null) }

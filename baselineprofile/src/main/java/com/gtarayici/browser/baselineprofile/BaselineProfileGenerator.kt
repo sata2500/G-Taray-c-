@@ -6,23 +6,39 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Açılış ve sık kullanılan ekranların kod yollarını toplayıp Baseline Profile üretir. */
+/** Açılış ve sık kullanılan ekranların kod yollarını toplayıp Baseline Profile üretir (bkz. .github/scripts/acilis-profili.sh). */
 @RunWith(AndroidJUnit4::class)
 class BaselineProfileGenerator {
     @get:Rule
     val rule = BaselineProfileRule()
 
+    /** Yalnızca açılış: bu yollar ayrıca paketin en başına dizilir (Startup Profile), bu yüzden kısa tutulur. */
     @Test
-    // Her yinelemede Gecko içeren büyük APK yeniden derlendiği için yineleme sayısı sınırlı tutulur (~7 dk/yineleme).
-    fun generate() = rule.collect(
+    fun startup() = rule.collect(
         packageName = TARGET_PACKAGE,
-        maxIterations = 3,
+        maxIterations = 4,
         stableIterations = 2,
         includeInStartupProfile = true,
     ) {
         pressHome()
         startActivityAndWait()
         skipOnboarding()
+        device.waitForIdle()
+    }
+
+    /** Sık kullanılan ekranlar: önceden derlenir ama açılış dizilimine girmez. */
+    @Test
+    fun journeys() = rule.collect(
+        packageName = TARGET_PACKAGE,
+        maxIterations = 3,
+        stableIterations = 2,
+        includeInStartupProfile = false,
+    ) {
+        pressHome()
+        startActivityAndWait()
+        skipOnboarding()
         commonJourney()
+        browseJourney()
+        settingsJourney()
     }
 }

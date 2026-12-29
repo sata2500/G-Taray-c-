@@ -19,15 +19,55 @@ fun MacrobenchmarkScope.skipOnboarding() {
 fun MacrobenchmarkScope.commonJourney() {
     device.wait(Until.findObject(By.desc("Menü")), WAIT_MS)?.let { menu ->
         menu.click()
-        device.wait(Until.findObject(By.text("Ayarlar")), WAIT_MS)?.click()
+        device.wait(Until.findObject(By.text("Ayarlar")), WAIT_MS)
         device.waitForIdle()
         device.pressBack()
         device.waitForIdle()
     }
-    device.wait(Until.findObject(By.descContains("sekme")), WAIT_MS)?.let { tabs ->
+    device.wait(Until.findObject(By.descStartsWith("Sekmeler")), WAIT_MS)?.let { tabs ->
         tabs.click()
         device.waitForIdle()
         device.pressBack()
         device.waitForIdle()
     }
+}
+
+/** Adres yazma, sayfa açma ve kaydırma, menüdeki listeler. */
+fun MacrobenchmarkScope.browseJourney() {
+    val middle = device.displayWidth / 2
+    device.wait(Until.findObject(By.textStartsWith("Ara veya adres gir")), WAIT_MS)?.click()
+    device.waitForIdle()
+    device.executeShellCommand("input text example.com")
+    device.waitForIdle()
+    device.pressEnter()
+    device.wait(Until.findObject(By.textContains("Example Domain")), 15_000L)
+    repeat(2) {
+        device.swipe(middle, device.displayHeight * 3 / 4, middle, device.displayHeight / 4, 12)
+        device.swipe(middle, device.displayHeight / 4, middle, device.displayHeight * 3 / 4, 12)
+    }
+    device.waitForIdle()
+    for (item in listOf("Geçmiş", "Yer imleri", "İndirilenler")) openFromMenu(item)
+}
+
+fun MacrobenchmarkScope.settingsJourney() {
+    openFromMenu("Ayarlar") {
+        for (page in listOf("Reflex koruması", "Görünüm")) {
+            device.wait(Until.findObject(By.text(page)), WAIT_MS)?.click() ?: continue
+            device.waitForIdle()
+            device.pressBack()
+            device.waitForIdle()
+        }
+    }
+}
+
+private fun MacrobenchmarkScope.openFromMenu(item: String, inside: () -> Unit = {}) {
+    device.wait(Until.findObject(By.desc("Menü")), WAIT_MS)?.click() ?: return
+    val target = device.wait(Until.findObject(By.text(item)), WAIT_MS)
+    if (target != null) {
+        target.click()
+        device.waitForIdle()
+        inside()
+    }
+    device.pressBack()
+    device.waitForIdle()
 }

@@ -24,7 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
@@ -57,7 +56,8 @@ fun rememberBackupUi(): BackupUi {
     val components = context.components
     val manager = components.backup
     val messenger = components.messenger
-    val scope = rememberCoroutineScope()
+    // Ekran kapansa da iş yarıda kalmaz (silme, içe aktarma, "Geri al").
+    val scope = components.applicationScope
     var options by remember { mutableStateOf<BackupOptions?>(null) }
     var askOptions by remember { mutableStateOf(false) }
     var restoreText by remember { mutableStateOf<String?>(null) }

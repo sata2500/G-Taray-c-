@@ -94,6 +94,11 @@ android {
         }
     }
 
+    // Kütüphaneler 100'den fazla dilde metin getirir; uygulama Türkçedir (İngilizce, telefonun dili başkaysa yedek).
+    androidResources {
+        localeFilters += listOf("tr", "en")
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true

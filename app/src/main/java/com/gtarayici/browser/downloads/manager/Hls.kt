@@ -1,5 +1,6 @@
 package com.gtarayici.browser.downloads.manager
 
+import com.gtarayici.browser.catching
 import java.io.IOException
 import java.io.OutputStream
 import java.net.URI
@@ -229,12 +230,12 @@ class HlsDownloader(
 
     /** İndirmeden önce kalite seçtirmek için; akış okunamazsa null. */
     suspend fun qualities(url: String, context: RequestContext): Qualities? = withContext(Dispatchers.IO) {
-        runCatching {
+        catching {
             val (body, base) = text(url, context)
             if (DashParser.looksLike(body)) {
                 val manifest = DashParser.parse(body, base)
                 val choices = manifest.choices()
-                return@runCatching Qualities(
+                return@catching Qualities(
                     choices.takeIf { it.size > 1 }.orEmpty(), manifest.seconds,
                     live = manifest.live, protected = manifest.protectedOnly,
                 )
@@ -244,7 +245,7 @@ class HlsDownloader(
                 is HlsPlaylist.Master -> {
                     val choices = HlsParser.choices(playlist)
                     val smallest = choices.lastOrNull()?.let { variant ->
-                        runCatching { playlist(variant.url, context) as? HlsPlaylist.Media }.getOrNull()
+                        catching { playlist(variant.url, context) as? HlsPlaylist.Media }.getOrNull()
                     }
                     Qualities(
                         choices.takeIf { it.size > 1 }.orEmpty(), smallest?.duration ?: 0.0,

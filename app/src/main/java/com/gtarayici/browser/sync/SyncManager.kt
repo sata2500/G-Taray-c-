@@ -1,5 +1,6 @@
 package com.gtarayici.browser.sync
 
+import com.gtarayici.browser.catching
 import android.content.Context
 import androidx.core.content.edit
 import com.gtarayici.browser.BuildConfig
@@ -103,7 +104,7 @@ class SyncManager(
     }
 
     /** Yeni eşitleme başlatır: anahtar üretir, sunucuda hesabı açar ve ilk eşitlemeyi yapar. */
-    suspend fun create(serverInput: String): Result<SyncKey> = runCatching {
+    suspend fun create(serverInput: String): Result<SyncKey> = catching {
         val server = SyncLink.normalizeServer(serverInput) ?: throw IllegalArgumentException("adres")
         val key = SyncKey.generate()
         HttpSyncTransport(server, key.derive(), proxy).account(create = true)
@@ -112,14 +113,14 @@ class SyncManager(
     }.onSuccess { scope.launch { syncNow() } }
 
     /** Bu cihazı mevcut bir eşitlemeye bağlar. Hesap yoksa (anahtar ya da adres yanlış) hata döner. */
-    suspend fun join(serverInput: String, key: SyncKey): Result<Unit> = runCatching {
+    suspend fun join(serverInput: String, key: SyncKey): Result<Unit> = catching {
         val server = SyncLink.normalizeServer(serverInput) ?: throw IllegalArgumentException("adres")
         HttpSyncTransport(server, key.derive(), proxy).account(create = false)
         save(server, key)
     }.onSuccess { scope.launch { syncNow() } }
 
     /** Bu cihazda eşitlemeyi kapatır; [deleteRemote] ise sunucudaki bütün eşitleme verisi de silinir. */
-    suspend fun disconnect(deleteRemote: Boolean): Result<Unit> = runCatching {
+    suspend fun disconnect(deleteRemote: Boolean): Result<Unit> = catching {
         mutex.withLock {
             val server = server()
             val key = key()
@@ -165,7 +166,7 @@ class SyncManager(
         }
         _status.value = SyncStatus.Running
         val keys = key.derive()
-        runCatching {
+        catching {
             withContext(Dispatchers.IO) {
                 val state = loadState()?.takeIf { it.account == keys.account } ?: SyncState(account = keys.account)
                 val engine = SyncEngine(SyncCrypto(keys), HttpSyncTransport(server, keys, proxy))

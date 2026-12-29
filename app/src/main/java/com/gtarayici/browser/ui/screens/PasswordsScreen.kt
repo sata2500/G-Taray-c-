@@ -44,7 +44,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -119,7 +118,8 @@ private fun PasswordList(onOpen: (String) -> Unit, modifier: Modifier) {
     var selected by remember { mutableStateOf<SavedLogin?>(null) }
     var editing by remember { mutableStateOf<SavedLogin?>(null) }
     var adding by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
+    // Ekran kapansa da iş yarıda kalmaz (silme, içe aktarma, "Geri al").
+    val scope = components.applicationScope
 
     val delete = { login: SavedLogin ->
         selected = null
@@ -357,7 +357,10 @@ private fun LoginEditDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     trailingIcon = {
                         IconButton(onClick = { reveal = !reveal }) {
-                            Icon(if (reveal) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, contentDescription = null)
+                            Icon(
+                                if (reveal) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                stringResource(if (reveal) R.string.passwords_hide else R.string.passwords_show),
+                            )
                         }
                     },
                 )

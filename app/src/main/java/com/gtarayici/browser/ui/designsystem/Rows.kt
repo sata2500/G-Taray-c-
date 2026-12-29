@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -52,7 +53,7 @@ fun SectionHeader(text: String, modifier: Modifier = Modifier) {
         style = MaterialTheme.typography.titleMedium,
         fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurface,
-        modifier = modifier.padding(start = Spacing.lg + Spacing.xs, end = Spacing.lg, top = Spacing.xl, bottom = Spacing.sm),
+        modifier = modifier.semantics { heading() }.padding(start = Spacing.lg + Spacing.xs, end = Spacing.lg, top = Spacing.xl, bottom = Spacing.sm),
     )
 }
 

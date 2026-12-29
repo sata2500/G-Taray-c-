@@ -810,6 +810,100 @@ def password():
     see(r"(Gizli sekmedesiniz|Gizli arama yap veya adres gir)", 15)
 
 
+def typed():
+    """Adres alanında yazan metin."""
+    fields = [n for n in s.nodes() if n.cls == "EditText"]
+    return fields[0].text if fields else None
+
+
+@step("Adres tamamlama")
+def completion():
+    for page in ("index.html", "ikinci.html", "index.html"):
+        open_url(f"{SITE}/{page}")
+        time.sleep(4)
+    start(action="NEW_TAB")
+    time.sleep(2)
+    type_text("10.0")
+    time.sleep(3)
+    shot("tamamlama")
+    say(f"  alandaki metin: {typed()!r}")
+    key("KEYCODE_ENTER")
+    see(r"Deneme Sitesi", 30)  # "10.0" aranmadı, tamamlanan site açıldı
+    start(action="NEW_TAB")
+    time.sleep(2)
+    type_text("10.0")
+    time.sleep(2)
+    key("KEYCODE_DEL")
+    time.sleep(1)
+    now = typed()
+    if not now or "10.0" not in now or "10.0.2" in now:
+        raise Missing(f"silme tuşu tamamlamayı kaldırmadı: {now!r}")
+    type_text(" kedi")
+    time.sleep(3)
+    shot("oneriler")
+    say(f"  silip yazınca: {typed()!r}")
+
+
+@step("Geçmişte arama")
+def history_search():
+    menu(r"Geçmiş")
+    see(r"İkinci Sayfa")
+    field = next((n for n in s.nodes() if n.cls == "EditText"), None)
+    if not field:
+        raise Missing("arama alanı yok")
+    s.click(*field.center)
+    type_text("ikinci")
+    see(r"İkinci Sayfa")
+    time.sleep(2)
+    if find(r"Deneme Sitesi", 0):
+        raise Missing("süzme çalışmadı")
+
+
+@step("Silinen parolayı ekrandan çıkınca geri alma")
+def undo_after_leaving():
+    menu(r"Ayarlar")
+    tap(r"Kilit ve parolalar", scroll=4)
+    tap(r"Parolalar", scroll=4)
+    tap(r"Parola ekle")
+    fill_fields("ornek.com", 3)
+    tap(r"Kaydet")
+    tap(r"ornek\.com")
+    tap(r"Sil", wait=0.5)
+    back()
+    if not find(r"Geri al", 3):
+        raise Missing("geri al düğmesi yok")
+    tap(r"Geri al")
+    tap(r"Parolalar", scroll=4)
+    see(r"ornek\.com", 10)
+
+
+@step("Seçili metinle arama")
+def process_text():
+    sh(f"am start -W -n {s.ACT} -a android.intent.action.PROCESS_TEXT -t text/plain --es android.intent.extra.PROCESS_TEXT '10.0.2.2:8099/ikinci.html'")
+    time.sleep(2)
+    s.allow_if_asked()
+    see(r"Buraya bağlantıyla.*", 30)
+
+
+@step("Ana ekran arama çubuğu")
+def widget():
+    menu(r"Ayarlar")
+    tap(r"Arama ve bağlantılar", scroll=4)
+    tap(r"Ana ekrana arama çubuğu ekle", scroll=6, wait=4)
+    shot("parcacik-onizleme")
+    tap(r"(Add to home screen|Add automatically|Add|Ana ekrana ekle|Otomatik olarak ekle|Ekle)", wait=3)
+    key("KEYCODE_HOME")
+    time.sleep(3)
+    for _ in range(3):
+        if find(r"Ara veya adres gir", 2):
+            break
+        sh(f"input swipe {int(s.W * 0.85)} {int(s.H * 0.5)} {int(s.W * 0.15)} {int(s.H * 0.5)} 250")
+    shot("parcacik")
+    tap(r"Ara veya adres gir", wait=3)
+    if not typed() and PKG not in sh("dumpsys activity activities | grep -E 'ResumedActivity' | head -2"):
+        raise Missing("arama açılmadı")
+
+
 @step("Yedek oluşturma")
 def backup():
     menu(r"Ayarlar")
@@ -1799,6 +1893,7 @@ PARTS = {
     "hiz": [speed_file, speed_stream],
     "duraklat": [pause_resume, download_kill],
     "indirme": [download, detect_video, detect_stream, detect_dash],
+    "adres": [completion, history_search, undo_after_leaving, process_text, widget, backup],
     "ayarlar": [settings, reflex_settings, theme, settings_search, backup, password],
     "araclar": [settings, reflex_settings, theme, settings_search, extensions, adblock, translate, qr, guide, report, page_tools, menu_edit, hostile_intents,
                 backup, vpn, password, monkey],

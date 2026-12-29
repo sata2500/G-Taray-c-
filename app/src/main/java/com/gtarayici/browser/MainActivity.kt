@@ -564,15 +564,22 @@ class MainActivity : AppCompatActivity() {
             ACTION_OPEN_DOWNLOADS -> controller.open(Overlay.DOWNLOADS)
             ACTION_OPEN_VPN -> controller.open(Overlay.VPN)
             ACTION_OPEN_READING -> controller.open(Overlay.READING)
-            ACTION_NEW_TAB -> controller.newTab(private = false)
+            ACTION_NEW_TAB -> {
+                // Ana ekrandan her arayışta boş bir sekme daha birikmesin: açık boş sekme varsa o kullanılır.
+                val tab = components.store.state.selectedTab
+                val blank = tab != null && !tab.content.private && tab.content.url == "about:blank" &&
+                    tab.contextId == components.profiles.activeProfile.contextId
+                if (blank) controller.open(Overlay.SEARCH) else controller.newTab(private = false)
+            }
             ACTION_NEW_PRIVATE_TAB -> controller.newTab(private = true)
             ACTION_SCAN_QR -> controller.openQrScanner()
             Intent.ACTION_WEB_SEARCH -> {
                 val query = intent.getStringExtra(SearchManager.QUERY) ?: return
                 controller.loadUrl(components.settings.searchEngine.value.searchUrl(query), inNewTab = true)
             }
-            Intent.ACTION_SEND -> {
-                val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim() ?: return
+            Intent.ACTION_SEND, Intent.ACTION_PROCESS_TEXT -> {
+                val extra = if (intent.action == Intent.ACTION_SEND) Intent.EXTRA_TEXT else Intent.EXTRA_PROCESS_TEXT
+                val text = intent.getCharSequenceExtra(extra)?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: return
                 val normalized = if (URLStringUtils.isURLLike(text)) URLStringUtils.toNormalizedURL(text) else null
                 // Paylaşılan metin web adresi değilse (ör. file:// ya da about:config) aranır, açılmaz.
                 val url = normalized?.takeIf { ExternalUrls.isAllowed(it) }

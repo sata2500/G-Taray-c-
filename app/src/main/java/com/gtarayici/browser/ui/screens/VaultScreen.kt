@@ -62,7 +62,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -141,7 +140,8 @@ private fun VaultContent(openId: String?, canLock: Boolean, onBack: () -> Unit) 
     val context = LocalContext.current
     val components = context.components
     val vault = components.vault
-    val scope = rememberCoroutineScope()
+    // Ekran kapansa da iş yarıda kalmaz (silme, içe aktarma, "Geri al").
+    val scope = components.applicationScope
     LaunchedEffect(Unit) { vault.load() }
     val items by vault.items.collectAsState()
     var filter by remember { mutableStateOf(VaultFilter.ALL) }
@@ -309,7 +309,8 @@ internal fun VaultActions(item: VaultItem, onDismiss: () -> Unit, onDeleted: () 
     val context = LocalContext.current
     val components = context.components
     val vault = components.vault
-    val scope = rememberCoroutineScope()
+    // Ekran kapansa da iş yarıda kalmaz (silme, içe aktarma, "Geri al").
+    val scope = components.applicationScope
     var confirm by remember { mutableStateOf<String?>(null) }
     var renaming by remember { mutableStateOf(false) }
 

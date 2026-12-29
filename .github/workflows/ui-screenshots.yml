@@ -23,10 +23,17 @@ jobs:
     if: startsWith(github.event.inputs.senaryo, 'canli')
     uses: ./.github/workflows/canli-test.yml
     with:
-      bolumler: ${{ github.event.inputs.senaryo == 'canli' && '["gezinme","dosya","araclar"]' || (github.event.inputs.senaryo == 'canli-dosya' && '["dosya"]' || github.event.inputs.senaryo == 'canli-duraklat' && '["duraklat"]' || github.event.inputs.senaryo == 'canli-yenilik' && '["yenilik"]' || github.event.inputs.senaryo == 'canli-vpn' && '["vpn"]' || github.event.inputs.senaryo == 'canli-tor' && '["tor"]' || github.event.inputs.senaryo == 'canli-reflex' && '["reflex"]' || github.event.inputs.senaryo == 'canli-gizli' && '["gizli"]' || github.event.inputs.senaryo == 'canli-donma' && '["donma"]' || github.event.inputs.senaryo == 'canli-hareket' && '["hareket"]' || github.event.inputs.senaryo == 'canli-shorts' && '["shorts"]' || github.event.inputs.senaryo == 'canli-gezinme' && '["gezinme"]' || github.event.inputs.senaryo == 'canli-oynatici' && '["oynatici"]' || github.event.inputs.senaryo == 'canli-hiz' && '["hiz"]' || github.event.inputs.senaryo == 'canli-haber' && '["haber"]' || github.event.inputs.senaryo == 'canli-indirme' && '["indirme"]' || github.event.inputs.senaryo == 'canli-ayarlar' && '["ayarlar"]' || github.event.inputs.senaryo == 'canli-araclar' && '["araclar"]' || '["gezinme"]') }}
+      bolumler: ${{ github.event.inputs.senaryo == 'canli' && '["gezinme","dosya","araclar"]' || (github.event.inputs.senaryo == 'canli-dosya' && '["dosya"]' || github.event.inputs.senaryo == 'canli-duraklat' && '["duraklat"]' || github.event.inputs.senaryo == 'canli-yenilik' && '["yenilik"]' || github.event.inputs.senaryo == 'canli-vpn' && '["vpn"]' || github.event.inputs.senaryo == 'canli-tor' && '["tor"]' || github.event.inputs.senaryo == 'canli-reflex' && '["reflex"]' || github.event.inputs.senaryo == 'canli-gizli' && '["gizli"]' || github.event.inputs.senaryo == 'canli-donma' && '["donma"]' || github.event.inputs.senaryo == 'canli-hareket' && '["hareket"]' || github.event.inputs.senaryo == 'canli-shorts' && '["shorts"]' || github.event.inputs.senaryo == 'canli-gezinme' && '["gezinme"]' || github.event.inputs.senaryo == 'canli-oynatici' && '["oynatici"]' || github.event.inputs.senaryo == 'canli-hiz' && '["hiz"]' || github.event.inputs.senaryo == 'canli-haber' && '["haber"]' || github.event.inputs.senaryo == 'canli-indirme' && '["indirme"]' || github.event.inputs.senaryo == 'canli-adres' && '["adres"]' || github.event.inputs.senaryo == 'canli-ayarlar' && '["ayarlar"]' || github.event.inputs.senaryo == 'canli-araclar' && '["araclar"]' || '["gezinme"]') }}
+
+  # Açılış profili: "profil-uret" yeni profil üretir (günlüğe basar), "profil-olc" profilsiz/profilli açılışı ölçer.
+  profil:
+    if: startsWith(github.event.inputs.senaryo, 'profil')
+    uses: ./.github/workflows/acilis-profili.yml
+    with:
+      is: ${{ github.event.inputs.senaryo }}
 
   shots:
-    if: "!startsWith(github.event.inputs.senaryo, 'canli')"
+    if: "!startsWith(github.event.inputs.senaryo, 'canli') && !startsWith(github.event.inputs.senaryo, 'profil')"
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:

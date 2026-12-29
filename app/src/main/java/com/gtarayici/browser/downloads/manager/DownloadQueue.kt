@@ -1,5 +1,6 @@
 package com.gtarayici.browser.downloads.manager
 
+import com.gtarayici.browser.catching
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
@@ -736,7 +737,7 @@ class DownloadQueue(
     private suspend fun worthSplitting(runtime: Runtime): Boolean {
         val request = runtime.request
         if (!request.url.startsWith("http")) return false
-        val probe = runtime.probe ?: runCatching { segmentedFor(request.context).probe(request.url, request.context) }.getOrNull() ?: return false
+        val probe = runtime.probe ?: catching { segmentedFor(request.context).probe(request.url, request.context) }.getOrNull() ?: return false
         if (!shouldSplit(request.mime, probe, connections())) return false
         runtime.probe = probe
         runCatching { request.response?.close() }

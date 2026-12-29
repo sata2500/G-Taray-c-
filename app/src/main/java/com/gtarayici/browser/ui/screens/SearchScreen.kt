@@ -68,7 +68,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
@@ -77,6 +84,7 @@ import androidx.compose.ui.unit.dp
 import com.gtarayici.browser.R
 import com.gtarayici.browser.components
 import com.gtarayici.browser.search.SearchEngine
+import com.gtarayici.browser.search.HistoryIndex
 import com.gtarayici.browser.search.TextMatch
 import com.gtarayici.browser.search.UrlInput
 import kotlinx.coroutines.delay
@@ -130,6 +138,25 @@ private fun startSuggestions(
     return sites + searches + pages
 }
 
+/** Yazılanın ardına tamamlamayı soluk harflerle çizer; giriş alanındaki metin değişmez. */
+private class CompletionTransformation(private val suffix: String, private val color: Color) : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        if (suffix.isEmpty()) return TransformedText(text, OffsetMapping.Identity)
+        val typed = text.length
+        val shown = buildAnnotatedString {
+            append(text)
+            withStyle(SpanStyle(color = color)) { append(suffix) }
+        }
+        return TransformedText(
+            shown,
+            object : OffsetMapping {
+                override fun originalToTransformed(offset: Int) = offset
+                override fun transformedToOriginal(offset: Int) = offset.coerceAtMost(typed)
+            },
+        )
+    }
+}
+
 /**
  * Adres/arama giriş ekranı. Giriş alanı başparmağa yakın olsun diye altta durur;
  * öneriler (yer imleri ve geçmiş) hemen üstünde listelenir.
@@ -165,7 +192,22 @@ fun SearchScreen(
 
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
-    LaunchedEffect(value.text) {
+    // Geçmiş ve yer imleri ekran açılınca bir kez okunup arka planda dizine alınır; her harfte yeniden okunmaz.
+    var index by remember(profileId, private) { mutableStateOf(if (private) HistoryIndex.EMPTY else null) }
+    LaunchedEffect(profileId, private) {
+        if (private) return@LaunchedEffect
+        index = withContext(Dispatchers.Default) {
+            HistoryIndex.build(db.history().candidates(profileId), db.bookmarks().list(profileId), System.currentTimeMillis())
+        }
+    }
+    // Yazarken sitenin adı soluk harflerle tamamlanır; metnin kendisi değişmediği için klavyeyle çakışmaz.
+    // Silme tuşu önce tamamlamayı kaldırır ("you" yazıp aramak isteyen için), yeni harf geri getirir.
+    var completing by remember { mutableStateOf(false) }
+    val completion = remember(value.text, value.selection, completing, index) {
+        index?.takeIf { completing && value.selection.collapsed && value.selection.end == value.text.length }?.complete(value.text)
+    }
+
+    LaunchedEffect(value.text, index) {
         val query = value.text.trim()
         if (query.isEmpty() || query == initialUrl) {
             // Henüz bir şey yazılmadı: sık ziyaret edilenler, son aramalar ve son sayfalar (gizli modda gösterilmez).
@@ -185,11 +227,12 @@ fun SearchScreen(
             suggestions = clipboard + if (private) {
                 emptyList()
             } else {
-                startSuggestions(db.history().recent(profileId, 500).first(), hiddenSites, initialUrl, engine)
+                val recent = db.history().recent(profileId, 500).first()
+                withContext(Dispatchers.Default) { startSuggestions(recent, hiddenSites, initialUrl, engine) }
             }
             return@LaunchedEffect
         }
-        delay(120)
+        delay(80)
         val list = mutableListOf<Suggestion>()
         val shortcut = SearchShortcuts.resolve(query)
         if (shortcut != null) {
@@ -213,17 +256,10 @@ fun SearchScreen(
                 )
             }
         if (!private) {
-            db.bookmarks().list(profileId).asSequence()
-                .filter { TextMatch.matches(query, it.title, it.url) }.take(4).forEach {
-                    if (list.none { s -> s.target == it.url }) {
-                        list += Suggestion(Icons.Rounded.Bookmark, it.title, UrlInput.displayUrl(it.url), it.url)
-                    }
-                }
-            db.history().candidates(profileId).asSequence()
-                .filter { TextMatch.matches(query, it.title, it.url) }.take(6).forEach { h ->
-                if (list.none { it.target == h.url }) {
-                    list += Suggestion(Icons.Rounded.History, h.title.ifBlank { h.url }, UrlInput.displayUrl(h.url), h.url)
-                }
+            val hits = index?.let { withContext(Dispatchers.Default) { it.search(query, limit = 8) } }.orEmpty()
+            hits.filter { hit -> list.none { it.target == hit.url } }.forEach { hit ->
+                val icon = if (hit.bookmark) Icons.Rounded.Bookmark else Icons.Rounded.History
+                list += Suggestion(icon, hit.title.ifBlank { hit.url }, UrlInput.displayUrl(hit.url), hit.url)
             }
         }
         suggestions = list
@@ -239,6 +275,7 @@ fun SearchScreen(
         }
     }
 
+    val ghost = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
     val onBackdrop = com.gtarayici.browser.ui.designsystem.LocalBackdropBehind.current
     Surface(Modifier.fillMaxSize(), color = if (onBackdrop) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxSize()) {
@@ -301,8 +338,19 @@ fun SearchScreen(
                 }
                 TextField(
                     value = value,
-                    onValueChange = { value = it },
+                    onValueChange = { new ->
+                        when {
+                            new.text == value.text -> value = new
+                            // Tamamlama görünürken silme tuşu harf silmez, yalnızca tamamlamayı kaldırır.
+                            completion != null && new.text == value.text.dropLast(1) -> completing = false
+                            else -> {
+                                completing = new.text.length > value.text.length || value.selection.length > 0 && new.text.isNotEmpty()
+                                value = new
+                            }
+                        }
+                    },
                     singleLine = true,
+                    visualTransformation = remember(completion, ghost) { CompletionTransformation(completion?.suffix.orEmpty(), ghost) },
                     placeholder = {
                         Text(stringResource(if (private) R.string.private_search_hint else R.string.search_hint))
                     },
@@ -325,6 +373,7 @@ fun SearchScreen(
                     keyboardActions = KeyboardActions(onGo = {
                         val text = value.text
                         if (text.isBlank()) return@KeyboardActions
+                        completion?.let { return@KeyboardActions onOpenUrl(it.url) }
                         // "yt kedi" gibi kısayollar doğrudan o sitede arar.
                         SearchShortcuts.resolve(text)?.let { (site, query) -> onOpenUrl(site.url(query)) } ?: onSubmit(text)
                     }),

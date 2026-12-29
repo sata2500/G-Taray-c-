@@ -1,5 +1,6 @@
 package com.gtarayici.browser.ui.components
 
+import com.gtarayici.browser.catching
 import android.text.format.Formatter
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -151,7 +152,7 @@ fun PageDownloadsSheet(
             found.resources.filter { it.kind != MediaKind.IMAGE && it.kind != MediaKind.STREAM && it.size <= 0 }.take(40).map { resource ->
                 async {
                     gate.withPermit {
-                        runCatching { downloader.probe(resource.url, found.contextFor(resource, ctx)) }.getOrNull()?.total?.takeIf { it > 0 }?.let { sizes[resource.url] = it }
+                        catching { downloader.probe(resource.url, found.contextFor(resource, ctx)) }.getOrNull()?.total?.takeIf { it > 0 }?.let { sizes[resource.url] = it }
                     }
                 }
             }.awaitAll()

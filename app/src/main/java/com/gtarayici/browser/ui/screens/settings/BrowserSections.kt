@@ -36,6 +36,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.gtarayici.browser.R
+import com.gtarayici.browser.widget.SearchWidget
+import androidx.compose.material.icons.rounded.Widgets
 import com.gtarayici.browser.components
 import com.gtarayici.browser.links.AppLinksMode
 import com.gtarayici.browser.search.CustomSearch
@@ -86,6 +88,11 @@ internal fun searchSections(actions: SettingsActions): List<SettingSection> {
                     stringResource(if (isDefault) R.string.settings_default_browser_active else R.string.settings_default_browser_summary),
                     Icons.Rounded.OpenInBrowser,
                 ) { requestDefault() },
+                if (SearchWidget.canPin(context)) {
+                    SettingItem.Action(stringResource(R.string.settings_widget), stringResource(R.string.settings_widget_summary), Icons.Rounded.Widgets) {
+                        SearchWidget.pin(context)
+                    }
+                } else null,
                 SettingItem.Segments(
                     stringResource(R.string.settings_app_links),
                     stringResource(R.string.opt_apps_summary),

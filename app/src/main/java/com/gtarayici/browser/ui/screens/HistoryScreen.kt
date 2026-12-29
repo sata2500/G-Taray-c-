@@ -25,7 +25,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -39,7 +38,13 @@ import com.gtarayici.browser.search.UrlInput
 import com.gtarayici.browser.ui.designsystem.EmptyState
 import com.gtarayici.browser.ui.components.Favicon
 import com.gtarayici.browser.ui.designsystem.OverlayScaffold
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 @Composable
@@ -47,35 +52,49 @@ fun HistoryScreen(onOpen: (String) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val dao = context.components.database.history()
     val profileId = context.components.profiles.active.collectAsState().value.id
-    val entries by remember(profileId) { dao.recent(profileId) }.collectAsState(initial = emptyList())
-    val scope = rememberCoroutineScope()
     var filter by remember { mutableStateOf("") }
+    // Liste kaydırdıkça uzar; arama ise bütün geçmişte yapılır (eskiden ikisi de son 500 kayıtla sınırlıydı).
+    var limit by remember(profileId) { mutableIntStateOf(PAGE) }
+    val reach = if (filter.isBlank()) limit else Int.MAX_VALUE
+    val shown by remember(profileId, reach, filter) {
+        dao.recent(profileId, reach).map { all ->
+            val visible = if (filter.isBlank()) all else all.filter { TextMatch.matches(filter, it.title, it.url) }
+            HistoryPage(historyGroups(visible), total = all.size)
+        }.flowOn(Dispatchers.Default)
+    }.collectAsState(initial = null)
+    // Yeni sonuç gelene dek önceki liste kalır; her harfte boş ekran görünmez.
+    var page by remember(profileId) { mutableStateOf(HistoryPage(emptyList(), 0)) }
+    shown?.let { page = it }
+    val list = rememberLazyListState()
+    LaunchedEffect(list, profileId) {
+        snapshotFlow { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index to list.layoutInfo.totalItemsCount }
+            .collect { (last, count) -> if (last != null && count >= limit && last > count - 60) limit += PAGE }
+    }
+    // Ekran kapansa da iş yarıda kalmaz (silme, içe aktarma, "Geri al").
+    val scope = context.components.applicationScope
     var confirmClear by remember { mutableStateOf(false) }
 
     OverlayScaffold(
         title = stringResource(R.string.menu_history),
         onBack = onBack,
         actions = {
-            if (entries.isNotEmpty()) {
+            if (page.total > 0) {
                 IconButton(onClick = { confirmClear = true }) {
                     Icon(Icons.Rounded.DeleteSweep, stringResource(R.string.history_clear_all))
                 }
             }
         },
     ) { modifier ->
-        val visible = entries.filter {
-            filter.isBlank() || TextMatch.matches(filter, it.title, it.url)
-        }
         Column(modifier) {
-            if (entries.isNotEmpty()) FilterField(filter) { filter = it }
-            if (visible.isEmpty()) {
+            if (page.total > 0 || filter.isNotBlank()) FilterField(filter) { filter = it }
+            if (page.groups.isEmpty()) {
                 EmptyState(
                     stringResource(if (filter.isBlank()) R.string.history_empty else R.string.search_no_results),
                     icon = if (filter.isBlank()) Icons.Rounded.History else Icons.Rounded.SearchOff,
                 )
             } else {
-                LazyColumn {
-                    historyGroups(visible).forEach { (label, group) ->
+                LazyColumn(state = list) {
+                    page.groups.forEach { (label, group) ->
                         item(key = "day-$label") { DayHeader(stringResource(label)) }
                         items(group, key = { it.url }) { entry ->
                         ListRow(
@@ -128,6 +147,11 @@ fun HistoryScreen(onOpen: (String) -> Unit, onBack: () -> Unit) {
     }
 }
 
+
+private const val PAGE = 500
+
+/** Ekrandaki liste: günlere ayrılmış kayıtlar ve (süzmeden önceki) kayıt sayısı. */
+private class HistoryPage(val groups: List<Pair<Int, List<HistoryEntry>>>, val total: Int)
 
 /** Geçmişi "Bugün / Dün / Bu hafta / Bu ay / Daha eski" gruplarına ayırır (sıra korunur). */
 internal fun historyGroups(entries: List<HistoryEntry>, now: Long = System.currentTimeMillis()): List<Pair<Int, List<HistoryEntry>>> {

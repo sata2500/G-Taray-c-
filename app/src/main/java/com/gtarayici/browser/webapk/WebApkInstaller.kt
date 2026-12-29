@@ -1,5 +1,6 @@
 package com.gtarayici.browser.webapk
 
+import com.gtarayici.browser.catching
 import com.gtarayici.browser.components
 import com.gtarayici.browser.ui.feedback.UiText
 import androidx.core.graphics.createBitmap
@@ -118,7 +119,7 @@ class WebApkInstaller(private val context: Context, private val components: Comp
         } else {
             IconRequest(tab.content.url, size = IconRequest.Size.LAUNCHER)
         }
-        val icon = runCatching { components.icons.loadIcon(request).await() }.getOrNull()
+        val icon = catching { components.icons.loadIcon(request).await() }.getOrNull()
         val source = icon?.bitmap ?: tab.content.icon ?: return null
         val size = ADAPTIVE_SIZE
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -147,7 +148,7 @@ class WebApkInstaller(private val context: Context, private val components: Comp
         } else {
             IconRequest(tab.content.url, size = IconRequest.Size.LAUNCHER)
         }
-        val icon = runCatching { components.icons.loadIcon(request).await() }.getOrNull()
+        val icon = catching { components.icons.loadIcon(request).await() }.getOrNull()
         val source = icon?.bitmap ?: tab.content.icon
         val size = 192
         val output = createBitmap(size, size)

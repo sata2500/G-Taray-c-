@@ -1327,4 +1327,10 @@
     <string name="reader_volume_keys">Ses tuşlarıyla sayfa çevir</string>
     <string name="reader_keep_screen_on">Okurken ekran açık kalsın</string>
     <string name="reader_chapter_left">Bölümde ~%1$d dk</string>
+    <!-- Android ile bütünleşme -->
+    <string name="process_text_label">G-Tarayıcı\'da ara</string>
+    <string name="settings_widget">Ana ekrana arama çubuğu ekle</string>
+    <string name="settings_widget_summary">Uygulamayı açmadan arayın, gizli sekme açın, QR kod okutun</string>
+    <string name="widget_search_label">Arama çubuğu</string>
+    <string name="widget_search_description">Ana ekrandan arayın, gizli sekme açın ya da QR kod okutun</string>
 </resources>

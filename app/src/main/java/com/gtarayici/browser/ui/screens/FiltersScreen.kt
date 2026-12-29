@@ -30,7 +30,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -68,7 +67,8 @@ fun FiltersScreen(onBack: () -> Unit) {
     val messenger = components.messenger
     val saved by filters.saved.collectAsState()
     val session by filters.session.collectAsState()
-    val scope = rememberCoroutineScope()
+    // Ekran kapansa da iş yarıda kalmaz (silme, içe aktarma, "Geri al").
+    val scope = components.applicationScope
     var adding by rememberSaveable { mutableStateOf(false) }
 
     fun announce(added: Int, bad: Int) = when {

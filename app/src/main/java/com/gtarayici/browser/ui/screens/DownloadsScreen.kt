@@ -109,7 +109,7 @@ fun DownloadsScreen(
                     removing = null
                     val vaultItem = download.directoryPath?.takeIf { it.startsWith(com.gtarayici.browser.vault.Vault.DOWNLOAD_PREFIX) }
                     val deleted = if (vaultItem != null) {
-                        scope.launch { components.vault.delete(vaultItem.removePrefix(com.gtarayici.browser.vault.Vault.DOWNLOAD_PREFIX)) }
+                        components.applicationScope.launch { components.vault.delete(vaultItem.removePrefix(com.gtarayici.browser.vault.Vault.DOWNLOAD_PREFIX)) }
                         true
                     } else {
                         DownloadedFiles.delete(context, download.fileName, download.directoryPath)
