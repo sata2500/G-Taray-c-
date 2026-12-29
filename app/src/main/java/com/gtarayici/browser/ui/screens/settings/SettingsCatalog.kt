@@ -9,6 +9,7 @@ import androidx.compose.material.icons.automirrored.rounded.Help
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PhonelinkSetup
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shield
@@ -49,6 +50,7 @@ enum class SettingsPage(
     BACKUP(Icons.Rounded.Backup, R.string.page_backup, R.string.page_backup_summary, 0xFF3F72C9, SettingsGroup.APP),
     STORAGE(Icons.Rounded.Storage, R.string.page_storage, R.string.page_storage_summary, 0xFF2F8A52, SettingsGroup.APP),
     HELP(Icons.AutoMirrored.Rounded.Help, R.string.page_help, R.string.page_help_summary, 0xFFD8901C, SettingsGroup.APP),
+    BRIDGE(Icons.Rounded.PhonelinkSetup, R.string.bridge_title, R.string.bridge_summary, 0xFF2A8C9A, SettingsGroup.APP),
     ABOUT(Icons.Rounded.Info, R.string.page_about, R.string.page_about_summary, 0xFF67707C, SettingsGroup.APP),
     ;
 

@@ -38,7 +38,7 @@ class BridgePolicy(
     /** Ayrı ekran açıksa onun numarası: dokunma, açma ve ekran görüntüsü oraya yönlendirilir. */
     private val display: () -> Int? = { null },
 ) {
-    private val apps = LinkedHashSet<String>()
+    private val apps = java.util.concurrent.CopyOnWriteArraySet<String>()
 
     init {
         apps += if (scope == BridgeScope.DEBUG_APP) setOf(DEBUG_APP) else chosen

@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cihaz köprüsü (geliştirici özelliği) -->
+<resources>
+    <string name="bridge_title">Cihaz köprüsü</string>
+    <string name="bridge_summary">Uygulamanızı uzaktan denetmek için tek kullanımlık bağlantı</string>
+    <string name="bridge_status_on">Açık</string>
+    <string name="bridge_status_waiting">Araç bekleniyor</string>
+    <string name="bridge_intro">Bir yapay zekâ aracı ya da geliştirici, siz izin verince telefonunuzda uygulama kurup deneyebilir, günlüğünü ve ekranını görebilir. Bilgisayar ve kablo gerekmez.</string>
+
+    <string name="bridge_old_android">Cihaz köprüsü için Android 12 ya da daha yenisi gerekir.</string>
+    <string name="bridge_old_patch">Telefonunuzun güvenlik yaması eski (%1$s). Kablosuz hata ayıklamadaki bir açık yüzünden köprü, Mayıs 2026 ve sonrası yamalarda çalışır. Önce telefonunuzu güncelleyin.</string>
+    <string name="bridge_no_server">Önce buluşma noktasının adresini yazın.</string>
+    <string name="bridge_not_paired">Telefon bu tarayıcıyı tanımadı. Yeniden eşleyin.</string>
+    <string name="bridge_wireless_off">Kablosuz hata ayıklamaya ulaşılamadı. Telefonun Wi‑Fi\'ye bağlı ve “Kablosuz hata ayıklama”nın açık olduğunu denetleyin.</string>
+    <string name="bridge_own_screen_failed">Bu telefonda ayrı ekran açılamadı. “Ayrı ekranda çalıştır”ı kapatıp yeniden deneyin.</string>
+    <string name="bridge_other_problem">Köprü başlatılamadı. Yeniden deneyin.</string>
+    <string name="bridge_end_tool">Araç işini bitirip ayrıldı.</string>
+    <string name="bridge_end_denied">İzin vermediniz; hiçbir şey çalışmadı.</string>
+    <string name="bridge_end_room">Bağlantı kapandı. Yeni bir bağlantı oluşturabilirsiniz.</string>
+    <string name="bridge_end_unreachable">Buluşma noktasına ulaşılamadı. Adresi ve internet bağlantınızı denetleyin.</string>
+    <string name="bridge_end_error">Köprü beklenmedik biçimde kapandı.</string>
+
+    <string name="bridge_setup_header">Bir kez yapılacak kurulum</string>
+    <string name="bridge_setup_1">Geliştirici seçenekleri\'ni açın. Telefon ayarlarınızda yoksa: Telefon hakkında → Yazılım bilgisi → Derleme numarası\'na yedi kez dokunun.</string>
+    <string name="bridge_setup_2">Aşağıdan “Eşlemeyi başlat”a dokunun; bir bildirim gelir.</string>
+    <string name="bridge_setup_3">Geliştirici seçenekleri → Kablosuz hata ayıklama\'yı açın, içine girip “Eşleme koduyla cihaz eşle”ye dokunun.</string>
+    <string name="bridge_setup_4">Altı haneli kodu, o pencereyi kapatmadan bildirimdeki “Kodu yaz”a yazın.</string>
+    <string name="bridge_open_developer">Geliştirici seçeneklerini aç</string>
+    <string name="bridge_pair_start">Eşlemeyi başlat</string>
+    <string name="bridge_pair_again">Yeniden eşle</string>
+    <string name="bridge_paired">Bu telefon eşlendi</string>
+    <string name="bridge_paired_text">Eşlemeyi Kablosuz hata ayıklama → Eşlenen cihazlar listesinden silebilirsiniz (adı: G‑Tarayici).</string>
+    <string name="bridge_notifications_off">Kodu yazmak ve köprüyü durdurmak için bildirim izni gerekir.</string>
+
+    <string name="bridge_pair_title">Eşleme kodu bekleniyor</string>
+    <string name="bridge_pair_waiting">Kablosuz hata ayıklama → Eşleme koduyla cihaz eşle. Çıkan altı haneli kodu, pencereyi kapatmadan buraya yazın.</string>
+    <string name="bridge_pair_working">Eşleniyor…</string>
+    <string name="bridge_pair_wrong">Kod uymadı. Pencerede yazan altı haneyi yeniden yazın.</string>
+    <string name="bridge_pair_not_found">Eşleme penceresi bulunamadı. “Eşleme koduyla cihaz eşle” penceresi açıkken yeniden yazın.</string>
+    <string name="bridge_pair_hint">Altı haneli kod</string>
+    <string name="bridge_pair_write">Kodu yaz</string>
+
+    <string name="bridge_scope_header">Araç neye dokunabilsin?</string>
+    <string name="bridge_scope_debug">Yalnızca G‑Tarayıcı\'nın deneme sürümü</string>
+    <string name="bridge_scope_debug_text">Ayrı kurulan deneme uygulamasıyla sınırlı; sizin tarayıcınıza ve diğer uygulamalara dokunamaz.</string>
+    <string name="bridge_scope_apps">Bu oturumda kurulan uygulamalar</string>
+    <string name="bridge_scope_apps_text">Aracın kendi kurduğu, telefonda önceden olmayan uygulamalar ve aşağıya yazdıklarınız.</string>
+    <string name="bridge_scope_phone">Tüm telefon</string>
+    <string name="bridge_scope_phone_text">Süzgeç yok: her uygulama, ortak dosyalarınız, ayarlarınız ve ekranda görünen her şey. Yalnızca tam güvendiğiniz araç için.</string>
+    <string name="bridge_apps_label">Eklenecek paket adları (isteğe bağlı)</string>
+    <string name="bridge_apps_hint">com.ornek.uygulama, com.ornek.diger</string>
+
+    <string name="bridge_screen_header">Deneme sırasında</string>
+    <string name="bridge_own_screen">Ayrı ekranda çalıştır (deneysel)</string>
+    <string name="bridge_own_screen_text">Denenen uygulama görünmeyen ikinci bir ekranda açılır, siz telefonu kullanmayı sürdürürsünüz. Kapalıyken deneme sizin ekranınızda yapılır ve ekran açık kalır.</string>
+    <string name="bridge_without_wifi">Wi‑Fi kopsa da sürsün</string>
+    <string name="bridge_without_wifi_text">Başlatırken Wi‑Fi gerekir, sonrası mobil veriyle sürer. Bu sırada hata ayıklama ağa açık kalır, yalnızca eşlenmiş cihazlar bağlanabilir; oturum bitince kapatılır.</string>
+    <string name="bridge_hours">En çok ne kadar açık kalsın</string>
+    <string name="bridge_hours_value">%1$d sa</string>
+
+    <string name="bridge_server_header">Buluşma noktası</string>
+    <string name="bridge_server_label">Sunucu adresi</string>
+    <string name="bridge_server_hint">gtarayici-kopru.adiniz.workers.dev</string>
+    <string name="bridge_server_bad">Adres https ile açılan bir sunucu olmalı, sonunda yol bulunmamalı.</string>
+    <string name="bridge_server_text">Telefon ile araç burada buluşur. Veriler uçtan uca şifrelidir; sunucu içeriği göremez, saklamaz. Kendi ücretsiz sunucunuzu kurabilirsiniz.</string>
+    <string name="bridge_server_how">Nasıl kurulur</string>
+
+    <string name="bridge_create">Bağlantı oluştur</string>
+    <string name="bridge_create_note">Her bağlantı farklıdır, tek araç kullanabilir. Araç bağlanınca size sorulur; siz izin verene kadar hiçbir şey çalışmaz. Köprü, sonraki sefer kablosuz hata ayıklamayı sizin yerinize açıp kapatabilmek için telefondan ayar değiştirme izni de alır.</string>
+    <string name="bridge_auth_title">Tüm telefonu açmak için kimliğinizi doğrulayın</string>
+    <string name="bridge_preparing">Telefon hazırlanıyor…</string>
+    <string name="bridge_waiting">Bağlantı hazır</string>
+    <string name="bridge_waiting_text">Bağlantıyı yalnızca güvendiğiniz araca verin; örneğin Claude sohbetine yapıştırın. Araç bağlanınca burada ve bildirimde izin istenecek. Yarım saat içinde kullanılmazsa geçersiz olur.</string>
+    <string name="bridge_copy">Kopyala</string>
+    <string name="bridge_share">Paylaş</string>
+    <string name="bridge_copied">Bağlantı kopyalandı</string>
+    <string name="bridge_share_text">Telefonumun hata ayıklama sistemine tek kullanımlık bağlantı (G‑Tarayıcı cihaz köprüsü):\n%1$s</string>
+    <string name="bridge_stop">Durdur</string>
+
+    <string name="bridge_ask_title">Telefonunuza bağlanmak istiyor</string>
+    <string name="bridge_ask_text">Bağlantınızı kullanan araç, telefonunuzun hata ayıklama sistemini kullanmak istiyor.</string>
+    <string name="bridge_ask_code">Araçta da şu kod yazmalı</string>
+    <string name="bridge_ask_scope">İzin: %1$s</string>
+    <string name="bridge_ask_time">Süre: en çok %1$d saat. Bildirimden her an durdurabilirsiniz.</string>
+    <string name="bridge_allow">İzin ver</string>
+    <string name="bridge_deny">Reddet</string>
+
+    <string name="bridge_active">Köprü açık</string>
+    <string name="bridge_active_text">%1$s · en geç %2$s kapanır</string>
+    <string name="bridge_active_offline">İnternet koptu, yeniden bağlanılıyor</string>
+    <string name="bridge_active_own_screen">Uygulama ayrı ekranda çalışıyor; telefonunuzu kullanabilirsiniz.</string>
+    <string name="bridge_active_main_screen">Deneme bu ekranda yapılıyor. Telefonu kilitlemeden bırakın.</string>
+    <string name="bridge_events">Aracın yaptıkları</string>
+    <string name="bridge_events_empty">Henüz bir şey yapmadı.</string>
+    <string name="bridge_event_denied">Engellendi</string>
+
+    <string name="bridge_channel">Cihaz köprüsü</string>
+    <string name="bridge_channel_urgent">Cihaz köprüsü istekleri</string>
+    <string name="bridge_notification_waiting">Köprü bağlantısı hazır</string>
+    <string name="bridge_notification_waiting_text">Aracın bağlanması bekleniyor.</string>
+    <string name="bridge_notification_ask">Bir araç bağlanmak istiyor</string>
+    <string name="bridge_notification_ask_text">Kod: %1$s. İzin vermek için dokunun.</string>
+    <string name="bridge_notification_active">Cihaz köprüsü açık</string>
+    <string name="bridge_notification_active_text">Bir araç bu telefonda deneme yapıyor. En geç %1$s kapanır.</string>
+    <string name="bridge_notification_offline">İnternet koptu, yeniden bağlanılıyor. En geç %1$s kapanır.</string>
+    <string name="bridge_notification_paired">Telefon eşlendi. Dokunup bağlantı oluşturabilirsiniz.</string>
+    <string name="bridge_notification_ended">Köprü kapandı; telefonunuza artık kimse bağlı değil.</string>
+</resources>

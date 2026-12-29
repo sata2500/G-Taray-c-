@@ -163,6 +163,9 @@ fun matchesSettingQuery(query: String, vararg texts: String): Boolean {
 
 /** Kullanıcının yazabileceği sözcük → ayarlarda geçen karşılıkları. */
 private val SETTINGS_SYNONYMS = listOf(
+    "adb" to listOf("cihaz köprüsü"),
+    "geliştirici" to listOf("cihaz köprüsü"),
+    "hata ayıklama" to listOf("cihaz köprüsü"),
     "pip" to listOf("resim içinde resim", "küçük pencere"),
     "doh" to listOf("dns"),
     "adblock" to listOf("reklam"),

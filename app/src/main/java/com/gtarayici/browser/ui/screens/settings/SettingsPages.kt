@@ -37,6 +37,7 @@ internal fun settingsPages(actions: SettingsActions, backup: BackupUi, sync: Syn
     ),
     SettingsPage.STORAGE to storageSections(actions),
     SettingsPage.HELP to helpSections(actions),
+    SettingsPage.BRIDGE to emptyList(),
     SettingsPage.ABOUT to aboutSections(),
 )
 
@@ -99,6 +100,7 @@ private fun pageStatus(page: SettingsPage, sync: SyncUi): String {
             val mode by settings.dataSaver.collectAsState()
             stringResource(R.string.status_saver, dataSaverLabel(mode).lowercase(java.util.Locale.forLanguageTag("tr")))
         }
+        SettingsPage.BRIDGE -> bridgeStatusLabel()
         SettingsPage.ABOUT -> updateLabel(stringResource(R.string.status_version, components.updater.currentVersion))
         else -> stringResource(page.summary)
     }

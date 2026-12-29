@@ -208,17 +208,15 @@ class AdbClient private constructor(private val socket: Socket, private val key:
         private const val STLS_VERSION = 0x01000000
         private const val MAX_DATA = 1024 * 1024
         private const val FEATURES = "shell_v2,cmd,stat_v2,ls_v2,fixed_push_mkdir,abb,abb_exec"
-        private const val TIMEOUT = 10_000
-
         fun loopback(): InetAddress = InetAddress.getByAddress("localhost", byteArrayOf(127, 0, 0, 1))
 
         /** Bağlanır; eşleme yoksa [AdbNotPairedException]. Engelleyicidir. */
-        fun connect(port: Int, key: AdbKey, tls: AdbTls): AdbClient {
+        fun connect(port: Int, key: AdbKey, tls: AdbTls, timeout: Int = 10_000): AdbClient {
             val socket = Socket()
             try {
-                socket.connect(InetSocketAddress(loopback(), port), TIMEOUT)
+                socket.connect(InetSocketAddress(loopback(), port), timeout)
                 socket.tcpNoDelay = true
-                socket.soTimeout = TIMEOUT
+                socket.soTimeout = timeout
                 val client = AdbClient(socket, key, tls)
                 try {
                     client.handshake()
@@ -255,10 +253,10 @@ object AdbPairing {
     private const val LABEL = "adb-label\u0000"
 
     /** Engelleyicidir. */
-    fun pair(port: Int, code: String, key: AdbKey, tls: AdbTls) {
+    fun pair(port: Int, code: String, key: AdbKey, tls: AdbTls, timeout: Int = 15_000) {
         Socket().use { socket ->
-            socket.connect(InetSocketAddress(AdbClient.loopback(), port), 10_000)
-            socket.soTimeout = 15_000
+            socket.connect(InetSocketAddress(AdbClient.loopback(), port), timeout)
+            socket.soTimeout = timeout
             socket.tcpNoDelay = true
             val secure = tls.wrap(socket, key)
             val password = code.toByteArray() + tls.exportKeyingMaterial(secure, LABEL, 64)

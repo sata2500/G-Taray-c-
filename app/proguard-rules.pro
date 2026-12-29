@@ -31,3 +31,7 @@
 -keep class net.freehaven.tor.control.** { *; }
 -keep class go.** { *; }
 -keep class IPtProxy.** { *; }
+
+# Cihaz köprüsünün ayrı ekranı uygulamanın dışından, hata ayıklama kabuğundan adıyla başlatılır (bkz. bridge/VirtualScreen).
+-keep class com.gtarayici.browser.bridge.VirtualScreen { public static void main(java.lang.String[]); }
+-keepclassmembers class com.gtarayici.browser.bridge.VirtualScreen$ShellContext { *; }

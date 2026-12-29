@@ -563,6 +563,7 @@ class MainActivity : AppCompatActivity() {
             }
             ACTION_OPEN_DOWNLOADS -> controller.open(Overlay.DOWNLOADS)
             ACTION_OPEN_VPN -> controller.open(Overlay.VPN)
+            ACTION_OPEN_BRIDGE -> controller.openSettings(com.gtarayici.browser.ui.screens.settings.SettingsPage.BRIDGE)
             ACTION_OPEN_READING -> controller.open(Overlay.READING)
             ACTION_NEW_TAB -> {
                 // Ana ekrandan her arayışta boş bir sekme daha birikmesin: açık boş sekme varsa o kullanılır.
@@ -610,6 +611,7 @@ class MainActivity : AppCompatActivity() {
     companion object {
         const val ACTION_OPEN_DOWNLOADS = "com.gtarayici.browser.OPEN_DOWNLOADS"
         const val ACTION_OPEN_VPN = "com.gtarayici.browser.OPEN_VPN"
+        const val ACTION_OPEN_BRIDGE = "com.gtarayici.browser.OPEN_BRIDGE"
         const val ACTION_OPEN_READING = "com.gtarayici.browser.OPEN_READING"
         const val ACTION_NEW_TAB = "com.gtarayici.browser.NEW_TAB"
         const val ACTION_NEW_PRIVATE_TAB = "com.gtarayici.browser.NEW_PRIVATE_TAB"

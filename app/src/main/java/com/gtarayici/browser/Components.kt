@@ -130,6 +130,8 @@ class Components(private val context: Context) {
 
     val speaker by lazy { com.gtarayici.browser.reading.Speaker(context) }
     /** Kitapları sesli okur (sesli kitap). */
+    val bridge by lazy { com.gtarayici.browser.bridge.BridgeManager(context, applicationScope) }
+
     val narrator by lazy { com.gtarayici.browser.reading.BookNarrator(context) }
 
     val backup by lazy { com.gtarayici.browser.backup.BackupManager(context, this) }

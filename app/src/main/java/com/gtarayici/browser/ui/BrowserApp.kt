@@ -451,6 +451,8 @@ fun BrowserApp(
 
             CrashPrompt(controller, blocked = lockKey != null || controller.onboarding || pictureInPicture)
 
+            if (lockKey == null && !pictureInPicture) com.gtarayici.browser.ui.screens.settings.BridgeAskDialog()
+
             if (lockKey != null && !pictureInPicture) LockOverlay(lockKey, profile.name, controller)
 
             val videoOnPage = com.gtarayici.browser.ui.components.rememberVideoOnPage(selectedTabId, pageUrl.orEmpty())

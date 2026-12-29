@@ -103,6 +103,7 @@ fun SettingsScreen(
                             if (query.isBlank()) SettingsHome(reflex, sync, actions) else SettingsSearchResults(query, pages, actions.goTo)
                         }
                         SettingsPage.REFLEX -> ReflexPage(reflex, actions)
+                        SettingsPage.BRIDGE -> BridgePage(actions)
                         else -> SettingSections(pages.getValue(page))
                     }
                     Spacer(Modifier.height(Spacing.xl))
