@@ -200,6 +200,8 @@ class TorManager(
             is TorRoad.Bridges -> road.lines
         }
         withContext(Dispatchers.IO) {
+            // Uygulama aniden kapandıysa eski Tor'un süreci sürüyor olabilir; ona bağlanılmaz.
+            TorControl.open(socket)?.let { finish(it) }
             val ports = transports.start(bridges.mapNotNull(TorConfig::transport).toSet())
             File(home, "torrc").writeText(TorConfig.torrc(bridges, ports, upstream))
         }
@@ -244,14 +246,17 @@ class TorManager(
             withContext(Dispatchers.Main) { runCatching { context.unbindService(link) } }
             connection = null
             withContext(Dispatchers.IO) {
-                val old = control ?: TorControl.open(socket)
+                (control ?: TorControl.open(socket))?.let { finish(it) }
                 control = null
-                old?.shutdown()
-                withTimeoutOrNull(STOP_MS) { while (TorControl.listening(socket)) delay(100) }
-                old?.kill()
                 transports.stop()
             }
         }
+    }
+
+    private suspend fun finish(tor: TorControl) {
+        tor.shutdown()
+        withTimeoutOrNull(STOP_MS) { while (TorControl.listening(socket)) delay(100) }
+        tor.kill()
     }
 
     /** Tor beklenmedik biçimde durursa yeniden bağlanır. */

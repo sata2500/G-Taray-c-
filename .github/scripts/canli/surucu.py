@@ -97,6 +97,9 @@ class Log:
             return
         ours = pid in self.pids or "com.gtarayici" in msg
         if FATAL.search(msg) and (ours or "gtarayici" in msg):
+            if "debug:tor" in msg:  # Tor'un kendi süreci: yerel kodu kapanırken çökebiliyor, tarayıcı etkilenmez
+                say(f"  Tor süreci çöktü [{step_name}] {msg[:200]}")
+                return
             if killing and "has died" in msg:  # adım uygulamayı kendisi öldürüyor
                 return
             self.fatal.append((step_name, line))
