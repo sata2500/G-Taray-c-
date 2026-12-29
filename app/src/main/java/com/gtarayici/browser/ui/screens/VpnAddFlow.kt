@@ -152,19 +152,24 @@ internal fun SubscriptionDialog(onDismiss: () -> Unit, onFetch: (String, () -> U
 
 /** Bulunan sunucular: adları değiştirilebilir, OpenVPN için kullanıcı adı/parola istenir. */
 @Composable
-internal fun PreviewDialog(servers: List<VpnServer>, onDismiss: () -> Unit, onAdd: (List<VpnServer>, connect: Boolean) -> Unit) {
+internal fun PreviewDialog(
+    servers: List<VpnServer>,
+    credentials: Pair<String, String>?,
+    onDismiss: () -> Unit,
+    onAdd: (List<VpnServer>, connect: Boolean) -> Unit,
+) {
     val names = remember(servers) { mutableStateListOf(*servers.map { it.name }.toTypedArray()) }
-    val openVpn = servers.singleOrNull()?.takeIf { it.isOpenVpn }
-    val needsCredentials = openVpn != null && OpenVpnConfig.needsCredentials(openVpn.link)
-    var username by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
+    val withLogin = remember(servers) { servers.filter { it.isOpenVpn && OpenVpnConfig.needsCredentials(it.link) }.mapTo(HashSet()) { it.id } }
+    val needsCredentials = withLogin.isNotEmpty()
+    var username by remember { mutableStateOf(credentials?.first.orEmpty()) }
+    var password by remember { mutableStateOf(credentials?.second.orEmpty()) }
     val ready = names.all { it.isNotBlank() } && (!needsCredentials || username.isNotBlank())
     val result = {
         servers.mapIndexed { i, server ->
             server.copy(
                 name = names[i].trim(),
-                username = if (needsCredentials) username.trim() else server.username,
-                password = if (needsCredentials) password else server.password,
+                username = if (server.id in withLogin) username.trim() else server.username,
+                password = if (server.id in withLogin) password else server.password,
             )
         }
     }
@@ -180,7 +185,10 @@ internal fun PreviewDialog(servers: List<VpnServer>, onDismiss: () -> Unit, onAd
             // Klavye açıkken de düğmelerle birlikte ekrana sığar.
             Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.vpn_found_explain), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                servers.forEachIndexed { i, server ->
+                if (servers.size > MAX_EDITABLE) {
+                    // Çok sunucuda ad alanları yerine yalnızca liste; adlar sonradan da değiştirilebilir.
+                    Text(names.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, maxLines = 8, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                } else servers.forEachIndexed { i, server ->
                     OutlinedTextField(
                         value = names[i],
                         onValueChange = { names[i] = it },
@@ -190,7 +198,7 @@ internal fun PreviewDialog(servers: List<VpnServer>, onDismiss: () -> Unit, onAd
                     )
                 }
                 if (needsCredentials) {
-                    Text(stringResource(R.string.vpn_credentials_required), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(if (withLogin.size > 1) R.string.vpn_credentials_shared else R.string.vpn_credentials_required), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                     OutlinedTextField(
                         value = username,
                         onValueChange = { username = it },
@@ -219,3 +227,5 @@ internal fun PreviewDialog(servers: List<VpnServer>, onDismiss: () -> Unit, onAd
         },
     )
 }
+
+private const val MAX_EDITABLE = 5

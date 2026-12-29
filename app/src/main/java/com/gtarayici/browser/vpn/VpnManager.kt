@@ -211,6 +211,27 @@ class VpnManager(
         }
     }
 
+    /** Seçilen dosyalardan bulunan sunucular; anlaşılmayan ve zaten ekli olan dosya sayıları. */
+    class FileImport(val servers: List<VpnServer>, val failed: Int, val existing: Int, val error: Throwable?)
+
+    /** Sağlayıcıların verdiği yapılandırma dosyaları (dosya adı, içerik); sunucunun adı dosyadan alınır. */
+    fun parseFiles(files: List<Pair<String, String>>): FileImport {
+        val results = files.map { (name, text) ->
+            parse(text).map { found -> if (found.size == 1) found.map { it.copy(name = vpnNameFromFile(name) ?: it.name) } else found }
+        }
+        val known = _servers.value.mapTo(HashSet()) { it.link }
+        val found = results.flatMap { it.getOrDefault(emptyList()) }
+        val fresh = found.filter { known.add(it.link) }
+        return FileImport(fresh, results.count { it.isFailure }, found.size - fresh.size, results.firstNotNullOfOrNull { it.exceptionOrNull() })
+    }
+
+    /** Aynı sağlayıcının (aynı sertifika yetkilisi) daha önce eklenmiş sunucusunun giriş bilgileri: yeniden yazılmasın. */
+    fun knownCredentials(server: VpnServer): Pair<String, String>? {
+        val authority = OpenVpnConfig.authority(server.link) ?: return null
+        return _servers.value.firstOrNull { it.isOpenVpn && it.username.isNotBlank() && OpenVpnConfig.authority(it.link) == authority }
+            ?.let { it.username to it.password }
+    }
+
     fun add(servers: List<VpnServer>) {
         if (servers.isEmpty()) return
         _servers.value = _servers.value + servers

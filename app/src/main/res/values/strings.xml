@@ -572,7 +572,13 @@
     <string name="vpn_add_qr">QR kodu tara</string>
     <string name="vpn_add_qr_summary">Sağlayıcınızın sitesindeki veya uygulamasındaki QR kodu</string>
     <string name="vpn_add_file">Dosyadan içe aktar</string>
-    <string name="vpn_add_file_summary">OpenVPN (.ovpn), WireGuard (.conf) veya sing-box (.json) dosyası</string>
+    <string name="vpn_files_existing">Seçilen sunucular zaten listenizde</string>
+    <string name="vpn_credentials_shared">Bu sunucular kullanıcı adı ve parola istiyor. Aynı bilgiler hepsinde kullanılır.</string>
+    <plurals name="vpn_files_failed">
+        <item quantity="one">%1$d dosya anlaşılamadı</item>
+        <item quantity="other">%1$d dosya anlaşılamadı</item>
+    </plurals>
+    <string name="vpn_add_file_summary">OpenVPN (.ovpn), WireGuard (.conf) veya sing-box (.json); birden çok dosya seçebilirsiniz</string>
     <string name="vpn_add_subscription">Abonelik adresi</string>
     <string name="vpn_add_subscription_summary">Tüm sunucularınızı bir kerede getiren https://… adresi</string>
     <string name="vpn_add_manual">Elle yaz</string>

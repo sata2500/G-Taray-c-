@@ -52,7 +52,9 @@ import com.gtarayici.browser.ui.feedback.UiText
 import com.gtarayici.browser.vpn.VpnCoreState
 import com.gtarayici.browser.vpn.VpnServer
 import com.gtarayici.browser.vpn.VpnStatus
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Sunucu eklemenin adımları. */
 internal sealed interface AddStep {
@@ -106,10 +108,20 @@ fun VpnScreen(onBack: () -> Unit) {
                 messenger.error(HumanErrors.message(ErrorArea.VpnLink, it))
             }
     }
-    val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri ?: return@rememberLauncherForActivityResult
-        val text = runCatching { context.contentResolver.openInputStream(uri)?.use { it.bufferedReader().readText() } }.getOrNull().orEmpty()
-        preview(text)
+    // Sağlayıcılar onlarca dosya verir; hepsi bir kerede seçilebilir.
+    val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        scope.launch {
+            val found = withContext(Dispatchers.IO) { vpn.parseFiles(uris.map { readVpnFile(context, it) }) }
+            when {
+                found.servers.isNotEmpty() -> {
+                    if (found.failed > 0) messenger.warning(UiText.plural(R.plurals.vpn_files_failed, found.failed, found.failed))
+                    step = AddStep.Preview(found.servers)
+                }
+                found.existing > 0 -> messenger.info(UiText.res(R.string.vpn_files_existing))
+                else -> messenger.error(HumanErrors.message(ErrorArea.VpnLink, found.error ?: IllegalArgumentException()))
+            }
+        }
     }
 
     val active = servers.firstOrNull { it.id == vpn.activeServerId } ?: servers.firstOrNull()
@@ -246,6 +258,7 @@ fun VpnScreen(onBack: () -> Unit) {
         )
         is AddStep.Preview -> PreviewDialog(
             servers = current.servers,
+            credentials = remember(current) { current.servers.firstNotNullOfOrNull(vpn::knownCredentials) },
             onDismiss = { step = null },
             onAdd = { finalServers, connect ->
                 vpn.add(finalServers)
@@ -295,4 +308,27 @@ private fun PrivateOnlyRow(vpn: com.gtarayici.browser.vpn.VpnManager) {
         androidx.compose.material.icons.Icons.Rounded.VisibilityOff,
         com.gtarayici.browser.ui.designsystem.RowIconStyle.Plain,
     ) { vpn.setPrivateOnly(it) }
+}
+
+private const val MAX_VPN_FILE = 1024 * 1024
+
+/** Dosyanın adı ve içeriği; okunamayan ya da yapılandırma olamayacak kadar büyük dosya boş sayılır. */
+private fun readVpnFile(context: android.content.Context, uri: android.net.Uri): Pair<String, String> {
+    val name = runCatching {
+        context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null }
+    }.getOrNull().orEmpty()
+    val text = runCatching {
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            val data = ByteArray(MAX_VPN_FILE + 1)
+            var size = 0
+            while (size < data.size) {
+                val read = input.read(data, size, data.size - size)
+                if (read < 0) break
+                size += read
+            }
+            if (size > MAX_VPN_FILE) "" else String(data, 0, size)
+        }
+    }.getOrNull().orEmpty()
+    return name to text
 }

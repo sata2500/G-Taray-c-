@@ -30,6 +30,11 @@ object OpenVpnConfig {
 
     fun needsKeyPassword(text: String): Boolean = text.contains("ENCRYPTED PRIVATE KEY") || text.contains("Proc-Type: 4,ENCRYPTED")
 
+    /** Yapılandırmanın içindeki sertifika yetkilisi (<ca>); aynı sağlayıcının dosyalarında ortaktır. */
+    fun authority(text: String): String? =
+        Regex("<ca>(.*?)</ca>", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)).find(text)
+            ?.groupValues?.get(1)?.filterNot { it.isWhitespace() }?.ifEmpty { null }
+
     /** Görünen ad: ilk "remote" sunucusu. */
     fun displayName(text: String): String =
         directives(text).firstOrNull { it.first == "remote" }?.second?.split(Regex("\\s+"))?.firstOrNull()
