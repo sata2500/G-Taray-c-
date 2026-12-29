@@ -18,6 +18,11 @@ Uygulamanın baştan sona incelenmesinin sonucu: ne bulundu, ne yapıldı, ne bi
 | Yayın güvenliği | İmza anahtarı, bütün derleme eklentilerinin çalıştığı işin içindeydi; dış eylemler değişebilen etikete bağlıydı | Derleme ve imzalama ayrı işler; dış eylemler commit kimliğine bağlı |
 | Denetim | Testler yalnızca yayında çalışıyordu | Her gönderimde birim testi ve lint (`denetim.yml`); emülatör yine yalnızca elle |
 
+**Açılış ölçümü** (Android 14 emülatörü, dönüşümlü sıra, 40'ar soğuk açılış, ilk kare): profilsiz 3.591 ms, yeni profille
+3.588 ms; fark −3 ms, %95 aralık [−217, +218]. Profil emülatörde açılışı ölçülebilir biçimde değiştirmiyor; yani açılış süresini
+belirleyen, derlenmemiş kod değil başka bir iş. Emülatör ekranı yazılımla çizdiği için süreler telefondakinden uzundur ve
+telefondaki kazanç ölçülmedi. İlk ölçümde görünen +0,6 sn, sabit sıradan gelen gürültüydü; bu yüzden ölçüm artık dönüşümlü.
+
 ## Bakıldı, yapılmadı
 
 | Konu | Neden |
@@ -31,7 +36,7 @@ Uygulamanın baştan sona incelenmesinin sonucu: ne bulundu, ne yapıldı, ne bi
 
 | # | Öneri | Kazanç | İş | Not |
 |---|---|---|---|---|
-| 1 | Açılıştaki işleri ölçüp ertelemek (`GTarayiciApplication.onCreate`, profilin eşzamanlı okunması) | Daha hızlı açılış | Orta | Gerçek telefonda ölçüm ister |
+| 1 | Açılıştaki işleri ölçüp ertelemek (`GTarayiciApplication.onCreate`, profilin eşzamanlı okunması) | Daha hızlı açılış | Orta | Açılış profili bunu çözmüyor (yukarıdaki ölçüm). Önce izleme kaydıyla (Perfetto) sürenin nereye gittiği bulunmalı |
 | 2 | Testsiz paketlere test: data, library, profiles, qr, reader, thumbnails, translate, weather, webapp | Güncellemede bozulmayı önler | Orta | Önce veritabanı geçişleri |
 | 3 | Oynatıcının "konuşmayı öne çıkar" modelini isteyince indirmek | İndirme ~12 MB küçülür | Az | İlk kullanımda internet gerekir |
 | 4 | Tablet ve yatay ekran düzeni | Geniş ekranda iki sütun | Çok | Tablet kullanılacaksa |
