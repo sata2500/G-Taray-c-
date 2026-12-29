@@ -13,6 +13,8 @@
     <!-- Web sitelerini gerçek uygulama (WebAPK) olarak yükleyebilmek için -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Cihaz köprüsü: denenen uygulama öndeyken tarayıcı arka planda durdurulmasın. Yalnızca köprü sayfasındaki satırdan istenir. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Cihaz köprüsü: kablosuz hata ayıklamayı oturum için açıp kapatır. Sistem bunu kurulumda vermez; yalnızca
          kullanıcı köprüyü eşleyip başlatınca hata ayıklama kabuğundan alınır. -->
     <uses-permission

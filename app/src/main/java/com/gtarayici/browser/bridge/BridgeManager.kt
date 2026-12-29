@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
@@ -108,6 +110,7 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
     private var session: BridgeSession? = null
     private var phone: PhoneState? = null
     private var screenLock: PowerManager.WakeLock? = null
+    private var network: ConnectivityManager.NetworkCallback? = null
 
     val problem: BridgeProblem? get() = supportProblem()
 
@@ -244,6 +247,7 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
                     keepAwake(PowerManager.PARTIAL_WAKE_LOCK, WAIT_MINUTES)
                     _status.value = BridgeStatus.Waiting(session.link)
                     expiry = scope.launch { stopAfter(WAIT_MINUTES) }
+                    watchNetwork(session)
                     session.start()
                 }
             } catch (e: BridgeProblemException) {
@@ -300,6 +304,11 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
         override fun onAction(text: String, allowed: Boolean) =
             _events.update { (listOf(BridgeEvent(text, allowed, System.currentTimeMillis())) + it).take(MAX_EVENTS) }
 
+        override fun onProblem(error: Exception) {
+            val at = error.stackTrace.firstOrNull { "gtarayici" in it.className }
+            Diagnostics.log("hata: ${error.javaClass.simpleName} ${at?.fileName}:${at?.lineNumber}", "köprü")
+        }
+
         override fun onEnd(reason: BridgeSession.End) {
             Diagnostics.log("oturum bitti: $reason (kapsam ${options.scope})", "köprü")
             expiry?.cancel()
@@ -307,10 +316,31 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
             val used = phone
             phone = null
             releaseScreen()
+            unwatchNetwork()
             _status.value = BridgeStatus.Off(ended = reason)
             scope.launch(Dispatchers.IO) { used?.release() }
         }
     }
+
+    /** Mobil veri ile Wi‑Fi arasında geçişte sıradaki deneme beklenmesin. */
+    private fun watchNetwork(session: BridgeSession) {
+        unwatchNetwork()
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) = session.networkBack()
+        }
+        runCatching { context.getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(callback) }.onSuccess { network = callback }
+    }
+
+    private fun unwatchNetwork() {
+        network?.let { runCatching { context.getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(it) } }
+        network = null
+    }
+
+    /**
+     * Denenen uygulama öndeyken tarayıcı arka plandadır; bazı telefonlar (ör. vivo) ön plan hizmeti olsa da onu birkaç
+     * dakika sonra durdurur ve köprü kopar. Pil kısıtlaması kaldırılmışsa true.
+     */
+    fun runsInBackground(): Boolean = context.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(context.packageName) != false
 
     private fun startService() {
         runCatching { ContextCompat.startForegroundService(context, Intent(context, BridgeService::class.java)) }

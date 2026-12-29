@@ -51,6 +51,9 @@ class BridgeSession(private val server: String, private val policy: BridgePolicy
         /** Aracın yaptığı iş (yalnızca telefondaki listede gösterilir). */
         fun onAction(text: String, allowed: Boolean)
         fun onEnd(reason: End)
+
+        /** Beklenmedik hata; oturumu ya da yalnızca bir akışı bitirir. */
+        fun onProblem(error: Exception) = Unit
     }
 
     enum class End { STOPPED, DENIED, TOOL_LEFT, ROOM_CLOSED, UNREACHABLE, ERROR }
@@ -73,6 +76,7 @@ class BridgeSession(private val server: String, private val policy: BridgePolicy
     private var socket: WebSocketClient? = null
     private var synced = false
     private var joined = false
+    private var connecting = false
     private var failures = 0
     private var received = 0L
     private var sent = 0L
@@ -98,13 +102,22 @@ class BridgeSession(private val server: String, private val policy: BridgePolicy
 
     fun stop() = post { finish(End.STOPPED, "telefon köprüyü kapattı") }
 
+    /** Ağ geri geldi: sıradaki deneme beklenmeden bağlanılır. */
+    fun networkBack() = post {
+        if (socket == null && !connecting) {
+            failures = 0
+            connect()
+        }
+    }
+
     private fun post(block: () -> Unit) {
         try {
             loop.execute {
                 try {
                     if (!ended) block()
                 } catch (e: Exception) {
-                    finish(End.ERROR, e.javaClass.simpleName)
+                    listener.onProblem(e)
+                    finish(End.ERROR, "telefonda beklenmedik hata: ${e.javaClass.simpleName}")
                 }
             }
         } catch (_: RejectedExecutionException) {
@@ -115,10 +128,15 @@ class BridgeSession(private val server: String, private val policy: BridgePolicy
     // --- buluşma noktası ---
 
     private fun connect() {
+        if (connecting) return
+        connecting = true
         val url = "$server/r/$room/phone?epoch=$epoch&have=$received${if (joined) "" else "&new=1"}"
         workers.execute {
             val result = runCatching { WebSocketClient.connect(url, mapOf("x-token" to token)) }
-            post { result.fold(::attach, ::retry) }
+            post {
+                connecting = false
+                result.fold(::attach, ::retry)
+            }
         }
     }
 
@@ -210,13 +228,22 @@ class BridgeSession(private val server: String, private val policy: BridgePolicy
         if (ended) return
         if (message.isNotEmpty()) {
             send(BridgeProtocol.BYE, 0, message.toByteArray())
-            runCatching { socket?.send("{\"bye\":true}") }
         }
         ended = true
         streams.values.forEach { it.kill() }
         streams.clear()
         listening.values.forEach { runCatching { it.close() } }
-        socket?.close()
+        val ws = socket
+        if (message.isEmpty() || ws == null) {
+            ws?.close()
+        } else {
+            // Sunucu "bye" gelince odayı hemen kapatır: araç nedeni bildiren son iletiyi önce alabilsin.
+            thread(name = "kopru-kapanis", isDaemon = true) {
+                Thread.sleep(BYE_WAIT)
+                runCatching { ws.send("{\"bye\":true}") }
+                ws.close()
+            }
+        }
         listener.onEnd(reason)
         loop.shutdown()
         workers.shutdown()
@@ -241,12 +268,22 @@ class BridgeSession(private val server: String, private val policy: BridgePolicy
         when (m.type) {
             BridgeProtocol.OPEN -> open(m.stream, m.text.trimEnd('\u0000'))
             BridgeProtocol.OKAY -> (stream as? Reverse)?.start()
-            BridgeProtocol.DATA -> stream?.input(m.payload)
+            BridgeProtocol.DATA -> if (stream != null) input(stream, m.payload)
             BridgeProtocol.CREDIT -> if (m.payload.size == 4) stream?.sender?.grant(ByteBuffer.wrap(m.payload).getInt())
             BridgeProtocol.CLOSE -> streams.remove(m.stream)?.kill()
             BridgeProtocol.LISTEN -> listen(m.stream, m.text)
             BridgeProtocol.BYE -> finish(End.TOOL_LEFT, "")
         }
+    }
+
+    /** Tek bir akıştaki hata (ör. kurulum dosyası diske sığmadı) oturumun tamamını bitirmesin. */
+    private fun input(stream: Stream, data: ByteArray) = try {
+        stream.input(data)
+    } catch (e: Exception) {
+        listener.onProblem(e)
+        streams.remove(stream.id)
+        stream.kill()
+        send(BridgeProtocol.CLOSE, stream.id, "telefonda hata: ${e.javaClass.simpleName}".toByteArray())
     }
 
     private fun open(id: Int, service: String) {
@@ -463,6 +500,7 @@ class BridgeSession(private val server: String, private val policy: BridgePolicy
     }
 
     private companion object {
+        const val BYE_WAIT = 1_500L
         val FIELD_HAVE = Regex("\"have\"\\s*:\\s*(\\d+)")
         val FIELD_EPOCH = Regex("\"epoch\"\\s*:\\s*(\\d{1,9})")
         val FIELD_HOST = Regex("\"host\"\\s*:\\s*\"([A-Za-z0-9_-]{80,100})\"")

@@ -194,7 +194,7 @@
   // --- Makale çıkarma ("Sonra oku" ve sesli okuma) ---------------------------------------------------------
   // Sayfadaki asıl metni bulur: <article> varsa o, yoksa en çok paragraf metni içeren kap. Başlıklar, paragraflar,
   // liste öğeleri ve alıntılar sırasıyla alınır; menü, reklam, yorum gibi bölümler atlanır.
-  const SKIP = /(^|[\s_-])(nav|navbox|menu|footer|header|comment|comments|share|social|related|sidebar|advert|ad|ads|promo|cookie|newsletter|breadcrumb|infobox|toc|reference|references|reflist|caption|subscribe|recommended)([\s_-]|$)/i;
+  const SKIP = /(^|[\s_-])(nav|navbox|menu|footer|header|comment|comments|share|social|related|sidebar|advert|ad|ads|promo|cookie|newsletter|breadcrumb|infobox|toc|references|reflist|caption|subscribe|recommended)([\s_-]|$)/i;
   function visibleText(el) {
     return (el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
   }
@@ -204,7 +204,7 @@
       if (tag === "NAV" || tag === "FOOTER" || tag === "ASIDE" || tag === "FORM" || tag === "BUTTON" ||
           tag === "TABLE" || tag === "FIGURE" || tag === "FIGCAPTION" || tag === "SUP") return true;
       const name = (node.className && node.className.baseVal === undefined ? node.className : "") + " " + (node.id || "");
-      if (SKIP.test(name) && node.tagName !== "ARTICLE" && node.tagName !== "MAIN") return true;
+      if (SKIP.test(name) && node.tagName !== "ARTICLE" && node.tagName !== "MAIN" && !node.querySelector("main")) return true;
       if (node.getAttribute && node.getAttribute("aria-hidden") === "true") return true;
     }
     return false;
@@ -225,7 +225,30 @@
     let best = null;
     let bestScore = 0;
     scores.forEach((score, el) => { if (score > bestScore) { best = el; bestScore = score; } });
-    return bestScore > 300 ? best : null;
+    return bestScore > 300 ? wholeArticle(best) : null;
+  }
+  // Bazı siteler (ör. mobil Vikipedi) yazıyı iç içe ve kardeş bölümlere ayırır; en uzun bölüm yazının tamamı değildir.
+  // İçerik kabına kadar çıkılır; aynı türden kardeşlerinde de paragraf metni olan en üstteki bölümün kabı seçilir.
+  function wholeArticle(start) {
+    const hasText = (el) => Array.from(el.querySelectorAll("p")).some((p) => !skipped(p) && visibleText(p).length >= 40);
+    let whole = start;
+    for (let node = start; node.tagName !== "ARTICLE" && node.tagName !== "MAIN"; node = node.parentElement) {
+      const parent = node.parentElement;
+      if (!parent || parent === document.body) break;
+      const alike = (el) => el !== node && el.tagName === node.tagName &&
+        (node.tagName === "SECTION" || (node.classList.length > 0 && el.classList.contains(node.classList[0])));
+      if (Array.from(parent.children).some((el) => alike(el) && hasText(el))) whole = parent;
+    }
+    return whole;
+  }
+  // Metindeki "[12]" gibi kaynak numaraları okunurken anlamsızdır.
+  function readableText(el) {
+    let text = visibleText(el);
+    el.querySelectorAll("sup").forEach((sup) => {
+      const mark = visibleText(sup);
+      if (/^(\[[^\]]{1,20}\]\s*)+$/.test(mark)) text = text.replace(mark, "");
+    });
+    return text.replace(/\s+([.,;:])/g, "$1").trim();
   }
   function extractArticle() {
     const root = bestContainer();
@@ -236,7 +259,7 @@
       if (total > 200000 || skipped(el)) return;
       // İç içe öğeler iki kez alınmasın (ör. li içindeki p).
       if (el.parentElement && el.parentElement.closest("p, li, blockquote, pre") && root.contains(el.parentElement)) return;
-      const text = visibleText(el);
+      const text = readableText(el);
       if (!text || (el.tagName === "LI" && text.length < 3)) return;
       const kind = /^H[1-4]$/.test(el.tagName) ? "h" : el.tagName === "LI" ? "li" : el.tagName === "BLOCKQUOTE" ? "q" : "p";
       blocks.push({ k: kind, t: text });

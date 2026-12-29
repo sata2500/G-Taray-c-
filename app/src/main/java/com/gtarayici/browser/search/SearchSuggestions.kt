@@ -13,10 +13,10 @@ import java.util.concurrent.TimeUnit
  */
 object SearchSuggestions {
     private fun endpoint(engine: SearchEngine): String? = when (engine) {
-        SearchEngine.DUCKDUCKGO -> "https://duckduckgo.com/ac/?type=list&q=%s"
+        SearchEngine.DUCKDUCKGO -> "https://duckduckgo.com/ac/?type=list&kl=tr-tr&q=%s"
         SearchEngine.GOOGLE -> "https://suggestqueries.google.com/complete/search?client=firefox&hl=tr&q=%s"
-        SearchEngine.BING -> "https://api.bing.com/osjson.aspx?query=%s"
-        SearchEngine.BRAVE -> "https://search.brave.com/api/suggest?q=%s"
+        SearchEngine.BING -> "https://api.bing.com/osjson.aspx?mkt=tr-TR&query=%s"
+        SearchEngine.BRAVE -> "https://search.brave.com/api/suggest?country=tr&q=%s"
         SearchEngine.ECOSIA -> "https://ac.ecosia.org/autocomplete?type=list&q=%s"
         SearchEngine.YANDEX -> "https://suggest.yandex.com.tr/suggest-ff.cgi?part=%s"
         SearchEngine.STARTPAGE -> "https://www.startpage.com/osuggestions?q=%s"

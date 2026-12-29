@@ -372,7 +372,7 @@ class ExtensionManager(
                         }.onFailure { autoApprove -= UBLOCK_ID }
                     }
                 }
-                file.delete()
+                scope.launch(Dispatchers.IO) { file.delete() }
             }
         }
     }

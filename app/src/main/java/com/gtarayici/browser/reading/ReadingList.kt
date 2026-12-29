@@ -20,7 +20,8 @@ data class ReadingItem(val id: String, val url: String, val title: String, val s
  * okunabilir. Liste profiller arasında ortaktır, gizli sekmelerden kaydedilen de listeye girer (kullanıcı ister).
  */
 class ReadingList(context: Context, private val scope: CoroutineScope) {
-    private val dir = File(context.filesDir, "reading").apply { mkdirs() }
+    /** İlk kullanımda (hep arka planda) oluşturulur. */
+    private val dir by lazy { File(context.filesDir, "reading").apply { mkdirs() } }
     private val _items = MutableStateFlow<List<ReadingItem>>(emptyList())
     val items: StateFlow<List<ReadingItem>> = _items.asStateFlow()
 

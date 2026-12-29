@@ -82,6 +82,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.dp
 import com.gtarayici.browser.R
 import com.gtarayici.browser.components
@@ -176,6 +177,14 @@ private const val FEED_TOPICS = "feed-topics"
 private const val PAGE = 18
 private const val PREFETCH_ROWS = 4
 
+/** İçeriği, kapsayıcının yan boşluğu kadar iki yana genişletir. */
+private fun Modifier.bleed(side: Dp) = layout { measurable, constraints ->
+    val extra = side.roundToPx()
+    val wide = constraints.maxWidth + 2 * extra
+    val placeable = measurable.measure(constraints.copy(minWidth = wide, maxWidth = wide))
+    layout(constraints.maxWidth, placeable.height) { placeable.place(-extra, 0) }
+}
+
 /**
  * Ana sayfanın altındaki isteğe bağlı haber akışı (Google Discover benzeri), tembel listenin parçası olarak.
  * Kapalıyken bir kez "açılsın mı?" kartı görünür. Konu çipleri kaydırırken üstte kalır. İlk haber görselin
@@ -227,16 +236,18 @@ fun LazyListScope.newsFeed(
         val scheme = MaterialTheme.colorScheme
         Row(
             Modifier
+                // Listenin yan boşluğuna da taşar: hem zemin köşeli bir kutu olmaz hem çipler ekranın kenarına dek kayar.
+                .bleed(Spacing.screen)
                 .fillMaxWidth()
                 .background(
                     Brush.verticalGradient(
-                        0f to scheme.surface.copy(alpha = 0.96f * backing),
-                        0.8f to scheme.surface.copy(alpha = 0.9f * backing),
+                        0f to scheme.surface.copy(alpha = backing),
+                        0.8f to scheme.surface.copy(alpha = 0.97f * backing),
                         1f to scheme.surface.copy(alpha = 0f),
                     ),
                 )
                 .horizontalScroll(rememberScrollState())
-                .padding(top = Spacing.xs, bottom = Spacing.md),
+                .padding(start = Spacing.screen, end = Spacing.screen, top = Spacing.xs, bottom = Spacing.md),
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             FeedTopic.entries.forEach { topic ->

@@ -19,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -61,7 +62,9 @@ import com.gtarayici.browser.ui.screens.VpnScreen
 import com.gtarayici.browser.ui.screens.settings.SettingsScreen
 import com.gtarayici.browser.update.UpdateDialog
 import com.gtarayici.browser.youtube.YouTubeDownloader
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import mozilla.components.browser.state.selector.selectedTab
 import mozilla.components.browser.state.state.TabSessionState
 
@@ -218,7 +221,8 @@ internal fun CrashPrompt(controller: BrowserController, blocked: Boolean) {
     val components = LocalContext.current.components
     var crashChecked by rememberSaveable { mutableStateOf(false) }
     val crashPromptOn by components.settings.crashPrompt.collectAsState()
-    if (crashChecked || !crashPromptOn || blocked || !remember { components.crashReporter.pending() != null }) return
+    val crashed by produceState(false) { value = withContext(Dispatchers.IO) { components.crashReporter.pending() != null } }
+    if (crashChecked || !crashPromptOn || blocked || !crashed) return
     AlertDialog(
         onDismissRequest = { crashChecked = true },
         icon = { Icon(Icons.Rounded.BugReport, null) },

@@ -21,6 +21,10 @@
     <string name="bridge_end_unreachable">Buluşma noktasına ulaşılamadı. Adresi ve internet bağlantınızı denetleyin.</string>
     <string name="bridge_end_error">Köprü beklenmedik biçimde kapandı.</string>
 
+    <string name="bridge_battery">Arka planda çalışmasına izin verin</string>
+    <string name="bridge_battery_text">Denenen uygulama açıkken tarayıcı arka planda kalır. Telefon pil için onu birkaç dakika sonra durdurursa köprü kopar.</string>
+    <string name="bridge_battery_allow">İzin ver</string>
+
     <string name="bridge_setup_header">Bir kez yapılacak kurulum</string>
     <string name="bridge_setup_1">Geliştirici seçenekleri\'ni açın. Telefon ayarlarınızda yoksa: Telefon hakkında → Yazılım bilgisi → Derleme numarası\'na yedi kez dokunun.</string>
     <string name="bridge_setup_2">Aşağıdan “Eşlemeyi başlat”a dokunun; bir bildirim gelir.</string>

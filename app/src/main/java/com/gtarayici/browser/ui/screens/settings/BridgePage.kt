@@ -1,5 +1,6 @@
 package com.gtarayici.browser.ui.screens.settings
 
+import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipDescription
@@ -36,6 +37,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -49,6 +53,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.fragment.app.FragmentActivity
 import com.gtarayici.browser.R
 import com.gtarayici.browser.bridge.BridgeEvent
@@ -253,6 +259,7 @@ private fun Create(bridge: BridgeManager, options: BridgeOptions, actions: Setti
     val authTitle = stringResource(R.string.bridge_auth_title)
     fun set(value: BridgeOptions) = bridge.setOptions(value)
 
+    KeepRunning(bridge)
     SectionHeader(stringResource(R.string.bridge_scope_header))
     SectionCard(
         BridgeScope.entries.map<BridgeScope, @Composable () -> Unit> { scope ->
@@ -336,6 +343,41 @@ private fun Create(bridge: BridgeManager, options: BridgeOptions, actions: Setti
 }
 
 private const val LOCK_KEY = "bridge"
+
+/** Pil kısıtlaması tarayıcıyı arka planda durdurup köprüyü koparabilir; izin verilmediyse istenir. */
+@Composable
+private fun KeepRunning(bridge: BridgeManager) {
+    val context = LocalContext.current
+    var allowed by remember { mutableStateOf(bridge.runsInBackground()) }
+    LifecycleResumeEffect(bridge) {
+        allowed = bridge.runsInBackground()
+        onPauseOrDispose {}
+    }
+    if (allowed) return
+    SectionCard(
+        listOf {
+            SectionContent {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    Text(stringResource(R.string.bridge_battery), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.bridge_battery_text), style = MaterialTheme.typography.bodyLarge)
+                    FilledTonalButton(onClick = { askToKeepRunning(context) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.bridge_battery_allow)) }
+                }
+            }
+        },
+        Modifier.padding(bottom = Spacing.lg),
+    )
+}
+
+// Mağazada yayınlanmayan, kullanıcının elle başlattığı uzun bir oturum: istisna tam bunun için.
+@SuppressLint("BatteryLife")
+private fun askToKeepRunning(context: Context) {
+    val app = "package:${context.packageName}".toUri()
+    try {
+        context.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, app))
+    } catch (_: ActivityNotFoundException) {
+        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app))
+    }
+}
 
 @Composable
 private fun LinkCard(bridge: BridgeManager, link: String) {
