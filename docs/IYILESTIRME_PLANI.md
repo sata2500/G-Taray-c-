@@ -11,7 +11,7 @@ Uygulamanın baştan sona incelenmesinin sonucu: ne bulundu, ne yapıldı, ne bi
 | Geçmiş | Liste ve arama son 500 kayıtla sınırlıydı | Liste kaydırdıkça uzar, arama bütün geçmişte yapılır |
 | Yarıda kesilen işler | Yedek geri yükleme, kasaya aktarma, silme ve "Geri al" gibi işler ekrandan çıkınca iptal oluyordu | Uygulama ömrünce süren kapsamda çalışırlar. Geri yüklemenin veritabanı bölümü tek işlemdir: ya hepsi ya hiçbiri |
 | İptal | `runCatching`, iptali de hata sayıyordu (güncelleme, eşitleme, VPN bileşeni, indirme) | `catching` yardımcısı iptali yukarı iletir |
-| Açılış profili | Son profil 0.14.0'dandı; sonradan gelen ekranların hiçbiri içinde yoktu | Üretici yenilendi, elle başlatılan iş akışı eklendi (`acilis-profili.yml`) |
+| Açılış profili | Son profil 0.14.0'dandı ve neredeyse yalnızca tanıtım ekranını içeriyordu: üretici, adı değişen düğmeyi bulamayınca adımları sessizce atlıyordu | Üretici bulunamayan adımda hata verir; arama, sekmeler, geçmiş, ayarlar, haber akışı ve indirilenler profile girdi. Elle başlatılan iş akışı (`acilis-profili.yml`) |
 | Android ile bütünleşme | Seçili metinle arama ve ana ekran arama çubuğu yoktu | İkisi de eklendi |
 | Erişilebilirlik | Bölüm başlıkları ekran okuyucuda başlık değildi; parolayı göster düğmesinin adı yoktu | Düzeltildi |
 | Boyut | Kütüphanelerin 100'den fazla dildeki metni pakete giriyordu | Yalnızca Türkçe ve İngilizce |
