@@ -65,6 +65,8 @@ export class FakeAdbd {
     const handle = ({ cmd, a0, a1, data }) => {
       if (cmd === A.CNXN) return this.auth === "tls" ? send(A.STLS, 0x01000000, 0) : send(A.AUTH, 1, 0, token);
       if (cmd === A.AUTH) {
+        // Tanınmayan anahtarı kullanıcı telefondaki pencereden kabul etmiş gibi davranır; anahtarın biçimi denetlenir.
+        if (a0 === 3) return data.at(-1) === 0 && Buffer.from(data.toString().split(" ")[0], "base64").length === 524 ? hello() : raw.destroy();
         let ok = false;
         try { ok = crypto.publicDecrypt(this.allowed, data).subarray(-20).equals(token); } catch { /* yabancı anahtar */ }
         return ok ? hello() : send(A.AUTH, 1, 0, token);

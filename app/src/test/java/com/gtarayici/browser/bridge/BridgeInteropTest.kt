@@ -124,6 +124,11 @@ class BridgeInteropTest {
             val error = runCatching { AdbClient.connect(port, stranger, JvmTls) }.exceptionOrNull()
             assertTrue("$port: $error", error is AdbNotPairedException)
         }
+        // Wi‑Fi'siz kip: telefon sorar, kullanıcı izin verir.
+        AdbClient.connect(old, stranger, JvmTls, askUser = true).run {
+            assertTrue(String(read("shell:echo izinli")).startsWith("izinli"))
+            close()
+        }
     }
 
     private fun waitFor(file: File): String {

@@ -12,6 +12,8 @@ import android.media.ImageReader
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import androidx.annotation.RequiresApi
+import androidx.core.graphics.createBitmap
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import kotlin.concurrent.thread
@@ -23,6 +25,7 @@ import kotlin.system.exitProcess
  * işlem yaşadıkça durur. Çıktısı önce ekranın numarasıdır, sonra girdiden gelen her bayt için bir PNG yollar.
  */
 @SuppressLint("PrivateApi", "DiscouragedPrivateApi", "BlockedPrivateApi", "SoonBlockedPrivateApi")
+@RequiresApi(Build.VERSION_CODES.S)
 object VirtualScreen {
     private const val SHELL = "com.android.shell"
     private const val SHELL_UID = 2000
@@ -92,7 +95,7 @@ object VirtualScreen {
     private fun encode(image: Image): ByteArray {
         val plane = image.planes[0]
         val stride = plane.rowStride / plane.pixelStride
-        val padded = Bitmap.createBitmap(stride, image.height, Bitmap.Config.ARGB_8888)
+        val padded = createBitmap(stride, image.height)
         padded.copyPixelsFromBuffer(plane.buffer.rewind())
         val exact = if (stride == image.width) padded else Bitmap.createBitmap(padded, 0, 0, image.width, image.height)
         return ByteArrayOutputStream().also { exact.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()

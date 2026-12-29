@@ -43,7 +43,7 @@ data class BridgeOptions(
     val hours: Int = 2,
     /** Uygulama ayrı (görünmeyen) bir ekranda açılsın; telefon kullanılabilir kalır. */
     val ownScreen: Boolean = false,
-    /** Wi‑Fi kopsa da sürsün: hata ayıklama telefon yeniden başlayana kadar 5555'te açık kalır. */
+    /** Yalnızca mobil veriyle de çalışsın: hata ayıklama telefon yeniden başlayana kadar 5555'te açık kalır. */
     val withoutWifi: Boolean = false,
 ) {
     val packages: Set<String> get() = apps.split(',', ' ', '\n').map { it.trim() }.filter { PACKAGE.matches(it) && it != BridgePolicy.OWN_APP }.toSet()
@@ -79,7 +79,7 @@ sealed interface BridgeStatus {
 }
 
 enum class PairingStep { WAITING, WORKING, WRONG_CODE, NOT_FOUND }
-enum class BridgeProblem { OLD_ANDROID, OLD_PATCH, NO_SERVER, NOT_PAIRED, WIRELESS_OFF, OWN_SCREEN, OTHER }
+enum class BridgeProblem { OLD_ANDROID, OLD_PATCH, NO_SERVER, NOT_PAIRED, WIRELESS_OFF, NO_FIXED_PORT, OWN_SCREEN, OTHER }
 data class BridgeEvent(val text: String, val allowed: Boolean, val at: Long)
 
 /**
@@ -106,7 +106,7 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
     private var work: Job? = null
     private var expiry: Job? = null
     private var session: BridgeSession? = null
-    private var phone: Phone? = null
+    private var phone: PhoneState? = null
     private var screenLock: PowerManager.WakeLock? = null
 
     val problem: BridgeProblem? get() = supportProblem()
@@ -178,6 +178,44 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
 
     private fun key() = AdbKey.loadOrCreate(File(context.noBackupFilesDir, "kopru-adb"))
 
+    /**
+     * Wi‑Fi hiç yoksa: bir bilgisayardan `adb tcpip 5555` verilmiş telefona bağlanır. Telefon izin penceresini gösterir;
+     * izin verilince eşlemeye gerek kalmaz.
+     */
+    @SuppressLint("NewApi") // supportProblem eski Android'i eler
+    fun useFixedPort() {
+        if (_status.value !is BridgeStatus.Off || supportProblem() != null) return
+        _status.value = BridgeStatus.Preparing
+        startService()
+        work = scope.launch(Dispatchers.IO) {
+            val result = runCatching { LocalAdb(key()).attempt(TCP_PORT, askUser = true) }.getOrNull()
+            val connected = result as? LocalAdb.Result.Connected
+            connected?.client?.close()
+            Diagnostics.log("sabit bağlantı noktası: ${result?.javaClass?.simpleName}", "köprü")
+            if (!isActive) return@launch
+            if (connected == null) {
+                _status.value = BridgeStatus.Off(problem = BridgeProblem.NO_FIXED_PORT)
+            } else {
+                setPaired(true)
+                setOptions(_options.value.copy(withoutWifi = true))
+                _status.value = BridgeStatus.Off(justPaired = true)
+            }
+        }
+    }
+
+    /** "Yalnızca mobil veriyle çalış" kapatılınca açık bırakılan bağlantı noktası da kapanır. */
+    @SuppressLint("NewApi") // yalnızca eşlenmiş telefonda çağrılır
+    fun closeFixedPort() {
+        if (supportProblem() != null || session != null) return
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                val found = LocalAdb(key()).attempt(TCP_PORT) as? LocalAdb.Result.Connected ?: return@launch
+                found.client.read("usb:", seconds = 2)
+                found.client.close()
+            }
+        }
+    }
+
     // --- oturum ---
 
     @SuppressLint("NewApi") // supportProblem eski Android'i eler
@@ -228,7 +266,7 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
         session?.accept(allow)
         if (allow) {
             val hours = _options.value.hours
-            _status.value = BridgeStatus.Active(System.currentTimeMillis() + TimeUnit.HOURS.toMillis(hours.toLong()), ownScreen = phone?.displayId != null)
+            _status.value = BridgeStatus.Active(System.currentTimeMillis() + TimeUnit.HOURS.toMillis(hours.toLong()), ownScreen = phone?.hasOwnScreen == true)
             keepAwake(if (_options.value.ownScreen) PowerManager.PARTIAL_WAKE_LOCK else SCREEN_ON, hours * 60L)
             expiry?.cancel()
             expiry = scope.launch { stopAfter(hours * 60L) }
@@ -297,19 +335,25 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
         screenLock = null
     }
 
+    /** [Phone]'un Android sürümüne bağlı olmayan yüzü. */
+    private interface PhoneState {
+        val hasOwnScreen: Boolean
+        fun release()
+    }
+
     private class BridgeProblemException(val problem: BridgeProblem) : IOException(problem.name)
 
     /** Köprünün telefondaki ayağı: hata ayıklama hizmetine bağlantı, ayrı ekran ve kurulum dosyası. */
     @RequiresApi(Build.VERSION_CODES.S)
-    private inner class Phone(private val options: BridgeOptions) : BridgeHost {
+    private inner class Phone(private val options: BridgeOptions) : BridgeHost, PhoneState {
         private val local = LocalAdb(key())
         @Volatile private var client: AdbClient? = null
         @Volatile private var screen: OwnScreen? = null
         private var turnedOn = false
-        private var tcp = false
         private var released = false
         lateinit var policy: BridgePolicy
         val displayId: Int? get() = screen?.id
+        override val hasOwnScreen get() = displayId != null
 
         fun prepare() {
             val adb = connect()
@@ -363,19 +407,22 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
 
         /** Hizmeti Wi‑Fi'ye bağlı olmayan kipe geçirir; kimlik denetimi (eşlenmiş anahtar) orada da sürer. */
         private fun switchToTcp(adb: AdbClient) {
-            tcp = true
             if (prefs.getInt(KEY_PORT, 0) == TCP_PORT) return
-            adb.read("tcpip:$TCP_PORT", seconds = 3)
-            adb.close()
+            // Wi‑Fi kopunca "kablosuz hata ayıklama" kapanır; hizmetin durmaması için olağan hata ayıklama açık olmalı.
+            if (Settings.Global.getInt(context.contentResolver, Settings.Global.ADB_ENABLED, 0) != 1) {
+                adb.read("shell:settings put global adb_enabled 1", seconds = 5)
+                Thread.sleep(2_000) // hizmet bu sırada yeniden başlayabilir
+            }
+            val open = client ?: connect()
+            open.read("tcpip:$TCP_PORT", seconds = 3)
+            open.close()
             client = null
             repeat(10) {
                 Thread.sleep(500)
-                val r = local.attempt(TCP_PORT)
+                val r = local.attempt(TCP_PORT, askUser = true)
                 if (r is LocalAdb.Result.Connected) return attach(r).let { }
             }
-            // Olmadıysa oturum yine de Wi‑Fi üzerinden sürer.
-            Diagnostics.log("Wi‑Fi'siz kip açılamadı", "köprü")
-            connect()
+            throw BridgeProblemException(BridgeProblem.NO_FIXED_PORT)
         }
 
         override fun hello(): String {
@@ -436,10 +483,9 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
         }
 
         /** Oturum bitince telefon bulunduğu hale döner. */
-        fun release() {
+        override fun release() {
             synchronized(this) { released = true }
             screen?.close()
-            if (tcp) client?.read("usb:", seconds = 2) // 5555 kapanır
             client?.close()
             client = null
             if (turnedOn) runCatching { Settings.Global.putInt(context.contentResolver, WIRELESS, 0) }

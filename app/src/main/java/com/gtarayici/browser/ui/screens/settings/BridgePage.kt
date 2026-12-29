@@ -128,6 +128,7 @@ private fun problemText(problem: BridgeProblem) = when (problem) {
     BridgeProblem.NO_SERVER -> stringResource(R.string.bridge_no_server)
     BridgeProblem.NOT_PAIRED -> stringResource(R.string.bridge_not_paired)
     BridgeProblem.WIRELESS_OFF -> stringResource(R.string.bridge_wireless_off)
+    BridgeProblem.NO_FIXED_PORT -> stringResource(R.string.bridge_no_fixed_port)
     BridgeProblem.OWN_SCREEN -> stringResource(R.string.bridge_own_screen_failed)
     BridgeProblem.OTHER -> stringResource(R.string.bridge_other_problem)
 }
@@ -177,6 +178,23 @@ private fun Setup(bridge: BridgeManager) {
                     }
                     PairButton(bridge, R.string.bridge_pair_start)
                     OutlinedButton(onClick = { openDeveloperOptions(context) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.bridge_open_developer)) }
+                }
+            }
+        },
+    )
+    NoWifi(bridge)
+}
+
+/** Wi‑Fi'si olmayanlar için: hata ayıklama bir bilgisayardan açılır, sonrası mobil veriyle sürer. */
+@Composable
+private fun NoWifi(bridge: BridgeManager) {
+    SectionHeader(stringResource(R.string.bridge_no_wifi_header))
+    SectionCard(
+        listOf {
+            SectionContent {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    Text(stringResource(R.string.bridge_no_wifi_text), style = MaterialTheme.typography.bodyLarge)
+                    OutlinedButton(onClick = bridge::useFixedPort, Modifier.fillMaxWidth()) { Text(stringResource(R.string.bridge_no_wifi_check)) }
                 }
             }
         },
@@ -261,7 +279,10 @@ private fun Create(bridge: BridgeManager, options: BridgeOptions, actions: Setti
     SectionCard(
         listOf(
             { SwitchRow(stringResource(R.string.bridge_own_screen), stringResource(R.string.bridge_own_screen_text), options.ownScreen, Icons.Rounded.Tab) { set(options.copy(ownScreen = it)) } },
-            { SwitchRow(stringResource(R.string.bridge_without_wifi), stringResource(R.string.bridge_without_wifi_text), options.withoutWifi, Icons.Rounded.WifiOff) { set(options.copy(withoutWifi = it)) } },
+            { SwitchRow(stringResource(R.string.bridge_without_wifi), stringResource(R.string.bridge_without_wifi_text), options.withoutWifi, Icons.Rounded.WifiOff) { on ->
+                set(options.copy(withoutWifi = on))
+                if (!on) bridge.closeFixedPort()
+            } },
             {
                 SegmentedRow(stringResource(R.string.bridge_hours), null, Icons.Rounded.Schedule, HOURS.map { it to stringResource(R.string.bridge_hours_value, it) }, options.hours) { set(options.copy(hours = it)) }
             },

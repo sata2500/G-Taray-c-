@@ -11,7 +11,8 @@
     <string name="bridge_old_patch">Telefonunuzun güvenlik yaması eski (%1$s). Kablosuz hata ayıklamadaki bir açık yüzünden köprü, Mayıs 2026 ve sonrası yamalarda çalışır. Önce telefonunuzu güncelleyin.</string>
     <string name="bridge_no_server">Önce buluşma noktasının adresini yazın.</string>
     <string name="bridge_not_paired">Telefon bu tarayıcıyı tanımadı. Yeniden eşleyin.</string>
-    <string name="bridge_wireless_off">Kablosuz hata ayıklamaya ulaşılamadı. Telefonun Wi‑Fi\'ye bağlı ve “Kablosuz hata ayıklama”nın açık olduğunu denetleyin.</string>
+    <string name="bridge_wireless_off">Kablosuz hata ayıklamaya ulaşılamadı. Telefonun Wi‑Fi\'ye bağlı ve “Kablosuz hata ayıklama”nın açık olduğunu denetleyin. Mobil veriyle kullanıyorsanız ve telefon yeniden başladıysa kısa süreliğine yeniden Wi‑Fi ya da bilgisayar gerekir.</string>
+    <string name="bridge_no_fixed_port">Hata ayıklama mobil veri kipine geçirilemedi. Telefon izin penceresi gösterdiyse “İzin ver”i seçip yeniden deneyin. Telefon yeniden başladıysa kurulumu bir kez daha yapmanız gerekir.</string>
     <string name="bridge_own_screen_failed">Bu telefonda ayrı ekran açılamadı. “Ayrı ekranda çalıştır”ı kapatıp yeniden deneyin.</string>
     <string name="bridge_other_problem">Köprü başlatılamadı. Yeniden deneyin.</string>
     <string name="bridge_end_tool">Araç işini bitirip ayrıldı.</string>
@@ -25,6 +26,9 @@
     <string name="bridge_setup_2">Aşağıdan “Eşlemeyi başlat”a dokunun; bir bildirim gelir.</string>
     <string name="bridge_setup_3">Geliştirici seçenekleri → Kablosuz hata ayıklama\'yı açın, içine girip “Eşleme koduyla cihaz eşle”ye dokunun.</string>
     <string name="bridge_setup_4">Altı haneli kodu, o pencereyi kapatmadan bildirimdeki “Kodu yaz”a yazın.</string>
+    <string name="bridge_no_wifi_header">Hiç Wi‑Fi yoksa</string>
+    <string name="bridge_no_wifi_text">Android, kablosuz hata ayıklamayı yalnızca Wi‑Fi\'ye bağlıyken açar. Başka bir telefonun erişim noktasına bir dakikalığına bağlanmak yeter. O da yoksa telefonu bir bilgisayara USB ile bağlayıp şu komutu verin: adb tcpip 5555. Bundan sonra telefon yeniden başlayana dek yalnızca mobil veri yeterlidir.</string>
+    <string name="bridge_no_wifi_check">Komutu verdim, bağlan</string>
     <string name="bridge_open_developer">Geliştirici seçeneklerini aç</string>
     <string name="bridge_pair_start">Eşlemeyi başlat</string>
     <string name="bridge_pair_again">Yeniden eşle</string>
@@ -53,8 +57,8 @@
     <string name="bridge_screen_header">Deneme sırasında</string>
     <string name="bridge_own_screen">Ayrı ekranda çalıştır (deneysel)</string>
     <string name="bridge_own_screen_text">Denenen uygulama görünmeyen ikinci bir ekranda açılır, siz telefonu kullanmayı sürdürürsünüz. Kapalıyken deneme sizin ekranınızda yapılır ve ekran açık kalır.</string>
-    <string name="bridge_without_wifi">Wi‑Fi kopsa da sürsün</string>
-    <string name="bridge_without_wifi_text">Başlatırken Wi‑Fi gerekir, sonrası mobil veriyle sürer. Bu sırada hata ayıklama ağa açık kalır, yalnızca eşlenmiş cihazlar bağlanabilir; oturum bitince kapatılır.</string>
+    <string name="bridge_without_wifi">Yalnızca mobil veriyle çalış</string>
+    <string name="bridge_without_wifi_text">İlk seferde kısa süreliğine Wi‑Fi gerekir; sonra telefon yeniden başlayana dek her oturum mobil veriyle açılır. Bu sürede hata ayıklama ağa açık kalır: tanınmayan bir cihaz bağlanmak isterse telefon size sorar, izin vermeyin. Bu düğmeyi kapatınca o da kapanır.</string>
     <string name="bridge_hours">En çok ne kadar açık kalsın</string>
     <string name="bridge_hours_value">%1$d sa</string>
 
@@ -68,7 +72,7 @@
     <string name="bridge_create">Bağlantı oluştur</string>
     <string name="bridge_create_note">Her bağlantı farklıdır, tek araç kullanabilir. Araç bağlanınca size sorulur; siz izin verene kadar hiçbir şey çalışmaz. Köprü, sonraki sefer kablosuz hata ayıklamayı sizin yerinize açıp kapatabilmek için telefondan ayar değiştirme izni de alır.</string>
     <string name="bridge_auth_title">Tüm telefonu açmak için kimliğinizi doğrulayın</string>
-    <string name="bridge_preparing">Telefon hazırlanıyor…</string>
+    <string name="bridge_preparing">Telefon hazırlanıyor… “Hata ayıklamaya izin verilsin mi?” penceresi çıkarsa “Bu bilgisayardan her zaman izin ver”i işaretleyip izin verin.</string>
     <string name="bridge_waiting">Bağlantı hazır</string>
     <string name="bridge_waiting_text">Bağlantıyı yalnızca güvendiğiniz araca verin; örneğin Claude sohbetine yapıştırın. Araç bağlanınca burada ve bildirimde izin istenecek. Yarım saat içinde kullanılmazsa geçersiz olur.</string>
     <string name="bridge_copy">Kopyala</string>
@@ -81,7 +85,7 @@
     <string name="bridge_ask_text">Bağlantınızı kullanan araç, telefonunuzun hata ayıklama sistemini kullanmak istiyor.</string>
     <string name="bridge_ask_code">Araçta da şu kod yazmalı</string>
     <string name="bridge_ask_scope">İzin: %1$s</string>
-    <string name="bridge_ask_time">Süre: en çok %1$d saat. Bildirimden her an durdurabilirsiniz.</string>
+    <string name="bridge_ask_time">Süre sınırı: %1$d sa. Bildirimden her an durdurabilirsiniz.</string>
     <string name="bridge_allow">İzin ver</string>
     <string name="bridge_deny">Reddet</string>
 

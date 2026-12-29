@@ -3,13 +3,14 @@
 Amaç: Claude kendi bilgisayarında (bulut oturumu) bir program çalıştırsın; telefondaki G-Tarayıcı köprü olsun ve telefon
 sahibinin izniyle bu programı telefonun hata ayıklama sistemine (ADB) bağlasın. Kablo ve ayrı bilgisayar yok.
 
-Durum: araştırma bitti, geliştirme başlamadı. Aşağıdakilerin hiçbiri henüz gerçek telefonda denenmedi.
+Durum: sunucu, araç programı ve tarayıcı tarafı yazıldı; gerçek `adb` ve sahte telefonla sınandı. **Gerçek telefonda henüz
+denenmedi.** Kurulum ve kullanım: `tools/device-bridge/README.md`.
 Sitelerin WebUSB ile bağlanması (AI Studio) kapsam dışıdır.
 
 ## Akış
 
-1. Claude programı başlatır; program sohbete tek kullanımlık bir bağlantı ve kısa bir kod yazar.
-2. Bağlantıya dokunulunca G-Tarayıcı sorar: "Claude telefonunuzun hata ayıklama sistemini kullanmak istiyor", kodu gösterir.
+1. Kullanıcı Ayarlar → Cihaz köprüsü'nde kapsamı ve süreyi seçip tek kullanımlık, şifreli bir bağlantı oluşturur ve paylaşır.
+2. Araç bağlantıyla katılır; telefonda izin penceresi ve iki tarafta aynı olması gereken kod çıkar.
 3. İzin verilince köprü açılır. Claude deneme sürümünü (`com.gtarayici.browser.debug`) asıl tarayıcının yanına kurar,
    sınar, günlük ve ekran görüntüsü alır.
 4. Kalıcı bildirimdeki "Durdur" ya da süre sonu her şeyi kapatır.
@@ -30,12 +31,6 @@ belirtmesi yaklaşımın uygulanabilir olduğunu gösterir.
 Phone Relay'in kodu okundu (sürüm 08abcaa, çalıştırılmadı): kendi sunucusundan başka adrese bağlanmıyor, telefonda
 yalnızca belirli komutları çalıştırıyor. 127.0.0.1 üzerinden kendine bağlanma için libadb-android kullanıyor.
 
-## Şimdilik kullanılacak yol
-
-Claude'un resmi özelliği: Claude masaüstü uygulamasında "Let cloud sessions use this computer". Telefon USB ile
-bilgisayara takılır, bulut oturumu izinle o bilgisayarda `adb` çalıştırır
-(<https://code.claude.com/docs/en/claude-code-on-the-web>). Bu plan, bilgisayarsız bağlantı için sonraya kalır.
-
 ## Yapı
 
     Claude'un programı  →  buluşma noktası (kullanıcının Cloudflare hesabı)  ←  G-Tarayıcı  →  telefonun adbd'si
@@ -50,41 +45,43 @@ bilgisayara takılır, bulut oturumu izinle o bilgisayarda `adb` çalıştırır
 - **ADB vekili:** program bilgisayarda `localhost` üzerinde bir ADB cihazı gibi görünür, böylece gerçek `adb` ve
   `.github/scripts/canli` adımları kullanılabilir. Tarayıcı akışları kendi eşleştirilmiş anahtarıyla adbd'ye açar; bu
   yüzden her isteği görür, kurala göre geçirir ya da reddeder ve listeler.
-- **ADB istemcisi:** libadb-android (GPL-3.0 / Apache-2.0) ya da aynı protokolün küçük bir uygulaması. Kütüphane
-  güvenlik denetiminden geçmemiş; seçmeden önce kodu incelenecek.
+- **ADB istemcisi:** tarayıcının kendi küçük istemcisi (`bridge/AdbClient.kt`); dış kütüphane yok.
+- **Ayrı ekran:** `bridge/VirtualScreen.kt`, hata ayıklama kabuğunun yetkisiyle ayrı işlemde sanal ekran açar (deneysel).
 
 ## Güvenlik kuralları
 
-1. Özellik kapalı gelir; Ayarlar'da açılır. Her oturum telefonda ayrıca onaylanır, kod iki tarafta aynı olmalıdır.
-2. Web sayfaları köprüye erişemez; tek giriş, onay penceresini açan bağlantıdır.
+1. Kendiliğinden hiçbir şey çalışmaz; her oturum elle başlatılır ve telefonda onaylanır, kod iki tarafta aynı olmalıdır.
+2. Web sayfaları köprüye erişemez; bağlantıyı yalnızca kullanıcı üretir.
 3. Varsayılan kapsam deneme sürümüdür: öndeki uygulama o değilse görüntü alınmaz, dokunulmaz. Tüm telefon ayrı izindir.
 4. Yapılan her iş telefonda listelenir.
 5. Android 14, 15 ve 16'da güvenlik yaması 2026-05-01'den eskiyse köprü açılmaz (CVE-2026-0073: aynı ağdaki biri
    kablosuz hata ayıklamaya izinsiz girebiliyor).
-6. Oturum bitince kablosuz hata ayıklama kapatılır; ortak Wi-Fi'de uyarı verilir.
+6. Kablosuz hata ayıklamayı köprü açtıysa oturum bitince kapatır.
 7. Ekran görüntüleri Claude'a, yani Anthropic'e gider.
 8. Ekranda görünen yazılar komut sayılmaz: bir sayfa Claude'a yön vermeye çalışabilir. 3. kural bunun içindir.
 
 ## Riskler
 
 - **Google telefonun kendine bağlanmasını kısıtlayabilir.** Temmuz 2026'da bir ADB geliştiricisi adbd'nin yalnızca
-  Wi-Fi arayüzünü dinlemesini önerdi. Karar yok. Köprü 127.0.0.1 yanında telefonun Wi-Fi adresini de dener; bunun
-  kısıtlamadan sonra da çalışacağı kesin değil.
+  Wi-Fi arayüzünü dinlemesini önerdi. Karar yok. Köprü şu an yalnızca 127.0.0.1'i
+  dener; kısıtlama gelirse değişmesi gerekir.
 - Android 17'de kablosuz hata ayıklama yenilendi (ADB Wi-Fi 2.0); kendine bağlanma için belgede bilgi yok.
-- Bağlantı noktası her açılışta değişir; mDNS ile bulunur. Wi-Fi bağlantısı gerekir.
+- Android 17'de uygulamalar arası 127.0.0.1 trafiği için `USE_LOOPBACK_INTERFACE` izninden söz ediliyor. Resmî davranış
+  sayfalarında doğrulanamadı; önlem olarak bildirimde duruyor (tanınmayan izin zararsızdır), etkisi telefonda görülecek.
+- Bağlantı noktası her açılışta değişir; telefonun açık bağlantı noktaları denenerek bulunur. Wi-Fi bağlantısı gerekir
+  (isteğe bağlı olarak yalnızca telefon her yeniden başladığında bir kez; kullanıcının Wi-Fi'si yok, bu yol onun için).
 - Bazı üreticiler dokunma ve kurma için ek geliştirici ayarı ister.
 - Android arka plandaki tarayıcıyı kapatabilir; köprü kalıcı bildirimli bir hizmette çalışır.
 
-## Adımlar
+## Kalan adımlar
 
-1. **Buluşma noktası ve program:** sunucu, şifreli kanal, sahte telefonla sınama.
-2. **Tarayıcıda köprü:** eşleştirme, onay penceresi, bildirim, "Durdur"; ilk iş ekran görüntüsü ve günlük.
-3. **Tam denetim:** kurma, dokunma, yazma; canlı test adımlarının telefonda çalışması.
-4. **Arka planda sınama:** deneme sürümünü sanal ekranda açmak, telefon kullanılırken test (denenecek).
+1. Buluşma noktasını kullanıcının Cloudflare hesabında yayınlamak.
+2. Gerçek telefonda ilk bağlantı: eşleştirme, kurulum, ekran, dokunma, günlük; ardından ayrı ekran ve Wi-Fi'siz kip.
+3. `.github/scripts/canli` adımlarını gerçek telefona uyarlamak (değiştirdikleri telefon ayarlarını geri almalılar).
 
 ## Kaynaklar
 
-- libadb-android: <https://github.com/MuntashirAkon/libadb-android>
+- Android 17 davranış değişiklikleri: <https://developer.android.com/about/versions/17/behavior-changes-all>
 - ADB kısıtlama tartışması: <https://kitsumed.github.io/blog/posts/android-may-soon-restrict-on-device-adb/>
 - CVE-2026-0073: <https://source.android.com/docs/security/bulletin/2026/2026-05-01>
 - ADB Wi-Fi 2.0: <https://android-developers.googleblog.com/2026/09/wireless-debugging-adb-wifi-2.html>

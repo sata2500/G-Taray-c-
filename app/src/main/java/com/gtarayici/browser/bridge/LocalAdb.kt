@@ -32,7 +32,9 @@ class LocalAdb(private val key: AdbKey) {
      * bağlantı noktaları denenir: bir saniyeden kısa sürer, ek izin istemez, üreticinin mDNS kısıtlarından etkilenmez.
      */
     fun connect(hint: Int): Result {
-        if (hint > 0) attempt(hint)?.let { if (it is Result.Connected) return it }
+        // Wi‑Fi gerektirmeyen sabit bağlantı noktası açıksa hep o yeğlenir.
+        attempt(BridgeManager.TCP_PORT)?.let { if (it is Result.Connected) return it }
+        if (hint > 0 && hint != BridgeManager.TCP_PORT) attempt(hint)?.let { if (it is Result.Connected) return it }
         val results = parallel(openPorts()) { attempt(it) }.filterNotNull()
         val connected = results.filterIsInstance<Result.Connected>()
         connected.drop(1).forEach { it.client.close() }
@@ -40,8 +42,8 @@ class LocalAdb(private val key: AdbKey) {
     }
 
     /** Bu bağlantı noktasında hata ayıklama hizmeti yoksa null. */
-    fun attempt(port: Int): Result? = try {
-        Result.Connected(AdbClient.connect(port, key, Tls, timeout = 4_000), port)
+    fun attempt(port: Int, askUser: Boolean = false): Result? = try {
+        Result.Connected(AdbClient.connect(port, key, Tls, timeout = 4_000, askUser), port)
     } catch (_: AdbNotPairedException) {
         Result.NotPaired
     } catch (_: Exception) {

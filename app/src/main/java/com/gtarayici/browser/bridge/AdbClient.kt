@@ -63,9 +63,10 @@ class AdbClient private constructor(private val socket: Socket, private val key:
     private var nextId = 1
     @Volatile private var closed = false
 
-    private fun handshake() {
+    private fun handshake(askUser: Boolean) {
         send(CNXN, VERSION, MAX_DATA, "host::features=$FEATURES".toByteArray())
         var signed = false
+        var asked = false
         while (true) {
             val p = read()
             when (p.command) {
@@ -77,9 +78,16 @@ class AdbClient private constructor(private val socket: Socket, private val key:
                     output = s.outputStream
                 }
                 AUTH -> {
-                    if (p.arg0 != AUTH_TOKEN || signed) throw AdbNotPairedException()
-                    signed = true
-                    send(AUTH, AUTH_SIGNATURE, 0, key.signToken(p.data))
+                    if (p.arg0 != AUTH_TOKEN || asked || (signed && !askUser)) throw AdbNotPairedException()
+                    if (signed) {
+                        // Anahtar tanınmıyor: telefon "Hata ayıklamaya izin verilsin mi?" diye sorar, yanıtı beklenir.
+                        asked = true
+                        socket.soTimeout = ASK_TIMEOUT
+                        send(AUTH, AUTH_PUBLIC_KEY, 0, key.adbPublicKey.toByteArray() + 0)
+                    } else {
+                        signed = true
+                        send(AUTH, AUTH_SIGNATURE, 0, key.signToken(p.data))
+                    }
                 }
                 CNXN -> {
                     maxData = minOf(p.arg1, MAX_DATA)
@@ -204,14 +212,16 @@ class AdbClient private constructor(private val socket: Socket, private val key:
         private const val STLS = 0x534c5453
         private const val AUTH_TOKEN = 1
         private const val AUTH_SIGNATURE = 2
+        private const val AUTH_PUBLIC_KEY = 3
+        private const val ASK_TIMEOUT = 60_000
         private const val VERSION = 0x01000001
         private const val STLS_VERSION = 0x01000000
         private const val MAX_DATA = 1024 * 1024
         private const val FEATURES = "shell_v2,cmd,stat_v2,ls_v2,fixed_push_mkdir,abb,abb_exec"
         fun loopback(): InetAddress = InetAddress.getByAddress("localhost", byteArrayOf(127, 0, 0, 1))
 
-        /** Bağlanır; eşleme yoksa [AdbNotPairedException]. Engelleyicidir. */
-        fun connect(port: Int, key: AdbKey, tls: AdbTls, timeout: Int = 10_000): AdbClient {
+        /** Bağlanır; eşleme yoksa [AdbNotPairedException] ([askUser] ise önce telefonun izin penceresi beklenir). Engelleyicidir. */
+        fun connect(port: Int, key: AdbKey, tls: AdbTls, timeout: Int = 10_000, askUser: Boolean = false): AdbClient {
             val socket = Socket()
             try {
                 socket.connect(InetSocketAddress(loopback(), port), timeout)
@@ -219,7 +229,7 @@ class AdbClient private constructor(private val socket: Socket, private val key:
                 socket.soTimeout = timeout
                 val client = AdbClient(socket, key, tls)
                 try {
-                    client.handshake()
+                    client.handshake(askUser)
                 } catch (e: IOException) {
                     // adbd tanımadığı anahtarda TLS'i kabul edip hemen kapatır.
                     if (client.secure != null && (e is EOFException || e is java.net.SocketException || e is javax.net.ssl.SSLException)) throw AdbNotPairedException()

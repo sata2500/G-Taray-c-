@@ -60,5 +60,5 @@ jobs:
           url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1 || true)
           {
             echo "### Köprü sunucusu yayında"
-            [ -n "$url" ] && echo "Adres: $url (uygulamada Ayarlar → Geliştirici → Cihaz köprüsü)"
+            [ -n "$url" ] && echo "Adres: $url (uygulamada Ayarlar → Cihaz köprüsü)"
           } >> "$GITHUB_STEP_SUMMARY"
