@@ -267,9 +267,15 @@ def private_keep():
     time.sleep(2)
     shot("gizli-vurgu")
     for _ in range(3):  # önce klavye, sonra arama alanı kapanır
-        if find(r"Sekmeler: \d+", 2):
+        if find(r"Sekmeler: \d+", 3):
             break
         back()
+        time.sleep(2)
+        say(f"  geri: klavye {'mInputShown=true' in sh('dumpsys input_method')} · {s.texts()[:3]} · {sh('logcat -d -t 200 | grep -iE \"CoreBackPreview|OnBackInvoked|KEYCODE_BACK\" | tail -3')[:400]}")
+    else:
+        tap(r"Geri", 3)
+        time.sleep(2)
+        say(f"  ok düğmesi: {s.texts()[:4]}")
     shot("gizli-ana-sayfa")
     tap(r"Sekmeler: \d+")
     tap(r"Kapanma: .*", 8)
