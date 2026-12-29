@@ -1799,7 +1799,7 @@ PARTS = {
     "hiz": [speed_file, speed_stream],
     "duraklat": [pause_resume, download_kill],
     "indirme": [download, detect_video, detect_stream, detect_dash],
-    "ayarlar": [password, reflex_settings, theme, settings_search, backup, private_keep, settings],
+    "ayarlar": [settings, reflex_settings, theme, settings_search, backup, password],
     "araclar": [settings, reflex_settings, theme, settings_search, extensions, adblock, translate, qr, guide, report, page_tools, menu_edit, hostile_intents,
                 backup, vpn, password, monkey],
 }

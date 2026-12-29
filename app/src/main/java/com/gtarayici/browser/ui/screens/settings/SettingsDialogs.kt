@@ -240,6 +240,7 @@ fun PasswordDialog(onDismiss: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     fun run(action: suspend () -> Unit) {
         if (busy) return
         busy = true
@@ -291,6 +292,8 @@ fun PasswordDialog(onDismiss: () -> Unit) {
                         else -> null
                     }
                     if (error == null) {
+                        // Pencereyle birlikte kapanmıyor; açık kalan klavye ilk geri tuşunu yutuyordu.
+                        keyboard?.hide()
                         lock.setPassword(new)
                         context.components.messenger.success(UiText.res(R.string.password_saved))
                         onDismiss()
