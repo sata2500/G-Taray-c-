@@ -21,6 +21,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.gtarayici.browser.search.ExternalUrls
+import com.gtarayici.browser.search.UrlInput
 import com.gtarayici.browser.ui.BrowserApp
 import com.gtarayici.browser.ui.BrowserController
 import com.gtarayici.browser.ui.Overlay
@@ -53,7 +54,6 @@ import mozilla.components.feature.sitepermissions.SitePermissionsRules.Action
 import mozilla.components.feature.sitepermissions.SitePermissionsRules.AutoplayAction
 import mozilla.components.support.base.feature.PermissionsFeature
 import mozilla.components.support.base.feature.ViewBoundFeatureWrapper
-import mozilla.components.support.ktx.util.URLStringUtils
 
 class MainActivity : AppCompatActivity() {
     private val components by lazy { applicationContext.components }
@@ -580,10 +580,10 @@ class MainActivity : AppCompatActivity() {
             Intent.ACTION_SEND, Intent.ACTION_PROCESS_TEXT -> {
                 val extra = if (intent.action == Intent.ACTION_SEND) Intent.EXTRA_TEXT else Intent.EXTRA_PROCESS_TEXT
                 val text = intent.getCharSequenceExtra(extra)?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: return
-                val normalized = if (URLStringUtils.isURLLike(text)) URLStringUtils.toNormalizedURL(text) else null
-                // Paylaşılan metin web adresi değilse (ör. file:// ya da about:config) aranır, açılmaz.
-                val url = normalized?.takeIf { ExternalUrls.isAllowed(it) }
-                    ?: components.settings.searchEngine.value.searchUrl(text)
+                // Adres çubuğuna yazılmış gibi çözülür ("ornek.com:8080" da adrestir); web adresi değilse
+                // (ör. file:// ya da about:config) açılmaz, aranır.
+                val engine = components.settings.searchEngine.value
+                val url = UrlInput.toLoadableUrl(text, engine).takeIf { ExternalUrls.isAllowed(it) } ?: engine.searchUrl(text)
                 controller.loadExternalUrl(url)
             }
         }

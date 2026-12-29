@@ -245,6 +245,7 @@ fun SearchScreen(
         if (shortcut == null) list += Suggestion(Icons.Rounded.Search, query, engine.title, engine.searchUrl(query))
         openTabs.asSequence()
             .filter { it.id != currentTabId && TextMatch.matches(query, it.content.title, it.content.url) }
+            .distinctBy { it.content.url }
             .take(3)
             .forEach { tab ->
                 list += Suggestion(
