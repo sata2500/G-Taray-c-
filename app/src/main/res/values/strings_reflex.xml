@@ -63,7 +63,6 @@
     <string name="own_player_not_found">Bu video sitenin kendi oynatıcısı dışında açılamıyor</string>
     <string name="own_player_protected">Bu video kopya korumalı; yalnızca sitenin kendi oynatıcısında izlenebilir</string>
     <string name="own_player_failed">Video oynatıcımızda açılamadı; sayfada sürüyor</string>
-    <string name="own_player_fast">2× hız</string>
     <string name="own_player_lock">Ekranı kilitle</string>
     <string name="own_player_unlock">Kilidi aç</string>
     <string name="own_player_pip">Küçük pencere</string>

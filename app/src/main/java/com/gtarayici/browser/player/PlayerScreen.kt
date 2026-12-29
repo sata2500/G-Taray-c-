@@ -99,7 +99,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -412,7 +412,7 @@ internal fun PlayerScreen(
 /** Dışarıdan yüklenen altyazı videonun üstüne, telefonun altyazı görünümü ayarlarıyla yazılır. */
 @Composable
 private fun SubtitleLines(state: PlayerState, surface: PlayerView?, subtitles: SubtitleChoice, small: Boolean) {
-    val portrait = LocalConfiguration.current.let { it.screenHeightDp > it.screenWidthDp }
+    val portrait = LocalWindowInfo.current.containerSize.let { it.height > it.width }
     LaunchedEffect(surface, portrait, small, state.subtitleScale) {
         surface?.subtitleView?.setFractionalTextSize((if (portrait || small) 0.075f else 0.055f) * if (small) 1f else state.subtitleScale)
     }
