@@ -36,6 +36,16 @@ jobs:
         run: |
           ./gradlew --no-daemon :app:assembleDebug
           mkdir -p canli-apk && cp "$(ls app/build/outputs/apk/debug/*x86_64*debug.apk | head -1)" canli-apk/app.apk
+      # "yazma" bölümü yeni sürümü, yayındaki son sürümle aynı emülatörde yan yana ölçer.
+      - name: Karşılaştırma için yayındaki sürümü derle
+        if: contains(inputs.bolumler, 'yazma')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          git fetch -q --depth 1 origin "refs/tags/$tag" && git worktree add -q ../onceki FETCH_HEAD
+          (cd ../onceki && ./gradlew --no-daemon :app:assembleDebug)
+          cp "$(ls ../onceki/app/build/outputs/apk/debug/*x86_64*debug.apk | head -1)" canli-apk/onceki.apk
       # APK eser kotasına sayılmasın diye önbellekle aktarılır.
       - uses: actions/cache/save@v6
         with:

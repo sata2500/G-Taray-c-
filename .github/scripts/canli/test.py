@@ -868,6 +868,47 @@ def fast_typing():
     return "15 yazım eksiksiz"
 
 
+def thread_ms(pid):
+    """Ana iş parçacığı ile çizim iş parçacığının işlemci süresi (ms)."""
+    out = {}
+    for line in sh(f"cat /proc/{pid}/task/{pid}/stat; for t in /proc/{pid}/task/*; do grep -q RenderThread $t/comm 2>/dev/null && cat $t/stat; done").splitlines():
+        name, rest = re.match(r"\d+ \((.*)\) (.*)", line).groups()
+        f = rest.split()
+        out["çizim" if name == "RenderThread" else "ana"] = (int(f[11]) + int(f[12])) * 10
+    return out
+
+
+@step("Yazma hızı: yayındaki sürüm ve yeni sürüm")
+def typing_speed():
+    apks = {"önceki": "canli-apk/onceki.apk", "yeni": "canli-apk/app.apk"}
+    texts = ("10.0.2.2:8099/index.html", "ornek-adres.com/uzun/yol", "bugun hava nasil olacak")
+    totals = {}
+    for name in ("önceki", "yeni", "yeni", "önceki"):
+        s.run("adb", "install", "-r", "-d", "-g", apks[name], timeout=240)
+        for page in ("index.html", "ikinci.html", "index.html"):
+            open_url(f"{SITE}/{page}")
+            time.sleep(3)
+        time.sleep(8)
+        for text in texts * 2:
+            home()
+            start(action="NEW_TAB")
+            time.sleep(3)
+            if clear := find(r"Temizle", 0):
+                click(*clear.center)
+                time.sleep(1)
+            pid = s.pid()
+            before, began = thread_ms(pid), time.time()
+            sh("input text '" + text.replace(" ", "%s") + "'")
+            wall = (time.time() - began) * 1000
+            time.sleep(4)
+            after, got = thread_ms(pid), typed()
+            row = totals.setdefault(name, [])
+            row.append((wall / len(text), (after["ana"] - before["ana"]) / len(text), (after["çizim"] - before["çizim"]) / len(text), got == text))
+            say(f"  {name}: harf başına {row[-1][0]:.0f} ms (ana {row[-1][1]:.0f}, çizim {row[-1][2]:.0f}) {'tam' if got == text else repr(got)}")
+    mid = lambda v: sorted(v)[len(v) // 2]
+    return " · ".join(f"{n}: harf başına {mid([r[0] for r in v]):.0f} ms, ana {mid([r[1] for r in v]):.0f}, çizim {mid([r[2] for r in v]):.0f}, eksik {sum(not r[3] for r in v)}/{len(v)}" for n, v in totals.items())
+
+
 @step("Geçmişte arama")
 def history_search():
     menu(r"Geçmiş")
@@ -1917,6 +1958,7 @@ PARTS = {
     "hiz": [speed_file, speed_stream],
     "duraklat": [pause_resume, download_kill],
     "indirme": [download, detect_video, detect_stream, detect_dash],
+    "yazma": [typing_speed],
     "adres": [completion, fast_typing, history_search, undo_after_leaving, process_text, widget, backup],
     "ayarlar": [settings, reflex_settings, theme, settings_search, backup, password],
     "araclar": [settings, reflex_settings, theme, settings_search, extensions, adblock, translate, qr, guide, report, page_tools, menu_edit, hostile_intents,
