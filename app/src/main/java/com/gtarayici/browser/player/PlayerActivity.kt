@@ -49,6 +49,7 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.drm.DrmSessionManager
@@ -169,6 +170,8 @@ class PlayerActivity : AppCompatActivity() {
         }
 
         player = ExoPlayer.Builder(this, sound.renderers)
+            // Oynatılan son 30 sn bellekte kalır: "10 sn geri" ve kısa A–B tekrarı videoyu ağdan yeniden indirmez.
+            .setLoadControl(DefaultLoadControl.Builder().setBackBuffer(30_000, true).build())
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)

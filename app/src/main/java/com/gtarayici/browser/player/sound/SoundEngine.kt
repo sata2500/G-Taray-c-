@@ -6,13 +6,14 @@ import kotlin.math.sqrt
 
 /** Konuşma ayırma ağı: bir karelik tayfı alır, dört kare önceki karenin yalnız konuşma içeren tayfını verir. */
 internal interface VoiceModel {
-    /** [spectrum]: 481 çift (gerçek, sanal), ölçekli; yerine sonuç yazılır. Hazır değilse ya da yetişemezse false. */
+    /** [spectrum]: 0–8 kHz, 161 çift (gerçek, sanal), ölçekli; yerine sonuç yazılır. Hazır değilse ya da yetişemezse false. */
     fun run(spectrum: FloatArray): Boolean
 }
 
 /**
  * Oynatıcının ses işleyicisi. Ses 960 örneklik, yarısı örtüşen karelere ayrılır; konuşma ağı kanalların ortalamasını
- * dinler ve bulduğu maske her kanala ayrı uygulanır, böylece stereo korunur. İşlemin gecikmesi kadar baştaki boş ses
+ * dinler ve bulduğu maske her kanala ayrı uygulanır, böylece stereo korunur. Ağ 8 kHz'e kadar duyar (tayf aralığı aynı
+ * olduğu için ses dönüştürülmez); üstü, 5–8 kHz'de konuşmanın payı kadar açılır. İşlemin gecikmesi kadar baştaki boş ses
  * atılır: çıkış girişle örneği örneğine aynı yerdedir, görüntüyle kayma olmaz. İşlem kapalıyken kareler değiştirilmeden
  * toplanır (sonuç girişin aynısıdır); bu yüzden açıp kapatmak oynatmayı kesmez, geçiş yumuşak olur.
  */
@@ -31,7 +32,7 @@ internal class SoundEngine(private val channels: Int, private val rate: Int, pri
     private val im = FloatArray(FRAME)
     private val specRe = Array(channels) { FloatArray(BINS) }
     private val specIm = Array(channels) { FloatArray(BINS) }
-    private val spectrum = FloatArray(BINS * 2)
+    private val spectrum = FloatArray(MODEL_BINS * 2)
     private val maskRe = FloatArray(BINS)
     private val maskIm = FloatArray(BINS)
     private val shaper = Shaper(channels, rate)
@@ -119,7 +120,7 @@ internal class SoundEngine(private val channels: Int, private val rate: Int, pri
             im[i] = 0f
         }
         fft.forward(re, im)
-        for (k in 0 until BINS) {
+        for (k in 0 until MODEL_BINS) {
             spectrum[2 * k] = re[k] / FRAME
             spectrum[2 * k + 1] = im[k] / FRAME
         }
@@ -145,7 +146,9 @@ internal class SoundEngine(private val channels: Int, private val rate: Int, pri
             }
             c += 2
         }
-        for (k in 0 until BINS) {
+        var heardPower = 0f
+        var speechPower = 0f
+        for (k in 0 until MODEL_BINS - 1) {
             var mr = 0f
             var mi = 0f
             for (ch in 0 until channels) {
@@ -164,9 +167,16 @@ internal class SoundEngine(private val channels: Int, private val rate: Int, pri
                 gr /= size
                 gi /= size
             }
+            if (k >= HIGH_FROM) {
+                heardPower += power
+                speechPower += power * minOf(size * size, 1f)
+            }
             maskRe[k] = gr + (1 - gr) * rest
             maskIm[k] = gi * (1 - rest)
         }
+        val high = sqrt(speechPower / heardPower)
+        maskRe.fill(high + (1 - high) * rest, MODEL_BINS - 1)
+        maskIm.fill(0f, MODEL_BINS - 1)
         c = 0
         while (c < channels) {
             val pair = c + 1 < channels
@@ -220,10 +230,14 @@ internal class SoundEngine(private val channels: Int, private val rate: Int, pri
         const val HOP = 480
         const val BINS = FRAME / 2 + 1
 
+        /** Ağın duyduğu 0–8 kHz (50 Hz aralıklarla). */
+        const val MODEL_BINS = 161
+        private const val HIGH_FROM = 100
+
         /** Ağın kare cinsinden gecikmesi. */
         const val LOOK = 4
 
-        /** Ağ 48 kHz ile eğitildi; 44,1 kHz ses de dönüştürülmeden (ölçülen nitelik aynı) verilebilir. */
+        /** Tayf aralığı 48 kHz'de ağın eğitildiği gibidir; 44,1 kHz ses de dönüştürülmeden (ölçülen nitelik aynı) verilebilir. */
         fun voiceSupported(rate: Int) = rate in 40_000..50_000
     }
 }

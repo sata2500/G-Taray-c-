@@ -103,6 +103,14 @@ class SoundEngineTest {
     }
 
     @Test
+    fun `agin duymadigi tizler konusmanin payi kadar acilir`() {
+        val input = FloatArray(30_000) { (0.2 * sin(2 * PI * 6_000 * it / rate) + 0.2 * sin(2 * PI * 12_000 * it / rate)).toFloat() }
+        assertSame(input, run(input, 1, SoundSettings(voice = VoiceMode.ONLY), Echo(1f)), tolerance = 2e-3f)
+        val half = run(input, 1, SoundSettings(voice = VoiceMode.ONLY), Echo(0.5f))
+        for (i in 10_000 until 20_000) assertEquals(input[i] / 2, half[i], 2e-3f)
+    }
+
+    @Test
     fun `ag hazir degilken ses oldugu gibi gecer`() {
         val input = stereo(10_000)
         assertSame(input, run(input, 2, SoundSettings(voice = VoiceMode.ONLY), Echo(0f) { false }))

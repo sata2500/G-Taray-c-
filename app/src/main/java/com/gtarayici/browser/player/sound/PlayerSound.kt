@@ -106,18 +106,25 @@ class PlayerSound(private val context: Context) {
         }
     }
 
-    /** DPDFNet (Ceva, Apache-2.0): konuşmayı müzik ve gürültüden ayıran küçük ağ (ağırlıkları 8 bite indirildi). */
+    /**
+     * DPDFNet'in en küçük ağı (Ceva, Apache-2.0): konuşmayı müzik ve gürültüden ayırır. 48 kHz'lik büyük ağın niteliği
+     * aynıydı ama 10 ms sese 8–35 ms harcadığından telefonda birkaç saniyede kapanıyordu; bu, yavaş çekirdekte bile 4,3 ms.
+     */
     private inner class SpeechModel : VoiceModel {
         private val lock = Any()
         @Volatile private var interpreter: Interpreter? = null
         private var loading = false
         private var closed = false
-        private val input = ByteBuffer.allocateDirect(SoundEngine.BINS * 2 * 4).order(ByteOrder.nativeOrder())
-        private val output = ByteBuffer.allocateDirect(SoundEngine.BINS * 2 * 4).order(ByteOrder.nativeOrder())
+        private val input = ByteBuffer.allocateDirect(SoundEngine.MODEL_BINS * 2 * 4).order(ByteOrder.nativeOrder())
+        private val output = ByteBuffer.allocateDirect(SoundEngine.MODEL_BINS * 2 * 4).order(ByteOrder.nativeOrder())
 
-        /** Bir karenin ortalama işlem süresi (ms) ve ölçülen kare sayısı. */
-        private var cost = 0f
-        private var runs = 0
+        /** Son ölçüm aralığında işleme giden süre (ns), kare sayısı ve art arda yetişilemeyen aralıklar. */
+        private var spent = 0L
+        private var frames = 0
+        private var late = 0
+
+        /** Bu hızda ve üstünde yetişilemiyor (hızlı oynatma); ses o hızda olduğu gibi geçer. */
+        private var tooFast = Float.MAX_VALUE
 
         fun prepare() {
             synchronized(lock) {
@@ -130,14 +137,12 @@ class PlayerSound(private val context: Context) {
                     val mapped = file.use { fd ->
                         FileInputStream(fd.fileDescriptor).use { it.channel.map(FileChannel.MapMode.READ_ONLY, fd.startOffset, fd.declaredLength) }
                     }
-                    // Ağ binlerce küçük işlemden oluşur: XNNPACK'e geçişler kazandırdığından çok zaman alıyor
-                    // (Snapdragon 695'te kare başına 5,9 ms; onunla 6,3 ms, 32 bitlik ağla 8,6 ms).
-                    Interpreter(mapped, Interpreter.Options().setNumThreads(1).setUseXNNPACK(false))
+                    // 8 bitlik ağırlıklar niteliği bozuyor, 16 bitlik olanlar yavaş çekirdekte dört kat yavaş: 32 bit kalır.
+                    Interpreter(mapped, Interpreter.Options().setNumThreads(1).setUseXNNPACK(true))
                 }.onFailure { Diagnostics.log("konuşma ağı açılamadı: ${it.javaClass.simpleName}", "oynatıcı") }.getOrNull()
                 synchronized(lock) {
                     loading = false
-                    cost = 0f
-                    runs = 0
+                    resetLoad()
                     if (closed) loaded?.close() else interpreter = loaded
                     if (loaded == null) giveUp()
                 }
@@ -146,11 +151,7 @@ class PlayerSound(private val context: Context) {
 
         override fun run(spectrum: FloatArray): Boolean = synchronized(lock) {
             val net = interpreter ?: return false
-            // Bu hızda yetişemeyecekse ses kesilmesin diye bir süre olduğu gibi geçer.
-            if (runs > WARM_UP && cost * speed > FRAME_BUDGET_MS) {
-                if (cost > FRAME_BUDGET_MS) giveUp()
-                return false
-            }
+            if (speed >= tooFast) return false
             val started = SystemClock.elapsedRealtimeNanos()
             input.clear()
             input.asFloatBuffer().put(spectrum)
@@ -161,15 +162,36 @@ class PlayerSound(private val context: Context) {
             }
             output.rewind()
             output.asFloatBuffer().get(spectrum)
-            // Tek bir takılma (bellek temizliği, başka uygulama) ortalamayı bozup özelliği kapattırmasın.
-            val spent = minOf((SystemClock.elapsedRealtimeNanos() - started) / 1e6f, FRAME_BUDGET_MS * 3)
-            cost = if (runs == 0) spent else cost + (spent - cost) * 0.03f
-            runs++
+            spent += SystemClock.elapsedRealtimeNanos() - started
+            if (++frames == WINDOW) return keepsUp()
             return true
         }
 
+        /**
+         * Tek karenin süresi yanıltır: yük azken işlemci saatini düşürür, kare uzar ama ses yetişir. Yalnızca işlem art arda
+         * üç aralıkta sesin süresinin neredeyse tamamını alıyorsa yetişilemiyordur.
+         */
+        private fun keepsUp(): Boolean {
+            val share = spent / 1e6f * speed / (WINDOW * FRAME_MS)
+            late = if (share > MAX_SHARE) late + 1 else 0
+            spent = 0
+            frames = 0
+            if (late < 3) return true
+            Diagnostics.log("konuşma ağı yetişemedi: hız $speed, pay %.2f".format(share), "oynatıcı")
+            late = 0
+            if (speed > 1f) tooFast = speed else giveUp()
+            return speed <= 1f && interpreter != null
+        }
+
+        private fun resetLoad() {
+            spent = 0
+            frames = 0
+            late = 0
+            tooFast = Float.MAX_VALUE
+        }
+
         private fun giveUp() {
-            Diagnostics.log("konuşma ağı durduruldu: kare başına ${"%.1f".format(cost)} ms", "oynatıcı")
+            Diagnostics.log("konuşma ağı durduruldu", "oynatıcı")
             interpreter?.close()
             interpreter = null
             _voice.value = Voice.TOO_SLOW
@@ -185,9 +207,10 @@ class PlayerSound(private val context: Context) {
 
     private companion object {
         const val ASSET = "ses/konusma.tflite"
-        const val WARM_UP = 100
 
-        /** Bir kare 10 ms sestir; payı bırakmak için 8 ms'nin üstü yetişemiyor sayılır. */
-        const val FRAME_BUDGET_MS = 8f
+        /** Bir kare 10 ms sestir; yük 2 saniyelik aralıklarla ölçülür. */
+        const val FRAME_MS = 10
+        const val WINDOW = 200
+        const val MAX_SHARE = 0.9f
     }
 }

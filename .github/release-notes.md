@@ -1,6 +1,6 @@
-## Cihaz köprüsü: akıcı pencere, mor ışık
+## G Oynatıcı: müzik kısma artık gerçekten çalışıyor
 
-- **Yüzen izleme penceresi çok daha akıcı.** Görüntü artık sıkıştırılıp açılmadan doğrudan pencereye çiziliyor. Denediğimiz telefonda saniyede 7 kareden 31 kareye çıktı, işlemci yükü yarıdan aza indi.
-- **Kenar ışığı mor** ve araç çalıştıkça soluk alır gibi yavaşça parlayıp sönüyor. Araç durunca kısık kalıyor. Köşelerdeki küçük kesiklik giderildi.
-- Telefon yan dururken yüzen pencerenin altı artık ekrandan taşmıyor.
-- Araç, ekrandaki yazıları okurken emojileri de görüyor.
+- **"Müziği kıs" ve "Yalnız konuşma" düzeldi.** Kullandığımız yapay zekâ modeli telefona ağır geliyordu; özellik bir saniye sonra sessizce kapanıyordu. Çok daha hafif bir modele geçtik. Gerçek telefonda sesi kaydederek ölçtük: "Yalnız konuşma" müziği duyulmaz hâle getiriyor, "Müziği kıs" belirgin biçimde kısıyor, konuşma bozulmuyor ve video boyunca sürüyor. 2× hızda da çalışıyor.
+- Telefon yine de yetişemezse özellik artık sessizce kapanmıyor, bunu ekranda söylüyor.
+- **İki parmakla büyütme** artık ekranın boş kısımlarını da kullanıyor; önceden görüntü videonun ince şeridinde kesiliyordu.
+- **"10 sn geri" ve kısa A–B tekrarı** son 30 saniyeyi yeniden indirmiyor: bekletmiyor, mobil veri harcamıyor.

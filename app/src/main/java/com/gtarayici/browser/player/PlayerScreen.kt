@@ -6,6 +6,7 @@ import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.media.AudioManager
 import android.view.HapticFeedbackConstants
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
@@ -118,6 +119,7 @@ import androidx.media3.common.text.Cue
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.gtarayici.browser.R
+import com.gtarayici.browser.player.sound.PlayerSound
 import com.gtarayici.browser.player.sound.VoiceMode
 import kotlin.math.abs
 import kotlinx.coroutines.delay
@@ -191,6 +193,11 @@ internal fun PlayerScreen(
         }
     }
     LaunchedEffect(hint) { if (hint != null) { delay(900); hint = null } }
+    // Yetişilemediği için kapanırsa söylenir; yoksa özellik sessizce çalışmıyor gibi görünür.
+    val voice by state.sound.voice.collectAsState()
+    LaunchedEffect(voice) {
+        if (voice == PlayerSound.Voice.TOO_SLOW) Toast.makeText(view.context, R.string.player_voice_slow, Toast.LENGTH_LONG).show()
+    }
     LaunchedEffect(jump) { if (jump != null) { delay(700); jump = null } }
     BackHandler(enabled = panel != null) { panel = if (panel == PanelPage.MAIN || panel == opened) null else PanelPage.MAIN }
 
@@ -311,6 +318,8 @@ internal fun PlayerScreen(
                             useController = false
                             player = state.player
                             setShutterBackgroundColor(android.graphics.Color.BLACK)
+                            // Yakınlaştırılan görüntü videonun şeridinde kesilmesin, boş kenarlara da yayılsın.
+                            clipChildren = false
                             surface = this
                         }
                     },

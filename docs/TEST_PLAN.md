@@ -112,6 +112,7 @@ Emülatör: `ui-screenshots.yml` → `canli-yenilik` (elle). Gerçek cihazda den
 - Sahte adres (`http://paypal.com@…`) ve deneme sayfası `itisatrap.org`: uyarı, geri dönme ve "Yine de aç".
 - APK bağlantısında indirme penceresindeki uyarı.
 - G Oynatıcı 0.45.0: basılı tutup sağa/sola hız, biriken çift dokunuş, %100 üstü ses, iki parmakla büyütme, panel (dikey/yatay), konuşmayı öne çıkarma (müzikli bir videoda dinleyerek), A–B, uyku zamanlayıcısı, bölümler; aynı denetimler indirilen video ve ses dosyasında
+- Müziği kıs / Yalnız konuşma: telefonun çaldığı ses kaydedilerek ölçülür (müzik, konuşma ve karışım bölümleri olan bir videoda en az 60 sn; 44,1 ve 48 kHz; 1× ve 2×). İlk saniyeye bakmak yetmez: özellik sonradan kapanıyor olabilir.
 - G Oynatıcı: dosya ve yayın videosu, kalite, hız, hareketler, küçük pencere, kapatınca sayfada aynı yere dönüş ve duraklama; YouTube'da sayfaya girince açılma, sonraki/önceki, liste, canlı yayın; ekran kapalıyken ses; "Bu sitede kullanma"; menüden açma.
 - Altyazı (0.43.0): YouTube'da dil seçme, otomatik altyazı, Türkçe çeviri (alınamazsa özgün dil ve uyarı), kapatma, seçimin sonraki videoda sürmesi; `<track>` içeren sitede altyazının gelmesi; küçük pencerede görünmesi.
 
