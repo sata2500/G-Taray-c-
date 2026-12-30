@@ -38,7 +38,7 @@ telefondaki kazanç ölçülmedi. İlk ölçümde görünen +0,6 sn, sabit sıra
 |---|---|---|---|---|
 | 1 | Açılıştaki işleri ölçüp ertelemek (`GTarayiciApplication.onCreate`, profilin eşzamanlı okunması) | Daha hızlı açılış | Orta | Açılış profili bunu çözmüyor (yukarıdaki ölçüm). Önce izleme kaydıyla (Perfetto) sürenin nereye gittiği bulunmalı |
 | 2 | Testsiz paketlere test: data, library, profiles, qr, reader, thumbnails, translate, weather, webapp | Güncellemede bozulmayı önler | Orta | Önce veritabanı geçişleri |
-| 3 | Oynatıcının "konuşmayı öne çıkar" modelini isteyince indirmek | İndirme ~12 MB küçülür | Az | İlk kullanımda internet gerekir |
+| 3 | Oynatıcının "konuşmayı öne çıkar" modelini isteyince indirmek | İndirme ~9 MB küçülür | Az | İlk kullanımda internet gerekir |
 | 4 | Tablet ve yatay ekran düzeni | Geniş ekranda iki sütun | Çok | Tablet kullanılacaksa |
 | 5 | Klavye kısayolları (Ctrl+T, Ctrl+L, Ctrl+F…) | Bluetooth klavye ve masaüstü kipi | Az | |
 | 6 | Bağımlılıklar için güvenlik uyarısı ve özet doğrulaması | Kötü niyetli güncellemeye karşı koruma | Az | Depo ayarı gerekir |
@@ -46,3 +46,16 @@ telefondaki kazanç ölçülmedi. İlk ölçümde görünen +0,6 sn, sabit sıra
 | 8 | Büyük dosyaları bölmek (`DownloadQueue` 1.070 satır vb.) | Bakım kolaylığı | Orta | Kullanıcı bir fark görmez |
 | 9 | İngilizce arayüz | Başkalarıyla paylaşma | Çok | Yalnızca istenirse |
 | 10 | LiteRT 2.x'e geçiş | Güncel kalmak | Orta | Konuşma ayırma yeniden sınanmalı |
+
+## Yeni özellik fikirleri (0.53.0 incelemesi)
+
+| # | Fikir | Kazanç | İş |
+|---|---|---|---|
+| 1 | Boş sekmeler birikmesin: hiç kullanılmamış yeni sekme kendiliğinden kapansın | Sekme listesi sade kalır | Az |
+| 2 | Uzun süre açılmayan sekmeler "Arşiv"e geçsin | Yüzlerce sekmede düzen ve bellek | Orta |
+| 3 | Kısa video izleme süresi ve günlük sınır (isteğe bağlı) | Dijital denge | Az |
+| 4 | Sayfadaki bir görselin yazısını kopyalama ve çevirme (cihazda) | Ekran görüntüsü almadan metin | Orta |
+| 5 | Sayfayı izle: fiyat ya da duyuru değişince bildirim | Elle yenilemeye gerek kalmaz | Orta |
+| 6 | Sayfayı çevrimdışı saklama (resimleriyle tek dosya) | İnternetsiz okuma | Orta |
+| 7 | Sayfada seçilen yere not ve vurgu | Araştırma, ders | Orta |
+| 8 | Uzun sayfanın cihazda özeti | Hızlı okuma | Çok; küçük modelin Türkçesi önce ölçülmeli |

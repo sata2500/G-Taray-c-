@@ -27,7 +27,7 @@ enum class PrivateTabsKeep(val minutes: Long?) {
 }
 
 /** Menünün ana ızgarasında varsayılan olarak duran öğeler (en sık kullanılanlar). */
-const val DEFAULT_MENU_PINS = "find,desktop,save_later,print,bookmarks,history,downloads,vpn,new_tab,private_tab,reading,settings,qr,extensions,library,vault"
+const val DEFAULT_MENU_PINS = "find,desktop,save_later,read_aloud,new_tab,private_tab,bookmarks,history,downloads,reading,vpn,vault"
 
 /** Veri tasarrufu: kapalı, ölçülü/yavaş bağlantıda kendiliğinden ya da her zaman açık. */
 enum class DataSaverMode { OFF, AUTO, ON }

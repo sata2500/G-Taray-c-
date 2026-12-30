@@ -58,6 +58,10 @@ import com.gtarayici.browser.data.Profile
 import com.gtarayici.browser.ui.screens.ProfileAvatar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -103,7 +107,7 @@ enum class VpnIndicator { OFF, ON, ERROR }
 
 /**
  * Tek elle kullanım için ekranın altında yüzen cam adres çubuğu.
- * Solda geri (ana sayfada yeni sekme), ortada site simgesi ve alan adı, sağda sekmeler ve menü.
+ * Solda geri (ana sayfada yeni sekme), ortada site simgesi ve alan adı (ana sayfada kısayollar), sağda sekmeler ve menü.
  */
 @Composable
 fun BottomToolbar(
@@ -122,8 +126,9 @@ fun BottomToolbar(
     val glass = glassColors(GlassLevel.OverPage)
     val shape = RoundedCornerShape(28.dp)
     val isHome = state.displayUrl.isEmpty()
-    Box(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 8.dp)) {
-        Box(Modifier.fillMaxWidth().glass(shape, glass, elevation = 8.dp)) {
+    Box(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
+        // Yan çevrilmiş telefonda çubuk ortada toplanır, düğmeler uçlara dağılmaz.
+        Box(Modifier.widthIn(max = 640.dp).fillMaxWidth().glass(shape, glass, elevation = 8.dp)) {
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -164,22 +169,27 @@ fun BottomToolbar(
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 }
-                UrlPill(
-                    state,
-                    onUrlClick,
-                    onReloadOrStop,
-                    onReaderClick,
-                    onVpnClick,
-                    actions,
-                    glass,
-                    Modifier.weight(1f).graphicsLayer {
-                        // Adres alanı sayfayla birlikte kayar ve geçiş noktasına yaklaştıkça soluklaşır.
-                        // Konum çizim aşamasında okunur; kaydırma sırasında araç çubuğu yeniden oluşturulmaz.
-                        val shift = swipe?.shift ?: 0f
-                        translationX = shift * 0.5f
-                        alpha = 1f - (abs(shift) / size.width.coerceAtLeast(1f)).coerceAtMost(0.6f)
-                    },
-                )
+                if (isHome) {
+                    // Ana sayfada adres yoktur ve arama kutusu yukarıdadır: çubukta en sık gidilen yerler, ortada arama.
+                    HomeKeys(state, onUrlClick, onVpnClick, actions, Modifier.weight(1f))
+                } else {
+                    UrlPill(
+                        state,
+                        onUrlClick,
+                        onReloadOrStop,
+                        onReaderClick,
+                        onVpnClick,
+                        actions,
+                        glass,
+                        Modifier.weight(1f).graphicsLayer {
+                            // Adres alanı sayfayla birlikte kayar ve geçiş noktasına yaklaştıkça soluklaşır.
+                            // Konum çizim aşamasında okunur; kaydırma sırasında araç çubuğu yeniden oluşturulmaz.
+                            val shift = swipe?.shift ?: 0f
+                            translationX = shift * 0.5f
+                            alpha = 1f - (abs(shift) / size.width.coerceAtLeast(1f)).coerceAtMost(0.6f)
+                        },
+                    )
+                }
                 val tabsMotion = com.gtarayici.browser.ui.navigation.LocalTabsMotion.current
                 val screen = LocalView.current
                 Box(
@@ -242,6 +252,65 @@ fun FeedHandle(onClick: () -> Unit, modifier: Modifier = Modifier, bottom: Dp = 
     }
 }
 
+/** Ana sayfada adres alanının yerindeki düğmeler: yer imleri, arama (uzun basınca panodakini açar), indirilenler. */
+@Composable
+private fun HomeKeys(state: ToolbarState, onSearch: () -> Unit, onVpnClick: () -> Unit, actions: ToolbarActions, modifier: Modifier) {
+    val haptics = LocalHapticFeedback.current
+    var menu by remember { mutableStateOf(false) }
+    val private = state.private
+    val label = stringResource(if (private) R.string.private_search_hint else R.string.search_hint)
+    Row(modifier, horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = actions.onBookmarks, modifier = Modifier.size(44.dp)) {
+            Icon(Icons.Rounded.Bookmarks, stringResource(R.string.menu_bookmarks), modifier = Modifier.size(22.dp))
+        }
+        Box(
+            Modifier
+                .size(width = 64.dp, height = 44.dp)
+                .clip(CircleShape)
+                .background(if (private) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primary)
+                .combinedClickable(
+                    onClickLabel = label,
+                    onClick = onSearch,
+                    onLongClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        menu = true
+                    },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                if (private) Icons.Rounded.VisibilityOff else Icons.Rounded.Search,
+                label,
+                tint = if (private) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onPrimary,
+            )
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.toolbar_paste_and_go)) },
+                    leadingIcon = { Icon(Icons.Rounded.ContentPaste, null) },
+                    onClick = { menu = false; actions.onPasteAndGo() },
+                )
+            }
+        }
+        IconButton(onClick = actions.onDownloads, modifier = Modifier.size(44.dp)) {
+            Icon(Icons.Rounded.Download, stringResource(R.string.menu_downloads), modifier = Modifier.size(22.dp))
+        }
+        if (state.vpn != VpnIndicator.OFF) VpnMark(state.vpn, onVpnClick)
+    }
+}
+
+/** VPN: çubukta küçük bir işaret (bağlıyken sakin, hatada kırmızı). */
+@Composable
+private fun VpnMark(vpn: VpnIndicator, onClick: () -> Unit) {
+    Box(Modifier.size(32.dp).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(
+            Icons.Rounded.VpnKey,
+            contentDescription = stringResource(R.string.menu_vpn),
+            tint = if (vpn == VpnIndicator.ON) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            modifier = Modifier.size(16.dp),
+        )
+    }
+}
+
 @Composable
 private fun UrlPill(
     state: ToolbarState,
@@ -253,7 +322,6 @@ private fun UrlPill(
     glass: GlassColors,
     modifier: Modifier,
 ) {
-    val isHome = state.displayUrl.isEmpty()
     val haptics = LocalHapticFeedback.current
     var menu by remember { mutableStateOf(false) }
     Row(
@@ -268,18 +336,16 @@ private fun UrlPill(
                     menu = true
                 },
             )
-            .padding(start = if (isHome) 14.dp else 4.dp),
+            .padding(start = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Uzun basınca: bağlantıyı kopyala / panodakini yapıştırıp git
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            if (!isHome) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.menu_copy_link)) },
-                    leadingIcon = { Icon(Icons.Rounded.ContentCopy, null) },
-                    onClick = { menu = false; actions.onCopyUrl() },
-                )
-            }
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.menu_copy_link)) },
+                leadingIcon = { Icon(Icons.Rounded.ContentCopy, null) },
+                onClick = { menu = false; actions.onCopyUrl() },
+            )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.toolbar_paste_and_go)) },
                 leadingIcon = { Icon(Icons.Rounded.ContentPaste, null) },
@@ -287,7 +353,6 @@ private fun UrlPill(
             )
         }
         val (icon, description, tint) = when {
-            isHome -> Triple(Icons.Rounded.Search, null, MaterialTheme.colorScheme.onSurfaceVariant)
             state.secure == false -> Triple(
                 Icons.Rounded.Warning,
                 stringResource(R.string.insecure_connection),
@@ -296,41 +361,32 @@ private fun UrlPill(
             // Güvenli bağlantı olağan durumdur: simge sakin; yalnızca güvensiz bağlantı renkle uyarır.
             else -> Triple(Icons.Rounded.Lock, stringResource(R.string.secure_connection), MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (isHome) {
-            Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(10.dp))
-        } else {
-            // Kilit simgesi: site bilgisi (bağlantı, izleyici koruması, izinler)
-            Box(
-                Modifier.size(36.dp).clip(CircleShape).clickable(onClick = actions.onSiteInfo),
-                contentAlignment = Alignment.Center,
-            ) {
-                val siteInfoLabel = stringResource(R.string.site_info)
-                if (state.secure != false && state.pageUrl.startsWith("http")) {
-                    // Güvenli bağlantıda kilit yerine sitenin kendi simgesi; dokununca yine site bilgisi açılır.
-                    Favicon(
-                        state.pageUrl,
-                        size = 18.dp,
-                        private = state.private,
-                        modifier = Modifier.semantics { contentDescription = siteInfoLabel },
-                    )
-                } else {
-                    Icon(icon, contentDescription = stringResource(R.string.site_info), tint = tint, modifier = Modifier.size(16.dp))
-                }
+        // Kilit simgesi: site bilgisi (bağlantı, izleyici koruması, izinler)
+        Box(
+            Modifier.size(36.dp).clip(CircleShape).clickable(onClick = actions.onSiteInfo),
+            contentAlignment = Alignment.Center,
+        ) {
+            val siteInfoLabel = stringResource(R.string.site_info)
+            if (state.secure != false && state.pageUrl.startsWith("http")) {
+                // Güvenli bağlantıda kilit yerine sitenin kendi simgesi; dokununca yine site bilgisi açılır.
+                Favicon(
+                    state.pageUrl,
+                    size = 18.dp,
+                    private = state.private,
+                    modifier = Modifier.semantics { contentDescription = siteInfoLabel },
+                )
+            } else {
+                Icon(icon, contentDescription = stringResource(R.string.site_info), tint = tint, modifier = Modifier.size(16.dp))
             }
         }
         Text(
             // Sade adres: yalnızca site adı (tam adres dokununca açılan arama alanında görünür).
-            text = if (isHome) {
-                stringResource(if (state.private) R.string.private_search_hint else R.string.search_hint)
-            } else {
-                state.displayUrl.substringBefore('/').removePrefix("www.").ifBlank { state.displayUrl }
-            },
-            color = if (isHome) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+            text = state.displayUrl.substringBefore('/').removePrefix("www.").ifBlank { state.displayUrl },
+            color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.bodyLarge,
-            fontWeight = if (isHome) FontWeight.Normal else FontWeight.Medium,
+            fontWeight = FontWeight.Medium,
             modifier = Modifier.weight(1f),
         )
         // Gizli sekme, renkler nasıl seçilmiş olursa olsun hep bu işaretle belli olur.
@@ -342,18 +398,8 @@ private fun UrlPill(
                 modifier = Modifier.padding(horizontal = 6.dp).size(18.dp),
             )
         }
-        // VPN: adres alanının içinde küçük bir işaret (bağlıyken sakin, hatada kırmızı).
-        if (state.vpn != VpnIndicator.OFF) {
-            Box(Modifier.size(32.dp).clip(CircleShape).clickable(onClick = onVpnClick), contentAlignment = Alignment.Center) {
-                Icon(
-                    Icons.Rounded.VpnKey,
-                    contentDescription = stringResource(R.string.menu_vpn),
-                    tint = if (state.vpn == VpnIndicator.ON) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-        }
-        if (!isHome && state.reader != ReaderIndicator.NONE) {
+        if (state.vpn != VpnIndicator.OFF) VpnMark(state.vpn, onVpnClick)
+        if (state.reader != ReaderIndicator.NONE) {
             IconButton(onClick = onReaderClick) {
                 Icon(
                     Icons.AutoMirrored.Rounded.MenuBook,
@@ -366,7 +412,7 @@ private fun UrlPill(
             }
         }
         // Yenileme: aşağı çekerek ya da menüden; yalnızca yüklenirken "durdur" düğmesi görünür.
-        if (!isHome && state.loading) {
+        if (state.loading) {
             IconButton(onClick = onReloadOrStop) {
                 Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_stop), modifier = Modifier.size(20.dp))
             }
@@ -477,4 +523,7 @@ data class ToolbarActions(
     val onSiteInfo: () -> Unit = {},
     /** Soldaki geri düğmesi. */
     val onBack: () -> Unit = {},
+    /** Ana sayfadaki kısayollar. */
+    val onBookmarks: () -> Unit = {},
+    val onDownloads: () -> Unit = {},
 )

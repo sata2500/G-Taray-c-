@@ -123,6 +123,9 @@ class BridgeOverlay(private val app: Context, private val scope: CoroutineScope,
         main { watcher?.show(bitmap) }
     }
 
+    /** Ayrı ekran yeniden kuruldu: önceki ekranın son karesi pencerede donup kalmasın. */
+    fun renewed() = main { watcher?.renew() }
+
     fun turned(sideways: Boolean) = main { watcher?.turned(sideways) }
 
     /** Işık, alınacak ekran görüntüsünden önce gerçekten kalkmış olmalı. */
@@ -438,6 +441,14 @@ private class Watcher(context: Context, private val onWatch: (Boolean) -> Unit, 
         screenView.visibility = if (small) GONE else VISIBLE
         runCatching { windows.updateViewLayout(this, params) }
         invalidateOutline()
+        invalidate()
+    }
+
+    /** Görüntü yüzeyi baştan kurulur; yeni ekran bir şey çizene dek pencere boştur. */
+    fun renew() {
+        frame = null
+        removeView(screenView)
+        addView(screenView, 0)
         invalidate()
     }
 

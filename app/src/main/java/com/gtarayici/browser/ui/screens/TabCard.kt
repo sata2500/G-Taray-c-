@@ -49,6 +49,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -107,20 +108,19 @@ internal fun TabCard(
 
     val glass = com.gtarayici.browser.ui.designsystem.glassColors(com.gtarayici.browser.ui.designsystem.GlassLevel.OverBackdrop)
     val scheme = MaterialTheme.colorScheme
-    val site = if (isBlank) stringResource(R.string.app_name) else UrlInput.host(url).removePrefix("www.").removePrefix("m.")
-    // Konsept: büyük köşeli cam kart; üstte site simgesi, adı ve yuvarlak kapat düğmesi, ortada çerçeveli önizleme,
-    // altta sayfa başlığı. Etkin sekme yeşil çerçeve ve "Aktif" etiketiyle belirgin.
+    // Sade kart: üstte site simgesi, sayfa başlığı ve kapat, altında boydan boya önizleme. Etkin sekmeyi vurgu çerçevesi gösterir.
     Card(
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = glass.fill),
         border = when {
             selected -> BorderStroke(2.dp, scheme.primary)
             groupColor != null -> BorderStroke(2.dp, groupColor)
-            else -> BorderStroke(1.dp, glass.edge)
+            else -> null
         },
         modifier = modifier
             .padding(6.dp)
             .fillMaxWidth()
+            .semantics { if (selected) this[androidx.compose.ui.semantics.SemanticsProperties.Selected] = true }
             .onGloballyPositioned { place = it }
             .onSizeChanged { width = it.width.coerceAtLeast(1) }
             // Yana kaydırınca sekme kapanır.
@@ -176,21 +176,22 @@ internal fun TabCard(
             }
         }
         Row(
-            Modifier.padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 2.dp),
+            Modifier.padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.size(26.dp).clip(androidx.compose.foundation.shape.CircleShape).background(scheme.surface),
+                Modifier.size(20.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Favicon(url, size = 16.dp, private = tab.content.private)
+                if (isBlank) Icon(Icons.Rounded.Home, null, Modifier.size(18.dp), tint = scheme.onSurfaceVariant)
+                else Favicon(url, size = 16.dp, private = tab.content.private)
             }
             Spacer(Modifier.width(8.dp))
             Text(
-                site,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                maxLines = 1,
+                title,
+                style = MaterialTheme.typography.labelMedium,
+                // İki satır: benzer başlıklı sekmeler (ör. aynı sitenin sayfaları) ayırt edilebilsin.
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
@@ -209,12 +210,14 @@ internal fun TabCard(
                     } else {
                         IconButton(
                             onClick = { onClose(tab.id) },
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(androidx.compose.foundation.shape.CircleShape)
-                                .background(glass.tint),
+                            modifier = Modifier.size(40.dp),
                         ) {
-                            Icon(Icons.Rounded.Close, stringResource(R.string.action_close), modifier = Modifier.size(16.dp))
+                            Icon(
+                                Icons.Rounded.Close,
+                                stringResource(R.string.action_close),
+                                tint = scheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
                         }
                     }
                 }
@@ -223,11 +226,10 @@ internal fun TabCard(
         Box(
             Modifier
                 .fillMaxWidth()
-                .aspectRatio(0.86f)
-                .padding(horizontal = 8.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(scheme.surface)
-                .border(1.dp, scheme.outlineVariant.copy(alpha = 0.6f), RoundedCornerShape(20.dp)),
+                .aspectRatio(0.8f)
+                .padding(start = 6.dp, end = 6.dp, bottom = 6.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(scheme.surface),
             contentAlignment = Alignment.Center,
         ) {
             val bitmap = thumbnail
@@ -261,30 +263,6 @@ internal fun TabCard(
                     }
                 }
             }
-            if (selected) {
-                Text(
-                    stringResource(R.string.tabs_active),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                    color = scheme.onPrimary,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(8.dp)
-                        .clip(androidx.compose.foundation.shape.CircleShape)
-                        .background(scheme.primary)
-                        .padding(horizontal = 10.dp, vertical = 3.dp),
-                )
-            }
         }
-        // İki satır: benzer başlıklı sekmeler (ör. aynı sitenin sayfaları) ayırt edilebilsin.
-        Text(
-            title,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-            maxLines = 2,
-            minLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 12.dp),
-        )
     }
 }

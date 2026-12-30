@@ -323,6 +323,8 @@ fun BrowserApp(
                         onPasteAndGo = { controller.pasteAndGo() },
                         onSiteInfo = { controller.siteInfoOpen = true },
                         onBack = { controller.backFromPage() },
+                        onBookmarks = { controller.open(Overlay.BOOKMARKS) },
+                        onDownloads = { controller.open(Overlay.DOWNLOADS) },
                     ),
                     onUrlClick = { controller.open(Overlay.SEARCH) },
                     onReloadOrStop = { controller.reloadOrStop() },

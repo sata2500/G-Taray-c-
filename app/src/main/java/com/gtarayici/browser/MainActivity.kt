@@ -612,7 +612,10 @@ class MainActivity : AppCompatActivity() {
         val asked = prefs.getInt("asked_notifications_count", if (prefs.getBoolean("asked_notifications", false)) 1 else 0)
         if (asked >= 2) return
         if (asked == 1 && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) return
-        prefs.edit { putInt("asked_notifications_count", asked + 1) }
+        // İkinci soru hemen sonraki açılışta gelmez.
+        val now = System.currentTimeMillis()
+        if (asked == 1 && now - prefs.getLong("asked_notifications_at", 0) < 3 * 24 * 60 * 60 * 1000L) return
+        prefs.edit { putInt("asked_notifications_count", asked + 1).putLong("asked_notifications_at", now) }
         registerNotificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 

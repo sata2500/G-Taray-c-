@@ -71,6 +71,9 @@ numarasını siz yazın (`input -d NO`, `am start --display NO`); numara bağlan
 çalışır. İşaretler açıksa bu ekran küçük, yüzen bir pencerede canlı izlenir; telefon bu sırada kullanılabilir. Ana ekranda
 çalışılırken de kenarlarda mor bir ışık yanıp söner (ekran görüntüsüne girmez). Bağlantı yenilenirse ekran da yenilenir: uygulamayı `am force-stop` ile kapatıp yeniden açın.
 
+Telefon kilitliyken de sürer. Ekran görüntüsüne kapalı pencerelere (gizli sekme, kasa, banka) Android ayrı ekranda dokunma ve
+yazı da göndermez: ekran siyah görünür, komut hata vermeden etkisiz kalır. Uygulamanın bu korumasını deneme kopyasında kapatın.
+
 ## İzinler
 
 | Kapsam | Araç ne yapabilir |

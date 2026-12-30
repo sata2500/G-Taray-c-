@@ -77,13 +77,16 @@ Deneysel `LoadingIndicator` yalnızca tek bir yerde (YouTube video bilgisi alın
   alan adı, sağda sekme sayacı ve menü. Yükleme çizgisi camın alt kenarında. Sayfa kaydırılınca çubuk iner ve
   yerinde hiçbir şey kalmaz: sitelerin kendi düğmeleri de alttadır. Yukarı kaydırınca ya da kaymayan sayfada aşağı
   çekince çubuk geri gelir. Yalnız kısa video akışlarında küçük ok kalır; sitenin alt çubuğunun üstünde durur.
-- **Tek arama noktası:** ana sayfada ayrı arama kutusu yoktur; arama alttaki çubuktandır (iki arama kutusu sorunu, M5).
-  QR okuyucu selamlamanın yanındaki cam düğmede.
+- **Ana sayfada arama:** büyük kutu yukarıdadır. Alt çubuk ikinci bir adres alanı göstermez; yeni sekme, yer imleri, ortada
+  vurgulu arama (parmağın ulaştığı yer), indirilenler, sekmeler ve menü durur.
 - Ana sayfa: tarih + selamlama, cam kutucuklarda sık ziyaret edilenler ve yer imleri, "Kaldığın yerden devam et",
   en altta sakin koruma çipi (dokununca gizlilik ayarları).
-- **Menü:** kenarlardan içeride cam sayfa; üstte site başlığı ve dört yuvarlak eylem (İleri, Yenile, Kaydet, Paylaş),
-  altında sabitlenebilir kutucuklar ve "Daha fazla".
-- **Sekmeler:** duvar kâğıdı üstünde cam kartlar; normal/gizli için iki bölümlü cam seçici.
+- **Çerçeve yok (0.53.0):** kart zeminden tonla ayrılır (koyuda daha açık, açıkta beyaz), ince çizgiyle değil. Harf arası
+  açılmaz. Sayfanın üstündeki çubuk tamamen doludur; arkadaki yazı görünmez.
+- **Menü:** üstte profil ve ayarlar, sayfa açıksa site başlığı ve dört yuvarlak eylem (İleri, Yenile, Kaydet, Paylaş). Altında
+  yalnızca seçilen öğeler, başlıksız iki kartta (bu sayfa, tarayıcı); bölümler "Daha fazla"da. Renk yalnızca simgededir.
+- **Sekmeler:** kartta site simgesi, sayfa başlığı ve kapat, altında boydan boya önizleme. Sayı bir kez, seçicide yazar; etkin
+  sekmeyi çerçeve gösterir.
 - **Uygulama simgesi:** uyarlanabilir simge korunur; ayrı bir **tek renkli (temalı) katman** eklenir.
 
 ## 7. Bileşenler (`ui/designsystem/`)

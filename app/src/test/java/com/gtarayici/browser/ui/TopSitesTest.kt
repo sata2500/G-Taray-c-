@@ -56,7 +56,7 @@ class TopSitesTest {
     @Test
     fun siteTitleHandlesSecondLevelCountryDomains() {
         assertEquals("Hurriyet", com.gtarayici.browser.ui.screens.siteTitle("hurriyet.com.tr"))
-        assertEquals("Bbc", com.gtarayici.browser.ui.screens.siteTitle("bbc.co.uk"))
+        assertEquals("BBC", com.gtarayici.browser.ui.screens.siteTitle("bbc.co.uk"))
         assertEquals("Turkiye", com.gtarayici.browser.ui.screens.siteTitle("turkiye.gov.tr"))
         assertEquals("Wikipedia", com.gtarayici.browser.ui.screens.siteTitle("tr.wikipedia.org"))
         assertEquals("Youtube", com.gtarayici.browser.ui.screens.siteTitle("m.youtube.com"))

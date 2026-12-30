@@ -114,6 +114,28 @@ private fun ColorScheme.withPrivateAccent(dark: Boolean): ColorScheme = if (dark
     )
 }
 
+/** Material yazı ölçeği, harf arası açılmadan: gövde ve etiketlerdeki geniş aralık yazıyı eski gösteriyordu. Başlıklar sıkı ve kalın. */
+private val AppTypography = androidx.compose.material3.Typography().run {
+    fun androidx.compose.ui.text.TextStyle.tight(weight: androidx.compose.ui.text.font.FontWeight? = fontWeight, spacing: Float = 0f) =
+        copy(letterSpacing = androidx.compose.ui.unit.TextUnit(spacing, androidx.compose.ui.unit.TextUnitType.Sp), fontWeight = weight)
+    val bold = androidx.compose.ui.text.font.FontWeight.Bold
+    val semi = androidx.compose.ui.text.font.FontWeight.SemiBold
+    copy(
+        headlineLarge = headlineLarge.tight(bold, -0.5f),
+        headlineMedium = headlineMedium.tight(bold, -0.4f),
+        headlineSmall = headlineSmall.tight(semi, -0.2f),
+        titleLarge = titleLarge.tight(semi, -0.2f),
+        titleMedium = titleMedium.tight(semi),
+        titleSmall = titleSmall.tight(semi),
+        bodyLarge = bodyLarge.tight(),
+        bodyMedium = bodyMedium.tight(),
+        bodySmall = bodySmall.tight(),
+        labelLarge = labelLarge.tight(),
+        labelMedium = labelMedium.tight(),
+        labelSmall = labelSmall.tight(),
+    )
+}
+
 @Composable
 fun isDarkTheme(mode: ThemeMode): Boolean = when (mode) {
     ThemeMode.SYSTEM -> isSystemInDarkTheme()
@@ -148,6 +170,7 @@ fun GTarayiciTheme(
         // Material 3 Expressive hareket şeması: konum için yaylı, renk/opaklık için sönümlü geçişler.
         motionScheme = MotionScheme.expressive(),
         shapes = AppShape.material,
+        typography = AppTypography,
     ) {
         // Material'in varsayılan içerik rengi siyahtır; bir Surface içinde olmayan simge ve yazılar (cam araç çubuğu,
         // menü) koyu temada ve gizli sekmelerde okunmuyordu.

@@ -352,7 +352,7 @@ class BridgeSession(private val server: String, private val policy: BridgePolicy
 
     private fun fromOwnScreen(id: Int, service: String, block: () -> ByteArray?) = workers.execute {
         val data = runCatching(block).getOrNull()
-        post { if (data == null) deny(id, service, "ekran okunamadı; henüz bir uygulama açılmadıysa önce am start ile açın") else reply(id, service, data, ByteArray(0), 0) }
+        post { if (data == null) deny(id, service, "ekranda uygulama yok; ilk kez açılmadıysa telefon hata ayıklamayı yeniden başlatmış olabilir, uygulamayı yeniden açın") else reply(id, service, data, ByteArray(0), 0) }
     }
 
     private fun whenVisible(id: Int, service: String, block: () -> Unit) = output(BridgePolicy.SCREEN_QUERY) { text ->

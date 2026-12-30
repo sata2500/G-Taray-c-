@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -26,8 +27,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDropDown
-import androidx.compose.material.icons.rounded.GppGood
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.material.icons.rounded.AutoStories
@@ -165,9 +164,8 @@ internal class MenuItem(
 
 /**
  * Tarayıcı menüsü. Üstte profil, güvenlik durumu ve ayarlar; sayfa açıksa site kartı ve gezinme düğmeleri.
- * Altında kutucuklar bölüm bölüm (bu sayfa, hızlı erişim, sekmeler ve araçlar, daha fazla işlem) durur: her kutucuğun
- * kendine özgü yumuşak bir rengi vardır. Ana görünümde o an işe yarayanlar (videoyu indir, çevir) ve kullanıcının
- * seçtikleri; "Daha fazla" tüm öğeleri gösterir. "Menüyü düzenle" ya da uzun basmak öğeyi ana görünüme ekler/çıkarır.
+ * Altında o an işe yarayanlar (videoyu indir, çevir) ve kullanıcının seçtikleri iki sade kartta durur; "Daha fazla" tüm
+ * öğeleri bölüm bölüm gösterir. "Menüyü düzenle" ya da uzun basmak öğeyi ana görünüme ekler/çıkarır.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -213,22 +211,32 @@ fun MenuSheet(state: MenuState, controller: BrowserController) {
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             TopBar(state, controller)
-            GridDivider()
             if (state.hasPage) PageCard(state, controller)
-            if (contextual.isNotEmpty()) MenuGrid(contextual, editing, pinnedIds = pins, onTap = tap, onLongPress = ::togglePin)
-
-            MenuGroup.entries.forEach { group ->
-                val inGroup = all.filter { it.group == group && !it.highlighted }
-                // Ana görünümde seçilenler (seçim sırasıyla); "Daha fazla"da ya da düzenlerken bölümün tümü.
-                val shown = if (expanded || editing) {
-                    inGroup.sortedBy { item -> pins.indexOf(item.id).let { if (it < 0) Int.MAX_VALUE else it } }
-                } else {
-                    pins.mapNotNull { id -> inGroup.firstOrNull { it.id == id } }
+            // O an işe yarayanlar (videoyu indir, çevir…) kutucuk değil geniş düğmedir: ilk bakışta görünür, adı kısalmaz.
+            contextual.chunked(2).forEach { row ->
+                Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    row.forEach { item -> ContextButton(item, Modifier.weight(1f).fillMaxHeight()) { item.onClick() } }
                 }
-                if (shown.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        GroupLabel(group.title)
-                        MenuGrid(shown, editing, pinnedIds = pins, onTap = tap, onLongPress = ::togglePin)
+            }
+
+            if (expanded || editing) {
+                // Tümü: bölüm bölüm, seçilenler önde.
+                MenuGroup.entries.forEach { group ->
+                    val shown = all.filter { it.group == group && !it.highlighted }
+                        .sortedBy { item -> pins.indexOf(item.id).let { if (it < 0) Int.MAX_VALUE else it } }
+                    if (shown.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            GroupLabel(group.title)
+                            MenuGrid(shown, editing, pinnedIds = pins, onTap = tap, onLongPress = ::togglePin)
+                        }
+                    }
+                }
+            } else {
+                // Sade görünüm: yalnızca seçilenler, iki başlıksız kartta (bu sayfa ve tarayıcı).
+                val chosen = pins.mapNotNull { id -> all.firstOrNull { it.id == id && !it.highlighted } }
+                listOf(chosen.filter { it.page }, chosen.filter { !it.page }).filter { it.isNotEmpty() }.forEach { items ->
+                    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)) {
+                        MenuGrid(items, editing, pinnedIds = pins, onTap = tap, onLongPress = ::togglePin, modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
                     }
                 }
             }
@@ -261,7 +269,7 @@ fun MenuSheet(state: MenuState, controller: BrowserController) {
     }
 }
 
-/** Menünün üst satırı: profil seçici, güvenlik durumu ve ayarlar. */
+/** Menünün üst satırı: profil seçici, gizli gezinme işareti ve ayarlar. */
 @Composable
 private fun TopBar(state: MenuState, controller: BrowserController) {
     val components = androidx.compose.ui.platform.LocalContext.current.components
@@ -275,8 +283,7 @@ private fun TopBar(state: MenuState, controller: BrowserController) {
                 controller.profileSwitcherOpen = true
             },
             shape = RoundedCornerShape(50),
-            color = colors.onSurface.copy(alpha = 0.05f),
-            border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant),
+            color = colors.onSurface.copy(alpha = 0.06f),
         ) {
             Row(Modifier.padding(start = 6.dp, end = 10.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 com.gtarayici.browser.ui.screens.ProfileAvatar(profile, 28.dp)
@@ -292,42 +299,15 @@ private fun TopBar(state: MenuState, controller: BrowserController) {
             }
         }
         Spacer(Modifier.weight(1f))
-        Surface(
-            onClick = { controller.open(Overlay.SETTINGS) },
-            shape = RoundedCornerShape(50),
-            color = colors.onSurface.copy(alpha = 0.05f),
-            border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant),
-        ) {
-            Row(Modifier.padding(start = 10.dp, end = if (large) 10.dp else 14.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box {
-                    Icon(
-                        if (state.private) Icons.Rounded.VisibilityOff else Icons.Rounded.GppGood,
-                        null,
-                        tint = if (state.private) colors.tertiary else colors.primary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    if (!state.private) {
-                        Box(
-                            Modifier
-                                .align(Alignment.BottomEnd)
-                                .size(7.dp)
-                                .clip(androidx.compose.foundation.shape.CircleShape)
-                                .background(androidx.compose.ui.graphics.Color(0xFF2EB85C)),
-                        )
-                    }
-                }
-                // Büyük yazıda profil adına yer kalsın: durum yalnızca simgeyle gösterilir, ekran okuyucu yine okur.
-                val status = stringResource(if (state.private) R.string.menu_private_browsing else R.string.menu_safe_browsing)
-                if (large) {
-                    Spacer(Modifier.semantics { contentDescription = status })
-                } else {
-                    Spacer(Modifier.width(6.dp))
-                    Text(status, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-                }
-            }
+        if (state.private) {
+            val status = stringResource(R.string.menu_private_browsing)
+            Icon(Icons.Rounded.VisibilityOff, status, tint = colors.primary, modifier = Modifier.size(20.dp))
+            // Büyük yazıda profil adına yer kalsın.
+            if (!large) Text(status, style = MaterialTheme.typography.labelLarge, maxLines = 1, modifier = Modifier.padding(start = 6.dp).clearAndSetSemantics {})
+            Spacer(Modifier.width(Spacing.sm))
         }
         IconButton(onClick = { controller.open(Overlay.SETTINGS) }) {
-            Icon(Icons.Rounded.Tune, stringResource(R.string.menu_settings))
+            Icon(Icons.Rounded.Settings, stringResource(R.string.menu_settings))
         }
     }
 }
@@ -523,8 +503,9 @@ internal fun MenuGrid(
     pinnedIds: List<String>,
     onTap: (MenuItem) -> Unit,
     onLongPress: (MenuItem) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         items.chunked(GRID_COLUMNS).forEach { row ->
             Row(Modifier.fillMaxWidth()) {
                 row.forEach { item ->
@@ -542,6 +523,27 @@ internal fun MenuGrid(
     }
 }
 
+@Composable
+private fun ContextButton(item: MenuItem, modifier: Modifier, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        modifier = modifier.heightIn(min = 52.dp),
+    ) {
+        Row(
+            Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(item.icon, null, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(Spacing.sm))
+            Text(stringResource(item.label), style = MaterialTheme.typography.labelLarge, maxLines = 2)
+        }
+    }
+}
+
 /** [addMark]: düzenlemede köşedeki işaret (true: ekle "+", false: çıkar "−", null: yok). */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -552,7 +554,7 @@ private fun MenuTile(item: MenuItem, modifier: Modifier, addMark: Boolean?, onTa
     val (container, content) = when {
         item.active -> colors.primary to colors.onPrimary
         item.highlighted -> colors.primaryContainer to colors.onPrimaryContainer
-        else -> hue.copy(alpha = if (dark) 0.22f else 0.13f) to (if (dark) lerp(hue, androidx.compose.ui.graphics.Color.White, 0.25f) else hue)
+        else -> androidx.compose.ui.graphics.Color.Transparent to (if (dark) lerp(hue, androidx.compose.ui.graphics.Color.White, 0.25f) else hue)
     }
     Column(
         modifier
@@ -566,10 +568,9 @@ private fun MenuTile(item: MenuItem, modifier: Modifier, addMark: Boolean?, onTa
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box {
-            // Sade, sıkı kutucuk: yatay hap biçimli simge alanı (Material 3 gezinme çubuğu gibi), küçük etiket.
-            // Yumuşak renkli kare simge alanı; her öğenin kendi rengi vardır.
-            Surface(shape = RoundedCornerShape(18.dp), color = container, modifier = Modifier.size(56.dp)) {
-                Box(contentAlignment = Alignment.Center) { Icon(item.icon, null, tint = content, modifier = Modifier.size(26.dp)) }
+            // Renk yalnızca simgededir; dolgu, açık ya da o an öne çıkan öğeyi gösterir.
+            Surface(shape = RoundedCornerShape(16.dp), color = container, modifier = Modifier.size(width = 56.dp, height = 44.dp)) {
+                Box(contentAlignment = Alignment.Center) { Icon(item.icon, null, tint = content, modifier = Modifier.size(24.dp)) }
             }
             if (addMark != null) {
                 Surface(
@@ -586,8 +587,8 @@ private fun MenuTile(item: MenuItem, modifier: Modifier, addMark: Boolean?, onTa
                 }
             }
         }
-        Spacer(Modifier.height(6.dp))
-        com.gtarayici.browser.ui.designsystem.TileLabel(stringResource(item.label), Modifier.heightIn(min = 28.dp))
+        Spacer(Modifier.height(2.dp))
+        com.gtarayici.browser.ui.designsystem.TileLabel(stringResource(item.label), Modifier.heightIn(min = 20.dp))
     }
 }
 
@@ -624,9 +625,8 @@ private fun Pill(text: Int, icon: ImageVector?, primary: Boolean = false, onClic
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(50),
-        color = if (primary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f),
+        color = if (primary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
         contentColor = if (primary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-        border = if (primary) null else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Row(Modifier.padding(horizontal = Spacing.lg, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(text), style = MaterialTheme.typography.labelLarge)
@@ -635,18 +635,6 @@ private fun Pill(text: Int, icon: ImageVector?, primary: Boolean = false, onClic
                 Icon(icon, null, modifier = Modifier.size(18.dp))
             }
         }
-    }
-}
-
-@Composable
-private fun GridDivider() {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(1.dp)
-            .clip(RoundedCornerShape(1.dp)),
-    ) {
-        Surface(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.fillMaxWidth().height(1.dp)) {}
     }
 }
 

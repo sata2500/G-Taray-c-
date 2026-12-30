@@ -60,7 +60,7 @@
 
     <string name="bridge_screen_header">Deneme sırasında</string>
     <string name="bridge_own_screen">Ayrı ekranda çalıştır</string>
-    <string name="bridge_own_screen_text">Denenen uygulama görünmeyen ikinci bir ekranda açılır, siz telefonu kullanmayı sürdürürsünüz. Kapalıyken deneme sizin ekranınızda yapılır ve ekran açık kalır.</string>
+    <string name="bridge_own_screen_text">Denenen uygulama görünmeyen ikinci bir ekranda açılır, siz telefonu kullanmayı sürdürürsünüz. Ekranı kapatıp telefonu cebinize de koyabilirsiniz. Kapalıyken deneme sizin ekranınızda yapılır ve ekran açık kalır.</string>
     <string name="bridge_marks">Çalıştığını göster</string>
     <string name="bridge_marks_own_text">Ayrı ekran küçük, yüzen bir pencerede canlı görünür. Pencere yalnızca izlemek içindir; dokunmanız denemeyi etkilemez.</string>
     <string name="bridge_marks_main_text">Araç ekranınızı kullanırken kenarlarda mor bir ışık yavaşça yanıp söner.</string>
@@ -102,7 +102,7 @@
     <string name="bridge_active">Köprü açık</string>
     <string name="bridge_active_text">%1$s · en geç %2$s kapanır</string>
     <string name="bridge_active_offline">İnternet koptu, yeniden bağlanılıyor</string>
-    <string name="bridge_active_own_screen">Uygulama ayrı ekranda çalışıyor; telefonunuzu kullanabilirsiniz.</string>
+    <string name="bridge_active_own_screen">Uygulama ayrı ekranda çalışıyor; telefonunuzu kullanabilir ya da kilitleyip cebinize koyabilirsiniz.</string>
     <string name="bridge_active_main_screen">Deneme bu ekranda yapılıyor. Telefonu kilitlemeden bırakın.</string>
     <string name="bridge_events">Aracın yaptıkları</string>
     <string name="bridge_events_empty">Henüz bir şey yapmadı.</string>

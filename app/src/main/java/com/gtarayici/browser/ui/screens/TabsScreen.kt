@@ -30,7 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Delete
@@ -134,7 +134,6 @@ fun TabsScreen(
         title = stringResource(R.string.action_tabs),
         onBack = onBack,
         backdrop = true,
-        badge = if (locked) null else "(${visible.size})",
         actions = {
             val chosen = picked
             if (chosen != null) {
@@ -248,7 +247,7 @@ fun TabsScreen(
                 // Yeni oluşturulan grup görünür olsun: başlığına kaydırılır.
                 LaunchedEffect(revealGroup, groups) {
                     val target = revealGroup ?: return@LaunchedEffect
-                    var index = 1 // 0: "Açık sekmeleriniz" satırı
+                    var index = 0
                     for (group in groups) {
                         if (group.id == target) {
                             gridState.animateScrollToItem(index)
@@ -262,7 +261,7 @@ fun TabsScreen(
                 // kalabalık listede kullanıcı kendi sekmesini aramasın.
                 LaunchedEffect(showPrivate) {
                     val target = selectedTabId ?: return@LaunchedEffect
-                    var index = 1
+                    var index = 0
                     for (group in groups) {
                         val members = group.tabIds.filter { it in byId }
                         if (target in members) {
@@ -279,29 +278,8 @@ fun TabsScreen(
                 LazyVerticalGrid(
                     state = gridState,
                     columns = GridCells.Adaptive(minSize = 160.dp),
-                    contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 0.dp, bottom = 104.dp),
+                    contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 104.dp),
                 ) {
-                    item(key = "summary", span = { GridItemSpan(maxLineSpan) }) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(start = 8.dp, top = 4.dp, bottom = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                stringResource(
-                                    if (showPrivate) R.string.tabs_open_private_count else R.string.tabs_open_count,
-                                    visible.size,
-                                ),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                                modifier = Modifier.weight(1f),
-                            )
-                            if (!selectionMode) {
-                                TextButton(onClick = { onCloseAll(showPrivate) }) {
-                                    Text(stringResource(R.string.tabs_close_all), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                                }
-                            }
-                        }
-                    }
                     groups.forEach { group ->
                         val members = group.tabIds.mapNotNull { byId[it] }
                         item(key = "group-" + group.id, span = { GridItemSpan(maxLineSpan) }) {
@@ -452,7 +430,7 @@ private fun SegmentedSwitch(
                     label = "bölüm yazısı",
                 )
                 if (private) {
-                    Icon(Icons.Rounded.Lock, null, tint = tint, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.VisibilityOff, null, tint = tint, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                 }
                 Text(

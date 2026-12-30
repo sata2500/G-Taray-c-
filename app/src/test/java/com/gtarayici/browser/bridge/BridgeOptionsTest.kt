@@ -29,4 +29,18 @@ class BridgeOptionsTest {
         assertTrue(BridgeManager.patchIsSafe(33, "2024-01-01"))
         assertTrue(BridgeManager.patchIsSafe(37, "2026-04-01"))
     }
+
+    @Test
+    fun `kilit açılınca açılan USB işlevi okunur`() {
+        assertEquals("mtp", BridgeManager.usbFunctions("current_functions=MTP\n      screen_unlocked_functions=MTP\n"))
+        assertEquals("mtp,ptp", BridgeManager.usbFunctions("screen_unlocked_functions=MTP|PTP\n"))
+        listOf("screen_unlocked_functions=NONE\n", "screen_unlocked_functions=0\n", "screen_unlocked_functions=\n  screen_locked=false", "").forEach { assertNull(it, BridgeManager.usbFunctions(it)) }
+    }
+
+    @Test
+    fun `ekranın ölçüsü telefondan okunur, değiştirilmişse yenisi geçerlidir`() {
+        assertEquals(Triple(1080, 2400, 440), BridgeManager.parseScreen("Physical size: 1080x2400\nPhysical density: 440\n"))
+        assertEquals(Triple(720, 1600, 300), BridgeManager.parseScreen("Physical size: 1080x2400\nOverride size: 720x1600\nPhysical density: 440\nOverride density: 300\n"))
+        assertNull(BridgeManager.parseScreen("hata"))
+    }
 }

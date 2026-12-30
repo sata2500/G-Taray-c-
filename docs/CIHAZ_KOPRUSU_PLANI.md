@@ -73,11 +73,25 @@ yalnızca belirli komutları çalıştırıyor. 127.0.0.1 üzerinden kendine ba�
 - Bazı üreticiler dokunma ve kurma için ek geliştirici ayarı ister.
 - Android arka plandaki tarayıcıyı kapatabilir; köprü kalıcı bildirimli bir hizmette çalışır.
 
-## Kalan adımlar
+## Ekran kapalıyken çalışma (0.53.0)
 
-1. Buluşma noktasını kullanıcının Cloudflare hesabında yayınlamak.
-2. Gerçek telefonda ilk bağlantı: eşleştirme, kurulum, ekran, dokunma, günlük; ardından ayrı ekran ve Wi-Fi'siz kip.
-3. `.github/scripts/canli` adımlarını gerçek telefona uyarlamak (değiştirdikleri telefon ayarlarını geri almalılar).
+Ayrı ekran kilitten etkilenmez, ama kilitte bağlantı kopuyordu: "USB varsayılanı" dosya aktarımıysa Android kilitte USB
+işlevini değiştirir, bu da hata ayıklama hizmetini (adbd) yeniden başlatır; ayrı ekran ve içindeki uygulama onunla gider
+(vivo V2244, Android 15'te günlükte görüldü). Köprü oturum boyunca bu ayarı kapatır (`svc usb setScreenUnlockedFunctions`),
+bitince geri koyar. Yine de koparsa ekran telefonun gerçek ölçüsünde yeniden kurulur ve izleme penceresi temizlenir.
+
+## Sıradaki fikirler
+
+| # | Fikir | Neden |
+|---|---|---|
+| 1 | Koptuktan sonra denenen uygulamayı kendiliğinden yeniden açmak | Uzun görev insansız sürer |
+| 2 | "Görev bitti" ve "size sorum var" bildirimi | Telefon cepteyken haber |
+| 3 | Bildirimde şu an yapılan iş ve geçen süre | Pencere açmadan izleme |
+| 4 | Oturum sonunda rapor: adımlar, ekran görüntüleri, çökmeler | Ne denendiği görünür |
+| 5 | Pil ve veri sınırı (ör. %20'nin altında dur, en çok 200 MB) | Cepteyken güvenli |
+| 6 | Ayrı ekranın videosunu kaydetmek | Animasyon ve takılma sorunları |
+| 7 | Dokunma kaydedip yineleme | Her sürümde aynı deneme, daha az bekleme |
+| 8 | Ayrı ekranda yazı boyutu, tema, dil ve ekran ölçüsü denemek | Telefonun kendi ayarı değişmeden |
 
 ## Kaynaklar
 

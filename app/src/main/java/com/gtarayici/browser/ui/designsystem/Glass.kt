@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.dp
  * "Cam" yüzey renkleri: yarı saydam dolgu, ince açık kenar ve yumuşak gölge.
  *
  * Web sayfası (GeckoView) ayrı bir yüzeyde çizildiği için arkasındaki sayfa gerçekten bulanıklaştırılamaz.
- * Bu yüzden sayfanın üstündeki cam ([GlassLevel.OverPage]) neredeyse doludur (arkadaki yazılar okunmasın), üstünde metin
+ * Bu yüzden sayfanın üstündeki cam ([GlassLevel.OverPage]) doludur (arkadaki yazılar okunmasın), üstünde metin
  * bulunan menü ve küçük hap ([GlassLevel.Dense]) tamamen doludur, kendi duvar kâğıdımızın üstündeki cam
  * ([GlassLevel.OverBackdrop]) saydamdır; duvar kâğıdı zaten yumuşak ve bulanık göründüğünden buzlu cam etkisi verir.
  */
@@ -47,14 +47,23 @@ fun glassColors(level: GlassLevel = GlassLevel.OverPage): GlassColors {
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.surface.luminance() < 0.5f
     val alpha = when (level) {
-        GlassLevel.OverPage -> if (dark) 0.94f else 0.93f
-        GlassLevel.OverBackdrop -> if (dark) 0.42f else 0.55f
+        GlassLevel.OverPage -> 1f
+        GlassLevel.OverBackdrop -> if (dark) 0.07f else 0.72f
         GlassLevel.Dense -> 1f
     }
-    val base = if (level == GlassLevel.OverBackdrop) scheme.surfaceContainerLowest else scheme.surfaceContainerHigh
+    // Kart zeminden daha açık durur ve çerçevesizdir: onu ayıran çizgi değil tondur.
+    val base = when {
+        level != GlassLevel.OverBackdrop -> scheme.surfaceContainerHigh
+        dark -> scheme.onSurface
+        else -> scheme.surfaceContainerLowest
+    }
     return GlassColors(
         fill = base.copy(alpha = alpha),
-        edge = if (dark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.65f),
+        edge = when {
+            level == GlassLevel.OverBackdrop -> Color.Transparent
+            dark -> Color.White.copy(alpha = 0.08f)
+            else -> Color.White.copy(alpha = 0.65f)
+        },
         shadow = Color.Black.copy(alpha = if (dark) 0.5f else 0.22f),
         // Cam içindeki ikincil alanlar (adres kutusu, satır vurgusu) için hafif koyu/açık ton.
         tint = scheme.onSurface.copy(alpha = if (dark) 0.08f else 0.06f),
@@ -145,7 +154,7 @@ fun GlassBackdrop(modifier: Modifier = Modifier, content: @Composable BoxScope.(
 fun cardFill(): Color =
     if (LocalBackdropBehind.current) glassColors(GlassLevel.OverBackdrop).fill else MaterialTheme.colorScheme.surfaceContainer
 
-/** [cardFill] ile kullanılan ince açık kenar; düz zeminde kenar yok. */
+/** [cardFill] ile kullanılan kenar; renk [glassColors] kenarıdır, duvar kâğıdı üstünde görünmez. */
 @Composable
 fun cardBorder(): androidx.compose.foundation.BorderStroke? =
     if (LocalBackdropBehind.current) androidx.compose.foundation.BorderStroke(1.dp, glassColors(GlassLevel.OverBackdrop).edge) else null

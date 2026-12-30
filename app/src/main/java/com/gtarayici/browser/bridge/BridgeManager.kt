@@ -418,6 +418,7 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
                 prefs.edit { putBoolean(KEY_EXEMPTED, true) }
             }
             if (options.withoutWifi) switchToTcp(adb)
+            if (options.ownScreen) keepWhenLocked()
             if (options.ownScreen) screen = ScreenHelper(client ?: adb, own = true).also { if (it.id == null) throw BridgeProblemException(BridgeProblem.OWN_SCREEN) }
             // Köprünün işaretleri başka uygulamaların üstünde görünür; izin oturum bitince geri alınır.
             if (options.marks && !Settings.canDrawOverlays(context)) {
@@ -432,6 +433,8 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
             return connect().also { adb ->
                 if (!options.ownScreen) return@also
                 screen = ScreenHelper(adb, own = true).also { if (watched) it.watch(true) }
+                overlay.renewed()
+                Diagnostics.log("hata ayıklama hizmeti yeniden başladı; ayrı ekran yeniden kuruldu", "köprü")
             }
         }
 
@@ -491,8 +494,39 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
             throw BridgeProblemException(BridgeProblem.NO_FIXED_PORT)
         }
 
-        override fun hello(): String {
+        /**
+         * "USB varsayılanı" dosya aktarımı gibi bir işlevse Android onu kilitte kapatır, açılışta açar; her seferinde hata
+         * ayıklama hizmeti yeniden başlar ve ayrı ekran içindeki uygulamayla birlikte gider. Telefon cepte kilitliyken de
+         * denenebilsin diye oturum boyunca kapatılır, [release] geri koyar.
+         */
+        private fun keepWhenLocked() {
+            val open = client ?: connect()
+            val current = usbFunctions(String(open.read("shell:dumpsys usb", seconds = 5))) ?: return
+            // Önceki oturum yarıda kaldıysa asıl değer odur.
+            if (!prefs.contains(KEY_USB)) prefs.edit { putString(KEY_USB, current) }
+            runCatching { open.read("shell:$USB_ON_UNLOCK", seconds = 3) } // hizmet bu sırada yeniden başlar
+            open.close()
+            client = null
+            // Kapanmakta olan hizmete bağlanılmasın: önce beklenir, sonra bağlantının gerçekten çalıştığına bakılır.
+            Thread.sleep(2_000)
+            repeat(8) {
+                if (runCatching { connect().read("shell:echo", seconds = 3) }.isSuccess) return
+                client?.close()
+                client = null
+                Thread.sleep(700)
+            }
+            connect()
+        }
+
+        /** Telefonun kendi ekranının ölçüsü. Uygulamanınki yanıltır: tarayıcı küçük penceredeyse pencereninkini verir. */
+        private fun screenSize(adb: AdbTransport): Triple<Int, Int, Int> {
             val metrics = context.resources.displayMetrics
+            return parseScreen(runCatching { String(adb.read("shell:wm size; wm density", seconds = 5)) }.getOrDefault(""))
+                ?: Triple(metrics.widthPixels, metrics.heightPixels, metrics.densityDpi)
+        }
+
+        override fun hello(): String {
+            val (width, height, density) = screenSize(adb())
             val note = when (options.scope) {
                 BridgeScope.WHOLE_PHONE -> "Kapsam: telefonun tamamı. Kişisel verilere dokunmayın."
                 else -> "Kapsam: ${policy.allowedApps.joinToString().ifEmpty { "bu oturumda kurulan uygulamalar" }}. ${BridgePolicy.HELP}"
@@ -503,7 +537,7 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
                 .put("model", Build.MODEL).put("product", Build.PRODUCT).put("device", Build.DEVICE)
                 .put("release", Build.VERSION.RELEASE).put("sdk", Build.VERSION.SDK_INT).put("patch", Build.VERSION.SECURITY_PATCH)
                 .put("abi", Build.SUPPORTED_ABIS.firstOrNull().orEmpty())
-                .put("screen", "${metrics.widthPixels}x${metrics.heightPixels}@${metrics.densityDpi}")
+                .put("screen", "${width}x$height@$density")
                 .put("scope", options.scope.name).put("apps", policy.allowedApps.joinToString(","))
                 .put("ownScreen", displayId != null).put("display", displayId ?: 0)
                 .put("until", System.currentTimeMillis() + TimeUnit.HOURS.toMillis(options.hours.toLong()))
@@ -592,10 +626,18 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
                     prefs.edit { remove(KEY_OVERLAY) }
                 }
             }
+            val usb = prefs.getString(KEY_USB, null)
             if (prefs.getBoolean(KEY_EXEMPTED, false)) runCatching {
                 client?.let {
                     it.read("shell:cmd deviceidle whitelist -${context.packageName}", seconds = 3)
                     prefs.edit { remove(KEY_EXEMPTED) }
+                }
+            }
+            // En sona kalır: hizmeti yeniden başlatır.
+            if (usb != null) runCatching {
+                client?.let {
+                    it.read("shell:$USB_ON_UNLOCK $usb", seconds = 3)
+                    prefs.edit { remove(KEY_USB) }
                 }
             }
             client?.close()
@@ -616,11 +658,11 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
             val id: Int?
 
             init {
-                val metrics = context.resources.displayMetrics
+                val (wide, high, density) = if (own) screenSize(adb) else Triple(0, 0, 0)
                 val apk = BridgePolicy.quote(context.applicationInfo.sourceDir)
-                val (width, height) = if (own) (metrics.widthPixels and 1.inv()) to (metrics.heightPixels and 1.inv()) else 0 to 0
+                val (width, height) = (wide and 1.inv()) to (high and 1.inv())
                 pipe = adb.open(
-                    "exec:CLASSPATH=$apk app_process / ${VirtualScreen::class.java.name} $width $height ${metrics.densityDpi} ${context.packageName} 2>/dev/null",
+                    "exec:CLASSPATH=$apk app_process / ${VirtualScreen::class.java.name} $width $height $density ${context.packageName} 2>/dev/null",
                     object : AdbPipeListener {
                         // Boru dolunca bekler; adb okuma döngüsünü tıkamamak için ayrı iş parçacığında yazılır.
                         private val writer = java.util.concurrent.Executors.newSingleThreadExecutor()
@@ -690,8 +732,24 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
 
         /** Diğer uygulamaların üstünde görünme iznini bu köprü verdi; oturum bitince geri alınır. */
         private const val KEY_OVERLAY = "overlay"
+
+        /** Kilitte hizmet yeniden başlamasın diye kapatılan "USB varsayılanı"; oturum bitince geri konur. */
+        private const val KEY_USB = "usb"
+        private const val USB_ON_UNLOCK = "svc usb setScreenUnlockedFunctions"
         private const val ANSWER_SECONDS = 10L
         private const val WIRELESS = "adb_wifi_enabled"
+
+        /** `dumpsys usb` çıktısında kilit açılınca açılan işlevler, `svc usb` komutunun istediği biçimde; yoksa null. */
+        fun usbFunctions(dump: String): String? = Regex("screen_unlocked_functions=([A-Za-z0-9_|, ]+)").find(dump)?.groupValues?.get(1)
+            ?.lowercase()?.split('|', ',')?.map(String::trim)?.filter { it.isNotEmpty() && it != "none" && it != "0" && it != "charging" && it != "adb" }
+            ?.joinToString(",")?.ifEmpty { null }
+
+        /** `wm size` ve `wm density`: değiştirilmişse (Override) son satır geçerlidir. */
+        fun parseScreen(text: String): Triple<Int, Int, Int>? {
+            val size = Regex("size: (\\d+)x(\\d+)").findAll(text).lastOrNull()?.groupValues ?: return null
+            val density = Regex("density: (\\d+)").findAll(text).lastOrNull()?.groupValues ?: return null
+            return Triple(size[1].toInt(), size[2].toInt(), density[1].toInt())
+        }
 
         /**
          * CVE-2026-0073: Android 14-16'da Mayıs 2026 yamasından önce, kablosuz hata ayıklama açıkken aynı ağdaki biri izinsiz

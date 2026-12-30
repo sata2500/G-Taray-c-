@@ -146,6 +146,8 @@ internal fun siteTitle(host: String): String {
         parts.size >= 2 -> parts[parts.size - 2]
         else -> parts.first()
     }
+    // "bbc", "ntv", "trt" kısaltmadır.
+    if (name.length in 2..4 && name.all { it in 'a'..'z' && it !in "aeiou" }) return name.uppercase(java.util.Locale.ROOT)
     return name.replaceFirstChar { it.titlecase() }
 }
 
