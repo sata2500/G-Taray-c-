@@ -118,6 +118,8 @@ class ProxyRouter(private val setPref: (String, Any) -> Unit, private val clearP
         val TOR_PREFS: Map<String, Any> = mapOf(
             "network.dns.blockDotOnion" to false,
             "network.proxy.failover_direct" to false,
+            // Gecko telefonun kendi adresini (localhost) vekile hiç sormaz: Tor'daki site yerel hizmetleri yoklayabilirdi.
+            "network.proxy.allow_hijacking_localhost" to true,
             "network.dns.disablePrefetch" to true,
             "network.dns.disablePrefetchFromHTTPS" to true,
             "network.dns.upgrade_with_https_rr" to false,

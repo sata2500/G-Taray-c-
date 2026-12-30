@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "G-Tarayıcı Yardımcısı",
-  "version": "2.21.0",
+  "version": "2.22.0",
   "description": "Arka planda oynatma, medya kontrolleri, video konumu (resim içinde resim), SponsorBlock, sayfadaki indirilebilir öğelerin taranması, oynayan videonun algılanması, veri tasarrufu başlığı ve yalnızca gizli sekmelerde VPN ve Tor, oynatıcıdan video kaydı, videonun uygulamanın oynatıcısında açılması, kullanıcının seçtiği bölümlerin gizlenmesi.",
   "browser_specific_settings": {
     "gecko": {

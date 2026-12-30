@@ -12,6 +12,9 @@ Bu sürümdeki düzeltmelerin tamamı, uygulama gerçek bir telefonda cihaz köp
 - Birden çok yapılandırma dosyası birlikte eklenir, sunucular dosya adından anlaşılır adlar alır, aynı sağlayıcının giriş bilgileri kendiliğinden dolar.
 - Yanıt vermeyen sunucu listede "Yanıt vermiyor" diye görünür. VPN günlüğünde kullanıcı adınız gizlenir.
 
+**Tor**
+- Tor açıkken gizli sekmedeki siteler telefonunuzdaki yerel hizmetleri yoklayamaz.
+
 **Okuma**
 - Kitaplarda satır sonu kelimeleri Türkçe hecelerden bölünür, dinleme çubuğu sayfanın renklerini alır.
 - Okuma görünümü yazıyı başından gösterir. Okuma listesinde site adı başlığın altındadır, sekmeler ekranında yazının doğru resmi görünür.

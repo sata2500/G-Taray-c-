@@ -102,6 +102,8 @@ function onProxyRequest(info) {
   }
   if (!route.strict) return { type: "direct" };
   if (/^[a-z]+:\/\/[^/]*\.onion(:\d+)?(\/|$)/i.test(info.url)) return socks(DEAD_PORT);
+  // Telefonun kendi adresi normal sekmede VPN'e değil, her zamanki gibi doğrudan gider.
+  if (/^[a-z]+:\/\/(localhost|[^/]*\.localhost|127\.\d+\.\d+\.\d+|\[::1\])(:\d+)?(\/|$)/i.test(info.url)) return null;
   return route.normal === null ? null : socks(route.normal);
 }
 function setPrivateProxy(message) {
