@@ -21,5 +21,8 @@ Bu sürümdeki düzeltmelerin tamamı, uygulama gerçek bir telefonda cihaz köp
 - İndirme satırında hız ve kalan süre rahat okunur. PDF olarak kaydedilen sayfa, sayfanın başlığıyla adlandırılır.
 - Ana ekran arama çubuğu eklenirken önizlemesi görünür. Onay kutuları ekran okuyucuda adıyla okunur.
 
+- Ekranlar daha akıcı: arka plandaki renk geçişi artık her karede baştan boyanmıyor. Gerçek telefonda kaydırırken ekran kartının işi dörtte bir azaldı.
+- Web uygulamalarının sayfa asistanında "Site ayarları"na dokununca açılan ayarlar ekrana gelir.
+
 **Cihaz köprüsü**
 - Gerçek telefonda ve mobil veride denendi; kopmalara dayanıklılığı artırıldı.

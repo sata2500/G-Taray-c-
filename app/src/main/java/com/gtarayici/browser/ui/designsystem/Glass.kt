@@ -21,7 +21,9 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
@@ -104,8 +106,10 @@ fun GlassBackdrop(modifier: Modifier = Modifier, content: @Composable BoxScope.(
     val first = scheme.primaryContainer.copy(alpha = strength)
     val second = scheme.tertiaryContainer.copy(alpha = strength)
     val third = scheme.secondaryContainer.copy(alpha = strength * 0.9f)
-    Box(modifier.background(scheme.surface)) {
-        Canvas(Modifier.matchParentSize()) {
+    Box(modifier) {
+        // Dört tam ekran boyama her karede yinelenmesin: ekran kartı bir kez çizip saklar, yalnızca renkler değişince yeniler.
+        Canvas(Modifier.matchParentSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
+            drawRect(scheme.surface)
             val r = size.maxDimension
             drawRect(
                 Brush.radialGradient(
