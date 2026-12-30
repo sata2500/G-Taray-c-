@@ -7,23 +7,19 @@ küçük bir UiAutomation programıdır: ekran ağacını hızlı verir ve dokun
 Betiklerdeki klasör yolları geliştirme ortamına özeldir; başka yerde kullanırken `kos.sh`, `paket.sh` ve `durum.sh`
 içinden değiştirin. Telefonun genel ayarlarını bozan ve kişisel dosyalara dokunan adımlar `telefon.py` içinde engellidir.
 
-## Durum (0.51.0 hazırlığı, ara verildi)
+`ozet.sh` kuyruğun sonucunu, `olc.sh` ve `fs.py` sürüm yapısında (benchmarkRelease) kare sürelerini gösterir. `src/WebApp.java`
+yüklü web uygulaması ekranını yönetici yetkisi olmadan açar.
 
-Geçen: address, feed, reading, reader, groups, profiles, private, rotate, accessibility, download_kill, book, text_file,
-page_files, onboarding, site_info, permission, password (kaydetme).
+## Durum (0.51.0)
 
-Yeni yapıyla yeniden bakılacak: okuma listesinde yazının tamamı, okuma görünümü rengi, akış konuları, renk seçici,
-büyük yazıda menü, indirme durum satırı, Türkçe öneriler, kitapta heceleme ve dinleme çubuğu, onay kutusu adları.
+Adımlar vivo V2244'te (Android 15, mobil veri) çalıştırıldı.
 
-Kalan:
+Telefonda denenemeyenler: parmak izi isteyenler (yedek, uygulama parolası, kasa, parola silmeyi geri alma), ekranı
+kapatan ya da telefonun genel ayarını bozan adımlar (`background_audio`, `activity_death`), ağ dinleme gerektiren Tor
+sızıntı adımları (`tor_check`, `tor_webrtc`) ve köprünün "Ayrı ekranda çalıştır" seçeneği. Çalıştırılmayanlar: `tor_cold`, `tor_bridge`, `freeze_*`, `shorts_compare`.
+Bunların dışında kalanlar geçti.
 
-    d1 address,feed,reading,reader,groups,accessibility
-    b3 download,pause_resume
-    b2 detect_video,detect_stream,detect_dash
-    a4 links,tabs
-    c1 pip,settings,reflex_settings,theme,settings_search,extensions
-    c2 adblock,translate,qr,guide,report,page_tools,menu_edit
-    c3 backup,password,completion,fast_typing,history_search,undo_after_leaving,process_text,widget
+Bilinen farklar: `app_link` yüklü ve etkin bir YouTube uygulaması ister; `download` telefonda aynı adlı dosya varsa
+"(1)" ekini beklemez.
 
-Ayrıca: kasa, arka planda ses, oynatıcı, Reflex, Shorts, Tor, VPN (çoklu dosya içe alma dahil), sanal ekran,
-sürüm yapısıyla başarım ölçümü.
+Ölçüm: soğuk açılış 485-598 ms; sekmelerde kaydırırken kare başına ekran kartı süresi 13,2 → 9,7 ms.

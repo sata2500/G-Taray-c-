@@ -4,7 +4,7 @@ Bu sürümdeki düzeltmelerin tamamı, uygulama gerçek bir telefonda cihaz köp
 
 **Video ve ses**
 - Dosyası açılırken hemen oynatılan videolarda küçük pencere, bildirimdeki düğmeler ve arka planda oynatma çalışır. Tarayıcı motorunun bir kusuru bu videoları görünmez yapıyordu.
-- "Konuşmayı öne çıkar" yaklaşık üçte bir daha hızlı çalışır; orta sınıf telefonlarda yetişemeyip kapanmaz. Uygulama 7 MB küçüldü.
+- "Konuşmayı öne çıkar" yaklaşık üçte bir daha hızlı çalışır; denenen orta sınıf telefonda artık yetişemeyip kapanmıyor. Uygulama 7 MB küçüldü.
 
 **VPN**
 - WireGuard kullanırken site adları artık tünelin içinden çözülür. Önceden telefonun kendi DNS'inden soruluyordu, yani operatörünüz hangi sitelere girdiğinizi görebiliyordu.
@@ -23,7 +23,6 @@ Bu sürümdeki düzeltmelerin tamamı, uygulama gerçek bir telefonda cihaz köp
 - Büyük yazı boyutunda menü ve ana sayfa taşmaz, haber konuları ve renk seçici düzenlendi, arama önerileri Türkçe gelir.
 - İndirme satırında hız ve kalan süre rahat okunur. PDF olarak kaydedilen sayfa, sayfanın başlığıyla adlandırılır.
 - Ana ekran arama çubuğu eklenirken önizlemesi görünür. Onay kutuları ekran okuyucuda adıyla okunur.
-
 - Ekranlar daha akıcı: arka plandaki renk geçişi artık her karede baştan boyanmıyor. Gerçek telefonda kaydırırken ekran kartının işi dörtte bir azaldı.
 - Web uygulamalarının sayfa asistanında "Site ayarları"na dokununca açılan ayarlar ekrana gelir.
 

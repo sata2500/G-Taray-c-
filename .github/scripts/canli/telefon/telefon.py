@@ -119,6 +119,8 @@ if __name__ == "__main__":
         raw(f"pm clear {s.PKG}"); raw(f"pm grant {s.PKG} android.permission.POST_NOTIFICATIONS")
         s.say(s.start()); t["onboarding"]()
         if "feed" not in sys.argv[1] and s.find(r"Şimdi değil", 3): s.tap(r"Şimdi değil")
+    else:
+        s.start(); time.sleep(2); s.home()
     fns = t["PARTS"].get(sys.argv[1]) or [t[n] for n in sys.argv[1].split(",")]
     for fn in fns:
         fn()
