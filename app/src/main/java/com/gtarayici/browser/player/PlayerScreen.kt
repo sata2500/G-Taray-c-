@@ -653,14 +653,14 @@ private fun SeekInfo(target: Long, from: Long, chapters: List<Chapter>, duration
     }
 }
 
-/** Parlaklık (solda) ve ses (sağda) için dikey gösterge; sesin telefon sınırını aşan kısmı ayrı renktedir. */
+/** Dikey gösterge. Parlaklık solda, ses sağda kaydırılır; gösterge parmağın altında kalmasın diye karşı kenardadır. Sesin telefon sınırını aşan kısmı ayrı renktedir. */
 @Composable
 private fun BoxScope.LevelBar(mode: Drag, value: Float) {
     val volume = mode == Drag.VOLUME
     val accent = MaterialTheme.colorScheme.primary
     Column(
         Modifier
-            .align(if (volume) Alignment.CenterEnd else Alignment.CenterStart)
+            .align(if (volume) Alignment.CenterStart else Alignment.CenterEnd)
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(horizontal = 24.dp)
             .glass(RoundedCornerShape(24.dp))
