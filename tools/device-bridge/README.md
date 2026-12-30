@@ -4,7 +4,7 @@ Bir yapay zekâ aracı ya da geliştirici, telefonunuzda uygulama kurup deneyebi
 Bilgisayar ve kablo gerekmez. Telefon tarafı G-Tarayıcı'nın içindedir (Ayarlar → Cihaz köprüsü), bu klasörde iki ucu
 buluşturan sunucu ile aracın çalıştırdığı program vardır.
 
-    araç (kopru.mjs + adb)  →  buluşma noktası (sizin Cloudflare hesabınız)  ←  G-Tarayıcı  →  telefonun hata ayıklama hizmeti
+    araç (telefon.mjs)  →  buluşma noktası (sizin Cloudflare hesabınız)  ←  G-Tarayıcı  →  telefonun hata ayıklama hizmeti
 
 ## 1. Buluşma noktasını kurmak (bir kez)
 
@@ -43,22 +43,33 @@ siz istemediyseniz izin vermeyin. "Yalnızca mobil veriyle çalış"ı kapatmak 
 
 ## 3. Bağlanmak (her oturumda)
 
-1. "Bağlantı oluştur"a dokunun, bağlantıyı araca verin (ör. sohbete yapıştırın).
+1. "Bağlantı oluştur"a dokunun, "Mesajı kopyala" ile çıkan metni araca verin (ör. yeni bir Claude Code oturumuna
+   yapıştırıp ne denenmesini istediğinizi yazın). İçinde bağlantı ve nasıl bağlanılacağı vardır; araç bu depoyu ya da
+   uygulamayı önceden tanımak zorunda değildir.
 2. Araç bağlanınca telefonda çıkan kodun araçtakiyle aynı olduğunu görüp "İzin ver"e dokunun.
 
-Araç tarafında Node 22+ ve `adb` gerekir:
+Araç tarafında yalnızca Node 22+ gerekir:
 
-    curl -sO https://SUNUCU/kopru.mjs && curl -sO https://SUNUCU/kanal.mjs
-    node kopru.mjs 'https://SUNUCU/k#…'      # açık kalmalı
-    adb connect 127.0.0.1:5599
+    curl -fsSL --remote-name-all https://raw.githubusercontent.com/sata2500/G-Taray-c-/main/tools/device-bridge/{telefon,kopru,kanal}.mjs
+    node telefon.mjs connect 'https://SUNUCU/k#…'
+    node telefon.mjs install app.apk && node telefon.mjs open com.ornek.uygulama
+    node telefon.mjs tree                    # ekrandaki öğeler; tap "Kaydet", type "yazı", shot, crash…
+    node telefon.mjs help
 
-Bundan sonra `adb install`, `adb logcat`, `adb exec-out screencap -p` gibi komutlar telefonda çalışır. Kapsam dışındaki
+Bağlantı arka planda açık kalır; `stop` kapatır. `install`, uygulama kuruluysa yalnızca değişen kısmı yollar. `adb` kuruluysa
+`node telefon.mjs adb` cihazı ona da tanıtır ve olağan `adb` komutları çalışır. Aracın internet erişimi kısıtlıysa (ör.
+Claude Code'un "Default" bulut ortamı) sunucu adresinize izin verilmelidir.
+
+`tools/claude-plugin/telefon-testi`, aynı aracı kullanan ve bir uygulamanın baştan sona nasıl deneneceğini anlatan Claude
+becerisidir. Hesabınıza ekliyse yeni oturumda bağlantıyı verip "uygulamamı telefonumda test et" demeniz yeter.
+ Kapsam dışındaki
 komutlar 126 koduyla ve nedeniyle döner. Bağlantı adresini bir tarayıcıda açan da aynı yönergeyi görür.
 
 Telefonda "Ayrı ekranda çalıştır" açıksa uygulama kullanıcının görmediği ikinci bir ekranda çalışır. Tek komutluk `input`,
 `am start`, `exec-out screencap -p` ve `exec-out uiautomator dump /dev/tty` oraya gider. Birleşik komutta (`a; b`) ekran
 numarasını siz yazın (`input -d NO`, `am start --display NO`); numara bağlanınca yazılır. Klavye açılmaz, `input text`
-çalışır. Bağlantı yenilenirse ekran da yenilenir: uygulamayı `am force-stop` ile kapatıp yeniden açın.
+çalışır. İşaretler açıksa bu ekran küçük, yüzen bir pencerede canlı izlenir; telefon bu sırada kullanılabilir. Ana ekranda
+çalışılırken de kenarlarda turuncu bir ışık yanar (ekran görüntüsüne girmez). Bağlantı yenilenirse ekran da yenilenir: uygulamayı `am force-stop` ile kapatıp yeniden açın.
 
 ## İzinler
 

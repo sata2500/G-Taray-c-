@@ -241,12 +241,16 @@ Bu bağlantı, bir telefonun hata ayıklama sistemine tek kullanımlık erişim 
 vermeden hiçbir şey çalışmaz.
 
 One-time link to an Android phone's debug bridge (adb), opened by its owner in G-Tarayıcı. The owner must accept the
-connection on the phone first, and decides which apps are in scope. To connect (Node.js 22+ and adb required):
+connection on the phone first, and decides which apps are in scope. To connect (only Node.js 22+ required):
+
+  curl -fsSL --remote-name-all https://raw.githubusercontent.com/sata2500/G-Taray-c-/main/tools/device-bridge/{telefon,kopru,kanal}.mjs
+  node telefon.mjs connect '<the full link, including everything after #>'
+  node telefon.mjs help
+
+Quote the link: it contains a secret. If you prefer plain adb, or GitHub is not reachable:
 
   curl -sSO ${origin}/kopru.mjs && curl -sSO ${origin}/kanal.mjs
-  node kopru.mjs '<the full link, including everything after #>'
-
-Then use adb as usual (adb devices, adb install, adb logcat, adb shell screencap -p). Quote the link: it contains a secret.
+  node kopru.mjs '<link>'      (keep it running, then: adb connect 127.0.0.1:5599)
 `;
 
 const text = (body, type = "text/plain") => new Response(body, { headers: { "content-type": `${type}; charset=utf-8`, "cache-control": "no-store", "referrer-policy": "no-referrer" } });

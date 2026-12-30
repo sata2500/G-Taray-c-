@@ -217,10 +217,50 @@ export class Bridge {
 
   dropAll(lost = false) {
     for (const [id, s] of this.streams) {
+      if (s.local) { // adb'den bağımsızdır; yalnızca kanal yenilenince düşer
+        if (lost) { this.streams.delete(id); s.local.close?.("bağlantı yenilendi; komutu yineleyin"); }
+        continue;
+      }
       if (!lost) this.tunnel.send(T.CLOSE, id);
-      else if (s.adbId !== null) this.toAdb(A.CLSE, s.opened ? id : 0, s.adbId);
+      else this.toAdb(A.CLSE, s.opened ? id : 0, s.adbId);
       this.streams.delete(id);
     }
+  }
+
+  /** adb olmadan bir akış açar (bkz. telefon.mjs). `on`: open(), data(parça), close(neden). */
+  open(service, on) {
+    const id = this.next;
+    this.next += 2;
+    this.streams.set(id, { local: on, sender: new Sender((d) => this.tunnel.send(T.DATA, id, d)) });
+    this.tunnel.send(T.OPEN, id, service);
+    return {
+      write: (data, done) => this.streams.get(id)?.sender.write(data, done),
+      close: () => { if (this.streams.delete(id)) this.tunnel.send(T.CLOSE, id); },
+    };
+  }
+
+  /** Telefonun `port` numarasını bu bilgisayardaki `target` numarasına açar; hata varsa metnini döndürür. */
+  async listen(port, target = port) {
+    const id = this.next;
+    this.next += 2;
+    this.reverse.set(port, `tcp:${target}`);
+    return new Promise((resolve) => { this.listening.set(id, resolve); this.tunnel.send(T.LISTEN, id, String(port)); });
+  }
+
+  /** Telefondan gelen ters bağlantı doğrudan bu bilgisayardaki sunucuya gider. */
+  connectBack(stream, port) {
+    const socket = net.connect(port, "127.0.0.1");
+    const end = () => { if (this.streams.delete(stream)) this.tunnel.send(T.CLOSE, stream); };
+    const sender = new Sender((d) => this.tunnel.send(T.DATA, stream, d));
+    this.streams.set(stream, {
+      sender,
+      local: { data: (d) => socket.write(d), close: () => socket.end() },
+    });
+    socket.once("connect", () => this.tunnel.send(T.OKAY, stream));
+    socket.on("data", (d) => { socket.pause(); sender.write(d, () => socket.resume()); });
+    socket.on("end", () => sender.write(Buffer.alloc(0), end));
+    socket.on("error", end);
+    socket.on("close", () => sender.write(Buffer.alloc(0), end));
   }
 
   toAdb(cmd, a0, a1, data) { this.adb?.write(packet(cmd, a0, a1, data)); }
@@ -245,7 +285,6 @@ export class Bridge {
     if (!s) { if (cmd === A.WRTE) this.toAdb(A.CLSE, a1, a0); return; }
     if (cmd === A.WRTE) return s.sender.write(data, () => this.toAdb(A.OKAY, a1, a0));
     if (cmd === A.OKAY) {
-      if (s.adbId === null) { s.adbId = a0; s.opened = true; this.tunnel.send(T.OKAY, a1); } // telefonun açtığı akış kabul edildi
       s.busy = false;
       return this.drain(a1, s);
     }
@@ -254,7 +293,7 @@ export class Bridge {
 
   /** ADB her akışta tek WRTE'ye izin verir: sonraki, OKAY gelince gider. */
   drain(id, s) {
-    if (s.busy || s.adbId === null) return;
+    if (s.busy) return;
     if (!s.inbox.length) {
       if (s.closing) { this.toAdb(A.CLSE, id, s.adbId); this.streams.delete(id); }
       return;
@@ -276,12 +315,18 @@ export class Bridge {
     if (type === T.LISTENING) { this.listening.get(stream)?.(payload.toString("utf8")); return this.listening.delete(stream); }
     if (type === T.OPEN) { // `adb reverse`: telefondaki bir bağlantı bu bilgisayara geliyor
       const target = this.reverse.get(Number(payload.toString("utf8")));
-      if (!target || !this.adb) return this.tunnel.send(T.CLOSE, stream);
-      this.streams.set(stream, { adbId: null, sender: new Sender((d) => this.tunnel.send(T.DATA, stream, d)), inbox: [] });
-      return this.toAdb(A.OPEN, stream, 0, Buffer.from(`${target}\0`));
+      if (!target) return this.tunnel.send(T.CLOSE, stream);
+      return this.connectBack(stream, Number(target.slice(4)));
     }
     const s = this.streams.get(stream);
     if (!s) { if (type === T.DATA) this.tunnel.send(T.CLOSE, stream); return; }
+    if (s.local) {
+      if (type === T.OKAY) s.local.open?.();
+      else if (type === T.CREDIT) s.sender.grant(payload.readUInt32BE(0));
+      else if (type === T.DATA) { s.local.data?.(payload); this.tunnel.send(T.CREDIT, stream, u32(payload.length)); }
+      else if (type === T.CLOSE) { this.streams.delete(stream); s.local.close?.(payload.toString("utf8")); }
+      return;
+    }
     if (type === T.OKAY) { s.opened = true; return this.toAdb(A.OKAY, stream, s.adbId); }
     if (type === T.CREDIT) return s.sender.grant(payload.readUInt32BE(0));
     if (type === T.DATA) {
@@ -290,7 +335,6 @@ export class Bridge {
     }
     if (type === T.CLOSE) {
       if (payload.length) this.log(`reddedildi: ${payload}`);
-      if (s.adbId === null) return this.streams.delete(stream);
       if (!s.opened) { this.streams.delete(stream); return this.toAdb(A.CLSE, 0, s.adbId); } // hiç açılamadı
       s.closing = true;
       this.drain(stream, s);
@@ -305,11 +349,9 @@ export class Bridge {
     this.toAdb(A.OKAY, id, adbId);
     const say = (text) => { const s = this.streams.get(id); if (s) { s.inbox.push(Buffer.from(text)); this.drainLocal(id, s); } };
     const fail = (why) => say(`FAIL${Buffer.byteLength(why).toString(16).padStart(4, "0")}${why}`);
-    const m = /^forward:(?:norebind:)?tcp:(\d+);(tcp:\d+)$/.exec(command);
+    const m = /^forward:(?:norebind:)?tcp:(\d+);tcp:(\d+)$/.exec(command);
     if (m) {
-      const port = Number(m[1]);
-      this.reverse.set(port, m[2]);
-      const answer = await new Promise((resolve) => { this.listening.set(id, resolve); this.tunnel.send(T.LISTEN, id, String(port)); });
+      const answer = await this.listen(Number(m[1]), Number(m[2]));
       return answer ? fail(answer) : say("OKAYOKAY");
     }
     if (command === "killforward-all") { this.reverse.clear(); this.tunnel.send(T.LISTEN, 0, ""); return say("OKAYOKAY"); }

@@ -1,5 +1,9 @@
 // Köprünün uçtan uca denetimi: gerçek Worker (wrangler dev), gerçek adb (varsa) ve bu dosyadaki sahte telefon.
 //   WRANGLER=.../wrangler ADB=.../adb node test.mjs
+import http from "node:http";
+import zlib from "node:zlib";
+import { fakeZip } from "./sahte-zip.mjs";
+import { find, makePatch, parseTree } from "./telefon.mjs";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -84,9 +88,15 @@ class FakePhone {
     }
   }
   service(id, service) {
+    if (this.own && service.startsWith("gt:")) {
+      const answer = this.own(service);
+      if (typeof answer === "string") return this.send(T.CLOSE, id, answer);
+      this.send(T.OKAY, id);
+      return new Sender((d) => this.send(T.DATA, id, d)).write(answer, () => this.send(T.CLOSE, id));
+    }
     if (!this.allow(service)) return this.send(T.CLOSE, id, `izin yok: ${service}`);
     const v2 = /^shell,v2[^:]*:/.exec(service), raw = /^(exec|shell):/.exec(service);
-    const child = spawn("/bin/sh", ["-c", service.slice((v2 ?? raw)[0].length)]);
+    const child = spawn("/bin/sh", ["-c", service.slice((v2 ?? raw)[0].length)], { env: { ...process.env, ...this.env } });
     const sender = new Sender((d) => this.send(T.DATA, id, d));
     const pack = (kind, d) => { const h = Buffer.alloc(5); h[0] = kind; h.writeUInt32LE(d.length, 1); return Buffer.concat([h, d]); };
     const out = (kind) => (d) => { child.stdout.pause(); sender.write(v2 ? pack(kind, d) : d, () => child.stdout.resume()); };
@@ -112,6 +122,7 @@ class FakePhone {
 
 const adb = (...args) => new Promise((resolve) => execFile(ADB, ["-P", String(adbServer), ...args], { encoding: "buffer", maxBuffer: 64e6, timeout: 60000 }, (e, out, err) => resolve({ code: e ? (e.code ?? 1) : 0, out, err: String(err) })));
 const only = process.env.YALNIZ;
+const TREE = `<?xml version='1.0'?><hierarchy rotation="0"><node text="" class="android.widget.FrameLayout" bounds="[0,0][1080,2400]"><node text="Giriş &amp;yap" class="android.widget.TextView" bounds="[0,100][200,200]" /><node text="" clickable="true" class="android.view.View" bounds="[0,20][100,60]"><node text="Kaydet" resource-id="a:id/kaydet" clickable="true" class="android.widget.Button" bounds="[0,20][100,60]" /></node></node></hierarchy>`;
 const tests = [];
 const test = (name, fn) => (!only || new RegExp(only).test(name)) && tests.push({ name, fn });
 
@@ -231,6 +242,76 @@ test("telefon kapatınca köprü ve adb kapanıyor", async () => {
   phone.send(T.BYE, 0, "Durdur");
   assert.match(await ended, /Durdur/);
   await until(async () => !/\tdevice/.test(String((await adb("devices")).out)), "adb cihazı bırakmadı");
+});
+
+test("telefon.mjs: fark, paket adı ve öğe arama", () => {
+  const same = crypto.randomBytes(300000), a = fakeZip({ "lib.so": same, "x.dex": Buffer.alloc(2000, 1), "k.bin": same.subarray(0, 900) }), b = fakeZip({ "yeni.txt": Buffer.from("n".repeat(500)), "lib.so": same, "x.dex": Buffer.alloc(2100, 2), "k.bin": same.subarray(0, 900) });
+  const line = (z, name, d) => `${zlib.crc32(d)} ${d.length} ${d.length} 0 ${z.indexOf(name) + name.length}`;
+  const patch = makePatch(b, [line(a, "lib.so", same), line(a, "k.bin", same.subarray(0, 900))].join("\n"));
+  assert.ok(patch.length < 6000, `${patch.length}`);
+  const out = [];
+  for (let at = 0; at < patch.length;) {
+    const n = Number(patch.readBigInt64BE(at + 1));
+    if (patch[at] === 67) { out.push(a.subarray(n, n + Number(patch.readBigInt64BE(at + 9)))); at += 17; } else { out.push(patch.subarray(at + 9, at + 9 + n)); at += 9 + n; }
+  }
+  assert.ok(Buffer.concat(out).equals(b));
+  const nodes = parseTree(TREE);
+  assert.equal(find(nodes, "GIRIŞ &YAP").text, "Giriş &yap");
+  assert.equal(find(nodes, "KAYDET").x, 50);
+  assert.equal(find(nodes, "/^kay.*t$/").text, "Kaydet");
+  assert.equal(find(nodes, "yok"), null);
+});
+for (const modern of [true, false]) test(`telefon.mjs: adb olmadan baştan sona (${modern ? "yeni" : "eski"} tarayıcı)`, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "telefon-")), bin = `${dir}/bin`;
+  fs.mkdirSync(bin);
+  const script = (name, body) => fs.writeFileSync(`${bin}/${name}`, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+  script("input", `echo "$@" >> ${dir}/girdi`);
+  script("uiautomator", `cat ${dir}/agac`);
+  script("screencap", `cat ${dir}/png`);
+  script("cmd", `if [ "$2" = install ]; then head -c "$4" > ${dir}/kurulan; echo Success; else echo priority=0; echo com.ornek/.Ana; fi`);
+  script("am", `echo "Status: ok"; echo "$@" >> ${dir}/am`);
+  fs.writeFileSync(`${dir}/agac`, TREE);
+  const png = Buffer.concat([Buffer.from("\x89PNG\r\n\x1a\n", "latin1"), Buffer.from([0, 0, 0, 13]), Buffer.from("IHDR"), Buffer.from([0, 0, 4, 56, 0, 0, 9, 96])]);
+  fs.writeFileSync(`${dir}/png`, png);
+  const target = await new FakePhone().connect();
+  target.env = { PATH: `${bin}:${process.env.PATH}` };
+  const asked = [];
+  if (modern) target.own = (s) => { asked.push(s); return s === "gt:tree" ? Buffer.from(TREE) : s === "gt:text:Çığ 🎈" ? Buffer.alloc(0) : "odakta yazı alanı yok"; };
+  const tool = (...args) => new Promise((resolve) => execFile(process.execPath, [path.join(here, "telefon.mjs"), ...args], { timeout: 60000, cwd: dir, env: { ...process.env, TELEFON_HOME: `${dir}/ev`, NO_PROXY: "127.0.0.1" } }, (e, out, err) => resolve({ code: e ? (e.code ?? 1) : 0, out: String(out), err: String(err) })));
+  const ok = async (...args) => { const r = await tool(...args); assert.equal(r.code, 0, `${args[0]}: ${r.out}${r.err}`); return r.out; };
+  assert.match((await tool("tree")).err, /bağlantı yok/);
+  const connecting = ok("connect", target.link);
+  const code = await target.asked;
+  assert.match((await tool("tree")).err, /izin verilmedi/);
+  target.send(T.HELLO, 0, JSON.stringify({ model: "Sahte", release: "17", product: "s", device: "s", scope: "WHOLE_PHONE", screen: "1080x2400", own: modern ? "tree,text" : undefined }));
+  assert.match(await connecting, new RegExp(`kod: ${code}[^]*bağlandı: Sahte`));
+  assert.equal(fs.statSync(`${dir}/ev`).mode & 0o77, 0);
+  assert.match(await ok("tree"), /50,40 +Button "Kaydet" #kaydet \(clickable\)/);
+  await ok("tap", "kaydet"); await ok("tap", "7", "9"); await ok("key", "back"); await ok("swipe", "up");
+  assert.equal(fs.readFileSync(`${dir}/girdi`, "utf8"), "tap 50 40\ntap 7 9\nkeyevent KEYCODE_BACK\nswipe 540 1848 540 552 300\n");
+  assert.match((await tool("tap", "olmayan", "--wait", "1")).err, /görünmedi.*Kaydet/);
+  if (modern) { await ok("type", "Çığ 🎈"); assert.ok(asked.includes("gt:text:Çığ 🎈")); } else assert.match((await tool("type", "ığ")).err, /güncelleyin/);
+  await ok("type", "a b"); assert.match(fs.readFileSync(`${dir}/girdi`, "utf8"), /text a%sb\n$/);
+  await ok("shot", "e.png"); assert.ok(fs.readFileSync(`${dir}/e.png`).equals(png));
+  assert.match(await ok("open", "com.ornek", "https://a.b/?x=1&y=2"), /Status: ok/);
+  assert.match(fs.readFileSync(`${dir}/am`, "utf8"), /-d https:\/\/a\.b\/\?x=1&y=2 -p com\.ornek/);
+  const r = await tool("shell", "echo selam; echo hata >&2; cat; exit 3");
+  assert.deepEqual([r.code, r.out, r.err], [3, "selam\n", "hata\n"]);
+  const big = crypto.randomBytes(5e6);
+  fs.writeFileSync(`${dir}/b.bin`, big);
+  await ok("push", "b.bin", `${dir}/uzak dosya`); await ok("pull", `${dir}/uzak dosya`, "geri.bin");
+  assert.ok(fs.readFileSync(`${dir}/geri.bin`).equals(big));
+  const apk = fakeZip({ "lib.so": big });
+  fs.writeFileSync(`${dir}/a.apk`, apk);
+  assert.match(await ok("install", "a.apk"), /kuruldu/);
+  assert.ok(fs.readFileSync(`${dir}/kurulan`).equals(apk));
+  const site = http.createServer((q, s) => s.end(`site ${q.url}`)).listen(18097, "127.0.0.1");
+  await ok("reverse", "18102", "18097");
+  assert.equal(await (await fetch("http://127.0.0.1:18102/s")).text(), "site /s");
+  target.listener.close(); site.close(); site.closeAllConnections();
+  await ok("stop");
+  assert.notEqual((await tool("status")).code, 0);
+  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 const state = fs.mkdtempSync(path.join(os.tmpdir(), "kopru-durum-"));

@@ -6,7 +6,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFile, spawn } from "node:child_process";
+import zlib from "node:zlib";
 import { Bridge } from "./kopru.mjs";
+import { fakeZip } from "./sahte-zip.mjs";
+import { makePatch } from "./telefon.mjs";
 import { FakeAdbd } from "./sahte-adbd.mjs";
 
 const here = import.meta.dirname, port = 18788, adbPort = 15598, adbServer = 15038, server = `http://127.0.0.1:${port}`;
@@ -50,6 +53,9 @@ try {
     await adb("connect", `127.0.0.1:${adbPort}`);
     assert.match((await adb("devices", "-l")).out, /device product:p model:Kotlin/);
   });
+  const ask = (service, body) => new Promise((resolve) => {
+    const parts = [], s = bridge.open(service, { open: () => body && s.write(body), data: (d) => parts.push(d), close: (why) => resolve({ data: Buffer.concat(parts), why }) });
+  });
   const narrow = scope !== "WHOLE_PHONE";
   await step("komut ve çıkış kodu", async () => assert.deepEqual(await adb("shell", "echo selam"), { code: 0, out: "selam\n", err: "" }));
   if (narrow) {
@@ -74,6 +80,26 @@ try {
       const r = await adb("install", "-r", "-t", `${dir}/a.apk`);
       assert.match(r.out, /Success/, r.out + r.err);
       assert.ok(fs.readFileSync(`${adbd.dir}/kurulan.apk`).equals(fs.readFileSync(`${dir}/a.apk`)));
+    });
+    await step("yalnızca değişen kısımla kurulum", async () => {
+      const lib = crypto.randomBytes(9e6), fresh = fakeZip({ "yeni.dex": crypto.randomBytes(30000), "lib.so": lib }, `${app}\n`);
+      fs.writeFileSync(`${dir}/eski.apk`, fakeZip({ "lib.so": lib, "eski.dex": crypto.randomBytes(20000) }));
+      const index = await ask(`gt:index:${app}`);
+      const patch = makePatch(fresh, zlib.gunzipSync(index.data).toString());
+      assert.ok(patch.length < 40000, `${patch.length}`);
+      const r = await ask(`gt:patch:${app}:-S ${patch.length} -r -t`, patch);
+      assert.match(String(r.data), /^Success/, r.data + r.why);
+      assert.ok(fs.readFileSync(`${adbd.dir}/kurulan.apk`).equals(fresh));
+      assert.match(String((await ask(`gt:patch:${app}:-S 3 -r`, Buffer.from("bzk"))).data), /fark uygulanamadı/);
+      assert.match((await ask("gt:index:com.whatsapp")).why, /.+/);
+    });
+    await step("öğeler ve yazı köprüden", async () => {
+      assert.equal(String((await ask("gt:tree")).data), "<agac/>");
+      assert.equal((await ask("gt:text:Çığ: 🎈")).why, "");
+      assert.match((await ask("gt:text:olmaz")).why, /yazılamıyor/);
+      adbd.show("com.whatsapp/.Main");
+      assert.equal((await ask("gt:tree")).data.length, 0);
+      adbd.show(`${app}/.MainActivity`);
     });
   } else {
     await step("20 MB iki yönde bozulmadan", async () => {

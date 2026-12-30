@@ -1,0 +1,8 @@
+{
+  "name": "telefon-testi",
+  "version": "1.0.0",
+  "description": "Android uygulamalarını, G-Tarayıcı'nın cihaz köprüsüyle kullanıcının gerçek telefonunda dener.",
+  "author": {
+    "name": "G-Tarayıcı"
+  }
+}

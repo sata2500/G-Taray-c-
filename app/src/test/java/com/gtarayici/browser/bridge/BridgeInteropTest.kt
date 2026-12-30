@@ -83,10 +83,14 @@ class BridgeInteropTest {
             override fun adb() = adb
             override fun hello() = """{"model":"Kotlin","release":"17","product":"p","device":"d","scope":"$scope","features":"shell_v2,cmd"}"""
             override fun virtualShot() = null
-            override fun virtualTree() = null
+            override fun virtualTree() = "<agac/>".toByteArray()
+            override fun type(text: String) = if (text == "Çığ: 🎈") null else "yazılamıyor"
+            override fun installedApk(packageName: String) = File(dir, "eski.apk")
             override fun apkSink() = object : BridgeHost.ApkSink {
                 val out = ByteArrayOutputStream()
+                override val size get() = out.size().toLong()
                 override fun write(data: ByteArray) = out.write(data)
+                override fun close() = Unit
                 override fun finish() = String(out.toByteArray(), 0, 200).substringBefore('\n') to true
                 override fun read(consumer: (ByteArray) -> Unit) = out.toByteArray().asList().chunked(100_000).forEach { consumer(it.toByteArray()) }
                 override fun discard() = Unit

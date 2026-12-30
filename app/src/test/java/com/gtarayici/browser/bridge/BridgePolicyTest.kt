@@ -121,4 +121,18 @@ class BridgePolicyTest {
         assertTrue(narrow.decide("shell:input -d 0 tap 1 2") is BridgeAction.Deny)
         assertTrue(narrow.decide("shell:input keyevent HOME") is BridgeAction.Deny)
     }
+
+    @Test
+    fun `köprünün kendi istekleri kapsama uyar`() {
+        val all = BridgePolicy(BridgeScope.WHOLE_PHONE, emptySet())
+        assertEquals(BridgeAction.Text("a:b çığ", screen = false), all.decide("gt:text:a:b çığ"))
+        assertEquals(BridgeAction.Text("x", screen = true), debug.decide("gt:text:x"))
+        assertEquals(BridgeAction.Tree(screen = true), debug.decide("gt:tree"))
+        assertEquals(BridgeAction.Index(app), debug.decide("gt:index:$app"))
+        assertEquals(BridgeAction.Install(9, listOf("-r"), app), debug.decide("gt:patch:$app:-S 9 -r"))
+        listOf("gt:index:com.whatsapp", "gt:patch:com.whatsapp:-S 9 -r", "gt:patch:$app:-S 9; ls", "gt:baska", "gt:index:a b").forEach {
+            assertTrue(it, debug.decide(it) is BridgeAction.Deny)
+        }
+        assertTrue(all.decide("gt:index:x;reboot") is BridgeAction.Deny)
+    }
 }

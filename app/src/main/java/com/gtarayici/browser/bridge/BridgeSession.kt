@@ -2,6 +2,7 @@ package com.gtarayici.browser.bridge
 
 import com.gtarayici.browser.bridge.BridgeProtocol.Message
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 import java.net.ServerSocket
 import java.net.Socket
@@ -30,11 +31,24 @@ interface BridgeHost {
     /** Ayrı ekrandaki öğeler, `uiautomator dump` biçiminde. Engelleyicidir. */
     fun virtualTree(): ByteArray?
 
+    /** Denenen ekrandaki odaklı yazı alanına yazar. Engelleyicidir; null: başardı, yoksa nedeni. */
+    fun type(text: String): String?
+
+    /** Kurulu paketin APK'sı. Engelleyicidir. */
+    fun installedApk(packageName: String): File?
+
+    /** Ana ekranın görüntüsü alınırken köprünün kendi işaretleri gizlenir. Engelleyicidir. */
+    fun capturing(on: Boolean) = Unit
+
     interface ApkSink {
+        val size: Long
         fun write(data: ByteArray)
 
         /** Yazma biter; paketin adı ve telefonda zaten kurulu olup olmadığı. */
         fun finish(): Pair<String, Boolean>?
+
+        /** Yazma biter; içindekine bakılmaz. */
+        fun close()
         fun read(consumer: (ByteArray) -> Unit)
         fun discard()
     }
@@ -295,7 +309,22 @@ class BridgeSession(private val server: String, private val policy: BridgePolicy
         listener.onAction(describe(service), action !is BridgeAction.Deny)
         when (action) {
             is BridgeAction.Deny -> deny(id, service, action.reason)
-            is BridgeAction.Run -> if (action.screen) whenVisible(id, service) { forward(id, action.service) } else forward(id, action.service)
+            is BridgeAction.Run -> {
+                val run = { if (CAPTURE.containsMatchIn(action.service)) capture(id, action.service) else forward(id, action.service) }
+                if (action.screen) whenVisible(id, service, run) else run()
+            }
+            is BridgeAction.Tree -> {
+                val run = { fromOwnScreen(id, service) { host.virtualTree() } }
+                if (action.screen) whenVisible(id, service, run) else run()
+            }
+            is BridgeAction.Text -> {
+                val run = { write(id, service, action.text) }
+                if (action.screen) whenVisible(id, service, run) else run()
+            }
+            is BridgeAction.Index -> workers.execute {
+                val index = runCatching { host.installedApk(action.packageName)?.let(ApkPatch::index) }.getOrNull()
+                post { if (index == null) deny(id, service, "${action.packageName} kurulu değil ya da okunamıyor") else reply(id, service, index, ByteArray(0), 0) }
+            }
             is BridgeAction.Logcat -> output("shell:pidof ${BridgePolicy.quote(action.packageName)}") { text ->
                 val pid = text.trim().substringBefore(' ').toIntOrNull()
                 if (pid == null) {
@@ -310,9 +339,20 @@ class BridgeSession(private val server: String, private val policy: BridgePolicy
         }
     }
 
+    /** Köprünün kenar ışığı görüntüye girmesin. */
+    private fun capture(id: Int, service: String) = workers.execute {
+        runCatching { host.capturing(true) }
+        post { forward(id, service) { runCatching { workers.execute { runCatching { host.capturing(false) } } } } }
+    }
+
+    private fun write(id: Int, service: String, text: String) = workers.execute {
+        val problem = runCatching { host.type(text) }.getOrElse { "yazılamadı" }
+        post { if (problem == null) reply(id, service, ByteArray(0), ByteArray(0), 0) else deny(id, service, problem) }
+    }
+
     private fun fromOwnScreen(id: Int, service: String, block: () -> ByteArray?) = workers.execute {
         val data = runCatching(block).getOrNull()
-        post { if (data == null) deny(id, service, "ayrı ekranda henüz bir şey yok; önce am start ile uygulamayı açın") else reply(id, service, data, ByteArray(0), 0) }
+        post { if (data == null) deny(id, service, "ekran okunamadı; henüz bir uygulama açılmadıysa önce am start ile açın") else reply(id, service, data, ByteArray(0), 0) }
     }
 
     private fun whenVisible(id: Int, service: String, block: () -> Unit) = output(BridgePolicy.SCREEN_QUERY) { text ->
@@ -324,7 +364,7 @@ class BridgeSession(private val server: String, private val policy: BridgePolicy
 
     private fun reply(id: Int, service: String, out: ByteArray, error: ByteArray, code: Int) {
         val prefix = SHELL_PREFIX.find(service)?.value
-        if (prefix == null && !service.startsWith("abb")) return send(BridgeProtocol.CLOSE, id, error)
+        if (prefix == null && !service.startsWith("abb") && (code != 0 || !service.startsWith("gt:"))) return send(BridgeProtocol.CLOSE, id, error)
         val stream = object : Stream(id) {
             override fun input(data: ByteArray) = credit(data.size)
             override fun kill() = Unit
@@ -344,8 +384,8 @@ class BridgeSession(private val server: String, private val policy: BridgePolicy
     private fun shellPacket(kind: Int, data: ByteArray) =
         ByteBuffer.allocate(5 + data.size).order(ByteOrder.LITTLE_ENDIAN).put(kind.toByte()).putInt(data.size).put(data).array()
 
-    private fun forward(id: Int, service: String) {
-        val stream = Forward(id)
+    private fun forward(id: Int, service: String, onEnd: () -> Unit = {}) {
+        val stream = Forward(id, onEnd)
         streams[id] = stream
         withAdb(id) { adb -> stream.pipe = adb.open(service, stream) }
     }
@@ -356,28 +396,32 @@ class BridgeSession(private val server: String, private val policy: BridgePolicy
         post {
             if (id !in streams) return@post
             adb.fold(block) {
-                streams.remove(id)
+                streams.remove(id)?.kill()
                 send(BridgeProtocol.CLOSE, id, "telefonun hata ayıklama hizmetine ulaşılamıyor (Wi‑Fi ya da kablosuz hata ayıklama kapanmış olabilir)".toByteArray())
             }
         }
     }
 
-    private inner class Forward(id: Int) : Stream(id), AdbPipeListener {
+    private inner class Forward(id: Int, private val onEnd: () -> Unit) : Stream(id), AdbPipeListener {
         var pipe: AdbPipe? = null
         override fun input(data: ByteArray) {
             pipe?.write(data) { post { if (id in streams) credit(data.size) } }
         }
         override fun kill() {
             pipe?.close()
+            onEnd()
         }
         override fun onOpen() = post { if (id in streams) okay() }
         override fun onData(data: ByteArray, ack: () -> Unit) = post { sender.write(data, ack) }
-        override fun onClose() = post { end() }
+        override fun onClose() {
+            onEnd()
+            post { end() }
+        }
     }
 
     /** Aracın yolladığı APK: önce tamamı alınır, paketi denetlenir, sonra telefona kurdurulur. */
     private inner class Install(id: Int, private val action: BridgeAction.Install) : Stream(id) {
-        private val sink = host.apkSink()
+        private var sink = host.apkSink()
         private var left = action.size
         private var pipe: AdbPipe? = null
 
@@ -391,6 +435,10 @@ class BridgeSession(private val server: String, private val policy: BridgePolicy
         }
 
         private fun check() {
+            if (action.base != null) {
+                val whole = runCatching { patched(checkNotNull(action.base)) }.getOrNull() ?: return post { say("Failure [köprü: fark uygulanamadı]\n") }
+                sink = whole
+            }
             val found = runCatching { sink.finish() }.getOrNull()
             val name = found?.first
             if (name == null || !policy.mayInstall(name, found.second)) {
@@ -400,7 +448,7 @@ class BridgeSession(private val server: String, private val policy: BridgePolicy
             }
             val adb = runCatching { host.adb() }.getOrElse { sink.discard(); return post { say("Failure [köprü: hata ayıklama hizmetine ulaşılamıyor]\n") } }
             val answer = ByteArrayOutputStream()
-            val command = "exec:cmd package install ${action.options.joinToString(" ")} -S ${action.size}"
+            val command = "exec:cmd package install ${action.options.joinToString(" ")} -S ${sink.size}"
             pipe = adb.open(command, object : AdbPipeListener {
                 override fun onOpen() {
                     workers.execute {
@@ -422,6 +470,26 @@ class BridgeSession(private val server: String, private val policy: BridgePolicy
                     }
                 }
             })
+        }
+
+        /** Farkı kurulu APK ile birleştirir; sonuç imza denetiminden geçemezse telefon kurmaz. */
+        private fun patched(base: String): BridgeHost.ApkSink {
+            val patch = sink
+            val whole = host.apkSink()
+            try {
+                val old = checkNotNull(host.installedApk(base))
+                patch.close()
+                ApkPatch.Applier(old, whole::write).use { applier ->
+                    patch.read(applier::feed)
+                    applier.finish()
+                }
+                return whole
+            } catch (e: Exception) {
+                whole.discard()
+                throw e
+            } finally {
+                patch.discard()
+            }
         }
 
         private fun say(text: String) {
@@ -510,9 +578,18 @@ class BridgeSession(private val server: String, private val policy: BridgePolicy
         val FIELD_HAVE = Regex("\"have\"\\s*:\\s*(\\d+)")
         val FIELD_EPOCH = Regex("\"epoch\"\\s*:\\s*(\\d{1,9})")
         val FIELD_HOST = Regex("\"host\"\\s*:\\s*\"([A-Za-z0-9_-]{80,100})\"")
+        val CAPTURE = Regex("""\bscreen(cap|record)\b""")
         val SHELL_PREFIX = Regex("^(shell(,[^:]*)?|exec):")
 
-        fun describe(service: String) = service.replace('\u0000', ' ').replace(SHELL_PREFIX, "").replace(Regex("\\s+"), " ").trim().ifEmpty { "kabuk" }.take(200)
+        fun describe(service: String): String = when (service.substringBefore(':', "").let { if (it == "gt") service.split(':')[1] else "" }) {
+            "tree" -> "ekrandaki yazılar okundu"
+            "text" -> "yazı yazıldı"
+            "index" -> "kurulu sürüme bakıldı: ${service.substringAfterLast(':')}"
+            "patch" -> "değişen kısım alınıyor: ${service.split(':').getOrElse(2) { "" }}"
+            else -> command(service)
+        }
+
+        private fun command(service: String) = service.replace('\u0000', ' ').replace(SHELL_PREFIX, "").replace(Regex("\\s+"), " ").trim().ifEmpty { "kabuk" }.take(200)
     }
 }
 

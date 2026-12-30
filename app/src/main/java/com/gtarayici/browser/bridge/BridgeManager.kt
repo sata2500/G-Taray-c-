@@ -13,6 +13,7 @@ import android.provider.Settings
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import com.gtarayici.browser.BuildConfig
 import com.gtarayici.browser.diagnostics.Diagnostics
 import java.io.DataInputStream
 import java.io.File
@@ -20,7 +21,8 @@ import java.io.IOException
 import java.io.PipedInputStream
 import java.io.PipedOutputStream
 import java.net.URI
-import java.util.concurrent.FutureTask
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlinx.coroutines.CoroutineScope
@@ -47,6 +49,8 @@ data class BridgeOptions(
     val ownScreen: Boolean = false,
     /** Yalnızca mobil veriyle de çalışsın: hata ayıklama telefon yeniden başlayana kadar 5555'te açık kalır. */
     val withoutWifi: Boolean = false,
+    /** Araç çalışırken işareti görünsün: ana ekranda kenar ışığı, ayrı ekranda yüzen izleme penceresi. */
+    val marks: Boolean = true,
 ) {
     val packages: Set<String> get() = apps.split(',', ' ', '\n').map { it.trim() }.filter { PACKAGE.matches(it) && it != BridgePolicy.OWN_APP }.toSet()
 
@@ -111,6 +115,11 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
     private var phone: PhoneState? = null
     private var screenLock: PowerManager.WakeLock? = null
     private var network: ConnectivityManager.NetworkCallback? = null
+    private val overlay = BridgeOverlay(context, scope) { on -> phone?.let { used -> scope.launch(Dispatchers.IO) { used.watch(on) } } }
+
+    /** Yüzen pencere açık mı; kapatıldıysa bildirimden ya da ayarlardan geri açılır. */
+    val watching: StateFlow<Boolean> get() = overlay.watching
+    fun showWatcher() = overlay.openWatcher()
 
     val problem: BridgeProblem? get() = supportProblem()
 
@@ -123,6 +132,7 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
             putInt("hours", value.hours)
             putBoolean("own_screen", value.ownScreen)
             putBoolean("without_wifi", value.withoutWifi)
+            putBoolean("marks", value.marks)
         }
     }
 
@@ -133,6 +143,7 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
         hours = prefs.getInt("hours", 2),
         ownScreen = prefs.getBoolean("own_screen", false),
         withoutWifi = prefs.getBoolean("without_wifi", false),
+        marks = prefs.getBoolean("marks", true),
     )
 
     private fun supportProblem(): BridgeProblem? = when {
@@ -274,6 +285,7 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
             keepAwake(if (_options.value.ownScreen) PowerManager.PARTIAL_WAKE_LOCK else SCREEN_ON, hours * 60L)
             expiry?.cancel()
             expiry = scope.launch { stopAfter(hours * 60L) }
+            if (_options.value.marks) overlay.start(ownScreen = phone?.hasOwnScreen == true)
         }
     }
 
@@ -301,8 +313,10 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
 
         override fun onConnection(online: Boolean) = _status.update { if (it is BridgeStatus.Active) it.copy(online = online) else it }
 
-        override fun onAction(text: String, allowed: Boolean) =
+        override fun onAction(text: String, allowed: Boolean) {
+            if (allowed) overlay.action(text)
             _events.update { (listOf(BridgeEvent(text, allowed, System.currentTimeMillis())) + it).take(MAX_EVENTS) }
+        }
 
         override fun onProblem(error: Exception) {
             val at = error.stackTrace.firstOrNull { "gtarayici" in it.className }
@@ -317,6 +331,7 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
             phone = null
             releaseScreen()
             unwatchNetwork()
+            overlay.stop()
             _status.value = BridgeStatus.Off(ended = reason)
             scope.launch(Dispatchers.IO) { used?.release() }
         }
@@ -368,6 +383,9 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
     /** [Phone]'un Android sürümüne bağlı olmayan yüzü. */
     private interface PhoneState {
         val hasOwnScreen: Boolean
+
+        /** Ayrı ekranın kareleri izleme penceresine gelsin mi. */
+        fun watch(on: Boolean)
         fun release()
     }
 
@@ -378,7 +396,11 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
     private inner class Phone(private val options: BridgeOptions) : BridgeHost, PhoneState {
         private val local = LocalAdb(key())
         @Volatile private var client: AdbClient? = null
-        @Volatile private var screen: OwnScreen? = null
+        @Volatile private var screen: ScreenHelper? = null
+
+        /** Ayrı ekran yokken ana ekranı okuyan; ilk istekte başlar. */
+        @Volatile private var reader: ScreenHelper? = null
+        @Volatile private var watched = false
         private var turnedOn = false
         private var released = false
         lateinit var policy: BridgePolicy
@@ -396,13 +418,21 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
                 prefs.edit { putBoolean(KEY_EXEMPTED, true) }
             }
             if (options.withoutWifi) switchToTcp(adb)
-            if (options.ownScreen) screen = OwnScreen(client ?: adb).also { if (it.id == null) throw BridgeProblemException(BridgeProblem.OWN_SCREEN) }
+            if (options.ownScreen) screen = ScreenHelper(client ?: adb, own = true).also { if (it.id == null) throw BridgeProblemException(BridgeProblem.OWN_SCREEN) }
+            // Köprünün işaretleri başka uygulamaların üstünde görünür; izin oturum bitince geri alınır.
+            if (options.marks && !Settings.canDrawOverlays(context)) {
+                prefs.edit { putBoolean(KEY_OVERLAY, true) }
+                (client ?: adb).read("shell:appops set ${context.packageName} SYSTEM_ALERT_WINDOW allow", seconds = 5)
+            }
         }
 
         @Synchronized
         override fun adb(): AdbTransport {
             client?.let { return it }
-            return connect().also { if (options.ownScreen) screen = OwnScreen(it) }
+            return connect().also { adb ->
+                if (!options.ownScreen) return@also
+                screen = ScreenHelper(adb, own = true).also { if (watched) it.watch(true) }
+            }
         }
 
         @Synchronized
@@ -435,6 +465,7 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
                 if (client === r.client) {
                     client = null
                     screen = null
+                    reader = null
                 }
             }
             return r.client
@@ -477,25 +508,53 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
                 .put("ownScreen", displayId != null).put("display", displayId ?: 0)
                 .put("until", System.currentTimeMillis() + TimeUnit.HOURS.toMillis(options.hours.toLong()))
                 .put("features", features ?: "shell_v2,cmd")
+                // Aracın köprüye özgü istekleri (bkz. BridgePolicy.own); eski tarayıcıda alan yoktur.
+                .put("own", "tree,text,index,patch").put("app", BuildConfig.VERSION_NAME)
                 .put("note", note + displayId?.let { " Ayrı ekran no: $it; tek komutluk input, am start, screencap ve uiautomator dump oraya gider." }.orEmpty())
                 .toString()
         }
 
         override fun virtualShot(): ByteArray? {
             adb()
-            return screen?.ask(VirtualScreen.SHOT)
+            return screen?.ask(VirtualScreen.SHOT)?.takeIf { it.isNotEmpty() }
         }
 
         override fun virtualTree(): ByteArray? {
-            adb()
-            return screen?.ask(VirtualScreen.TREE)
+            return helper()?.ask(VirtualScreen.TREE)?.takeIf { it.isNotEmpty() }
         }
+
+        @Synchronized
+        private fun helper(): ScreenHelper? {
+            val adb = adb()
+            if (options.ownScreen) return screen
+            return reader ?: ScreenHelper(adb, own = false).takeIf { it.id != null }?.also { reader = it }
+        }
+
+        override fun type(text: String): String? = when (val answer = helper()?.ask(VirtualScreen.TEXT, text)) {
+            null -> "yazılamadı"
+            else -> String(answer).ifEmpty { null }
+        }
+
+        override fun installedApk(packageName: String): File? {
+            val paths = String(adb().read("shell:pm path ${BridgePolicy.quote(packageName)}")).lines().filter { it.startsWith("package:") }
+            // Parçalı kurulmuş uygulamanın farkı alınmaz; araç tamamını yollar.
+            return paths.singleOrNull()?.removePrefix("package:")?.trim()?.let(::File)?.takeIf(File::canRead)
+        }
+
+        override fun watch(on: Boolean) {
+            watched = on
+            runCatching { screen?.watch(on) }
+        }
+
+        override fun capturing(on: Boolean) = overlay.capturing(on)
 
         override fun apkSink(): BridgeHost.ApkSink = object : BridgeHost.ApkSink {
             private val file = File.createTempFile("kopru", ".apk", context.cacheDir)
             private val out = file.outputStream().buffered()
 
+            override val size get() = file.length()
             override fun write(data: ByteArray) = out.write(data)
+            override fun close() = out.close()
 
             override fun finish(): Pair<String, Boolean>? {
                 out.close()
@@ -526,6 +585,13 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
         override fun release() {
             synchronized(this) { released = true }
             screen?.close()
+            reader?.close()
+            if (prefs.getBoolean(KEY_OVERLAY, false)) runCatching {
+                client?.let {
+                    it.read("shell:appops set ${context.packageName} SYSTEM_ALERT_WINDOW default", seconds = 3)
+                    prefs.edit { remove(KEY_OVERLAY) }
+                }
+            }
             if (prefs.getBoolean(KEY_EXEMPTED, false)) runCatching {
                 client?.let {
                     it.read("shell:cmd deviceidle whitelist -${context.packageName}", seconds = 3)
@@ -540,19 +606,21 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
         private fun canChangeSettings() =
             ContextCompat.checkSelfPermission(context, android.Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
 
-        /** Kabuk yetkisiyle çalışan [VirtualScreen] işlemi. */
-        private inner class OwnScreen(adb: AdbTransport) {
+        /** Kabuk yetkisiyle çalışan [VirtualScreen] işlemi; [own] değilse yalnızca ana ekranı okur. */
+        private inner class ScreenHelper(adb: AdbTransport, own: Boolean) {
             private val input = PipedInputStream(1024 * 1024)
             private val sink = PipedOutputStream(input)
-            private val reader = DataInputStream(input)
+            private val opened = ArrayBlockingQueue<Int>(1)
+            private val answers = LinkedBlockingQueue<ByteArray>()
             private val pipe: AdbPipe
             val id: Int?
 
             init {
                 val metrics = context.resources.displayMetrics
                 val apk = BridgePolicy.quote(context.applicationInfo.sourceDir)
+                val (width, height) = if (own) (metrics.widthPixels and 1.inv()) to (metrics.heightPixels and 1.inv()) else 0 to 0
                 pipe = adb.open(
-                    "exec:CLASSPATH=$apk app_process / ${VirtualScreen::class.java.name} ${metrics.widthPixels and 1.inv()} ${metrics.heightPixels and 1.inv()} ${metrics.densityDpi} 2>/dev/null",
+                    "exec:CLASSPATH=$apk app_process / ${VirtualScreen::class.java.name} $width $height ${metrics.densityDpi} 2>/dev/null",
                     object : AdbPipeListener {
                         // Boru dolunca bekler; adb okuma döngüsünü tıkamamak için ayrı iş parçacığında yazılır.
                         private val writer = java.util.concurrent.Executors.newSingleThreadExecutor()
@@ -560,25 +628,42 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
                         override fun onClose() = writer.execute { runCatching { sink.close() } }.also { writer.shutdown() }
                     },
                 )
-                id = answer { reader.readInt().takeIf { it in 1..100_000 } }
-                if (id == null) pipe.close()
+                thread(name = "kopru-ekran", isDaemon = true) { runCatching { receive() } }
+                id = opened.poll(ANSWER_SECONDS, TimeUnit.SECONDS)?.takeIf { if (own) it in 1..100_000 else it == 0 }
+                if (id == null) close()
             }
 
+            private fun receive() {
+                val reader = DataInputStream(input)
+                opened.put(reader.readInt())
+                while (true) {
+                    val kind = reader.readUnsignedByte()
+                    val size = reader.readInt()
+                    if (size !in 0..MAX_SHOT) return close()
+                    val data = ByteArray(size).also(reader::readFully)
+                    if (kind == VirtualScreen.FRAME) overlay.frame(data) else answers.put(data)
+                }
+            }
+
+            /** Yanıt gelmezse aracın komutu sonsuza dek beklemesin; sıra şaşacağı için işlem de kapatılır. */
             @Synchronized
-            fun ask(what: Int): ByteArray? = answer {
-                pipe.write(byteArrayOf(what.toByte()))
-                val size = reader.readInt()
-                if (size in 1..MAX_SHOT) ByteArray(size).also(reader::readFully) else null
+            fun ask(what: Int, text: String? = null): ByteArray? {
+                val body = text?.toByteArray() ?: ByteArray(0)
+                pipe.write(byteArrayOf(what.toByte()) + (if (text == null) body else BridgeProtocol.int(body.size) + body))
+                return answers.poll(ANSWER_SECONDS, TimeUnit.SECONDS).also { if (it == null) lost() }
             }
 
-            /** Yanıt gelmezse aracın komutu sonsuza dek beklemesin; akış da yarım kalacağı için ayrı ekran kapatılır. */
-            private fun <T> answer(block: () -> T?): T? {
-                val task = FutureTask { block() }
-                thread(name = "kopru-ekran", isDaemon = true) { task.run() }
-                return runCatching { task.get(10, TimeUnit.SECONDS) }.onFailure { pipe.close(); runCatching { input.close() } }.getOrNull()
+            fun watch(on: Boolean) = pipe.write(byteArrayOf(VirtualScreen.WATCH.toByte(), if (on) 1 else 0))
+
+            private fun lost() {
+                close()
+                if (reader === this) reader = null
             }
 
-            fun close() = pipe.close()
+            fun close() {
+                pipe.close()
+                runCatching { input.close() }
+            }
         }
     }
 
@@ -598,6 +683,10 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
         /** Pil izni bu köprü tarafından eklendi: oturum bitince kaldırılır, kullanıcının kendi verdiği izne dokunulmaz. */
         private const val KEY_EXEMPTED = "exempted"
         private const val KEY_PORT = "port"
+
+        /** Diğer uygulamaların üstünde görünme iznini bu köprü verdi; oturum bitince geri alınır. */
+        private const val KEY_OVERLAY = "overlay"
+        private const val ANSWER_SECONDS = 10L
         private const val WIRELESS = "adb_wifi_enabled"
 
         /**

@@ -16,21 +16,32 @@ import android.os.Looper
 import androidx.annotation.RequiresApi
 import androidx.core.graphics.createBitmap
 import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.util.concurrent.Semaphore
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 import kotlin.system.exitProcess
 
 /**
  * "Ayrı ekranda çalıştır": telefonun ekranı kullanıcıda kalırken denenen uygulama görünmeyen ikinci bir ekranda açılır.
  * Uygulamanın içinde değil, hata ayıklama kabuğunun yetkisiyle ayrı bir işlem olarak (`app_process`) çalışır; ekran bu
- * işlem yaşadıkça durur. Çıktısı önce ekranın numarasıdır, sonra girdiden gelen her bayt için bir yanıt yollar: [SHOT]
- * ekranın PNG görüntüsü, [TREE] ekrandaki öğeler.
+ * işlem yaşadıkça durur. Çıktısı önce ekranın numarasıdır; sonrası tür (bir bayt), boy ve veriden oluşan paketlerdir:
+ * [SHOT] (PNG), [TREE] ve [TEXT] isteklerine birer [ANSWER], [WATCH] açıkken ekran değiştikçe birer [FRAME] (JPEG).
+ * Genişlik sıfır verilirse ekran açmaz; ana ekranın öğelerini okuyup yazı yazmak için kullanılır.
  */
 @SuppressLint("PrivateApi", "DiscouragedPrivateApi", "BlockedPrivateApi", "SoonBlockedPrivateApi")
 @RequiresApi(Build.VERSION_CODES.S)
 object VirtualScreen {
     const val SHOT = 1
     const val TREE = 2
+    const val TEXT = 3 // ardından boy ve UTF-8 yazı; yanıt boşsa başardı
+    const val WATCH = 4 // ardından bir bayt: 1 aç, 0 kapat
+    const val ANSWER = 1
+    const val FRAME = 2
+
+    private const val FRAME_MS = 80L
+    private const val FRAME_WIDTH = 480
 
     /** WindowManager.DISPLAY_IME_POLICY_HIDE */
     private const val IME_HIDE = 2
@@ -62,15 +73,18 @@ object VirtualScreen {
     private fun run(width: Int, height: Int, dpi: Int) {
         @Suppress("DEPRECATION")
         Looper.prepareMainLooper()
+        if (width == 0) return serve(0, shot = { null }, watch = {}, close = {})
         val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3)
         val lock = Any()
         var last: Image? = null
+        val changed = Semaphore(0)
         // Kareler hep alınır (yoksa sıra dolar ve görüntü donar); ekran değişmediyse son kare geçerlidir.
         reader.setOnImageAvailableListener({
             synchronized(lock) {
                 it.acquireLatestImage()?.let { image ->
                     last?.close()
                     last = image
+                    changed.release()
                 }
             }
         }, Handler(Looper.getMainLooper()))
@@ -79,21 +93,68 @@ object VirtualScreen {
         val id = display.display.displayId
         // Yoksa ayrı ekranda bir yazı alanına dokunulunca klavye kullanıcının ekranında açılır; `input text` klavye istemez.
         runCatching { hideKeyboard(id) }.onFailure { System.err.println("klavye kapatılamadı: $it") }
-        val out = DataOutputStream(System.out)
-        out.writeInt(id)
-        out.flush()
-        thread {
+        val watching = AtomicBoolean(false)
+        thread(isDaemon = true) {
+            // Sık değişen ekranda aradaki kareler atlanır; en son hâl hep gider.
             while (true) {
-                val what = System.`in`.read()
-                if (what < 0) break
-                val answer = runCatching { if (what == TREE) ScreenTree.dump(id) else synchronized(lock) { last?.let { encode(it, display.display.rotation) } } }
-                    .onFailure { System.err.println("yanıt verilemedi: $it") }.getOrNull() ?: ByteArray(0)
-                out.writeInt(answer.size)
-                out.write(answer)
-                out.flush()
+                changed.acquire()
+                changed.drainPermits()
+                if (!watching.get()) continue
+                val jpeg = runCatching { synchronized(lock) { last?.let { small(it, display.display.rotation) } } }.getOrNull()
+                if (jpeg != null) send(FRAME, jpeg)
+                Thread.sleep(FRAME_MS)
             }
-            display.release()
-            exitProcess(0)
+        }
+        serve(
+            id,
+            shot = { synchronized(lock) { last?.let { encode(it, display.display.rotation) } } },
+            watch = { on ->
+                watching.set(on)
+                if (on) changed.release()
+            },
+            close = display::release,
+        )
+    }
+
+    private val out = DataOutputStream(System.out)
+
+    @Synchronized
+    private fun send(kind: Int, data: ByteArray) {
+        out.writeByte(kind)
+        out.writeInt(data.size)
+        out.write(data)
+        out.flush()
+    }
+
+    private fun serve(id: Int, shot: () -> ByteArray?, watch: (Boolean) -> Unit, close: () -> Unit) {
+        synchronized(this) {
+            out.writeInt(id)
+            out.flush()
+        }
+        thread {
+            val input = DataInputStream(System.`in`)
+            try {
+                while (true) {
+                    val what = input.read()
+                    if (what < 0) break
+                    if (what == WATCH) {
+                        watch(input.read() == 1)
+                        continue
+                    }
+                    val text = if (what == TEXT) String(ByteArray(input.readInt()).also(input::readFully)) else ""
+                    val answer = runCatching {
+                        when (what) {
+                            TREE -> ScreenTree.dump(id)
+                            TEXT -> ScreenTree.type(id, text).toByteArray()
+                            else -> shot()
+                        }
+                    }.onFailure { System.err.println("yanıt verilemedi: $it") }.getOrNull() ?: ByteArray(0)
+                    send(ANSWER, answer)
+                }
+            } finally {
+                close()
+                exitProcess(0)
+            }
         }
         Looper.loop()
     }
@@ -121,6 +182,26 @@ object VirtualScreen {
         val upright = Matrix().apply { postRotate(-90f * rotation) }
         val exact = if (stride == image.width && rotation == 0) padded else Bitmap.createBitmap(padded, 0, 0, image.width, image.height, upright, false)
         return ByteArrayOutputStream().also { exact.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+    }
+
+    private var whole: Bitmap? = null
+
+    /** İzleme penceresi için küçük kare. */
+    private fun small(image: Image, rotation: Int): ByteArray {
+        val plane = image.planes[0]
+        val stride = plane.rowStride / plane.pixelStride
+        val full = whole?.takeIf { it.width == stride && it.height == image.height } ?: createBitmap(stride, image.height).also { whole = it }
+        full.copyPixelsFromBuffer(plane.buffer.rewind())
+        val scale = FRAME_WIDTH / minOf(image.width, image.height).toFloat()
+        val fit = Matrix().apply {
+            postScale(scale, scale)
+            postRotate(-90f * rotation)
+        }
+        val part = Bitmap.createBitmap(full, 0, 0, image.width, image.height, fit, true)
+        return ByteArrayOutputStream().also {
+            part.compress(Bitmap.CompressFormat.JPEG, 72, it)
+            if (part !== full) part.recycle()
+        }.toByteArray()
     }
 
     /** Kabuk işleminde hazır bir uygulama ortamı yoktur; sistem bağlamı elle kurulur. */

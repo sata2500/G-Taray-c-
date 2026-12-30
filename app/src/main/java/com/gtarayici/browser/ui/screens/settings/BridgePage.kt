@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.DeveloperMode
 import androidx.compose.material.icons.rounded.PhonelinkSetup
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Tab
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -286,6 +287,10 @@ private fun Create(bridge: BridgeManager, options: BridgeOptions, actions: Setti
     SectionCard(
         listOf(
             { SwitchRow(stringResource(R.string.bridge_own_screen), stringResource(R.string.bridge_own_screen_text), options.ownScreen, Icons.Rounded.Tab) { set(options.copy(ownScreen = it)) } },
+            {
+                val text = if (options.ownScreen) R.string.bridge_marks_own_text else R.string.bridge_marks_main_text
+                SwitchRow(stringResource(R.string.bridge_marks), stringResource(text), options.marks, Icons.Rounded.Visibility) { set(options.copy(marks = it)) }
+            },
             { SwitchRow(stringResource(R.string.bridge_without_wifi), stringResource(R.string.bridge_without_wifi_text), options.withoutWifi, Icons.Rounded.WifiOff) { on ->
                 set(options.copy(withoutWifi = on))
                 if (!on) bridge.closeFixedPort()
@@ -398,7 +403,7 @@ private fun LinkCard(bridge: BridgeManager, link: String) {
                         overflow = TextOverflow.Ellipsis,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                        Button(onClick = { copyLink(context, link) }, Modifier.weight(1f)) { Text(stringResource(R.string.bridge_copy)) }
+                        Button(onClick = { copyText(context, shareText) }, Modifier.weight(1f)) { Text(stringResource(R.string.bridge_copy)) }
                         FilledTonalButton(
                             onClick = {
                                 context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, shareText), null))
@@ -406,6 +411,7 @@ private fun LinkCard(bridge: BridgeManager, link: String) {
                             Modifier.weight(1f),
                         ) { Text(stringResource(R.string.bridge_share)) }
                     }
+                    TextButton(onClick = { copyText(context, link) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.bridge_copy_link)) }
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                     StopButton(bridge)
                 }
@@ -417,6 +423,7 @@ private fun LinkCard(bridge: BridgeManager, link: String) {
 @Composable
 private fun Active(bridge: BridgeManager, status: BridgeStatus.Active, options: BridgeOptions) {
     val events by bridge.events.collectAsState()
+    val watching by bridge.watching.collectAsState()
     val end = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(status.until))
     SectionCard(
         listOf {
@@ -433,6 +440,9 @@ private fun Active(bridge: BridgeManager, status: BridgeStatus.Active, options: 
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (status.ownScreen && options.marks && !watching) {
+                        FilledTonalButton(onClick = bridge::showWatcher, Modifier.fillMaxWidth()) { Text(stringResource(R.string.bridge_watch_show)) }
+                    }
                     Button(onClick = bridge::stop, Modifier.fillMaxWidth()) { Text(stringResource(R.string.bridge_stop)) }
                 }
             }
@@ -509,8 +519,8 @@ private fun scopeText(scope: BridgeScope) = stringResource(
     },
 )
 
-private fun copyLink(context: Context, link: String) {
-    val clip = ClipData.newPlainText("G-Tarayıcı", link)
+private fun copyText(context: Context, text: String) {
+    val clip = ClipData.newPlainText("G-Tarayıcı", text)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
     }

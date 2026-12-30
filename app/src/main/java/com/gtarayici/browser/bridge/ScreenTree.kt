@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.UiAutomation
 import android.graphics.Rect
 import android.os.Build
+import android.os.Bundle
 import android.os.HandlerThread
 import android.os.Looper
 import android.util.Xml
@@ -13,7 +14,7 @@ import org.xmlpull.v1.XmlSerializer
 import java.io.ByteArrayOutputStream
 
 /**
- * Bir ekrandaki öğeleri `uiautomator dump` biçiminde yazar. Yalnızca [VirtualScreen] işleminde, kabuk yetkisiyle çalışır;
+ * Bir ekrandaki öğeleri `uiautomator dump` biçiminde yazar, yazı alanlarını doldurur. Yalnızca [VirtualScreen] işleminde, kabuk yetkisiyle çalışır;
  * hazır araç hep ana ekranı okuduğu için gereklidir.
  */
 @SuppressLint("PrivateApi", "DiscouragedPrivateApi", "BlockedPrivateApi", "SoonBlockedPrivateApi")
@@ -25,22 +26,40 @@ internal object ScreenTree {
     private const val MAX_NODES = 5000
     private const val MAX_DEPTH = 100
 
+    fun dump(display: Int): ByteArray? = connected { ui ->
+        runCatching { ui.waitForIdle(300, 2_000) }
+        roots(ui, display)?.let(::write)
+    }
+
+    /** Odaktaki yazı alanının sonuna ekler; boş yanıt başarı, yoksa nedeni. */
+    fun type(display: Int, text: String): String = connected { ui ->
+        val field = roots(ui, display)?.firstNotNullOfOrNull { it.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) }
+        if (field == null || !field.isEditable) return@connected "odakta bir yazı alanı yok; önce alana dokunun"
+        // İpucu yazısı, alan boşken metin gibi döner.
+        val old = field.text?.toString().orEmpty().takeUnless { field.isShowingHintText || field.isPassword }.orEmpty()
+        val value = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, old + text) }
+        if (field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, value)) "" else "bu alana böyle yazılamıyor; harf harf yazmak için: input text"
+    } ?: "yazılamadı"
+
+    private fun roots(ui: UiAutomation, display: Int): List<AccessibilityNodeInfo>? {
+        repeat(10) {
+            val roots = ui.windowsOnAllDisplays[display].orEmpty().mapNotNull { it.root }
+            if (roots.isNotEmpty()) return roots
+            Thread.sleep(200)
+        }
+        return null
+    }
+
     // Bağlantı her seferinde kapanır: telefonda aynı anda tek bir böyle bağlantı olabilir, `uiautomator` da çalışabilsin.
-    fun dump(display: Int): ByteArray? {
+    private fun <T> connected(block: (UiAutomation) -> T?): T? {
         val loop = HandlerThread("ekran-agaci").apply { start() }
         val connection = Class.forName("android.app.UiAutomationConnection").getDeclaredConstructor().newInstance()
         val ui = UiAutomation::class.java.getDeclaredConstructor(Looper::class.java, Class.forName("android.app.IUiAutomationConnection"))
             .apply { isAccessible = true }.newInstance(loop.looper, connection)
-        UiAutomation::class.java.getMethod("connect", Int::class.java).invoke(ui, KEEP_SERVICES)
         try {
+            UiAutomation::class.java.getMethod("connect", Int::class.java).invoke(ui, KEEP_SERVICES)
             ui.serviceInfo = ui.serviceInfo.apply { flags = flags or ALL_WINDOWS_AND_IDS }
-            runCatching { ui.waitForIdle(300, 2_000) }
-            repeat(10) {
-                val roots = ui.windowsOnAllDisplays[display].orEmpty().mapNotNull { it.root }
-                if (roots.isNotEmpty()) return write(roots)
-                Thread.sleep(200)
-            }
-            return null
+            return block(ui)
         } finally {
             runCatching { UiAutomation::class.java.getMethod("disconnect").invoke(ui) }
             loop.quit()

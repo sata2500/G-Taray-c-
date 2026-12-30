@@ -1,8 +1,12 @@
-## Cihaz köprüsü: ayrı ekran
+## Cihaz köprüsü: her uygulama, her sohbet
 
-"Ayrı ekranda çalıştır" gerçek bir telefonda denendi ve kullanıma hazır hâle getirildi. Uygulama arka planda, sizin görmediğiniz bir ekranda denenirken telefonunuzu kullanmaya devam edebilirsiniz.
+- **Herhangi bir yeni sohbette çalışır.** "Mesajı kopyala" artık bağlantıyla birlikte nasıl bağlanılacağını da kopyalar. Yeni bir oturuma yapıştırıp ne denenmesini istediğinizi yazmanız yeter; araç bu tarayıcıyı ya da projeyi önceden bilmek zorunda değildir.
+- **Diğer uygulamalarınız için de hazır.** Kapsamı "Tüm telefon" ya da "Bu oturumda kurulanlar" seçerek kendi uygulamalarınızı baştan sona denetebilirsiniz.
+- **Güncellemeler daha hızlı kurulur.** Denenen uygulamanın yeni sürümünde yalnızca değişen kısım indirilir; mobil veriniz azalmaz.
+- Araç artık Türkçe karakter ve emoji de yazabilir.
 
-- Ayrı ekranda bir yazı alanına dokunulunca klavye artık sizin ekranınızda açılmaz.
-- Bağlanan araç ekrandaki yazıları yalnızca ayrı ekrandan okur. Önceden bu istek sizin baktığınız ekranı okuyordu.
-- Ayrı ekrana yönlendirilemeyen dokunma ve açma komutları sizin ekranınıza gitmek yerine reddedilir.
-- Uygulama yan döndüğünde ekran görüntüsü de doğru yönde gelir.
+## Çalıştığını görün
+
+- **Kenar ışığı:** Araç ekranınızı kullanırken kenarlarda turuncu bir ışık yanar, her işlemde canlanır.
+- **Yüzen izleme penceresi:** "Ayrı ekranda çalıştır" açıkken denenen uygulamayı küçük bir pencerede canlı izler, bu sırada telefonunuzu kullanırsınız. Pencere taşınır, büyütülür, küçültülür, kapatılır; dokunmalarınız denemeyi etkilemez. Kapattıysanız bildirimdeki "Pencereyi göster" ile geri gelir.
+- İkisini de Ayarlar → Cihaz köprüsü → "Çalıştığını göster" ile kapatabilirsiniz. Gereken izin yalnızca köprü açıkken verilir, bitince geri alınır.

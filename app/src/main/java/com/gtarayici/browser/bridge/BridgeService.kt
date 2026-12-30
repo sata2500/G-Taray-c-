@@ -24,6 +24,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /**
@@ -47,7 +48,7 @@ class BridgeService : Service() {
         if (!watching) {
             watching = true
             scope.launch {
-                manager.status.collect { status ->
+                combine(manager.status, manager.watching) { status, _ -> status }.collect { status ->
                     if (status is BridgeStatus.Off) {
                         ServiceCompat.stopForeground(this@BridgeService, ServiceCompat.STOP_FOREGROUND_REMOVE)
                         stopSelf()
@@ -116,6 +117,11 @@ class BridgeService : Service() {
         }
         val stop = PendingIntent.getBroadcast(this, 2, action(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         builder.addAction(0, getString(if (status is BridgeStatus.Asking) R.string.bridge_deny else R.string.bridge_stop), stop)
+        val bridge = applicationContext.components.bridge
+        if (status is BridgeStatus.Active && status.ownScreen && bridge.options.value.marks && !bridge.watching.value) {
+            val show = PendingIntent.getBroadcast(this, 3, action(ACTION_WATCH), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            builder.addAction(0, getString(R.string.bridge_watch_show), show)
+        }
         return builder.build()
     }
 
@@ -151,6 +157,7 @@ class BridgeService : Service() {
         private const val ID = 4231
         const val KEY_CODE = "kod"
         const val ACTION_CODE = "com.gtarayici.browser.bridge.CODE"
+        const val ACTION_WATCH = "com.gtarayici.browser.bridge.WATCH"
         const val ACTION_STOP = "com.gtarayici.browser.bridge.STOP"
     }
 }
@@ -161,6 +168,7 @@ class BridgeActionReceiver : BroadcastReceiver() {
         val bridge = context.components.bridge
         when (intent.action) {
             BridgeService.ACTION_CODE -> bridge.pair(RemoteInput.getResultsFromIntent(intent)?.getCharSequence(BridgeService.KEY_CODE)?.toString().orEmpty())
+            BridgeService.ACTION_WATCH -> bridge.showWatcher()
             BridgeService.ACTION_STOP -> bridge.stop()
         }
     }

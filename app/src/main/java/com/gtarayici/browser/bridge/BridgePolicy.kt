@@ -21,7 +21,12 @@ sealed interface BridgeAction {
     data class Run(val service: String, val screen: Boolean = false) : BridgeAction
 
     /** Gelen [size] baytlık APK önce tarayıcıya alınır, paketi denetlenir, sonra kurulur. */
-    data class Install(val size: Long, val options: List<String>) : BridgeAction
+    data class Install(
+        val size: Long,
+        val options: List<String>,
+        /** Doluysa gelen veri APK değil, bu paketin kurulu APK'sına uygulanacak farktır (bkz. ApkPatch). */
+        val base: String? = null,
+    ) : BridgeAction
 
     /** [packageName] uygulamasının günlüğü; işlem numarası çalıştırılırken bulunur. */
     data class Logcat(val packageName: String, val options: List<String>) : BridgeAction
@@ -31,6 +36,15 @@ sealed interface BridgeAction {
 
     /** Ayrı ekrandaki öğelerin listesi; `uiautomator dump` hep ana ekranı okur, yani kullanıcının o an baktığını. */
     data object VirtualTree : BridgeAction
+
+    /** Denenen ekrandaki öğeler; ayrı ekran yoksa ana ekranınki ([screen] ise önce öndeki uygulama denetlenir). */
+    data class Tree(val screen: Boolean) : BridgeAction
+
+    /** Odaktaki yazı alanına yazar; `input text` Türkçe harf ve emoji yazamaz. */
+    data class Text(val text: String, val screen: Boolean) : BridgeAction
+
+    /** Kurulu APK'nın içindekiler: araç yeni sürümün yalnızca değişen kısmını yollar ([Install.base]). */
+    data class Index(val packageName: String) : BridgeAction
 
     data class Deny(val reason: String) : BridgeAction
 }
@@ -74,6 +88,7 @@ class BridgePolicy(
     }
 
     fun decide(service: String): BridgeAction {
+        if (service.startsWith(OWN)) return own(service.removePrefix(OWN))
         val parsed = parse(service)
         display()?.let { id ->
             if (parsed != null) redirect(parsed, id)?.let { return it } else if (reachesMainScreen(service)) return BridgeAction.Deny(OWN_SCREEN_HELP)
@@ -81,6 +96,28 @@ class BridgePolicy(
         if (scope == BridgeScope.WHOLE_PHONE) return BridgeAction.Run(service)
         if (parsed == null) return BridgeAction.Deny("Bu bağlantı yalnızca izin verilen uygulamalarla sınırlı; bu istek desteklenmiyor. $HELP")
         return restricted(parsed)
+    }
+
+    /** Hata ayıklama hizmetinde olmayan, köprünün kendi istekleri. */
+    private fun own(request: String): BridgeAction {
+        val (name, rest) = request.substringBefore(':') to request.substringAfter(':', "")
+        // Ayrı ekranda yalnızca aracın açtığı uygulama bulunur; ana ekranda önce ne göründüğüne bakılır.
+        val guarded = scope != BridgeScope.WHOLE_PHONE && display() == null
+        return when (name) {
+            "tree" -> BridgeAction.Tree(guarded)
+            "text" -> BridgeAction.Text(rest, guarded)
+            "index" -> if (PACKAGE.matches(rest) && (scope == BridgeScope.WHOLE_PHONE || rest in apps)) BridgeAction.Index(rest) else needApp()
+            "patch" -> {
+                val base = rest.substringBefore(':')
+                val words = rest.substringAfter(':', "").split(' ').filter(String::isNotEmpty)
+                if (!PACKAGE.matches(base) || (scope != BridgeScope.WHOLE_PHONE && base !in apps)) return needApp()
+                when (val action = install(words)) {
+                    is BridgeAction.Install -> action.copy(base = base)
+                    else -> action
+                }
+            }
+            else -> BridgeAction.Deny("bilinmeyen köprü isteği: $name")
+        }
     }
 
     private class Parsed(val prefix: String, val words: List<String>) {
@@ -194,7 +231,7 @@ class BridgePolicy(
 
     private fun packages(p: Parsed, w: List<String>): BridgeAction = when (w.firstOrNull()) {
         "install" -> install(w.drop(1))
-        "clear", "uninstall", "path", "dump" -> forApp(p, w.drop(1).lastOrNull())
+        "clear", "uninstall", "path", "dump", "resolve-activity" -> forApp(p, w.drop(1).lastOrNull())
         "grant", "revoke" -> if (w.size == 3) forApp(p, w[1]) else needApp()
         "list" -> if (w.getOrNull(1) == "packages" && w.size == 3) forApp(p, w[2]) else needApp()
         else -> unknown(p.words)
@@ -247,6 +284,8 @@ class BridgePolicy(
 
         const val SCREEN_QUERY = "shell:dumpsys activity activities | grep -m1 topResumedActivity; dumpsys window | grep -m1 mCurrentFocus"
 
+        private const val OWN = "gt:"
+        private val PACKAGE = Regex("""[A-Za-z]\w*(\.\w+)+""")
         private val LOGCAT_PREFIX = Regex("^export ANDROID_LOG_TAGS=(\"\"|''); exec (?=logcat\\b)")
         private val SYSTEM_WINDOWS = listOf("NotificationShade", "StatusBar", "Keyguard", "BiometricPrompt", "GlobalActions", "null")
         private val SHELL = Regex("^(shell(,[^:]*)?|exec):")

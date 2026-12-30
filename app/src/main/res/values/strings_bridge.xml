@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Cihaz köprüsü (geliştirici özelliği) -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="bridge_title">Cihaz köprüsü</string>
     <string name="bridge_summary">Uygulamanızı uzaktan denetmek için tek kullanımlık bağlantı</string>
     <string name="bridge_status_on">Açık</string>
@@ -59,8 +59,13 @@
     <string name="bridge_apps_hint">com.ornek.uygulama, com.ornek.diger</string>
 
     <string name="bridge_screen_header">Deneme sırasında</string>
-    <string name="bridge_own_screen">Ayrı ekranda çalıştır (deneysel)</string>
+    <string name="bridge_own_screen">Ayrı ekranda çalıştır</string>
     <string name="bridge_own_screen_text">Denenen uygulama görünmeyen ikinci bir ekranda açılır, siz telefonu kullanmayı sürdürürsünüz. Kapalıyken deneme sizin ekranınızda yapılır ve ekran açık kalır.</string>
+    <string name="bridge_marks">Çalıştığını göster</string>
+    <string name="bridge_marks_own_text">Ayrı ekran küçük, yüzen bir pencerede canlı görünür. Pencere yalnızca izlemek içindir; dokunmanız denemeyi etkilemez.</string>
+    <string name="bridge_marks_main_text">Araç ekranınızı kullanırken kenarlarda turuncu bir ışık yanar.</string>
+    <string name="bridge_watch_window">Aracın çalıştığı ekran</string>
+    <string name="bridge_watch_show">Pencereyi göster</string>
     <string name="bridge_without_wifi">Yalnızca mobil veriyle çalış</string>
     <string name="bridge_without_wifi_text">İlk seferde kısa süreliğine Wi‑Fi gerekir; sonra telefon yeniden başlayana dek her oturum mobil veriyle açılır. Bu sürede hata ayıklama ağa açık kalır: tanınmayan bir cihaz bağlanmak isterse telefon size sorar, izin vermeyin. Bu düğmeyi kapatınca o da kapanır.</string>
     <string name="bridge_hours">En çok ne kadar açık kalsın</string>
@@ -78,11 +83,12 @@
     <string name="bridge_auth_title">Tüm telefonu açmak için kimliğinizi doğrulayın</string>
     <string name="bridge_preparing">Telefon hazırlanıyor… “Hata ayıklamaya izin verilsin mi?” penceresi çıkarsa “Bu bilgisayardan her zaman izin ver”i işaretleyip izin verin.</string>
     <string name="bridge_waiting">Bağlantı hazır</string>
-    <string name="bridge_waiting_text">Bağlantıyı yalnızca güvendiğiniz araca verin; örneğin Claude sohbetine yapıştırın. Araç bağlanınca burada ve bildirimde izin istenecek. Yarım saat içinde kullanılmazsa geçersiz olur.</string>
-    <string name="bridge_copy">Kopyala</string>
+    <string name="bridge_waiting_text">Mesajı yalnızca güvendiğiniz araca verin; örneğin yeni bir Claude Code oturumuna yapıştırıp ne denenmesini istediğinizi yazın. İçinde bağlantı ve nasıl bağlanılacağı var. Araç bağlanınca burada ve bildirimde izin istenecek. Yarım saat içinde kullanılmazsa geçersiz olur.</string>
+    <string name="bridge_copy">Mesajı kopyala</string>
+    <string name="bridge_copy_link">Yalnızca bağlantıyı kopyala</string>
     <string name="bridge_share">Paylaş</string>
-    <string name="bridge_copied">Bağlantı kopyalandı</string>
-    <string name="bridge_share_text">Telefonumun hata ayıklama sistemine tek kullanımlık bağlantı (G‑Tarayıcı cihaz köprüsü):\n%1$s</string>
+    <string name="bridge_copied">Kopyalandı</string>
+    <string name="bridge_share_text" tools:ignore="TypographyDashes">Telefonuma bağlan ve uygulamamı orada dene. Bağlantı, telefonumdaki G‑Tarayıcı\'nın cihaz köprüsünden; izni telefonda ben vereceğim.\n\nBağlanmak için (Node.js 22 yeter, adb gerekmez):\ncurl -fsSL --remote-name-all https://raw.githubusercontent.com/sata2500/G-Taray-c-/main/tools/device-bridge/{telefon,kopru,kanal}.mjs\nnode telefon.mjs connect \'%1$s\'\nnode telefon.mjs help</string>
     <string name="bridge_stop">Durdur</string>
 
     <string name="bridge_ask_title">Telefonunuza bağlanmak istiyor</string>
