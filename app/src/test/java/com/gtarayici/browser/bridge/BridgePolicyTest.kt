@@ -135,4 +135,10 @@ class BridgePolicyTest {
         }
         assertTrue(all.decide("gt:index:x;reboot") is BridgeAction.Deny)
     }
+
+    @Test
+    fun `ekrandaki emoji korunur, bozuk karakter boşluk olur`() {
+        assertEquals("Çığ 🎈 a b", ScreenTree.printable("Çığ 🎈\na\u0001b"))
+        assertEquals("x y", ScreenTree.printable("x\uD83Cy"))
+    }
 }

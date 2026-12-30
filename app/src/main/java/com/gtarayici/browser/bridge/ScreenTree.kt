@@ -104,8 +104,12 @@ internal object ScreenTree {
         endTag("", "node")
     }
 
-    // XML'de yeri olmayan denetim karakterleri yazılırken hata verir.
     private fun XmlSerializer.put(name: String, value: Any?) {
-        attribute("", name, value?.toString().orEmpty().map { if (it < ' ' || it.isSurrogate() || it > '\uFFFD') ' ' else it }.joinToString(""))
+        attribute("", name, printable(value?.toString().orEmpty()))
+    }
+
+    /** XML'de yeri olmayan karakterler yazılırken hata verir: denetim karakterleri ve emojinin tek kalmış yarısı boşluk olur. */
+    internal fun printable(text: String): String = buildString(text.length) {
+        text.codePoints().forEach { if (it < ' '.code || it in 0xD800..0xDFFF || it in 0xFFFE..0xFFFF) append(' ') else appendCodePoint(it) }
     }
 }
