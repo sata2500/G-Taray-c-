@@ -474,16 +474,21 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
                 .put("abi", Build.SUPPORTED_ABIS.firstOrNull().orEmpty())
                 .put("screen", "${metrics.widthPixels}x${metrics.heightPixels}@${metrics.densityDpi}")
                 .put("scope", options.scope.name).put("apps", policy.allowedApps.joinToString(","))
-                .put("ownScreen", displayId != null)
+                .put("ownScreen", displayId != null).put("display", displayId ?: 0)
                 .put("until", System.currentTimeMillis() + TimeUnit.HOURS.toMillis(options.hours.toLong()))
                 .put("features", features ?: "shell_v2,cmd")
-                .put("note", note)
+                .put("note", note + displayId?.let { " Ayrı ekran no: $it; tek komutluk input, am start, screencap ve uiautomator dump oraya gider." }.orEmpty())
                 .toString()
         }
 
         override fun virtualShot(): ByteArray? {
             adb()
-            return screen?.shot()
+            return screen?.ask(VirtualScreen.SHOT)
+        }
+
+        override fun virtualTree(): ByteArray? {
+            adb()
+            return screen?.ask(VirtualScreen.TREE)
         }
 
         override fun apkSink(): BridgeHost.ApkSink = object : BridgeHost.ApkSink {
@@ -560,8 +565,8 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
             }
 
             @Synchronized
-            fun shot(): ByteArray? = answer {
-                pipe.write(byteArrayOf(1))
+            fun ask(what: Int): ByteArray? = answer {
+                pipe.write(byteArrayOf(what.toByte()))
                 val size = reader.readInt()
                 if (size in 1..MAX_SHOT) ByteArray(size).also(reader::readFully) else null
             }

@@ -29,6 +29,9 @@ sealed interface BridgeAction {
     /** Ayrı ekranın görüntüsü (bkz. VirtualScreen). */
     data object VirtualShot : BridgeAction
 
+    /** Ayrı ekrandaki öğelerin listesi; `uiautomator dump` hep ana ekranı okur, yani kullanıcının o an baktığını. */
+    data object VirtualTree : BridgeAction
+
     data class Deny(val reason: String) : BridgeAction
 }
 
@@ -72,7 +75,9 @@ class BridgePolicy(
 
     fun decide(service: String): BridgeAction {
         val parsed = parse(service)
-        display()?.let { id -> parsed?.let { redirect(it, id) }?.let { return it } }
+        display()?.let { id ->
+            if (parsed != null) redirect(parsed, id)?.let { return it } else if (reachesMainScreen(service)) return BridgeAction.Deny(OWN_SCREEN_HELP)
+        }
         if (scope == BridgeScope.WHOLE_PHONE) return BridgeAction.Run(service)
         if (parsed == null) return BridgeAction.Deny("Bu bağlantı yalnızca izin verilen uygulamalarla sınırlı; bu istek desteklenmiyor. $HELP")
         return restricted(parsed)
@@ -96,7 +101,13 @@ class BridgePolicy(
     private fun redirect(p: Parsed, id: Int): BridgeAction? {
         val w = p.words
         return when {
-            w.firstOrNull() == "screencap" -> BridgeAction.VirtualShot
+            w.firstOrNull() == "screencap" -> when {
+                w.drop(1).all { it == "-p" } -> BridgeAction.VirtualShot
+                "-d" in w -> null
+                else -> BridgeAction.Deny(OWN_SCREEN_HELP)
+            }
+            w.firstOrNull() == "uiautomator" -> if (w.getOrNull(1) == "dump" && w.drop(2).all { it == "--compressed" || it == "/dev/tty" }) BridgeAction.VirtualTree else BridgeAction.Deny(OWN_SCREEN_HELP)
+            w.firstOrNull() == "monkey" -> BridgeAction.Deny(OWN_SCREEN_HELP)
             w.firstOrNull() == "input" && "-d" !in w -> {
                 val source = if (w.getOrNull(1) in INPUT_SOURCES) 2 else 1
                 screenOrDeny(p.run(w.take(source) + listOf("-d", "$id") + w.drop(source)), w)
@@ -108,6 +119,12 @@ class BridgePolicy(
             }
             else -> null
         }
+    }
+
+    /** Yönlendirilemeyen birleşik komut (`a; b`, `$(…)`), ekran numarası verilmemiş bir dokunma ya da açma içeriyor mu. */
+    private fun reachesMainScreen(service: String) = SCREEN_COMMAND.findAll(service.substringAfter(':')).any { m ->
+        val options = m.groupValues[2].split(' ')
+        "--display" !in options && ("-d" !in options || m.groupValues[1].let { it != "input" && it != "screencap" })
     }
 
     // Ayrı ekranda yalnızca aracın açtığı uygulama bulunur; öndeki uygulama denetimi ana ekran içindir.
@@ -221,6 +238,12 @@ class BridgePolicy(
 
         const val HELP = "Kullanılabilen: adb install, uninstall, logcat, am start -n, am force-stop, pm clear|grant, run-as, " +
             "input, screencap -p, uiautomator dump /dev/tty, dumpsys meminfo|gfxinfo|package PAKET. Fazlası için telefonda “Tüm telefon” izni gerekir."
+
+        const val OWN_SCREEN_HELP = "Ayrı ekran açık; bu komut ana ekrana giderdi. Komutları tek tek yollayın: input …, am start -n …, " +
+            "exec-out screencap -p, exec-out uiautomator dump /dev/tty. Birleşik komutta ekran numarasını yazın (input -d NO, am start --display NO)."
+
+        // `am start -d ADRES` veri adresidir, ekran numarası değil.
+        private val SCREEN_COMMAND = Regex("""(?:^|[;&|(\n{'"]|\b(?:do|then|else|exec)\s)\s*(input|screencap|uiautomator|monkey|am start(?:-activity)?|cmd activity start(?:-activity)?)\b([^;&|\n)'"]*)""")
 
         const val SCREEN_QUERY = "shell:dumpsys activity activities | grep -m1 topResumedActivity; dumpsys window | grep -m1 mCurrentFocus"
 

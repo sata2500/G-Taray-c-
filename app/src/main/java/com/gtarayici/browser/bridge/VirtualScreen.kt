@@ -5,6 +5,7 @@ import android.content.AttributionSource
 import android.content.Context
 import android.content.ContextWrapper
 import android.graphics.Bitmap
+import android.graphics.Matrix
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.media.Image
@@ -22,11 +23,18 @@ import kotlin.system.exitProcess
 /**
  * "Ayrı ekranda çalıştır": telefonun ekranı kullanıcıda kalırken denenen uygulama görünmeyen ikinci bir ekranda açılır.
  * Uygulamanın içinde değil, hata ayıklama kabuğunun yetkisiyle ayrı bir işlem olarak (`app_process`) çalışır; ekran bu
- * işlem yaşadıkça durur. Çıktısı önce ekranın numarasıdır, sonra girdiden gelen her bayt için bir PNG yollar.
+ * işlem yaşadıkça durur. Çıktısı önce ekranın numarasıdır, sonra girdiden gelen her bayt için bir yanıt yollar: [SHOT]
+ * ekranın PNG görüntüsü, [TREE] ekrandaki öğeler.
  */
 @SuppressLint("PrivateApi", "DiscouragedPrivateApi", "BlockedPrivateApi", "SoonBlockedPrivateApi")
 @RequiresApi(Build.VERSION_CODES.S)
 object VirtualScreen {
+    const val SHOT = 1
+    const val TREE = 2
+
+    /** WindowManager.DISPLAY_IME_POLICY_HIDE */
+    private const val IME_HIDE = 2
+
     private const val SHELL = "com.android.shell"
     private const val SHELL_UID = 2000
 
@@ -68,20 +76,32 @@ object VirtualScreen {
         }, Handler(Looper.getMainLooper()))
         val manager = DisplayManager::class.java.getDeclaredConstructor(Context::class.java).apply { isAccessible = true }.newInstance(ShellContext(systemContext()))
         val display = checkNotNull(manager.createVirtualDisplay("G-Tarayici", width, height, dpi, reader.surface, flags())) { "ekran oluşmadı" }
+        val id = display.display.displayId
+        // Yoksa ayrı ekranda bir yazı alanına dokunulunca klavye kullanıcının ekranında açılır; `input text` klavye istemez.
+        runCatching { hideKeyboard(id) }.onFailure { System.err.println("klavye kapatılamadı: $it") }
         val out = DataOutputStream(System.out)
-        out.writeInt(display.display.displayId)
+        out.writeInt(id)
         out.flush()
         thread {
-            while (System.`in`.read() >= 0) {
-                val png = synchronized(lock) { last?.let(::encode) } ?: ByteArray(0)
-                out.writeInt(png.size)
-                out.write(png)
+            while (true) {
+                val what = System.`in`.read()
+                if (what < 0) break
+                val answer = runCatching { if (what == TREE) ScreenTree.dump(id) else synchronized(lock) { last?.let { encode(it, display.display.rotation) } } }
+                    .onFailure { System.err.println("yanıt verilemedi: $it") }.getOrNull() ?: ByteArray(0)
+                out.writeInt(answer.size)
+                out.write(answer)
                 out.flush()
             }
             display.release()
             exitProcess(0)
         }
         Looper.loop()
+    }
+
+    private fun hideKeyboard(display: Int) {
+        val binder = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java).invoke(null, "window")
+        val windows = Class.forName("android.view.IWindowManager\$Stub").getMethod("asInterface", android.os.IBinder::class.java).invoke(null, binder)
+        Class.forName("android.view.IWindowManager").getMethod("setDisplayImePolicy", Int::class.java, Int::class.java).invoke(windows, display, IME_HIDE)
     }
 
     private fun flags(): Int {
@@ -92,12 +112,14 @@ object VirtualScreen {
         return flags
     }
 
-    private fun encode(image: Image): ByteArray {
+    /** Ekran yan dönünce kare yan gelir; `screencap` gibi doğrultulur ki dokunma koordinatları görüntüyle uyuşsun. */
+    private fun encode(image: Image, rotation: Int): ByteArray {
         val plane = image.planes[0]
         val stride = plane.rowStride / plane.pixelStride
         val padded = createBitmap(stride, image.height)
         padded.copyPixelsFromBuffer(plane.buffer.rewind())
-        val exact = if (stride == image.width) padded else Bitmap.createBitmap(padded, 0, 0, image.width, image.height)
+        val upright = Matrix().apply { postRotate(-90f * rotation) }
+        val exact = if (stride == image.width && rotation == 0) padded else Bitmap.createBitmap(padded, 0, 0, image.width, image.height, upright, false)
         return ByteArrayOutputStream().also { exact.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
     }
 

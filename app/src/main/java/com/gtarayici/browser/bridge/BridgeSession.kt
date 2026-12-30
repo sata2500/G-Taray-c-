@@ -27,6 +27,9 @@ interface BridgeHost {
     /** Ayrı ekranın PNG görüntüsü; ayrı ekran kapalıysa null. Engelleyicidir. */
     fun virtualShot(): ByteArray?
 
+    /** Ayrı ekrandaki öğeler, `uiautomator dump` biçiminde. Engelleyicidir. */
+    fun virtualTree(): ByteArray?
+
     interface ApkSink {
         fun write(data: ByteArray)
 
@@ -302,11 +305,14 @@ class BridgeSession(private val server: String, private val policy: BridgePolicy
                 }
             }
             is BridgeAction.Install -> streams[id] = Install(id, action).also { it.okay() }
-            BridgeAction.VirtualShot -> workers.execute {
-                val png = runCatching { host.virtualShot() }.getOrNull()
-                post { if (png == null) deny(id, service, "ayrı ekranın görüntüsü alınamadı") else reply(id, service, png, ByteArray(0), 0) }
-            }
+            BridgeAction.VirtualShot -> fromOwnScreen(id, service) { host.virtualShot() }
+            BridgeAction.VirtualTree -> fromOwnScreen(id, service) { host.virtualTree() }
         }
+    }
+
+    private fun fromOwnScreen(id: Int, service: String, block: () -> ByteArray?) = workers.execute {
+        val data = runCatching(block).getOrNull()
+        post { if (data == null) deny(id, service, "ayrı ekranda henüz bir şey yok; önce am start ile uygulamayı açın") else reply(id, service, data, ByteArray(0), 0) }
     }
 
     private fun whenVisible(id: Int, service: String, block: () -> Unit) = output(BridgePolicy.SCREEN_QUERY) { text ->

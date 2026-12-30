@@ -55,6 +55,11 @@ Araç tarafında Node 22+ ve `adb` gerekir:
 Bundan sonra `adb install`, `adb logcat`, `adb exec-out screencap -p` gibi komutlar telefonda çalışır. Kapsam dışındaki
 komutlar 126 koduyla ve nedeniyle döner. Bağlantı adresini bir tarayıcıda açan da aynı yönergeyi görür.
 
+Telefonda "Ayrı ekranda çalıştır" açıksa uygulama kullanıcının görmediği ikinci bir ekranda çalışır. Tek komutluk `input`,
+`am start`, `exec-out screencap -p` ve `exec-out uiautomator dump /dev/tty` oraya gider. Birleşik komutta (`a; b`) ekran
+numarasını siz yazın (`input -d NO`, `am start --display NO`); numara bağlanınca yazılır. Klavye açılmaz, `input text`
+çalışır. Bağlantı yenilenirse ekran da yenilenir: uygulamayı `am force-stop` ile kapatıp yeniden açın.
+
 ## İzinler
 
 | Kapsam | Araç ne yapabilir |

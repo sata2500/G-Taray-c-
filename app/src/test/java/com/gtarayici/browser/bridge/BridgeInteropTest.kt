@@ -83,6 +83,7 @@ class BridgeInteropTest {
             override fun adb() = adb
             override fun hello() = """{"model":"Kotlin","release":"17","product":"p","device":"d","scope":"$scope","features":"shell_v2,cmd"}"""
             override fun virtualShot() = null
+            override fun virtualTree() = null
             override fun apkSink() = object : BridgeHost.ApkSink {
                 val out = ByteArrayOutputStream()
                 override fun write(data: ByteArray) = out.write(data)

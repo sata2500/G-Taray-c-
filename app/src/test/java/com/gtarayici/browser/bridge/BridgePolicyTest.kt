@@ -106,7 +106,14 @@ class BridgePolicyTest {
         assertEquals(BridgeAction.Run("shell:input touchscreen -d 7 swipe 1 2 3 4"), all.decide("shell:input touchscreen swipe 1 2 3 4"))
         assertEquals(BridgeAction.Run("shell:am start --display 7 -n a/.B"), all.decide("shell:am start -n a/.B"))
         assertEquals(BridgeAction.VirtualShot, all.decide("exec:screencap -p"))
-        assertEquals(BridgeAction.Run("shell:ls"), all.decide("shell:ls"))
+        assertEquals(BridgeAction.VirtualTree, all.decide("exec:uiautomator dump /dev/tty"))
+        listOf("ls", "ls; dumpsys input | head", "input -d 7 tap 1 2; sleep 1", "am start --display 7 -d https://a.b -n a/.B && echo x", "screencap -d 0 -p", "cat /sdcard/input; ls")
+            .forEach { assertEquals(BridgeAction.Run("shell:$it"), all.decide("shell:$it")) }
+        // Yönlendirilemeyen komut sessizce kullanıcının ekranına gitmez.
+        listOf(
+            "input tap 1 2; sleep 1", "sleep 1 && input swipe 1 2 3 4", "uiautomator dump /sdcard/a.xml", "uiautomator dump /dev/tty | head", "screencap /sdcard/a.png",
+            "monkey -p a -c android.intent.category.LAUNCHER 1", "for i in 1 2; do input tap 1 2; done", "am start -d https://a.b -n a/.B; ls", "sh -c 'input tap 1 2; ls'; ls",
+        ).forEach { assertTrue(it, all.decide("shell:$it") is BridgeAction.Deny) }
         val narrow = BridgePolicy(BridgeScope.DEBUG_APP, emptySet()) { 7 }
         assertEquals(BridgeAction.Run("shell:am start --display 7 -n $app/.B"), narrow.decide("shell:am start -n $app/.B"))
         assertTrue(narrow.decide("shell:am start -n com.whatsapp/.B") is BridgeAction.Deny)

@@ -1,0 +1,92 @@
+package com.gtarayici.browser.bridge
+
+import android.annotation.SuppressLint
+import android.app.UiAutomation
+import android.graphics.Rect
+import android.os.Build
+import android.os.HandlerThread
+import android.os.Looper
+import android.util.Xml
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.annotation.RequiresApi
+import org.xmlpull.v1.XmlSerializer
+import java.io.ByteArrayOutputStream
+
+/**
+ * Bir ekrandaki öğeleri `uiautomator dump` biçiminde yazar. Yalnızca [VirtualScreen] işleminde, kabuk yetkisiyle çalışır;
+ * hazır araç hep ana ekranı okuduğu için gereklidir.
+ */
+@SuppressLint("PrivateApi", "DiscouragedPrivateApi", "BlockedPrivateApi", "SoonBlockedPrivateApi")
+@RequiresApi(Build.VERSION_CODES.S)
+internal object ScreenTree {
+    /** Kullanıcının erişilebilirlik hizmetleri (ekran okuyucu gibi) bu sırada kapanmasın. */
+    private const val KEEP_SERVICES = 1
+    private const val ALL_WINDOWS_AND_IDS = 0x40 or 0x10
+    private const val MAX_NODES = 5000
+    private const val MAX_DEPTH = 100
+
+    // Bağlantı her seferinde kapanır: telefonda aynı anda tek bir böyle bağlantı olabilir, `uiautomator` da çalışabilsin.
+    fun dump(display: Int): ByteArray? {
+        val loop = HandlerThread("ekran-agaci").apply { start() }
+        val connection = Class.forName("android.app.UiAutomationConnection").getDeclaredConstructor().newInstance()
+        val ui = UiAutomation::class.java.getDeclaredConstructor(Looper::class.java, Class.forName("android.app.IUiAutomationConnection"))
+            .apply { isAccessible = true }.newInstance(loop.looper, connection)
+        UiAutomation::class.java.getMethod("connect", Int::class.java).invoke(ui, KEEP_SERVICES)
+        try {
+            ui.serviceInfo = ui.serviceInfo.apply { flags = flags or ALL_WINDOWS_AND_IDS }
+            runCatching { ui.waitForIdle(300, 2_000) }
+            repeat(10) {
+                val roots = ui.windowsOnAllDisplays[display].orEmpty().mapNotNull { it.root }
+                if (roots.isNotEmpty()) return write(roots)
+                Thread.sleep(200)
+            }
+            return null
+        } finally {
+            runCatching { UiAutomation::class.java.getMethod("disconnect").invoke(ui) }
+            loop.quit()
+        }
+    }
+
+    private fun write(roots: List<AccessibilityNodeInfo>): ByteArray {
+        val out = ByteArrayOutputStream()
+        val xml = Xml.newSerializer().apply { setOutput(out, "UTF-8") }
+        xml.startDocument("UTF-8", true)
+        xml.startTag("", "hierarchy")
+        val count = intArrayOf(0)
+        roots.forEachIndexed { i, root -> xml.node(root, i, 0, count) }
+        xml.endTag("", "hierarchy")
+        xml.endDocument()
+        return out.toByteArray()
+    }
+
+    private fun XmlSerializer.node(n: AccessibilityNodeInfo, index: Int, depth: Int, count: IntArray) {
+        if (!n.isVisibleToUser || depth > MAX_DEPTH || ++count[0] > MAX_NODES) return
+        val r = Rect().also(n::getBoundsInScreen)
+        startTag("", "node")
+        put("index", index)
+        put("text", n.text)
+        put("resource-id", n.viewIdResourceName)
+        put("class", n.className)
+        put("package", n.packageName)
+        put("content-desc", n.contentDescription)
+        put("checkable", n.isCheckable)
+        @Suppress("DEPRECATION")
+        put("checked", n.isChecked)
+        put("clickable", n.isClickable)
+        put("enabled", n.isEnabled)
+        put("focusable", n.isFocusable)
+        put("focused", n.isFocused)
+        put("scrollable", n.isScrollable)
+        put("long-clickable", n.isLongClickable)
+        put("password", n.isPassword)
+        put("selected", n.isSelected)
+        put("bounds", "[${r.left},${r.top}][${r.right},${r.bottom}]")
+        for (i in 0 until n.childCount) n.getChild(i)?.let { node(it, i, depth + 1, count) }
+        endTag("", "node")
+    }
+
+    // XML'de yeri olmayan denetim karakterleri yazılırken hata verir.
+    private fun XmlSerializer.put(name: String, value: Any?) {
+        attribute("", name, value?.toString().orEmpty().map { if (it < ' ' || it.isSurrogate() || it > '\uFFFD') ' ' else it }.joinToString(""))
+    }
+}
