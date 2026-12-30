@@ -69,7 +69,7 @@ Telefonda "Ayrı ekranda çalıştır" açıksa uygulama kullanıcının görmed
 `am start`, `exec-out screencap -p` ve `exec-out uiautomator dump /dev/tty` oraya gider. Birleşik komutta (`a; b`) ekran
 numarasını siz yazın (`input -d NO`, `am start --display NO`); numara bağlanınca yazılır. Klavye açılmaz, `input text`
 çalışır. İşaretler açıksa bu ekran küçük, yüzen bir pencerede canlı izlenir; telefon bu sırada kullanılabilir. Ana ekranda
-çalışılırken de kenarlarda turuncu bir ışık yanar (ekran görüntüsüne girmez). Bağlantı yenilenirse ekran da yenilenir: uygulamayı `am force-stop` ile kapatıp yeniden açın.
+çalışılırken de kenarlarda mor bir ışık yanıp söner (ekran görüntüsüne girmez). Bağlantı yenilenirse ekran da yenilenir: uygulamayı `am force-stop` ile kapatıp yeniden açın.
 
 ## İzinler
 

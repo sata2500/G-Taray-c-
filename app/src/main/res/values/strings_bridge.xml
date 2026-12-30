@@ -63,7 +63,7 @@
     <string name="bridge_own_screen_text">Denenen uygulama görünmeyen ikinci bir ekranda açılır, siz telefonu kullanmayı sürdürürsünüz. Kapalıyken deneme sizin ekranınızda yapılır ve ekran açık kalır.</string>
     <string name="bridge_marks">Çalıştığını göster</string>
     <string name="bridge_marks_own_text">Ayrı ekran küçük, yüzen bir pencerede canlı görünür. Pencere yalnızca izlemek içindir; dokunmanız denemeyi etkilemez.</string>
-    <string name="bridge_marks_main_text">Araç ekranınızı kullanırken kenarlarda turuncu bir ışık yanar.</string>
+    <string name="bridge_marks_main_text">Araç ekranınızı kullanırken kenarlarda mor bir ışık yavaşça yanıp söner.</string>
     <string name="bridge_watch_window">Aracın çalıştığı ekran</string>
     <string name="bridge_watch_show">Pencereyi göster</string>
     <string name="bridge_without_wifi">Yalnızca mobil veriyle çalış</string>

@@ -5,29 +5,40 @@ import android.content.AttributionSource
 import android.content.Context
 import android.content.ContextWrapper
 import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.HardwareRenderer
 import android.graphics.Matrix
+import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.RenderNode
+import android.hardware.HardwareBuffer
 import android.hardware.display.DisplayManager
 import android.media.Image
 import android.media.ImageReader
+import android.os.Binder
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
+import android.os.IBinder
 import android.os.Looper
+import android.view.Surface
 import androidx.annotation.RequiresApi
 import androidx.core.graphics.createBitmap
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.util.concurrent.Semaphore
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
+import kotlin.math.abs
 import kotlin.system.exitProcess
 
 /**
  * "Ayrı ekranda çalıştır": telefonun ekranı kullanıcıda kalırken denenen uygulama görünmeyen ikinci bir ekranda açılır.
  * Uygulamanın içinde değil, hata ayıklama kabuğunun yetkisiyle ayrı bir işlem olarak (`app_process`) çalışır; ekran bu
  * işlem yaşadıkça durur. Çıktısı önce ekranın numarasıdır; sonrası tür (bir bayt), boy ve veriden oluşan paketlerdir:
- * [SHOT] (PNG), [TREE] ve [TEXT] isteklerine birer [ANSWER], [WATCH] açıkken ekran değiştikçe birer [FRAME] (JPEG).
+ * [SHOT] (PNG), [TREE] ve [TEXT] isteklerine birer [ANSWER], [WATCH] açıkken ekran değiştikçe izleme
+ * penceresine çizer (olmazsa birer [FRAME], JPEG) ve yön değişince [TURNED] yollar.
  * Genişlik sıfır verilirse ekran açmaz; ana ekranın öğelerini okuyup yazı yazmak için kullanılır.
  */
 @SuppressLint("PrivateApi", "DiscouragedPrivateApi", "BlockedPrivateApi", "SoonBlockedPrivateApi")
@@ -39,8 +50,10 @@ object VirtualScreen {
     const val WATCH = 4 // ardından bir bayt: 1 aç, 0 kapat
     const val ANSWER = 1
     const val FRAME = 2
+    const val TURNED = 3 // ekran döndü; bir bayt: 1 yan, 0 dik
 
-    private const val FRAME_MS = 80L
+    private const val FRAME_MS = 25L
+    private const val JPEG_MS = 100L
     private const val FRAME_WIDTH = 480
 
     /** WindowManager.DISPLAY_IME_POLICY_HIDE */
@@ -63,18 +76,18 @@ object VirtualScreen {
     @JvmStatic
     fun main(args: Array<String>) {
         try {
-            run(args[0].toInt(), args[1].toInt(), args[2].toInt())
+            run(args[0].toInt(), args[1].toInt(), args[2].toInt(), args[3])
         } catch (e: Throwable) {
             System.err.println("ayrı ekran açılamadı: $e")
             exitProcess(1)
         }
     }
 
-    private fun run(width: Int, height: Int, dpi: Int) {
+    private fun run(width: Int, height: Int, dpi: Int, app: String) {
         @Suppress("DEPRECATION")
         Looper.prepareMainLooper()
         if (width == 0) return serve(0, shot = { null }, watch = {}, close = {})
-        val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3)
+        val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3, HardwareBuffer.USAGE_CPU_READ_OFTEN or HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE)
         val lock = Any()
         var last: Image? = null
         val changed = Semaphore(0)
@@ -93,24 +106,41 @@ object VirtualScreen {
         val id = display.display.displayId
         // Yoksa ayrı ekranda bir yazı alanına dokunulunca klavye kullanıcının ekranında açılır; `input text` klavye istemez.
         runCatching { hideKeyboard(id) }.onFailure { System.err.println("klavye kapatılamadı: $it") }
-        val watching = AtomicBoolean(false)
+        val watching = AtomicInteger(0) // her açılışta büyür (yeni yüzey demektir); eksiyse kapalı
         thread(isDaemon = true) {
+            var opened = 0
+            var target: Target? = null
+            var turned = -1
             // Sık değişen ekranda aradaki kareler atlanır; en son hâl hep gider.
             while (true) {
                 changed.acquire()
                 changed.drainPermits()
-                if (!watching.get()) continue
-                val jpeg = runCatching { synchronized(lock) { last?.let { small(it, display.display.rotation) } } }.getOrNull()
-                if (jpeg != null) send(FRAME, jpeg)
-                Thread.sleep(FRAME_MS)
+                val wanted = watching.get()
+                if (wanted != opened) {
+                    opened = wanted
+                    turned = -1
+                    target?.close()
+                    target = if (wanted <= 0) null else runCatching { target(app) }.onFailure { System.err.println("yüzey alınamadı: $it") }.getOrNull()
+                }
+                if (wanted <= 0) continue
+                val rotation = display.display.rotation
+                if (rotation != turned) {
+                    turned = rotation
+                    send(TURNED, byteArrayOf((rotation % 2).toByte()))
+                }
+                val drawn = synchronized(lock) { last?.let { image -> target?.let { t -> runCatching { t.draw(image, rotation) }.onFailure { System.err.println("çizilemedi: $it") } } } }
+                if (drawn == null && target == null) runCatching { synchronized(lock) { last?.let { small(it, rotation) } } }.getOrNull()?.let { send(FRAME, it) }
+                // Pencere kapanıyor ya da boyu değişiyordur; yeni yüzey gelince tarayıcı yeniden haber verir.
+                if (drawn?.isFailure == true) watching.compareAndSet(wanted, -wanted)
+                Thread.sleep(if (target == null) JPEG_MS else FRAME_MS)
             }
         }
         serve(
             id,
             shot = { synchronized(lock) { last?.let { encode(it, display.display.rotation) } } },
             watch = { on ->
-                watching.set(on)
-                if (on) changed.release()
+                watching.updateAndGet { if (on) abs(it) + 1 else -abs(it) }
+                changed.release()
             },
             close = display::release,
         )
@@ -161,7 +191,7 @@ object VirtualScreen {
 
     private fun hideKeyboard(display: Int) {
         val binder = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java).invoke(null, "window")
-        val windows = Class.forName("android.view.IWindowManager\$Stub").getMethod("asInterface", android.os.IBinder::class.java).invoke(null, binder)
+        val windows = Class.forName("android.view.IWindowManager\$Stub").getMethod("asInterface", IBinder::class.java).invoke(null, binder)
         Class.forName("android.view.IWindowManager").getMethod("setDisplayImePolicy", Int::class.java, Int::class.java).invoke(windows, display, IME_HIDE)
     }
 
@@ -184,9 +214,74 @@ object VirtualScreen {
         return ByteArrayOutputStream().also { exact.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
     }
 
+    /**
+     * İzleme penceresinin yüzeyi. Kareyi grafik birimi küçültüp doğrudan oraya çizer; sıkıştırıp yollamaktan kat kat
+     * ucuzdur. Yüzey tarayıcıdan [WatchSurfaceProvider] ile alınır.
+     */
+    private class Target(surface: Surface, private val width: Int, private val height: Int) : AutoCloseable {
+        private val node = RenderNode("kare").apply { setPosition(0, 0, this@Target.width, this@Target.height) }
+        private val renderer = HardwareRenderer().apply {
+            setSurface(surface)
+            setContentRoot(node)
+            start()
+        }
+        private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+        private val wrapped = HashMap<Long?, Bitmap>()
+
+        /** Pencere kapandıysa hata verir. */
+        fun draw(image: Image, rotation: Int) {
+            val sideways = rotation % 2 != 0
+            val scale = minOf(width / (if (sideways) image.height else image.width).toFloat(), height / (if (sideways) image.width else image.height).toFloat())
+            val fit = Matrix().apply {
+                postTranslate(-image.width / 2f, -image.height / 2f)
+                postScale(scale, scale)
+                postRotate(-90f * rotation)
+                postTranslate(width / 2f, height / 2f)
+            }
+            node.beginRecording().run {
+                drawColor(Color.BLACK)
+                drawBitmap(bitmap(image), fit, paint)
+            }
+            node.endRecording()
+            val result = renderer.createRenderRequest().setWaitForPresent(true).syncAndDraw()
+            check(result and (HardwareRenderer.SYNC_LOST_SURFACE_REWARD_IF_FOUND or HardwareRenderer.SYNC_CONTEXT_IS_STOPPED) == 0) { "yüzey yok: $result" }
+        }
+
+        /** Ekran aynı birkaç tamponu sırayla kullanır; her karede yeniden sarmak belleği ve grafik birimini boşuna yorar. */
+        private fun bitmap(image: Image): Bitmap = checkNotNull(image.hardwareBuffer).use { buffer ->
+            // Tamponun kimliği Android 14 ile geldi; eskisinde her kare yeniden sarılır.
+            val id = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) buffer.id else null
+            wrapped[id]?.let { return it }
+            if (wrapped.size >= 6) wrapped.clear()
+            checkNotNull(Bitmap.wrapHardwareBuffer(buffer, null)).also { if (id != null) wrapped[id] = it }
+        }
+
+        override fun close() = renderer.destroy()
+    }
+
+    private fun target(app: String): Target? {
+        val authority = app + WatchSurfaceProvider.SUFFIX
+        val activity = Class.forName("android.app.ActivityManager").getMethod("getService").invoke(null)
+        val calls = Class.forName("android.app.IActivityManager")
+        val token = Binder()
+        val holder = calls.getMethod("getContentProviderExternal", String::class.java, Int::class.java, IBinder::class.java, String::class.java)
+            .invoke(activity, authority, 0, token, "kopru") ?: return null
+        try {
+            val provider = holder.javaClass.getField("provider").get(holder)
+            val answer = Class.forName("android.content.IContentProvider")
+                .getMethod("call", AttributionSource::class.java, String::class.java, String::class.java, String::class.java, Bundle::class.java)
+                .invoke(provider, AttributionSource.Builder(SHELL_UID).setPackageName(SHELL).build(), authority, WatchSurfaceProvider.CALL, null, null) as Bundle? ?: return null
+            @Suppress("DEPRECATION") // yeni biçimi Android 13 ister
+            val surface = answer.getParcelable<Surface>(WatchSurfaceProvider.SURFACE)?.takeIf { it.isValid } ?: return null
+            return Target(surface, answer.getInt(WatchSurfaceProvider.WIDTH), answer.getInt(WatchSurfaceProvider.HEIGHT))
+        } finally {
+            runCatching { calls.getMethod("removeContentProviderExternalAsUser", String::class.java, IBinder::class.java, Int::class.java).invoke(activity, authority, token, 0) }
+        }
+    }
+
     private var whole: Bitmap? = null
 
-    /** İzleme penceresi için küçük kare. */
+    /** Yüzeye çizilemiyorsa: sıkıştırılmış küçük kare. */
     private fun small(image: Image, rotation: Int): ByteArray {
         val plane = image.planes[0]
         val stride = plane.rowStride / plane.pixelStride
@@ -198,10 +293,7 @@ object VirtualScreen {
             postRotate(-90f * rotation)
         }
         val part = Bitmap.createBitmap(full, 0, 0, image.width, image.height, fit, true)
-        return ByteArrayOutputStream().also {
-            part.compress(Bitmap.CompressFormat.JPEG, 72, it)
-            if (part !== full) part.recycle()
-        }.toByteArray()
+        return ByteArrayOutputStream().also { part.compress(Bitmap.CompressFormat.JPEG, 72, it) }.toByteArray()
     }
 
     /** Kabuk işleminde hazır bir uygulama ortamı yoktur; sistem bağlamı elle kurulur. */

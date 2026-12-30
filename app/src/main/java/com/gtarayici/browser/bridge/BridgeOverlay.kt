@@ -1,11 +1,11 @@
 package com.gtarayici.browser.bridge
 
-import android.animation.ObjectAnimator
 import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -14,8 +14,10 @@ import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
+import android.graphics.PorterDuff
 import android.graphics.Point
 import android.graphics.RectF
+import android.graphics.SurfaceTexture
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.SystemClock
@@ -23,18 +25,25 @@ import android.provider.Settings
 import android.view.Display
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.RoundedCorner
+import android.view.Surface
+import android.view.SurfaceControl
+import android.view.TextureView
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewOutlineProvider
 import android.view.WindowManager
+import android.widget.FrameLayout
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.drawable.toBitmap
 import com.gtarayici.browser.R
 import com.gtarayici.browser.diagnostics.Diagnostics
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import kotlin.math.abs
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -62,7 +71,7 @@ class BridgeOverlay(private val app: Context, private val scope: CoroutineScope,
     /** Ekran kapalıyken kare üretilmez. */
     private val screenState = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (watcher != null) onWatch(intent.action == Intent.ACTION_SCREEN_ON)
+            if (watcher?.visible == true) onWatch(intent.action == Intent.ACTION_SCREEN_ON)
         }
     }
 
@@ -82,16 +91,14 @@ class BridgeOverlay(private val app: Context, private val scope: CoroutineScope,
     fun openWatcher() = main {
         if (!running || !own || watcher != null) return@main
         attempt {
-            watcher = Watcher(windowContext(), ::closeWatcher)
+            watcher = Watcher(windowContext(), onWatch, ::closeWatcher)
             _watching.value = true
-            onWatch(true)
         }
     }
 
     private fun closeWatcher() {
         watcher?.remove()
         watcher = null
-        if (_watching.value) onWatch(false)
         _watching.value = false
     }
 
@@ -110,11 +117,13 @@ class BridgeOverlay(private val app: Context, private val scope: CoroutineScope,
         watcher?.pulse(TOUCH.find(text)?.groupValues?.drop(1)?.map { it.toFloatOrNull() })
     }
 
-    /** Herhangi bir iş parçacığından; çözme burada yapılır, ana iş parçacığı yalnızca çizer. */
+    /** Yüzeye doğrudan çizilemeyen telefonda gelir. Herhangi bir iş parçacığından; çözme burada yapılır, ana iş parçacığı yalnızca çizer. */
     fun frame(jpeg: ByteArray) {
         val bitmap = runCatching { BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size) }.getOrNull() ?: return
         main { watcher?.show(bitmap) }
     }
+
+    fun turned(sideways: Boolean) = main { watcher?.turned(sideways) }
 
     /** Işık, alınacak ekran görüntüsünden önce gerçekten kalkmış olmalı. */
     fun capturing(on: Boolean) {
@@ -147,7 +156,8 @@ class BridgeOverlay(private val app: Context, private val scope: CoroutineScope,
     }
 }
 
-private const val ACCENT = 0xFFFF8A3D.toInt()
+private const val ACCENT = 0xFF8B3DFF.toInt() // simgemizin moru
+private const val ACCENT_LIGHT = 0xFFC79BFF.toInt()
 
 private fun WindowManager.LayoutParams.passive() = apply {
     flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
@@ -169,15 +179,36 @@ private fun overlayParams(width: Int, height: Int) = WindowManager.LayoutParams(
 }
 
 /**
- * Kenar ışığı. Tek büyük pencere yerine dört ince şerittir: ortası tamamen boş kalır, izin pencereleri gibi "üstü örtülü"
+ * Kenar ışığı. Tek büyük pencere yerine dört şerittir: ortası tamamen boş kalır, izin pencereleri gibi "üstü örtülü"
  * dokunmayı kabul etmeyen ekranlar da denenebilir.
  */
 @RequiresApi(Build.VERSION_CODES.S)
 private class EdgeGlow(context: Context) {
     private val windows = context.getSystemService(WindowManager::class.java)
     private val thickness = (THICKNESS_DP * context.resources.displayMetrics.density).roundToInt()
+    private val corner = windows.maximumWindowMetrics.windowInsets.getRoundedCorner(RoundedCorner.POSITION_TOP_LEFT)?.radius?.takeIf { it > 0 } ?: (thickness * 2)
+
+    /** Köşenin kıvrımı üst ve alt şeridin içinde kalsın. */
+    private val cap = maxOf(thickness, corner)
     private val strips = List(4) { Strip(context, it) }
+
+    private var level = 1f
     private var hidden = false
+    private var startedAt = 0L
+    private var until = 0L
+
+    /** Soluk alır gibi parlayıp söner. Ekranın her tazelenişinde değil saniyede 15 kez değişir: gözle aynı, yükü çok az. */
+    private val breathe = object : Runnable {
+        override fun run() {
+            val now = SystemClock.uptimeMillis()
+            val phase = ((now - startedAt) % BREATH_MS) / BREATH_MS.toFloat()
+            val level = LOW + (1f - LOW) * (1f + cos(2f * PI.toFloat() * phase)) / 2f
+            // İş durunca, ışığın en kısık olduğu anda durur; sonra hiç çizim yapılmaz.
+            val rest = now > until && level < LOW + 0.03f
+            show(if (rest) LOW else level)
+            if (rest) startedAt = 0 else strips[0].postDelayed(this, TICK_MS)
+        }
+    }
 
     init {
         val screen = windows.maximumWindowMetrics.bounds
@@ -190,60 +221,115 @@ private class EdgeGlow(context: Context) {
 
     private fun place(strip: Strip): WindowManager.LayoutParams {
         val (w, h) = strip.screen.x to strip.screen.y
-        val t = thickness
         return when (strip.side) {
-            0 -> overlayParams(w, t)
-            1 -> overlayParams(w, t).apply { y = h - t }
-            2 -> overlayParams(t, h - 2 * t).apply { y = t }
-            else -> overlayParams(t, h - 2 * t).apply { x = w - t; y = t }
+            0 -> overlayParams(w, cap)
+            1 -> overlayParams(w, cap).apply { y = h - cap }
+            2 -> overlayParams(thickness, h - 2 * cap).apply { y = cap }
+            else -> overlayParams(thickness, h - 2 * cap).apply { x = w - thickness; y = cap }
         }.passive().also { strip.offset.set(it.x, it.y) }
     }
 
-    fun pulse() = strips.forEach { it.pulse() }
+    /** Araç bir iş yaptı. */
+    fun pulse() {
+        until = SystemClock.uptimeMillis() + AWAKE_MS
+        if (startedAt != 0L) return
+        startedAt = SystemClock.uptimeMillis()
+        breathe.run()
+    }
 
     fun hide(on: Boolean) {
         hidden = on
-        strips.forEach { it.visibility = if (on) View.INVISIBLE else View.VISIBLE }
+        show(level)
     }
 
-    fun remove() = strips.forEach { runCatching { windows.removeViewImmediate(it) } }
+    /** Dört şeridin saydamlığı tek işlemle, hiçbiri yeniden çizilmeden değişir. */
+    private fun show(to: Float) {
+        level = to
+        SurfaceControl.Transaction().use { change ->
+            strips.forEach { strip -> strip.light?.let { change.setAlpha(it, if (hidden) 0f else to) } }
+            change.apply()
+        }
+    }
+
+    fun remove() {
+        strips[0].removeCallbacks(breathe)
+        strips.forEach { runCatching { windows.removeViewImmediate(it) } }
+    }
 
     private inner class Strip(context: Context, val side: Int) : View(context) {
         val screen = Point()
         val offset = Point()
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
         private val rect = RectF()
-        private val fade = ObjectAnimator.ofFloat(this, ALPHA, 1f, REST).setDuration(FADE_MS)
 
         init {
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            setWillNotDraw(false)
         }
 
-        fun pulse() {
-            fade.cancel()
-            fade.start()
+        /** Işığın çizildiği katman; pencerenin altındadır, onunla birlikte yok olur. */
+        var light: SurfaceControl? = null
+            private set
+
+        private val attach = Runnable {
+            if (light != null || width == 0 || !isAttachedToWindow) return@Runnable
+            val control = SurfaceControl.Builder().setName("kopru-isik").setBufferSize(width, height).setFormat(PixelFormat.RGBA_8888).build()
+            val joined = rootSurfaceControl?.buildReparentTransaction(control)
+            if (joined == null) { // pencerenin yüzeyi henüz hazır değil
+                control.release()
+                invalidate()
+                return@Runnable
+            }
+            Surface(control).run {
+                val canvas = lockHardwareCanvas()
+                canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
+                drawLight(canvas)
+                unlockCanvasAndPost(canvas)
+                release()
+            }
+            light = control
+            joined.setVisibility(control, true).setLayer(control, 1).setAlpha(control, if (hidden) 0f else level).apply()
+        }
+
+        // Pencerenin kendisi boştur; ilk çiziminden sonra yüzeyi hazır olur.
+        override fun onDraw(canvas: Canvas) {
+            if (light == null) postDelayed(attach, 16)
+        }
+
+        override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) = drop()
+
+        override fun onDetachedFromWindow() {
+            super.onDetachedFromWindow()
+            drop()
+        }
+
+        private fun drop() {
+            val old = light ?: return
+            light = null
+            SurfaceControl.Transaction().use { it.reparent(old, null).apply() }
+            old.release()
+            invalidate()
         }
 
         /** Telefon dönünce şeritler yeni kenarlara taşınır. */
-        override fun onConfigurationChanged(newConfig: android.content.res.Configuration?) {
+        override fun onConfigurationChanged(newConfig: Configuration?) {
             super.onConfigurationChanged(newConfig)
             val now = windows.maximumWindowMetrics.bounds
             if (now.width() == screen.x && now.height() == screen.y) return
             screen.set(now.width(), now.height())
             runCatching { windows.updateViewLayout(this, place(this)) }
-            invalidate()
+            drop()
         }
 
         // Her şerit aynı çerçevenin kendi payını çizer; köşeler böylece kesintisiz birleşir.
-        override fun onDraw(canvas: Canvas) {
+        private fun drawLight(canvas: Canvas) {
             val step = thickness / RINGS.toFloat()
-            val corner = rootWindowInsets?.getRoundedCorner(android.view.RoundedCorner.POSITION_TOP_LEFT)?.radius?.toFloat() ?: (thickness * 1.5f)
             canvas.translate(-offset.x.toFloat(), -offset.y.toFloat())
             paint.strokeWidth = step + 0.6f
             for (i in 0 until RINGS) {
                 val inset = (i + 0.5f) * step
                 val strength = 1f - i / RINGS.toFloat()
-                paint.color = ACCENT
+                paint.color = ColorUtils.blendARGB(ACCENT_LIGHT, ACCENT, strength)
                 paint.alpha = (255 * strength * strength).roundToInt()
                 rect.set(inset, inset, screen.x - inset, screen.y - inset)
                 val r = (corner - inset).coerceAtLeast(step)
@@ -253,10 +339,14 @@ private class EdgeGlow(context: Context) {
     }
 
     private companion object {
-        const val THICKNESS_DP = 14f
-        const val RINGS = 14
-        const val REST = 0.45f
-        const val FADE_MS = 1_600L
+        const val THICKNESS_DP = 16f
+        const val RINGS = 16
+        const val LOW = 0.35f
+        const val BREATH_MS = 2_800L
+        const val TICK_MS = 66L
+
+        /** Son işlemden sonra soluma bu kadar sürer; araç düşünürken de çalıştığı anlaşılır. */
+        const val AWAKE_MS = 20_000L
     }
 }
 
@@ -266,7 +356,8 @@ private class EdgeGlow(context: Context) {
  */
 @RequiresApi(Build.VERSION_CODES.S)
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
-private class Watcher(context: Context, private val onClose: () -> Unit) : View(context) {
+private class Watcher(context: Context, private val onWatch: (Boolean) -> Unit, private val onClose: () -> Unit) :
+    FrameLayout(context), TextureView.SurfaceTextureListener {
     private val windows = context.getSystemService(WindowManager::class.java)
     private val density = resources.displayMetrics.density
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
@@ -274,6 +365,12 @@ private class Watcher(context: Context, private val onClose: () -> Unit) : View(
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val clip = Path()
     private val box = RectF()
+    /** Kabuk işlemi kareleri buraya kendisi çizer (bkz. WatchSurfaceProvider). */
+    private val screenView = TextureView(context).apply { isOpaque = false }
+    private var surface: Surface? = null
+
+    /** Görüntüye ihtiyaç var mı: pencere küçültülmüşse yoktur. */
+    val visible get() = surface != null
     private var frame: Bitmap? = null
     private var aspect = 1f
     private var size = 1
@@ -300,11 +397,15 @@ private class Watcher(context: Context, private val onClose: () -> Unit) : View(
             override fun getOutline(view: View, outline: Outline) = outline.setRoundRect(0, 0, view.width, view.height, radius())
         }
         clipToOutline = true
+        setWillNotDraw(false)
+        screenView.surfaceTextureListener = this
+        addView(screenView)
         val screen = windows.maximumWindowMetrics.bounds
         aspect = min(screen.width(), screen.height()) / maxOf(screen.width(), screen.height()).toFloat()
         measureWindow()
         params.x = screen.width() - params.width - dp(12)
         params.y = dp(96)
+        keepInside()
         windows.addView(this, params)
         controlsUntil = SystemClock.uptimeMillis() + CONTROLS_MS
     }
@@ -334,6 +435,7 @@ private class Watcher(context: Context, private val onClose: () -> Unit) : View(
 
     private fun relayout() {
         measureWindow()
+        screenView.visibility = if (small) GONE else VISIBLE
         runCatching { windows.updateViewLayout(this, params) }
         invalidateOutline()
         invalidate()
@@ -341,13 +443,36 @@ private class Watcher(context: Context, private val onClose: () -> Unit) : View(
 
     fun show(bitmap: Bitmap) {
         frame = bitmap
-        val now = bitmap.width / bitmap.height.toFloat()
-        if (abs(now - aspect) > 0.01f) {
-            aspect = now
-            relayout()
-        } else {
-            invalidate()
-        }
+        invalidate()
+    }
+
+    fun turned(sideways: Boolean) {
+        if (sideways == (aspect > 1f)) return
+        aspect = 1f / aspect
+        frame = null
+        relayout()
+    }
+
+    // Yüzeyin her değişimi kabuk işlemine bildirilir; o da yenisini gelip alır.
+    override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) = offer(texture, width, height)
+    override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) = offer(texture, width, height)
+    override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = Unit
+    override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
+        withdraw()
+        onWatch(false)
+        return true
+    }
+
+    private fun offer(texture: SurfaceTexture, width: Int, height: Int) {
+        withdraw()
+        surface = Surface(texture).also { WatchSurfaceProvider.current = Triple(it, width, height) }
+        onWatch(true)
+    }
+
+    private fun withdraw() {
+        WatchSurfaceProvider.current = null
+        surface?.release()
+        surface = null
     }
 
     /** [at]: dokunulan yer (x, y) ve kaydırmada bitişi; denenen ekranın kendi ölçüsüyle. */
@@ -367,19 +492,23 @@ private class Watcher(context: Context, private val onClose: () -> Unit) : View(
     }
 
     override fun onDraw(canvas: Canvas) {
+        canvas.drawColor(if (small) PANEL else Color.BLACK)
+        val shown = frame ?: return
+        if (small) return
+        box.set(0f, 0f, width.toFloat(), height.toFloat())
+        canvas.drawBitmap(shown, null, box, paint)
+    }
+
+    /** Görüntünün üstüne: dokunulan yer, düğmeler ve çerçeve. */
+    override fun dispatchDraw(canvas: Canvas) {
+        super.dispatchDraw(canvas)
         val now = SystemClock.uptimeMillis()
         val w = width.toFloat()
         val h = height.toFloat()
         val beat = 1f - ((now - pulsedAt) / PULSE_MS.toFloat()).coerceIn(0f, 1f)
         if (small) {
-            canvas.drawColor(PANEL)
             canvas.drawBitmap(icon, (w - icon.width) / 2, (h - icon.height) / 2, paint)
         } else {
-            canvas.drawColor(Color.BLACK)
-            frame?.let {
-                box.set(0f, 0f, w, h)
-                canvas.drawBitmap(it, null, box, paint)
-            }
             drawTouch(canvas, now, w)
             if (now < controlsUntil) drawControls(canvas, w)
         }
@@ -481,7 +610,7 @@ private class Watcher(context: Context, private val onClose: () -> Unit) : View(
     }
 
     /** Telefon dönünce ya da katlanınca pencere ekranda kalır. */
-    override fun onConfigurationChanged(newConfig: android.content.res.Configuration?) {
+    override fun onConfigurationChanged(newConfig: Configuration?) {
         super.onConfigurationChanged(newConfig)
         relayout()
     }

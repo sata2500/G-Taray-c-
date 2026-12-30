@@ -620,7 +620,7 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
                 val apk = BridgePolicy.quote(context.applicationInfo.sourceDir)
                 val (width, height) = if (own) (metrics.widthPixels and 1.inv()) to (metrics.heightPixels and 1.inv()) else 0 to 0
                 pipe = adb.open(
-                    "exec:CLASSPATH=$apk app_process / ${VirtualScreen::class.java.name} $width $height ${metrics.densityDpi} 2>/dev/null",
+                    "exec:CLASSPATH=$apk app_process / ${VirtualScreen::class.java.name} $width $height ${metrics.densityDpi} ${context.packageName} 2>/dev/null",
                     object : AdbPipeListener {
                         // Boru dolunca bekler; adb okuma döngüsünü tıkamamak için ayrı iş parçacığında yazılır.
                         private val writer = java.util.concurrent.Executors.newSingleThreadExecutor()
@@ -641,7 +641,11 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
                     val size = reader.readInt()
                     if (size !in 0..MAX_SHOT) return close()
                     val data = ByteArray(size).also(reader::readFully)
-                    if (kind == VirtualScreen.FRAME) overlay.frame(data) else answers.put(data)
+                    when (kind) {
+                        VirtualScreen.FRAME -> overlay.frame(data)
+                        VirtualScreen.TURNED -> overlay.turned(sideways = data.firstOrNull() == 1.toByte())
+                        else -> answers.put(data)
+                    }
                 }
             }
 
