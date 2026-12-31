@@ -156,6 +156,128 @@ patch("js/vapi-scripting.js", `    for ( const { url } of frameManager.tabDict.v
         manuallyInject(tabId, 0, entry);
 `);
 
+// Liste yenileme: telefonu ve açık sayfayı yormasın. Sayfa yüklenmeyen sakin bir an beklenir (en çok 10 dakika).
+patch("js/vapi-network.js", "const checkedPages = new Set();\n", `let lastRequest = Date.now();
+vAPI.quiet = async ( ) => {
+    const limit = Date.now() + 600000;
+    while ( Date.now() - lastRequest < 8000 && Date.now() < limit ) {
+        await new Promise(resolve => { setTimeout(resolve, 2000); });
+    }
+};
+
+const checkedPages = new Set();
+`);
+patch("js/vapi-network.js", "                if ( details.type === 'main_frame' ) {\n", "                lastRequest = Date.now();\n                if ( details.type === 'main_frame' ) {\n");
+patch("js/storage.js", "        next = 0;\n        io.updateStart({ fetchDelay, auto: true });\n", "        next = 0;\n        vAPI.quiet().then(( ) => { io.updateStart({ fetchDelay, auto: true }); });\n");
+patch("js/storage.js", "            next = 0;\n            io.updateStart(details);\n", "            next = 0;\n            µb.updateAsked = true;\n            io.updateStart(details);\n");
+patch("js/storage.js", "            }\n            this.loadFilterLists();\n        }\n        this.scheduleAssetUpdater();\n", `            }
+            (this.updateAsked ? Promise.resolve() : vAPI.quiet()).then(( ) => { this.loadFilterLists(); });
+        }
+        this.updateAsked = false;
+        this.scheduleAssetUpdater();
+`);
+// Listeler yeniden yüklenirken gizleme kuralları ve sayfa betikleri saniyelerce boş kalıyordu; o anda açılan sayfa eksik
+// korunuyordu. Ağ kuralları gibi onlar da en sonda, araya istek giremeyen tek adımda yenilenir. Listeler teker teker
+// okunur ki derlemeleri aynı anda belleğe yığılmasın.
+patch("js/storage.js", "    staticExtFilteringEngine.reset();\n    µb.selfieManager.destroy({ suspend: true });\n", "    µb.selfieManager.destroy({ suspend: true });\n");
+patch("js/storage.js", "    const loadedListKeys = [];\n    const applyCompiledFilters = (assetKey, compiled) => {", `    const loadedListKeys = [];
+    const pending = [];
+    const applyNetFilters = (assetKey, compiled) => {
+        const before = [ snfeNew.acceptedCount, snfeNew.discardedCount ];
+        let reader;
+        if ( compiled !== '' ) {
+            reader = new CompiledListReader(compiled);
+            snfeNew.fromCompiled(reader);
+        }
+        pending.push({
+            assetKey,
+            reader,
+            accepted: snfeNew.acceptedCount - before[0],
+            discarded: snfeNew.discardedCount - before[1],
+        });
+    };
+    const applyExtFilters = ({ assetKey, reader, accepted, discarded }) => {`);
+patch("js/storage.js", `        const acceptedCount = snfeNew.acceptedCount + sxfe.acceptedCount;
+        const discardedCount = snfeNew.discardedCount + sxfe.discardedCount;
+        µb.applyCompiledFilters(snfeNew, compiled, assetKey === µb.userFiltersPath);
+`, `        const acceptedCount = sxfe.acceptedCount;
+        const discardedCount = sxfe.discardedCount;
+        if ( reader !== undefined ) {
+            sxfe.fromCompiledContent(reader, {
+                skipGenericCosmetic: µb.userSettings.ignoreGenericCosmeticFilters,
+                skipCosmetic: assetKey !== µb.userFiltersPath && !µb.userSettings.parseAllABPHideFilters
+            });
+        }
+`);
+patch("js/storage.js", `            entry.entryCount = snfeNew.acceptedCount + sxfe.acceptedCount -
+                acceptedCount;
+            entry.entryUsedCount = entry.entryCount -
+                (snfeNew.discardedCount + sxfe.discardedCount - discardedCount);
+`, `            entry.entryCount = accepted + sxfe.acceptedCount - acceptedCount;
+            entry.entryUsedCount = entry.entryCount -
+                (discarded + sxfe.discardedCount - discardedCount);
+`);
+patch("js/storage.js", `        toLoad.push(
+            µb.getCompiledFilterList(assetKey).then(details => {
+                applyCompiledFilters(details.assetKey, details.content);
+            })
+        );
+`, `        const details = await µb.getCompiledFilterList(assetKey);
+        applyNetFilters(details.assetKey, details.content);
+        await new Promise(resolve => { setTimeout(resolve, 0); });
+`);
+patch("js/storage.js", `            toLoad.push(
+                µb.applyCompiledFilters(snfeNew, µb.inMemoryFiltersCompiled, true)
+            );
+`, "            applyNetFilters(µb.userFiltersPath, µb.inMemoryFiltersCompiled);\n");
+patch("js/storage.js", `    await Promise.all(toLoad);
+`, "");
+patch("js/storage.js", `    // Build a complete list of assets to pull first
+    const toLoad = [];
+`, "");
+patch("js/storage.js", "    snfeNew.freeze();\n    µb.staticNetFilteringEngine = snfeNew;\n", `    snfeNew.freeze();
+    staticExtFilteringEngine.reset();
+    while ( pending.length !== 0 ) { applyExtFilters(pending.shift()); }
+    µb.staticNetFilteringEngine = snfeNew;
+    µb.onSettled?.();
+`);
+// Hazır durum dosyası, yenisi yazılana kadar silinmez: uygulama o arada kapanırsa sonraki açılış eskisiyle hemen
+// başlar, listeler arkadan yenilenir. (Önceden bütün listeler baştan yüklenir, ilk sayfa saniyelerce beklerdi.)
+patch("js/storage.js", `            io.remove(/^selfie\\/static/, options);
+`, `            if ( options.janitor || options.purge ) {
+                io.remove(/^selfie\\/static/, options);
+            } else {
+                io.toCache('selfie/dirty', '1');
+            }
+`);
+patch("js/storage.js", "        ubolog('Filtering engine selfie not available');\n        destroy();\n", "        ubolog('Filtering engine selfie not available');\n        destroy({ purge: true });\n");
+patch("js/storage.js", "            return r.every(v => v);\n", `            if ( r.every(v => v) === false ) { return false; }
+            if ( await io.fromCache('selfie/dirty') === '1' ) {
+                µb.isReadyPromise.then(( ) => vAPI.quiet()).then(( ) => {
+                    if ( µb.selfieIsInvalid === false ) { µb.loadFilterLists(); }
+                });
+            }
+            return true;
+`);
+patch("js/storage.js", "        µb.selfieIsInvalid = false;\n        ubolog('Filtering engine selfie created');\n", `        await io.remove('selfie/dirty');
+        µb.selfieIsInvalid = false;
+        ubolog('Filtering engine selfie created');
+        µb.onSettled?.();
+`);
+
+// Hazır durum dosyası ve derlenmiş listeler iki ayrı veritabanına yazılıyordu. İkisi de kaynak listelerden yeniden
+// üretilebilir; yalnızca hızlı olana yazılır (yarı yarıya az disk yazımı ve bellek). Eskiden yazılan kopyalar silinir.
+patch("js/cachestorage.js", `                await Promise.all([
+                    cacheAPIs[fastCache].set(rawbin, serializedbin),
+                    extensionStorage.set(serializedbin),
+                ]);
+`, `                const single = keys.filter(key => /^cache\\/(?:selfie\\/static|compiled\\/)/.test(key));
+                await cacheAPIs[fastCache].set(rawbin, serializedbin);
+                for ( const key of single ) { delete serializedbin[key]; }
+                if ( single.length !== 0 ) { await extensionStorage.remove(single); }
+                if ( single.length !== keys.length ) { await extensionStorage.set(serializedbin); }
+`);
+
 // Sayfa betiğinin kabuğu da kaynak metninden kurulur; paketleyici boşlukları değiştirdiği için yer tutucular esnek aranır.
 patch("js/vapi-scripting.js", "/\\(function isolatedCode\\(\\)\\{\\}\\)\\(\\);/", "/\\(function isolatedCode\\(\\)\\s*\\{\\s*\\}\\)\\(\\);/");
 patch("js/vapi-scripting.js", "/\\(function earlyBailoutCode\\(\\)\\{\\}\\)\\(\\);/", "/\\(function earlyBailoutCode\\(\\)\\s*\\{\\s*\\}\\)\\(\\);/");

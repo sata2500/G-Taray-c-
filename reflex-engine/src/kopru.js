@@ -18,6 +18,20 @@ const NATIVE_APP = 'gtreflex';
 µb.hiddenSettingsDefault.selfieDelayInSeconds = 12;
 µb.hiddenSettings.selfieDelayInSeconds = 12;
 
+// Listeler yenilendikten sonra derlemenin geçici belleği (200 MB'ı aşabilir) her zaman hemen toplanmıyordu: motor buna
+// ayrılan bellek arttıkça karar verir, iş bitince ise yeni ayırma olmaz. Hiç dokunulmadığı için gerçekte yer tutmayan
+// kısa ömürlü ayırmalar, toplamanın zamanının geldiğini fark ettirir.
+µb.onSettled = async ( ) => {
+    for ( let i = 0; i < 8; i++ ) {
+        await new Promise(resolve => { setTimeout(resolve, 300); });
+        try {
+            if ( new ArrayBuffer(48 << 20).byteLength === 0 ) { return; }
+        } catch {
+            return;
+        }
+    }
+};
+
 /** Uygulamadaki anahtarların karşılığı olan listeler. */
 const GROUPS = {
     annoyances: ['ublock-annoyances', 'adguard-popup-overlays', 'easylist-newsletters', 'easylist-notifications', 'easylist-chat'],

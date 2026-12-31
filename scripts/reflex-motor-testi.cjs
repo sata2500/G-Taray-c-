@@ -99,7 +99,7 @@ function stub(manifest) {
     const youtube = codes.filter((c) => c && c.includes("youtube.com")).join("\n");
     let syntax = "";
     for (const code of codes) try { new Function(code); } catch (e) { syntax = e.message; }
-    check("sayfa betikleri", youtube.length > 5000 && !syntax, `${codes.length} betik, YouTube ${youtube.length} bayt ${syntax}`);
+    check("sayfa betikleri", youtube.length > 170000 && !syntax, `${codes.length} betik, YouTube ${youtube.length} bayt ${syntax}`);
     const defined = new Set([...youtube.matchAll(/(?:function|class)\s+([A-Za-z_$][\w$]*)/g)].map((m) => m[1]));
     const missing = [...new Set([...youtube.matchAll(/\b(safeSelf|proxyApplyFn|matchObjectPropertiesFn|JSONPath|ArglistParser|\w+Fn)\(/g)].map((m) => m[1]))].filter((n) => !defined.has(n));
     check("betik bağımlılıkları", missing.length === 0, missing.join(", "));
