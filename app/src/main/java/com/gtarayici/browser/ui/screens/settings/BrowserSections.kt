@@ -40,6 +40,8 @@ import com.gtarayici.browser.R
 import com.gtarayici.browser.widget.SearchWidget
 import androidx.compose.material.icons.rounded.Widgets
 import com.gtarayici.browser.components
+import com.gtarayici.browser.ui.components.icon
+import com.gtarayici.browser.ui.components.label
 import com.gtarayici.browser.links.AppLinksMode
 import com.gtarayici.browser.search.CustomSearch
 import com.gtarayici.browser.search.SearchEngine
@@ -118,7 +120,7 @@ internal fun searchSections(actions: SettingsActions): List<SettingSection> {
 }
 
 @Composable
-internal fun appearanceSections(): List<SettingSection> {
+internal fun appearanceSections(actions: SettingsActions): List<SettingSection> {
     val components = LocalContext.current.components
     val settings = components.settings
     val theme by settings.theme.collectAsState()
@@ -127,6 +129,7 @@ internal fun appearanceSections(): List<SettingSection> {
     val zoom by settings.textZoom.collectAsState()
     val feed by components.feed.prefs.enabled.collectAsState()
     val hints by settings.contextualHints.collectAsState()
+    val button by settings.toolbarButton.collectAsState()
     return listOf(
         SettingSection(
             stringResource(R.string.section_colors),
@@ -162,6 +165,12 @@ internal fun appearanceSections(): List<SettingSection> {
                         Text(stringResource(R.string.text_zoom_sample), style = style, fontSize = style.fontSize * (TextZoom.CHOICES[index] / 100f), lineHeight = style.lineHeight * (TextZoom.CHOICES[index] / 100f))
                     },
                 ) { settings.setTextZoom(TextZoom.CHOICES[it]) },
+            ),
+        ),
+        SettingSection(
+            stringResource(R.string.section_toolbar),
+            listOf(
+                SettingItem.Choice(stringResource(R.string.toolbar_button), stringResource(button.label), button.icon) { actions.open(SettingsDialog.TOOLBAR_BUTTON) },
             ),
         ),
         SettingSection(

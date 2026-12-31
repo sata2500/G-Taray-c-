@@ -48,6 +48,33 @@ class ReadingController(
         }
     }
 
+    /** Sayfayı olduğu gibi (resimleri ve düzeniyle) saklar; sonra internetsiz açılır. */
+    fun savePage() {
+        onStart()
+        val tab = tab() ?: return
+        val session = tab.engineState.engineSession ?: return
+        val url = (tab as? mozilla.components.browser.state.state.TabSessionState)?.readerState?.takeIf { it.active }?.activeUrl ?: tab.content.url
+        val title = tab.content.title
+        messenger.info(UiText.res(R.string.saved_page_working))
+        components.applicationScope.launch {
+            val pages = components.savedPages
+            val temp = pages.newTemp()
+            val started = System.currentTimeMillis()
+            val page = if (components.resourceScanner.savePage(session, temp)) pages.add(temp, url, title) else null
+            if (page == null) {
+                temp.delete()
+                Diagnostics.log("sayfa saklanamadı", "sayfa")
+                messenger.error(UiText.res(R.string.saved_page_failed))
+            } else {
+                Diagnostics.log("sayfa saklandı (${page.bytes / 1024} KB, ${System.currentTimeMillis() - started} ms)", "sayfa")
+                messenger.success(
+                    UiText.res(R.string.saved_page_done, android.text.format.Formatter.formatShortFileSize(activity, page.bytes)),
+                    MessageAction(UiText.res(R.string.reading_open_list)) { openReadingList() },
+                )
+            }
+        }
+    }
+
     fun readAloud() {
         onStart()
         val tab = tab() ?: return

@@ -97,6 +97,9 @@ class BrowserController private constructor(
         vaultOpenId = itemId
         open(Overlay.VAULT)
     }
+    var fireOpen: Boolean
+        get() = ctx.ui.fireOpen
+        set(value) { ctx.ui.fireOpen = value }
     var profileSwitcherOpen: Boolean
         get() = ctx.ui.profileSwitcherOpen
         set(value) { ctx.ui.profileSwitcherOpen = value }
@@ -292,6 +295,7 @@ class BrowserController private constructor(
             downloadPrompt != null -> downloadPrompt?.onCancel?.invoke()
             readerControls.open -> readerControls.hideControls()
             translateOpen -> translateOpen = false
+            fireOpen -> fireOpen = false
             profileSwitcherOpen -> profileSwitcherOpen = false
             youtubeUrl != null -> youtubeUrl = null
             overlay != Overlay.NONE -> backFromOverlay()
@@ -303,6 +307,21 @@ class BrowserController private constructor(
             else -> return false
         }
         return true
+    }
+
+    /** Adres çubuğunda kullanıcının seçtiği düğme. */
+    fun runToolbarButton(button: com.gtarayici.browser.settings.ToolbarButton, bookmarked: Boolean = false) {
+        when (button) {
+            com.gtarayici.browser.settings.ToolbarButton.NONE -> Unit
+            com.gtarayici.browser.settings.ToolbarButton.RELOAD -> reloadOrStop()
+            com.gtarayici.browser.settings.ToolbarButton.HOME -> selectedTab?.let { if (it.content.url != HOME_URL) components.sessionUseCases.loadUrl(HOME_URL, it.id) }
+            com.gtarayici.browser.settings.ToolbarButton.NEW_TAB -> newTab(selectedTab?.content?.private == true)
+            com.gtarayici.browser.settings.ToolbarButton.SHARE -> share()
+            com.gtarayici.browser.settings.ToolbarButton.BOOKMARK -> toggleBookmark(bookmarked)
+            com.gtarayici.browser.settings.ToolbarButton.SAVE_PAGE -> reading.savePage()
+            com.gtarayici.browser.settings.ToolbarButton.READ_ALOUD -> reading.readAloud()
+            com.gtarayici.browser.settings.ToolbarButton.FIRE -> fireOpen = true
+        }
     }
 
     /**

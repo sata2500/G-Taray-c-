@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "G-Tarayıcı Yardımcısı",
-  "version": "2.23.0",
-  "description": "Arka planda oynatma, medya kontrolleri, video konumu (resim içinde resim), SponsorBlock, sayfadaki indirilebilir öğelerin taranması, oynayan videonun algılanması, veri tasarrufu başlığı ve yalnızca gizli sekmelerde VPN ve Tor, oynatıcıdan video kaydı, videonun uygulamanın oynatıcısında açılması, kullanıcının seçtiği bölümlerin gizlenmesi, AMP yerine asıl sayfanın açılması.",
+  "version": "2.24.0",
+  "description": "Arka planda oynatma, medya kontrolleri, video konumu (resim içinde resim), SponsorBlock, sayfadaki indirilebilir öğelerin taranması, oynayan videonun algılanması, veri tasarrufu başlığı ve yalnızca gizli sekmelerde VPN ve Tor, oynatıcıdan video kaydı, videonun uygulamanın oynatıcısında açılması, kullanıcının seçtiği bölümlerin gizlenmesi, AMP yerine asıl sayfanın açılması, akıllı önbellek kuralları ve sayfanın olduğu gibi çevrimdışı saklanması.",
   "browser_specific_settings": {
     "gecko": {
       "id": "helper@gtarayici.app"
@@ -10,11 +10,13 @@
   },
   "permissions": [
     "nativeMessaging",
+    "cookies",
     "nativeMessagingFromContent",
     "geckoViewAddons",
     "declarativeNetRequest",
     "proxy",
     "webRequest",
+    "webRequestBlocking",
     "webNavigation",
     "<all_urls>",
     "https://sponsor.ajay.app/*"
@@ -23,6 +25,7 @@
     "scripts": [
       "sniffer.js",
       "filters-background.js",
+      "cache.js",
       "background.js"
     ]
   },
@@ -98,5 +101,14 @@
       "run_at": "document_idle",
       "all_frames": true
     }
-  ]
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "akilli-onbellek",
+        "enabled": true,
+        "path": "cache-rules.json"
+      }
+    ]
+  }
 }

@@ -226,6 +226,10 @@ class GTarayiciApplication : Application() {
             }
             val waited = android.os.SystemClock.uptimeMillis() - started
             if (waited > 300) com.gtarayici.browser.diagnostics.Diagnostics.log("sekmeler $waited ms beklendi (eklentiler/VPN)", "açılış")
+            if (components.settings.wipeOnExit.value && components.wiper.closedByUser()) {
+                kotlinx.coroutines.withContext(Dispatchers.IO) { components.sessionStorage.clear() }
+                components.wiper.wipe()
+            }
             try {
                 components.privateTabs.restore()
                 components.tabsUseCases.restore(components.sessionStorage)

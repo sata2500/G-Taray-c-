@@ -8,6 +8,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+/** Adres çubuğunun sağındaki, kullanıcının seçtiği düğme. */
+enum class ToolbarButton { NONE, RELOAD, HOME, NEW_TAB, SHARE, BOOKMARK, SAVE_PAGE, READ_ALOUD, FIRE }
+
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 /** Gizli sekmelerin görünümü: temanız korunup yalnız vurgular mor, tümü koyu mor ya da hiç renk değişmez. */
@@ -27,7 +30,7 @@ enum class PrivateTabsKeep(val minutes: Long?) {
 }
 
 /** Menünün ana ızgarasında varsayılan olarak duran öğeler (en sık kullanılanlar). */
-const val DEFAULT_MENU_PINS = "find,desktop,save_later,read_aloud,new_tab,private_tab,bookmarks,history,downloads,reading,vpn,vault"
+const val DEFAULT_MENU_PINS = "find,save_page,save_later,read_aloud,new_tab,private_tab,bookmarks,history,downloads,reading,vpn,fire"
 
 /** Veri tasarrufu: kapalı, ölçülü/yavaş bağlantıda kendiliğinden ya da her zaman açık. */
 enum class DataSaverMode { OFF, AUTO, ON }
@@ -123,6 +126,8 @@ class AppSettings(context: Context) {
     private val autoUpdatePref = bool("auto_update_check", true)
     private val videoDownloadButtonPref = bool("video_download_button", true)
     private val pullToRefreshPref = bool("pull_to_refresh", true)
+    private val toolbarButtonPref = enum("toolbar_button", ToolbarButton.NONE)
+    private val wipeOnExitPref = bool("wipe_on_exit", false)
     private val toolbarSwipePref = bool("toolbar_swipe_tabs", true)
     private val unloadTabsPref = bool("unload_inactive_tabs", true)
     private val hideToolbarPref = bool("hide_toolbar_on_scroll", true)
@@ -132,6 +137,7 @@ class AppSettings(context: Context) {
     private val dataSaverPref = enum("data_saver", DataSaverMode.AUTO)
     private val dataSaverImagesPref = bool("data_saver_block_images", false)
     private val cacheSizePref = enum("cache_size", CacheSize.MB_512)
+    private val smartCachePref = bool("smart_cache", true)
     private val savePasswordsPref = bool("save_passwords", true)
     private val autofillPasswordsPref = bool("autofill_passwords", true)
     private val textZoomPref = int("text_zoom", 100)
@@ -184,6 +190,9 @@ class AppSettings(context: Context) {
     val autoUpdateCheck get() = autoUpdatePref.flow
     val videoDownloadButton get() = videoDownloadButtonPref.flow
     val pullToRefresh get() = pullToRefreshPref.flow
+    val toolbarButton get() = toolbarButtonPref.flow
+    /** Uygulama kullanıcı tarafından kapatılınca tarama verileri silinir. */
+    val wipeOnExit get() = wipeOnExitPref.flow
     val toolbarSwipeTabs get() = toolbarSwipePref.flow
     val unloadInactiveTabs get() = unloadTabsPref.flow
     val hideToolbarOnScroll get() = hideToolbarPref.flow
@@ -193,6 +202,9 @@ class AppSettings(context: Context) {
     val dataSaver get() = dataSaverPref.flow
     val dataSaverBlockImages get() = dataSaverImagesPref.flow
     val cacheSize get() = cacheSizePref.flow
+
+    /** Sayfaların durağan parçaları önbellekten hemen gelir, tazelenmesi arkada yapılır. */
+    val smartCache get() = smartCachePref.flow
     val savePasswords get() = savePasswordsPref.flow
     val autofillPasswords get() = autofillPasswordsPref.flow
     /** Sayfalardaki yazıların genel boyutu (yüzde); siteye özel boyut bunu geçersiz kılar. */
@@ -275,6 +287,8 @@ class AppSettings(context: Context) {
     fun setAutoUpdateCheck(value: Boolean) = autoUpdatePref.set(value)
     fun setVideoDownloadButton(value: Boolean) = videoDownloadButtonPref.set(value)
     fun setPullToRefresh(value: Boolean) = pullToRefreshPref.set(value)
+    fun setToolbarButton(value: ToolbarButton) = toolbarButtonPref.set(value)
+    fun setWipeOnExit(value: Boolean) = wipeOnExitPref.set(value)
     fun setToolbarSwipeTabs(value: Boolean) = toolbarSwipePref.set(value)
     fun setUnloadInactiveTabs(value: Boolean) = unloadTabsPref.set(value)
     fun setHideToolbarOnScroll(value: Boolean) = hideToolbarPref.set(value)
@@ -284,6 +298,7 @@ class AppSettings(context: Context) {
     fun setDataSaver(value: DataSaverMode) = dataSaverPref.set(value)
     fun setDataSaverBlockImages(value: Boolean) = dataSaverImagesPref.set(value)
     fun setCacheSize(value: CacheSize) = cacheSizePref.set(value)
+    fun setSmartCache(value: Boolean) = smartCachePref.set(value)
     fun setSavePasswords(value: Boolean) = savePasswordsPref.set(value)
     fun setAutofillPasswords(value: Boolean) = autofillPasswordsPref.set(value)
     fun setTextZoom(value: Int) = textZoomPref.set(value)

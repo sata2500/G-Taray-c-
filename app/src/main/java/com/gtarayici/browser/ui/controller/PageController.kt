@@ -84,7 +84,7 @@ class PageController(private val ctx: ControllerContext, private val tabs: TabAc
 
     /** Sekmenin asıl adresi: okuma görünümünde eklentinin iç sayfası değil, okunan yazının adresi. */
     private fun addressOf(tab: mozilla.components.browser.state.state.TabSessionState): String =
-        tab.readerState.activeUrl?.takeIf { tab.readerState.active } ?: tab.content.url
+        tab.readerState.activeUrl?.takeIf { tab.readerState.active } ?: components.savedPages.opened(tab.content.url)?.url ?: tab.content.url
 
     override fun share() {
         val tab = ctx.selectedTab ?: return
@@ -122,8 +122,8 @@ class PageController(private val ctx: ControllerContext, private val tabs: TabAc
         // Menü kapandığı için işlemin sonucu bir mesajla gösterilir; kaldırma "Geri al" ile geri alınabilir.
         components.applicationScope.launch(Dispatchers.IO) {
             if (isBookmarked) {
-                val removed = dao.list(profileId).firstOrNull { it.url == tab.content.url }
-                dao.deleteByUrl(profileId, tab.content.url)
+                val removed = dao.list(profileId).firstOrNull { it.url == addressOf(tab) }
+                dao.deleteByUrl(profileId, addressOf(tab))
                 if (removed != null) {
                     ctx.messenger.undoable(UiText.res(R.string.bookmark_removed), UNDO_BOOKMARK_KEY) {
                         components.applicationScope.launch(Dispatchers.IO) { dao.upsert(removed) }
@@ -136,8 +136,8 @@ class PageController(private val ctx: ControllerContext, private val tabs: TabAc
                 dao.upsert(
                     Bookmark(
                         profileId = profileId,
-                        url = tab.content.url,
-                        title = tab.content.title.ifBlank { UrlInput.host(tab.content.url) },
+                        url = addressOf(tab),
+                        title = tab.content.title.ifBlank { UrlInput.host(addressOf(tab)) },
                     ),
                 )
             }

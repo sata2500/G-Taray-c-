@@ -4,6 +4,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -12,6 +13,7 @@ import kotlinx.coroutines.flow.map
 import com.gtarayici.browser.player.Subtitle
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.concept.engine.EngineSession
@@ -197,7 +199,10 @@ class ResourceScanner(private val store: BrowserStore, private val scope: Corout
 
     private val handler = object : MessageHandler {
         override fun onPortDisconnected(port: Port) {
-            port.engineSession?.let { onPicker?.invoke(it, null) }
+            port.engineSession?.let { session ->
+                onPicker?.invoke(session, null)
+                pages.values.filter { it.session === session }.forEach { it.result.complete(false) }
+            }
         }
 
         override fun onPortMessage(message: Any, port: Port) {
@@ -207,6 +212,7 @@ class ResourceScanner(private val store: BrowserStore, private val scope: Corout
                 "media-found" -> port.engineSession?.let { session ->
                     _detected.update { it + (session to Detected(json.optInt("count"), json.optString("page"))) }
                 }
+                "page-part", "page-end" -> onPagePart(json)
                 "picker" -> port.engineSession?.let { onPicker?.invoke(it, json) }
                 "article" -> articles.remove(json.optInt("id"))?.complete(json.optJSONObject("article"))
             }
@@ -223,6 +229,38 @@ class ResourceScanner(private val store: BrowserStore, private val scope: Corout
         articles[id] = result
         port.postMessage(JSONObject().put("type", "article").put("id", id))
         return withTimeoutOrNull(TIMEOUT_MS) { result.await() }.also { articles.remove(id) }
+    }
+
+    private class PageSave(val session: EngineSession, val out: java.io.Writer, val result: CompletableDeferred<Boolean>)
+
+    private val pages = ConcurrentHashMap<Int, PageSave>()
+
+    /** Parçalar geldiği sırayla, arayüzü bekletmeden yazılır. */
+    private val writer = Dispatchers.IO.limitedParallelism(1)
+
+    /** Sayfayı olduğu gibi [file] dosyasına yazdırır; sayfa yanıt vermezse ya da kayıt yarıda kalırsa false. */
+    suspend fun savePage(session: EngineSession, file: java.io.File): Boolean {
+        val helper = extension ?: return false
+        register(session)
+        val port = helper.getConnectedPort(APP, session) ?: return false
+        val id = ids.incrementAndGet()
+        val save = PageSave(session, withContext(Dispatchers.IO) { file.bufferedWriter() }, CompletableDeferred())
+        pages[id] = save
+        port.postMessage(JSONObject().put("type", "save-page").put("id", id))
+        val done = withTimeoutOrNull(SAVE_TIMEOUT_MS) { save.result.await() } == true
+        pages.remove(id)
+        val closed = withContext(writer) { runCatching { save.out.close() }.isSuccess }
+        return done && closed && file.length() > 0
+    }
+
+    private fun onPagePart(json: JSONObject) {
+        val save = pages[json.optInt("id")] ?: return
+        if (json.optString("type") == "page-part") {
+            val text = json.optString("text")
+            scope.launch(writer) { runCatching { save.out.write(text) }.onFailure { save.result.complete(false) } }
+        } else {
+            scope.launch(writer) { save.result.complete(json.optInt("length") > 0) }
+        }
     }
 
     /** Yardımcı eklenti kurulunca çağrılır. */
@@ -259,5 +297,6 @@ class ResourceScanner(private val store: BrowserStore, private val scope: Corout
     private companion object {
         const val APP = "gtResources"
         const val TIMEOUT_MS = 5_000L
+        const val SAVE_TIMEOUT_MS = 70_000L
     }
 }

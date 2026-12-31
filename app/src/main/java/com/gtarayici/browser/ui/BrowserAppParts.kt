@@ -85,7 +85,7 @@ internal fun OverlayPage(
     when (page) {
         Overlay.NONE -> Unit
         Overlay.SEARCH -> SearchScreen(
-            initialUrl = pageUrl.orEmpty(),
+            initialUrl = pageUrl?.let { components.savedPages.opened(it)?.url ?: it }.orEmpty(),
             private = private,
             engine = searchEngine,
             onSubmit = { controller.submit(it) },
@@ -156,6 +156,7 @@ internal fun OverlayPage(
         Overlay.GUIDE -> com.gtarayici.browser.ui.screens.GuideScreen(controller, onBack = { controller.backFromOverlay() })
         Overlay.READING -> com.gtarayici.browser.ui.screens.ReadingListScreen(
             onOpenUrl = { controller.loadUrl(it, inNewTab = true) },
+            onOpenPage = { page -> controller.loadUrl(components.savedPages.address(page), inNewTab = true) },
             onSpeak = { article, from -> controller.reading.speak(article, from) },
             onBack = { controller.backFromOverlay() },
         )
@@ -284,6 +285,13 @@ internal fun BrowserSheets(controller: BrowserController, menuState: () -> MenuS
                 }
         }
         MenuSheet(state = menuState().copy(extensionActions = extensionActions), controller = controller)
+    }
+    if (controller.fireOpen) {
+        com.gtarayici.browser.ui.components.FireSheet(
+            currentUrl = controller.selectedTab?.content?.url,
+            onConfirm = { controller.fireOpen = false; controller.clearBrowsingData() },
+            onDismiss = { controller.fireOpen = false },
+        )
     }
     if (controller.profileSwitcherOpen) ProfileSwitcherSheet(controller)
     if (controller.installDialogOpen) InstallAppDialog(controller, installable = installable)

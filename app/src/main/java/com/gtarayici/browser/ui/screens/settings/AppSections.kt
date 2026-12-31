@@ -4,7 +4,9 @@ import android.text.format.Formatter
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Autorenew
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.DataSaverOn
@@ -54,6 +56,8 @@ internal fun storageSections(actions: SettingsActions): List<SettingSection> {
     val mode by settings.dataSaver.collectAsState()
     val images by settings.dataSaverBlockImages.collectAsState()
     val cacheSize by settings.cacheSize.collectAsState()
+    val smart by settings.smartCache.collectAsState()
+    val saved by components.cacheStats.totals.collectAsState()
     val link by components.dataSaver.link.collectAsState()
     // Önbellek boyutu temizlemeden sonra yeniden ölçülsün diye sürüm sayacı.
     var cacheVersion by remember { mutableIntStateOf(0) }
@@ -78,6 +82,20 @@ internal fun storageSections(actions: SettingsActions): List<SettingSection> {
             ),
         ),
         SettingSection(
+            stringResource(R.string.smart_cache_section),
+            listOfNotNull(
+                SettingItem.Toggle(stringResource(R.string.smart_cache), stringResource(R.string.smart_cache_summary), Icons.Rounded.Bolt, smart) { settings.setSmartCache(it) },
+                if (saved.files > 0) {
+                    SettingItem.Info(
+                        stringResource(R.string.smart_cache_stats, saved.percent),
+                        stringResource(R.string.smart_cache_stats_summary, saved.hits, saved.files, Formatter.formatShortFileSize(context, saved.bytes)),
+                        Icons.Rounded.Speed,
+                    )
+                } else null,
+                SettingItem.Choice(stringResource(R.string.settings_cache_size), cacheSizeLabel(cacheSize), Icons.Rounded.Storage) { actions.open(SettingsDialog.CACHE_SIZE) },
+            ),
+        ),
+        SettingSection(
             stringResource(R.string.section_delete),
             listOf(
                 SettingItem.Action(stringResource(R.string.settings_clear_data), stringResource(R.string.settings_clear_data_summary), Icons.Rounded.CleaningServices) {
@@ -92,11 +110,11 @@ internal fun storageSections(actions: SettingsActions): List<SettingSection> {
                         Engine.BrowsingData.allCaches(),
                         onSuccess = {
                             cacheVersion++
+                            components.cacheStats.reset()
                             components.messenger.success(UiText.res(R.string.settings_cache_cleared))
                         },
                     )
                 },
-                SettingItem.Choice(stringResource(R.string.settings_cache_size), cacheSizeLabel(cacheSize), Icons.Rounded.Storage) { actions.open(SettingsDialog.CACHE_SIZE) },
             ),
         ),
     )

@@ -1,0 +1,162 @@
+[
+ {
+  "id": 1,
+  "priority": 1,
+  "condition": {
+   "resourceTypes": [
+    "image"
+   ],
+   "regexFilter": "^[^?#]*\\.(?:png|jpe?g|webp|avif|gif|svg|ico)(?:[?#]|$)",
+   "isUrlFilterCaseSensitive": false
+  },
+  "action": {
+   "type": "modifyHeaders",
+   "responseHeaders": [
+    {
+     "header": "Cache-Control",
+     "operation": "append",
+     "value": "stale-while-revalidate=604800"
+    }
+   ]
+  }
+ },
+ {
+  "id": 2,
+  "priority": 1,
+  "condition": {
+   "resourceTypes": [
+    "font",
+    "stylesheet",
+    "script",
+    "image"
+   ],
+   "regexFilter": "^[^?#]*\\.(?:woff2?|ttf|otf)(?:[?#]|$)",
+   "isUrlFilterCaseSensitive": false
+  },
+  "action": {
+   "type": "modifyHeaders",
+   "responseHeaders": [
+    {
+     "header": "Cache-Control",
+     "operation": "append",
+     "value": "stale-while-revalidate=2592000"
+    }
+   ]
+  }
+ },
+ {
+  "id": 3,
+  "priority": 1,
+  "condition": {
+   "resourceTypes": [
+    "stylesheet",
+    "script"
+   ],
+   "regexFilter": "^[^?#]*\\.(?:css|js|mjs)(?:[?#]|$)",
+   "isUrlFilterCaseSensitive": false
+  },
+  "action": {
+   "type": "modifyHeaders",
+   "responseHeaders": [
+    {
+     "header": "Cache-Control",
+     "operation": "append",
+     "value": "stale-while-revalidate=86400"
+    }
+   ]
+  }
+ },
+ {
+  "id": 4,
+  "priority": 2,
+  "condition": {
+   "resourceTypes": [
+    "stylesheet",
+    "script"
+   ],
+   "regexFilter": "^[^?#]*\\.(?:css|js|mjs)\\?(?:[^#]*&)?(?:v|ver|version|hash|h|rev|cb)=[\\w.\\-]{2,}(?:[&#]|$)",
+   "isUrlFilterCaseSensitive": false
+  },
+  "action": {
+   "type": "modifyHeaders",
+   "responseHeaders": [
+    {
+     "header": "Cache-Control",
+     "operation": "append",
+     "value": "stale-while-revalidate=2592000"
+    }
+   ]
+  }
+ },
+ {
+  "id": 5,
+  "priority": 3,
+  "condition": {
+   "resourceTypes": [
+    "stylesheet",
+    "script",
+    "font"
+   ],
+   "regexFilter": "^[^?#]*[._/\\-](?=[a-z]*\\d)(?=\\d*[a-f])[0-9a-f]{8,64}(?=[._/\\-])[^?#]*\\.(?:css|js|mjs|woff2?|ttf|otf)(?:[?#]|$)",
+   "isUrlFilterCaseSensitive": false
+  },
+  "action": {
+   "type": "modifyHeaders",
+   "responseHeaders": [
+    {
+     "header": "Cache-Control",
+     "operation": "append",
+     "value": "max-age=31536000, immutable"
+    }
+   ]
+  }
+ },
+ {
+  "id": 6,
+  "priority": 1,
+  "condition": {
+   "resourceTypes": [
+    "image"
+   ],
+   "requestDomains": [
+    "avatars.githubusercontent.com",
+    "pbs.twimg.com",
+    "abs.twimg.com",
+    "yt3.ggpht.com",
+    "yt3.googleusercontent.com",
+    "lh3.googleusercontent.com",
+    "encrypted-tbn0.gstatic.com",
+    "images.unsplash.com",
+    "i.scdn.co",
+    "mosaic.scdn.co"
+   ]
+  },
+  "action": {
+   "type": "modifyHeaders",
+   "responseHeaders": [
+    {
+     "header": "Cache-Control",
+     "operation": "append",
+     "value": "stale-while-revalidate=604800"
+    }
+   ]
+  }
+ },
+ {
+  "id": 7,
+  "priority": 10,
+  "condition": {
+   "regexFilter": "captcha|verify|qr[-_]?code",
+   "isUrlFilterCaseSensitive": false,
+   "resourceTypes": [
+    "image",
+    "script",
+    "stylesheet",
+    "font"
+   ]
+  },
+  "action": {
+   "type": "allow"
+  }
+ }
+]

@@ -46,12 +46,17 @@ HATA AYIKLAMA
   reverse 8080 [yerel]         bu bilgisayardaki sunucuyu telefonun http://127.0.0.1:8080 adresinde açar
   adb                          adb kuruluysa cihazı 127.0.0.1 üzerinden ona da tanıtır
 
-Aynı anda tek komut verin. "Yazı" büyük/küçük harfe bakmaz; /.../ arasına yazılırsa düzenli ifadedir.
+RAPOR
+  rapor [dosya.html]           bu oturumda yapılanlar: komutlar, sonuçları ve ekran görüntüleri tek dosyada. Yazılan metinler
+                               ve bağlantı yazılmaz; dosya bu bilgisayarda kalır
+
+Aynı anda tek komut verin. Telefonun bağlantısı kopup ayrı ekran yenilenirse son açılan uygulama kendiliğinden yeniden açılır. "Yazı" büyük/küçük harfe bakmaz; /.../ arasına yazılırsa düzenli ifadedir.
 Ayrı ekran açıksa her şey orada olur, telefonun sahibi telefonunu kullanabilir. Kişisel verilere dokunmayın.`;
 
 const HOME = process.env.TELEFON_HOME ?? path.join(os.homedir(), ".telefon-koprusu");
 const SOCKET = path.join(HOME, "kapi");
 const LOG = path.join(HOME, "gunluk.txt");
+const DIARY = path.join(HOME, "oturum.jsonl"), SHOTS = path.join(HOME, "kareler"), LAST = path.join(HOME, "son.json");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 class Problem extends Error {}
 const OLD = "telefondaki G-Tarayıcı bunu bilmiyor; 0.54.0 ya da yenisine güncellenmeli";
@@ -279,6 +284,50 @@ async function install(file, options) {
   console.log(`${name ?? "uygulama"} kuruldu (${seconds()})`);
 }
 
+// --- oturum raporu ve kopunca yeniden açma ---
+
+let shotName = null;
+const MAX_SHOTS = 40;
+function keepShot(data) {
+  fs.mkdirSync(SHOTS, { recursive: true, mode: 0o700 });
+  shotName = `${Date.now()}.png`;
+  fs.writeFileSync(path.join(SHOTS, shotName), data);
+  // En yeni 40 görüntü yeter; rapor dosyası büyümesin.
+  for (const old of fs.readdirSync(SHOTS).sort().slice(0, -MAX_SHOTS)) fs.rmSync(path.join(SHOTS, old));
+}
+/** Komutun rapora girecek hâli: yazılan metin, soru ve bağlantı girmez. */
+export function diaryWords(name, words) {
+  if (name === "type") return [`(${words.join(" ").length} karakter)`];
+  if (name === "connect") return [];
+  return words.map((w) => (w.length > 300 ? `${w.slice(0, 300)}…` : w));
+}
+function note(name, words, began, error) {
+  if (["help", "status", "rapor", "stop"].includes(name) || !fs.existsSync(HOME)) return;
+  fs.appendFileSync(DIARY, `${JSON.stringify({ at: began, ms: Date.now() - began, name, words: diaryWords(name, words), error, shot: shotName ?? undefined })}\n`, { mode: 0o600 });
+}
+export function report(lines, image) {
+  const safe = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const time = (t) => new Date(t).toLocaleTimeString("tr-TR");
+  const picture = (l) => { try { return l.shot ? `<img loading="lazy" alt="Ekran görüntüsü" src="data:image/png;base64,${image(l.shot).toString("base64")}">` : ""; } catch { return ""; } };
+  const failed = lines.filter((l) => l.error).length, span = lines.length ? Math.round((lines.at(-1).at + lines.at(-1).ms - lines[0].at) / 60000) : 0;
+  return `<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Oturum raporu</title>
+<style>:root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;max-width:760px;margin:auto;padding:20px}li{padding:8px 0;border-bottom:1px solid #8884}ol{list-style:none;padding:0}time{opacity:.7;margin-right:10px;font-variant-numeric:tabular-nums}code{word-break:break-word}.hata{color:#c62828}@media(prefers-color-scheme:dark){.hata{color:#ff8a80}}img{display:block;max-width:min(260px,100%);margin-top:8px;border-radius:12px;border:1px solid #8886}</style>
+<h1>Oturum raporu</h1><p>${lines.length} adım, ${span} dakika, ${failed} hata.</p><ol>
+${lines.map((l) => `<li><time>${time(l.at)}</time><code>${safe([l.name, ...l.words].join(" "))}</code> <small>${(l.ms / 1000).toFixed(1).replace(".", ",")} sn</small>${l.error ? `<div class="hata">${safe(l.error)}</div>` : ""}${picture(l)}</li>`).join("\n")}
+</ol></html>`;
+}
+/** Bağlantı kopup ayrı ekran yenilendiyse (numarası değişir) denenen uygulama orada yeniden açılır. */
+async function reopen() {
+  let last;
+  try { last = JSON.parse(fs.readFileSync(LAST, "utf8")); } catch { return; }
+  const display = (await status()).info?.display;
+  if (display === undefined || display === last.display) return;
+  console.log(`ayrı ekran yenilenmiş; ${last.pkg} yeniden açılıyor`);
+  await commands.open([last.pkg, last.url].filter(Boolean));
+  await sleep(1500);
+}
+const NEEDS_APP = new Set(["tree", "shot", "tap", "type", "key", "swipe", "wait"]);
+
 // --- komutlar ---
 
 const KEYS = { back: "KEYCODE_BACK", home: "KEYCODE_HOME", enter: "KEYCODE_ENTER", tab: "KEYCODE_TAB", del: "KEYCODE_DEL", escape: "KEYCODE_ESCAPE", recents: "KEYCODE_APP_SWITCH", up: "KEYCODE_DPAD_UP", down: "KEYCODE_DPAD_DOWN", left: "KEYCODE_DPAD_LEFT", right: "KEYCODE_DPAD_RIGHT", play: "KEYCODE_MEDIA_PLAY_PAUSE" };
@@ -294,6 +343,7 @@ const commands = {
     fs.mkdirSync(HOME, { recursive: true, mode: 0o700 });
     fs.rmSync(SOCKET, { force: true });
     fs.writeFileSync(LOG, "");
+    for (const f of [DIARY, SHOTS, LAST]) fs.rmSync(f, { recursive: true, force: true });
     // Vekil sunucu kullanan ortamlarda (ör. bulut oturumları) Node'un bunu bilmesi gerekir. Bağlantı gizlidir, işlem listesinde görünmesin.
     const env = { ...process.env, NODE_USE_ENV_PROXY: "1", NODE_NO_WARNINGS: "1", TELEFON_BAGLANTI: link };
     spawn(process.execPath, [fileURLToPath(import.meta.url), "_serve"], { detached: true, stdio: ["ignore", "ignore", fs.openSync(LOG, "a")], env }).unref();
@@ -325,6 +375,7 @@ const commands = {
     if (!main.includes("/") && !url) throw new Problem(`${pkg} kurulu değil ya da açılış ekranı yok`);
     const out = await run("am", "start", "-W", ...(url ? ["-a", "android.intent.action.VIEW", "-d", url, "-p", pkg] : ["-n", main]));
     if (/Error/.test(out)) throw new Problem(out);
+    fs.writeFileSync(LAST, JSON.stringify({ pkg, url, display: (await status()).info?.display }));
     console.log(out.split("\n").filter((l) => /Status|LaunchState|Activity:|TotalTime/.test(l)).join("  ") || "açıldı");
   },
   async close([pkg]) { await run("am", "force-stop", need(pkg, "paket")); console.log("kapatıldı"); },
@@ -339,6 +390,7 @@ const commands = {
     for (let i = 0; i < 4; i++) { ({ data, why } = await raw("exec:screencap -p")); if (data.subarray(1, 4).toString() === "PNG") break; await sleep(700); }
     if (data.subarray(1, 4).toString() !== "PNG") throw new Problem(data.toString("utf8").trim() || why || "görüntü alınamadı");
     fs.writeFileSync(file, data);
+    keepShot(data);
     console.log(`${path.resolve(file)} (${data.readUInt32BE(16)}x${data.readUInt32BE(20)}; dokunma noktaları bu ölçüyledir)`);
   },
   async tap(words, flags) {
@@ -432,6 +484,12 @@ const commands = {
     if (error) throw new Problem(error);
     console.log(`telefonda http://127.0.0.1:${port} → bu bilgisayarda ${target}`);
   },
+  async rapor([file = "rapor.html"]) {
+    if (!fs.existsSync(DIARY)) throw new Problem("bu oturumda kayıt yok");
+    const lines = fs.readFileSync(DIARY, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+    fs.writeFileSync(file, report(lines, (name) => fs.readFileSync(path.join(SHOTS, name))));
+    console.log(`${path.resolve(file)} (${lines.length} adım, ${lines.filter((l) => l.error).length} hata, ${lines.filter((l) => l.shot).length} görüntü)`);
+  },
   async adb() {
     const { port, info } = await status();
     if (!info) throw new Problem("telefonda henüz izin verilmedi");
@@ -458,6 +516,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process
     }
     const command = Object.hasOwn(commands, name) ? commands[name] : null;
     if (!command) { console.error(`bilinmeyen komut: ${name}\n\n${HELP}`); process.exit(2); }
-    try { await command(words, flags); } catch (e) { console.error(e instanceof Problem || e.code === "ENOENT" ? `HATA: ${e.message}` : e); process.exitCode = 1; }
+    const began = Date.now();
+    let error;
+    try { if (NEEDS_APP.has(name)) await reopen(); await command(words, flags); } catch (e) { error = String(e.message ?? e).slice(0, 400); console.error(e instanceof Problem || e.code === "ENOENT" ? `HATA: ${e.message}` : e); process.exitCode = 1; }
+    try { note(name, words, began, error); } catch { /* rapor yazılamasa da komut çalışmıştır */ }
   }
 }

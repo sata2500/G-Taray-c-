@@ -1,28 +1,21 @@
-## Cihaz köprüsü size haber veriyor
+## Akıllı önbellek
 
-- **"Görev bitti" bildirimi.** Uzun bir deneme bitince telefonunuza bildirim gelir; pencereyi izlemeniz gerekmez.
-- **"Size bir sorum var" bildirimi.** Karar size aitse soru bildirim olarak gelir. Hazır yanıta dokunursunuz ya da kendiniz yazarsınız; sorular köprü sayfasında da görünür. Yanıtlamak için telefonun kilidi açılmalıdır.
-- **Pil sınırı.** Pil %15'in altına inince köprü kendini kapatır ve nedenini söyler. Sınırı Ayarlar › Cihaz köprüsü'nden %20 ya da %30 yapabilir, tümüyle kapatabilirsiniz. Şarjdayken çalışmaz.
+- Daha önce açtığınız sitelerin resimleri, stilleri ve betikleri telefondan hemen gelir; yenisi arkada indirilir. Yazılar, haberler ve hesap bilgileri her zaman internetten alınır.
+- Ayarlar > Veri ve depolama'da açılıp kapanır; önbellekten kaç dosya geldiğini de orada görürsünüz.
 
-## Cihaz köprüsü: bildirdiğiniz sorunlar
+## Sayfayı olduğu gibi saklama
 
-- **Son uygulamaları temizlemek artık denemeyi kapatmaz.** Ayrı ekrandaki uygulama son uygulamalar listesine girmez, siz listeyi temizleseniz de çalışmayı sürdürür.
-- **Telefonu kilitleyip açınca izleme penceresinin donuk kalabilmesi giderildi.** Görüntü gelmezse artık birkaç kez yeniden istenir.
-- **Beklemek ile donmak ayırt ediliyor.** Uzun süre dokunma olmazsa pencerede "Araç düşünüyor · 45 sn" gibi bir yazı çıkar.
+- Menüdeki "Sayfayı sakla" sayfayı resimleri ve düzeniyle saklar, internetsiz de açılır. Saklananlar okuma listesinde durur.
+- Bağlantı yoksa ve sayfanın saklanmış kopyası varsa hata sayfasında "Saklanan kopyayı aç" düğmesi çıkar.
 
-## YouTube'u sadeleştirin
+## Verileri sil
 
-- Ayarlar › Video ve ses içinde üç yeni seçenek: **Shorts'u gizle, önerilen videoları gizle, yorumları gizle.** Kapalı gelirler; açınca bulunduğunuz sayfada bile hemen uygulanırlar.
+- Tek dokunuşla sekmeler, geçmiş, çerezler ve önbellek silinir. Koruduğunuz sitelerde oturumunuz açık kalır.
+- İsterseniz aynı temizlik uygulamayı kapattığınızda kendiliğinden yapılır.
 
-## Daha düzenli sekmeler
+## Arayüz
 
-- Açıp hiç kullanmadığınız boş sekmeler yarım saat sonra kendiliğinden kapanır (Ayarlar › Gezinme ve sekmeler'den kapatılabilir).
-- İki haftadır açmadığınız sekmeler listenin sonunda tek satırda toplanır; tek dokunuşla hepsini kapatabilirsiniz. Hiçbiri siz istemeden silinmez.
-
-## Gizlilik
-
-- **AMP sayfaları yerine asıl site açılır.** Google'ın ara kopyası yerine doğrudan sitenin kendi sayfasına gidilir. Ayarlar'dan kapatılabilir.
-
-## Düzeltme
-
-- "Sponsor bölümlerini atla" ve "Arka planda çalar" ayarlarını kapatmak YouTube'da etkisizdi: ayar sayfaya ulaşmıyordu. Artık ulaşıyor.
+- Adres çubuğuna istediğiniz düğmeyi koyabilirsiniz (yenile, ana sayfa, paylaş, sayfayı sakla…): Ayarlar > Görünüm.
+- Sekme ekranında arama, yeni sekme ve diğer işlemler artık altta, başparmağınızın altında.
+- Menüde "Bu sayfa" ve "Tarayıcı" başlıkları var.
+- İlk açılışta tarayıcı sizinle konuşarak kısa sorular sorar.

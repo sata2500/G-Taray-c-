@@ -156,13 +156,19 @@ fun TabsScreen(
                 IconButton(onClick = { onCloseMany(chosen.toList()); picked = null }, enabled = chosen.isNotEmpty()) {
                     Icon(Icons.Rounded.Delete, stringResource(R.string.tabs_close_selected))
                 }
-            } else if (visible.isNotEmpty()) {
-                IconButton(onClick = { searching = !searching; if (!searching) query = "" }) {
-                    Icon(Icons.Rounded.Search, stringResource(R.string.tabs_search))
-                }
-                Box {
-                    IconButton(onClick = { overflow = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.action_menu)) }
-                    DropdownMenu(expanded = overflow, onDismissRequest = { overflow = false }) {
+            }
+        },
+        floatingActionButton = {
+            // Tek elle kullanım: arama, yeni sekme ve öteki işlemler başparmağın altında, ekranın altında durur.
+            if (!locked && !selectionMode) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (visible.isNotEmpty()) RoundKey(Icons.Rounded.Search, stringResource(R.string.tabs_search)) { searching = !searching; if (!searching) query = "" }
+                    AddFab(stringResource(if (showPrivate) R.string.menu_new_private_tab else R.string.menu_new_tab)) {
+                        onNewTab(showPrivate)
+                    }
+                    if (visible.isNotEmpty()) Box {
+                        RoundKey(Icons.Rounded.MoreVert, stringResource(R.string.action_menu)) { overflow = true }
+                        DropdownMenu(expanded = overflow, onDismissRequest = { overflow = false }) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.tabs_select)) },
                             leadingIcon = { Icon(Icons.Rounded.Checklist, null) },
@@ -181,16 +187,11 @@ fun TabsScreen(
                             onClick = { overflow = false; onCloseAll(showPrivate) },
                         )
                     }
+                    }
                 }
             }
         },
-        floatingActionButton = {
-            if (!locked && !selectionMode) {
-                AddFab(stringResource(if (showPrivate) R.string.menu_new_private_tab else R.string.menu_new_tab)) {
-                    onNewTab(showPrivate)
-                }
-            }
-        },
+        floatingActionButtonPosition = androidx.compose.material3.FabPosition.Center,
     ) { modifier ->
         Column(modifier) {
             // Normal / gizli sekmeler: cam zemin üstünde iki bölümlü seçici.
@@ -511,4 +512,17 @@ private fun PrivateKeepRow() {
         )
     }
     if (open) com.gtarayici.browser.ui.screens.settings.PrivateKeepDialog(settings) { open = false }
+}
+
+/** Alt çubuktaki yuvarlak cam düğme (arama, diğer işlemler). */
+@Composable
+private fun RoundKey(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    val glass = com.gtarayici.browser.ui.designsystem.glassColors(com.gtarayici.browser.ui.designsystem.GlassLevel.Dense)
+    androidx.compose.material3.SmallFloatingActionButton(
+        onClick = onClick,
+        shape = androidx.compose.foundation.shape.CircleShape,
+        containerColor = glass.fill,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.size(48.dp),
+    ) { Icon(icon, label) }
 }

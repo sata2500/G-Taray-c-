@@ -305,6 +305,27 @@
   browser.runtime.onMessage.addListener((message) => {
     if (message && message.type === "gt-media-found") announce();
   });
+  /** Sayfayı olduğu gibi metne çevirtir (bkz. saver.js) ve uygulamaya parça parça yollar. */
+  const PART = 512 * 1024;
+  async function savePage(id) {
+    let html = null;
+    try {
+      const reply = await browser.runtime.sendMessage({ type: "gt-save-page" });
+      html = reply && reply.html;
+    } catch (e) {}
+    try {
+      if (html) {
+        for (let at = 0; at < html.length; ) {
+          let end = Math.min(html.length, at + PART);
+          // İki parçalı karakter (emoji) ortadan bölünmesin.
+          if (end < html.length && (html.charCodeAt(end - 1) & 0xfc00) === 0xd800) end--;
+          port.postMessage({ type: "page-part", id: id, text: html.slice(at, end) });
+          at = end;
+        }
+      }
+      port.postMessage({ type: "page-end", id: id, length: html ? html.length : 0, title: document.title });
+    } catch (e) {}
+  }
   function connect() {
     try {
       port = browser.runtime.connectNative("gtResources");
@@ -317,6 +338,10 @@
         let article = null;
         try { article = extractArticle(); } catch (e) {}
         try { port.postMessage({ type: "article", id: message.id, article: article }); } catch (e) {}
+        return;
+      }
+      if (message && message.type === "save-page") {
+        savePage(message.id);
         return;
       }
       if (message && message.type === "picker") {

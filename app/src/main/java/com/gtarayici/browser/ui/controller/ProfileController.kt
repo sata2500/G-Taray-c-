@@ -67,10 +67,8 @@ class ProfileController(private val ctx: ControllerContext, private val tabs: Ta
 
     override fun clearBrowsingData() {
         components.applicationScope.launch {
-            components.tabsUseCases.removeAllTabs()
+            components.wiper.wipe()
             tabs.forgetClosedTabs()
-            withContext(Dispatchers.IO) { components.database.history().clearAll() }
-            components.engine.clearData(BrowsingData.all())
             ctx.messenger.success(UiText.res(R.string.settings_data_cleared))
         }
     }

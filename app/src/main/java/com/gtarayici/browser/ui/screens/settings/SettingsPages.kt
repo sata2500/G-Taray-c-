@@ -28,7 +28,7 @@ internal fun settingsPages(actions: SettingsActions, backup: BackupUi, sync: Syn
     SettingsPage.LOCKS to lockSections(actions),
     SettingsPage.CONNECTION to connectionSections(actions),
     SettingsPage.SEARCH to searchSections(actions),
-    SettingsPage.APPEARANCE to appearanceSections(),
+    SettingsPage.APPEARANCE to appearanceSections(actions),
     SettingsPage.BROWSING to browsingSections(actions),
     SettingsPage.MEDIA to mediaSections(),
     SettingsPage.BACKUP to listOf(

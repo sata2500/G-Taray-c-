@@ -82,7 +82,8 @@ internal fun SettingsDialogs(
             onDismiss = onDismiss,
         )
         SettingsDialog.PASSWORD -> PasswordDialog(onDismiss)
-        SettingsDialog.CLEAR_DATA -> ClearDataDialog(onConfirm = { onDismiss(); onClearData() }, onDismiss = onDismiss)
+        SettingsDialog.CLEAR_DATA -> com.gtarayici.browser.ui.components.FireSheet(null, onConfirm = { onDismiss(); onClearData() }, onDismiss = onDismiss)
+        SettingsDialog.TOOLBAR_BUTTON -> com.gtarayici.browser.ui.components.ToolbarButtonSheet(settings.toolbarButton.collectAsState().value, settings::setToolbarButton, onDismiss)
         SettingsDialog.LOG -> DiagnosticsLogDialog(onDismiss)
         SettingsDialog.PRIVATE_KEEP -> PrivateKeepDialog(settings, onDismiss)
         SettingsDialog.SITES -> SitePrefsDialog(onDismiss)

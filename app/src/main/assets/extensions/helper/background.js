@@ -33,6 +33,8 @@ function connectNative() {
       if (message && message.type === "private-proxy") setPrivateProxy(message);
       if (message && message.type === "takeover") setTakeover(message);
       if (message && message.type === "filters") setFilters(message);
+      if (message && message.type === "cookie-hosts") sendCookieHosts();
+      if (message && message.type === "smart-cache") setSmartCache(message.on !== false);
     });
     nativePort.onDisconnect.addListener(() => {
       nativePort = null;
@@ -163,4 +165,77 @@ browser.runtime.onMessage.addListener((message, sender) => {
     browser.tabs.sendMessage(tab.id, { type: "gt-takeover-msg", data: message.data }, target).catch(() => {});
   }
   return undefined;
+});
+
+// Sayfayı olduğu gibi saklama (bkz. saver.js): bütün çerçeveler ayrı ayrı metne çevrilir, burada iç içe birleştirilir.
+const FRAME_MARK = /@@GTCERCEVE(\d+)@@/g;
+function joinFrames(id, frames, depth) {
+  const own = frames.get(id);
+  if (!own || depth > 5) return "";
+  return own.replace(FRAME_MARK, (all, child) => joinFrames(Number(child), frames, depth + 1).replace(/&/g, "&amp;").replace(/"/g, "&quot;"));
+}
+/** Kaydedilen sekmenin dosyalarının akışını dinler (bkz. saver.js, throughPage). Yalnızca kayıt sürerken vardır. */
+const grabs = new Map();
+function startGrab(tabId) {
+  const parts = new Map();
+  const plainUrl = (info) => info.url.split("#")[0];
+  const onStart = (info) => {
+    let filter;
+    try { filter = browser.webRequest.filterResponseData(info.requestId); } catch (e) { return; }
+    const chunks = [];
+    filter.ondata = (event) => { chunks.push(new Blob([event.data])); filter.write(event.data); };
+    filter.onstop = () => {
+      filter.close();
+      const part = parts.get(plainUrl(info)) || {};
+      parts.set(plainUrl(info), { mime: part.mime || "", data: new Blob(chunks), ok: part.ok !== false });
+    };
+  };
+  const onHeaders = (info) => {
+    const type = (info.responseHeaders || []).find((h) => h.name.toLowerCase() === "content-type");
+    // Önbellekten gelen dosyanın verisi başlık haberinden önce bitmiş olabilir: üstüne yazılmaz.
+    parts.set(plainUrl(info), Object.assign({}, parts.get(plainUrl(info)), { mime: type ? type.value : "", ok: info.statusCode < 400 }));
+  };
+  const filter = { urls: ["http://*/*", "https://*/*"], types: ["image", "stylesheet"], tabId: tabId };
+  browser.webRequest.onBeforeRequest.addListener(onStart, filter, ["blocking"]);
+  browser.webRequest.onHeadersReceived.addListener(onHeaders, filter, ["responseHeaders"]);
+  grabs.set(tabId, {
+    take: async (url) => {
+      for (let i = 0; i < 50; i++) {
+        const part = parts.get(url);
+        if (part && !part.ok) return null;
+        if (part && part.data) {
+          return part.data.size ? { mime: part.mime, data: await part.data.arrayBuffer() } : null;
+        }
+        if (!part && i > 1) return null;
+        await new Promise((resolve) => setTimeout(resolve, 60));
+      }
+      return null;
+    },
+    stop: () => {
+      browser.webRequest.onBeforeRequest.removeListener(onStart);
+      browser.webRequest.onHeadersReceived.removeListener(onHeaders);
+      grabs.delete(tabId);
+    },
+  });
+}
+browser.runtime.onMessage.addListener((message, sender) => {
+  if (!message || message.type !== "gt-grab" || !sender.tab) return undefined;
+  const grab = grabs.get(sender.tab.id);
+  return grab ? grab.take(message.url) : Promise.resolve(null);
+});
+
+browser.runtime.onMessage.addListener((message, sender) => {
+  if (!message || message.type !== "gt-save-page" || !sender.tab || grabs.has(sender.tab.id)) return undefined;
+  startGrab(sender.tab.id);
+  const run = (frame) => browser.tabs.executeScript(sender.tab.id, Object.assign({ file: "saver.js", matchAboutBlank: true, runAt: "document_idle" }, frame)).catch(() => []);
+  // Üst sayfa beklenir; takılan bir reklam çerçevesi kaydı bekletmez.
+  const all = browser.webNavigation.getAllFrames({ tabId: sender.tab.id }).then((list) => (list || []).map((f) => f.frameId).filter((id) => id !== 0).slice(0, 30)).catch(() => []);
+  return all.then((ids) => {
+    const late = new Promise((resolve) => setTimeout(() => resolve([]), 45000));
+    return Promise.all([run({ frameId: 0 }), ...ids.map((id) => Promise.race([run({ frameId: id }), late]))]);
+  }).then((results) => {
+    const frames = new Map();
+    for (const [result] of results.filter((r) => r && r.length)) if (result && result.html) frames.set(result.frame, result.html);
+    return frames.has(0) ? { html: joinFrames(0, frames, 0) } : null;
+  }).finally(() => { const grab = grabs.get(sender.tab.id); if (grab) grab.stop(); });
 });

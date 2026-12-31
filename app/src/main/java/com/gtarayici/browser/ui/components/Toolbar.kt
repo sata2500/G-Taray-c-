@@ -50,6 +50,8 @@ import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.OfflinePin
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Warning
@@ -98,6 +100,9 @@ data class ToolbarState(
     val canGoBack: Boolean = false,
     /** Sayfanın tam adresi: adres alanındaki site simgesi için. */
     val pageUrl: String = "",
+    /** Adres alanının sonundaki, kullanıcının seçtiği düğme. */
+    val button: com.gtarayici.browser.settings.ToolbarButton = com.gtarayici.browser.settings.ToolbarButton.NONE,
+    val bookmarked: Boolean = false,
 )
 
 /** Okuma görünümü düğmesi: sayfa okunabilir değilse gizli, okuma görünümündeyken vurgulu. */
@@ -353,6 +358,8 @@ private fun UrlPill(
             )
         }
         val (icon, description, tint) = when {
+            com.gtarayici.browser.reading.SavedPages.isSaved(state.pageUrl) ->
+                Triple(Icons.Rounded.OfflinePin, stringResource(R.string.saved_page_mark), MaterialTheme.colorScheme.primary)
             state.secure == false -> Triple(
                 Icons.Rounded.Warning,
                 stringResource(R.string.insecure_connection),
@@ -376,7 +383,7 @@ private fun UrlPill(
                     modifier = Modifier.semantics { contentDescription = siteInfoLabel },
                 )
             } else {
-                Icon(icon, contentDescription = stringResource(R.string.site_info), tint = tint, modifier = Modifier.size(16.dp))
+                Icon(icon, contentDescription = "$siteInfoLabel, $description", tint = tint, modifier = Modifier.size(16.dp))
             }
         }
         Text(
@@ -415,6 +422,16 @@ private fun UrlPill(
         if (state.loading) {
             IconButton(onClick = onReloadOrStop) {
                 Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_stop), modifier = Modifier.size(20.dp))
+            }
+        } else if (state.button != com.gtarayici.browser.settings.ToolbarButton.NONE) {
+            val marked = state.bookmarked && state.button == com.gtarayici.browser.settings.ToolbarButton.BOOKMARK
+            IconButton(onClick = { actions.onButton(state.button) }, modifier = Modifier.width(40.dp)) {
+                Icon(
+                    if (marked) Icons.Rounded.Star else state.button.icon,
+                    contentDescription = stringResource(if (marked) R.string.toolbar_button_unbookmark else state.button.label),
+                    tint = if (marked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
             }
         } else {
             Spacer(Modifier.width(14.dp))
@@ -526,4 +543,5 @@ data class ToolbarActions(
     /** Ana sayfadaki kısayollar. */
     val onBookmarks: () -> Unit = {},
     val onDownloads: () -> Unit = {},
+    val onButton: (com.gtarayici.browser.settings.ToolbarButton) -> Unit = {},
 )

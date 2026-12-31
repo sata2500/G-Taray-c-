@@ -158,6 +158,7 @@ fun BrowserApp(
     val selectedTabId by store.observe { it.selectedTabId }
     val translationSupported by store.observe { it.translationEngine.isEngineSupported == true }
     val toolbarSwipe by components.settings.toolbarSwipeTabs.collectAsState()
+    val toolbarButton by components.settings.toolbarButton.collectAsState()
     val hideToolbar by components.settings.hideToolbarOnScroll.collectAsState()
     val tabsRestored by components.tabsRestored.collectAsState()
     val messenger = components.messenger
@@ -313,6 +314,8 @@ fun BrowserApp(
                         },
                         canGoBack = pageUrl != null,
                         pageUrl = pageUrl.orEmpty(),
+                        button = toolbarButton,
+                        bookmarked = bookmarked,
                     ),
                     onReaderClick = { controller.toggleReader(current?.readerActive == true) },
                     actions = ToolbarActions(
@@ -325,6 +328,7 @@ fun BrowserApp(
                         onBack = { controller.backFromPage() },
                         onBookmarks = { controller.open(Overlay.BOOKMARKS) },
                         onDownloads = { controller.open(Overlay.DOWNLOADS) },
+                        onButton = { controller.runToolbarButton(it, bookmarked) },
                     ),
                     onUrlClick = { controller.open(Overlay.SEARCH) },
                     onReloadOrStop = { controller.reloadOrStop() },
@@ -444,6 +448,10 @@ fun BrowserApp(
             if (controller.onboarding && !pictureInPicture) {
                 OnboardingScreen(
                     onDone = { controller.finishOnboarding() },
+                    onSearch = {
+                        controller.finishOnboarding()
+                        controller.open(Overlay.SEARCH)
+                    },
                     onGuide = {
                         controller.finishOnboarding()
                         controller.open(Overlay.GUIDE)
@@ -486,6 +494,7 @@ fun BrowserApp(
                         url = (current?.readerUrl?.takeIf { current.readerActive } ?: pageUrl).orEmpty(),
                         title = components.store.state.selectedTab?.content?.title.orEmpty(),
                         private = private,
+                        saved = pageUrl != null && com.gtarayici.browser.reading.SavedPages.isSaved(pageUrl),
                         hasApp = pageUrl != null && components.externalApps.targetFor(pageUrl) != null,
                     )
                 },

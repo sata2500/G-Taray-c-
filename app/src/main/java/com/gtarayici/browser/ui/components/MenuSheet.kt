@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.EnhancedEncryption
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.LocalLibrary
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.foundation.combinedClickable
@@ -56,6 +57,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.ManageAccounts
+import androidx.compose.material.icons.rounded.OfflinePin
 import androidx.compose.material.icons.rounded.OndemandVideo
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.QrCodeScanner
@@ -96,6 +98,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -140,6 +143,8 @@ data class MenuState(
     val private: Boolean = false,
     /** Bu sayfayı açabilen bir uygulama yüklü. */
     val hasApp: Boolean = false,
+    /** Saklanmış bir sayfanın kopyası açık. */
+    val saved: Boolean = false,
 )
 
 /** Menü bölümleri: bu sayfa, hızlı erişim, sekmeler ve araçlar, daha fazla işlem. */
@@ -232,11 +237,19 @@ fun MenuSheet(state: MenuState, controller: BrowserController) {
                     }
                 }
             } else {
-                // Sade görünüm: yalnızca seçilenler, iki başlıksız kartta (bu sayfa ve tarayıcı).
+                // Sade görünüm: yalnızca seçilenler, iki kartta: bu sayfa ve tarayıcı.
                 val chosen = pins.mapNotNull { id -> all.firstOrNull { it.id == id && !it.highlighted } }
-                listOf(chosen.filter { it.page }, chosen.filter { !it.page }).filter { it.isNotEmpty() }.forEach { items ->
+                listOf(R.string.menu_group_page to chosen.filter { it.page }, R.string.menu_group_browser to chosen.filter { !it.page }).filter { it.second.isNotEmpty() }.forEach { (title, items) ->
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        stringResource(title),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = Spacing.sm).semantics { heading() },
+                    )
                     Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)) {
                         MenuGrid(items, editing, pinnedIds = pins, onTap = tap, onLongPress = ::togglePin, modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
+                    }
                     }
                 }
             }
@@ -456,6 +469,7 @@ private fun pageItems(state: MenuState, controller: BrowserController): List<Men
     add(MenuItem("hide_part", Icons.Rounded.HighlightAlt, R.string.menu_tile_hide_part, page = true) { controller.picker.start() })
     if (state.hasApp) add(MenuItem("open_app", Icons.AutoMirrored.Rounded.Launch, R.string.menu_tile_open_app, page = true) { controller.openInApp(state.url) })
     if (!state.readerActive) add(MenuItem("save_later", Icons.Rounded.BookmarkAdd, R.string.menu_tile_save_later, page = true) { controller.reading.saveForLater() })
+    if (!state.readerActive && !state.saved) add(MenuItem("save_page", Icons.Rounded.OfflinePin, R.string.menu_tile_save_page, page = true) { controller.reading.savePage() })
     if (!state.readerActive) add(MenuItem("read_aloud", Icons.Rounded.RecordVoiceOver, R.string.menu_tile_read_aloud, page = true) { controller.reading.readAloud() })
     add(MenuItem("copy_link", Icons.Rounded.ContentCopy, R.string.menu_tile_copy_link, page = true) { controller.copyLink() })
     add(MenuItem("screenshot", Icons.Rounded.Screenshot, R.string.menu_tile_screenshot, page = true) { controller.reading.captureFullPage() })
@@ -487,6 +501,7 @@ private fun appItems(controller: BrowserController): List<MenuItem> = listOf(
     MenuItem("vpn", Icons.Rounded.VpnKey, R.string.menu_vpn, page = false, group = MenuGroup.QUICK) { controller.open(Overlay.VPN) },
     MenuItem("new_tab", Icons.Rounded.Add, R.string.menu_tile_new_tab, page = false, group = MenuGroup.TOOLS) { controller.newTab(private = false) },
     MenuItem("private_tab", Icons.Rounded.VisibilityOff, R.string.menu_tile_private_tab, page = false, group = MenuGroup.TOOLS) { controller.newTab(private = true) },
+    MenuItem("fire", Icons.Rounded.LocalFireDepartment, R.string.menu_tile_fire, page = false, group = MenuGroup.TOOLS) { controller.menuOpen = false; controller.fireOpen = true },
     MenuItem("extensions", Icons.Rounded.Extension, R.string.menu_extensions, page = false) { controller.open(Overlay.EXTENSIONS) },
     MenuItem("profiles", Icons.Rounded.ManageAccounts, R.string.menu_profiles, page = false) { controller.open(Overlay.PROFILES) },
     MenuItem("qr", Icons.Rounded.QrCodeScanner, R.string.menu_tile_qr, page = false) { controller.openQrScanner() },
@@ -608,11 +623,11 @@ private fun tileColor(id: String): androidx.compose.ui.graphics.Color? = when (i
     "history", "find", "copy_link" -> 0xFF3F72C9
     "downloads", "page_files" -> 0xFF23917F
     "vpn" -> 0xFF5562BE
-    "new_tab", "save_later", "install" -> 0xFF2F8A52
+    "new_tab", "save_later", "save_page", "install" -> 0xFF2F8A52
     "private_tab" -> 0xFF6B6894
     "reading", "read_aloud" -> 0xFF4E8463
     "settings", "desktop", "print" -> 0xFF67707C
-    "qr", "pdf", "report" -> 0xFFC9524B
+    "qr", "pdf", "report", "fire" -> 0xFFC9524B
     "extensions", "amo_install" -> 0xFF8E52BE
     "library", "screenshot", "translate" -> 0xFF2287AE
     "vault" -> 0xFF957148

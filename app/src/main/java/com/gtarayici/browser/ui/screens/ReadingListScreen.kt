@@ -50,6 +50,8 @@ import com.gtarayici.browser.ui.components.SpeakerBar
 import com.gtarayici.browser.ui.designsystem.EmptyState
 import com.gtarayici.browser.ui.designsystem.ListRow
 import com.gtarayici.browser.ui.designsystem.OverlayScaffold
+import com.gtarayici.browser.ui.designsystem.SectionHeader
+import android.text.format.Formatter
 import com.gtarayici.browser.ui.feedback.UiText
 import java.text.DateFormat
 import java.util.Date
@@ -57,10 +59,12 @@ import kotlinx.coroutines.launch
 
 /** "Sonra oku" listesi ve kaydedilen makalenin internetsiz okunduğu görünüm. */
 @Composable
-fun ReadingListScreen(onOpenUrl: (String) -> Unit, onSpeak: (Article, Int) -> Unit, onBack: () -> Unit) {
-    val components = LocalContext.current.components
+fun ReadingListScreen(onOpenUrl: (String) -> Unit, onOpenPage: (com.gtarayici.browser.reading.SavedPage) -> Unit, onSpeak: (Article, Int) -> Unit, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val components = context.components
     val list = components.readingList
     val items by list.items.collectAsState()
+    val pages by components.savedPages.items.collectAsState()
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     // Ekran kapansa da iş yarıda kalmaz (silme, içe aktarma, "Geri al").
     val scope = components.applicationScope
@@ -74,10 +78,36 @@ fun ReadingListScreen(onOpenUrl: (String) -> Unit, onSpeak: (Article, Int) -> Un
     }
 
     OverlayScaffold(title = stringResource(R.string.reading_list), onBack = onBack) { modifier ->
-        if (items.isEmpty()) {
+        if (items.isEmpty() && pages.isEmpty()) {
             EmptyState(stringResource(R.string.reading_empty), modifier, icon = Icons.Rounded.AutoStories)
         } else {
             LazyColumn(modifier.fillMaxSize()) {
+                if (pages.isNotEmpty()) item(key = "sayfalar") { SectionHeader(stringResource(R.string.saved_pages)) }
+                items(pages, key = { "sayfa-" + it.id }) { page ->
+                    ListRow(
+                        leading = { Favicon(page.url) },
+                        headline = { Text(page.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                        supporting = {
+                            Text(
+                                "${page.host} · ${Formatter.formatShortFileSize(context, page.bytes)} · " + DateFormat.getDateInstance(DateFormat.SHORT).format(Date(page.savedAt)),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        trailing = {
+                            IconButton(onClick = {
+                                scope.launch {
+                                    components.savedPages.delete(page)
+                                    components.messenger.undoable(UiText.res(R.string.saved_page_deleted), "sayfa-sil-${page.id}") {
+                                        scope.launch { components.savedPages.restore(page) }
+                                    }
+                                }
+                            }) { Icon(Icons.Rounded.Delete, stringResource(R.string.action_delete)) }
+                        },
+                        modifier = Modifier.clickable { onOpenPage(page) },
+                    )
+                }
+                if (pages.isNotEmpty() && items.isNotEmpty()) item(key = "yazılar") { SectionHeader(stringResource(R.string.reading_articles)) }
                 items(items, key = { it.id }) { item ->
                     ListRow(
                         leading = { Favicon(item.url) },

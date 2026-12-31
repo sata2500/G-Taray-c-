@@ -32,6 +32,15 @@ if (httpIzni) {
 }
 oge("yeniden").addEventListener("click", () => location.reload());
 
+// Sayfanın saklanmış kopyası varsa asıl düğme odur.
+if (al("saklanan")) {
+  goster("saklanan", al("saklananyazi"));
+  oge("yeniden").classList.add("ikincil");
+  oge("saklanan").addEventListener("click", () => {
+    location.href = al("saklanan");
+  });
+}
+
 if (httpIzni || al("httpadres")) {
   goster("http", al("http"));
   oge("http").addEventListener("click", () => {

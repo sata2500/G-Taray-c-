@@ -178,21 +178,6 @@ fun DnsCustomDialog(initial: String, onSave: (String) -> Unit, onDismiss: () -> 
 }
 
 /** Tarama verilerini silme onayı: geri alınamaz bir işlem olduğu için onay istenir. */
-@Composable
-fun ClearDataDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.settings_clear_data)) },
-        text = { Text(stringResource(R.string.settings_clear_data_confirm)) },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
-    )
-}
-
 /** Tanılama kaydının tamamı: seçilebilir metin, paylaş ve kopyala. */
 @Composable
 fun DiagnosticsLogDialog(onDismiss: () -> Unit) {

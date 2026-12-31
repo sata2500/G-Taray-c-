@@ -35,6 +35,8 @@ class ErrorPageInterceptor(
     private val onNetworkError: () -> Unit = {},
     /** Yüklenmeden önce bakılanlar: şüpheli bağlantı uyarısı ve bağlantıyı açabilen uygulamalar. */
     private val beforeLoad: (EngineSession, LinkRequest) -> RequestInterceptor.InterceptionResponse? = { _, _ -> null },
+    /** Sayfanın saklanmış kopyasını açan adres; kopya yoksa null. */
+    private val savedCopy: (String) -> String? = { null },
     /** Tehlikeli site sayfasındaki "Yine de aç" düğmesinin adresi. */
     private val passFor: (String) -> String? = { null },
 ) : RequestInterceptor {
@@ -101,6 +103,12 @@ class ErrorPageInterceptor(
         } else if (text.network && overVpn(session)) {
             params["not"] = context.getString(R.string.errpage_vpn_note)
             onNetworkError()
+        }
+        if (text.network) {
+            savedCopy(uri)?.let {
+                params["saklanan"] = it
+                params["saklananyazi"] = context.getString(R.string.errpage_saved)
+            }
         }
         if (type == ErrorType.ERROR_HTTPS_ONLY) params["yalnizhttps"] = "1"
         httpAddress(type, uri)?.let { params["httpadres"] = it }

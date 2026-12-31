@@ -128,6 +128,43 @@ class Components(private val context: Context) {
 
     val readingList by lazy { com.gtarayici.browser.reading.ReadingList(context, applicationScope) }
 
+    /** Olduğu gibi, internetsiz açılmak üzere saklanan sayfalar. */
+    val savedPages by lazy { com.gtarayici.browser.reading.SavedPages(context, applicationScope) }
+
+    /** Akıllı önbelleğin sayaçları. */
+    val cacheStats by lazy { com.gtarayici.browser.network.CacheStats(context) }
+
+    /**
+     * Saklanan sayfanın iç adresi açılınca dosyanın kendisi yüklenir; ne zaman saklandığı ve canlı sayfaya nasıl
+     * geçileceği söylenir. Bu adresi web sayfaları bilemez: kimlik rastgeledir ve hiçbir siteye verilmez.
+     */
+    private fun interceptSaved(session: mozilla.components.concept.engine.EngineSession, url: String): mozilla.components.concept.engine.request.RequestInterceptor.InterceptionResponse? {
+        if (!url.startsWith("${com.gtarayici.browser.reading.SavedPages.SCHEME}:")) return null
+        savedPages.byId(url.substringAfter(':').trim('/'))?.let { page ->
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                com.gtarayici.browser.engine.LocalPages.load(session, savedPages.fileUri(page))
+                val date = java.text.DateFormat.getDateInstance(java.text.DateFormat.LONG).format(java.util.Date(page.savedAt))
+                messenger.info(
+                    com.gtarayici.browser.ui.feedback.UiText.res(R.string.saved_page_opened, date),
+                    com.gtarayici.browser.ui.feedback.MessageAction(com.gtarayici.browser.ui.feedback.UiText.res(R.string.saved_page_live)) { session.loadUrl(page.url) },
+                )
+            }
+        }
+        return mozilla.components.concept.engine.request.RequestInterceptor.InterceptionResponse.Deny
+    }
+
+    /** Tek dokunuşla temizlik ("Verileri sil") ve korunan siteler. */
+    val wiper by lazy {
+        com.gtarayici.browser.data.Wiper(
+            context,
+            engine,
+            database.history(),
+            openUrls = { store.state.tabs.map { it.content.url } },
+            closeTabs = { tabsUseCases.removeAllTabs() },
+            cookieHosts = extensions::cookieHosts,
+        )
+    }
+
     val speaker by lazy { com.gtarayici.browser.reading.Speaker(context) }
     /** Kitapları sesli okur (sesli kitap). */
     val bridge by lazy { com.gtarayici.browser.bridge.BridgeManager(context, applicationScope) }
@@ -155,10 +192,12 @@ class Components(private val context: Context) {
             onNetworkError = { vpn.recheck() },
             beforeLoad = { session, request ->
                 torGate.intercept(session, request.url, request.subframe)
+                    ?: interceptSaved(session, request.url)
                     ?: reflexGuard.interceptPass(session, request.url)
                     ?: reflexGuard.intercept(session, request.url, request.subframe)
                     ?: externalApps.intercept(session, request)
             },
+            savedCopy = { url -> savedPages.find(url)?.let(savedPages::address) },
             passFor = { url -> url.takeIf { it.isNotEmpty() }?.let { "${com.gtarayici.browser.reflex.ReflexGuard.PASS_SCHEME}:${reflexGuard.issuePass(it)}" } },
         )
     }
@@ -330,7 +369,7 @@ class Components(private val context: Context) {
 
     val dataSaver by lazy { com.gtarayici.browser.network.DataSaver(context, settings, applicationScope) }
 
-    val extensions by lazy { ExtensionManager(context, engine, store, settings, applicationScope, dataSaver.active, proxyRouter, takeoverRules, compiledFilters) }
+    val extensions by lazy { ExtensionManager(context, engine, store, settings, applicationScope, dataSaver.active, proxyRouter, takeoverRules, compiledFilters, cacheStats::add) }
 
     /** Reflex → Filtrelerim: kullanıcının gizlediği bölümler ve engellediği adresler. */
     val myFilters by lazy { com.gtarayici.browser.reflex.MyFilters(context).also { it.start(store, applicationScope) } }

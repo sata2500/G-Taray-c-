@@ -260,6 +260,14 @@ class MainActivity : AppCompatActivity() {
         engineView.setActivityContext(null)
         pip.stop()
         runCatching { unregisterReceiver(screenOffReceiver) }
+        // "Kapanınca sil": süreç bir indirme ya da hizmet yüzünden yaşamayı sürdürürse temizlik hemen yapılır; süreç de
+        // kapandıysa sonraki açılışta (sayfalar yüklenmeden) yapılır. Arkada çalan ses kesilmez.
+        val playing = components.store.state.tabs.any {
+            it.mediaSessionState?.playbackState == mozilla.components.concept.engine.mediasession.MediaSession.PlaybackState.PLAYING
+        }
+        if (isFinishing && components.settings.wipeOnExit.value && !playing) {
+            components.applicationScope.launch { components.wiper.wipe() }
+        }
     }
 
     /** Uygulamadan ayrılırken video oynuyorsa resim içinde resme geçilir. */

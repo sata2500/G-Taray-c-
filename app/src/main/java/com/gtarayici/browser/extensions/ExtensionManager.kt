@@ -48,6 +48,8 @@ class ExtensionManager(
     private val takeover: StateFlow<com.gtarayici.browser.player.TakeoverRules> = MutableStateFlow(com.gtarayici.browser.player.TakeoverRules()),
     /** Kullanıcının kendi filtreleri, yardımcı eklentinin beklediği biçimde (bkz. FilterRules.compile). */
     private val filters: kotlinx.coroutines.flow.Flow<JSONObject> = kotlinx.coroutines.flow.emptyFlow(),
+    /** Akıllı önbelleğin sayıları: istenen dosyalar, önbellekten gelenler, bu sayede indirilmeyen bayt. */
+    private val onCacheCount: (files: Int, hits: Int, bytes: Long) -> Unit = { _, _, _ -> },
 ) {
     private val logger = Logger("ExtensionManager")
     private val prefs = context.getSharedPreferences("gtarayici_extensions", Context.MODE_PRIVATE)
@@ -240,6 +242,20 @@ class ExtensionManager(
         runCatching { port?.postMessage(JSONObject().put("type", "save-data").put("on", saveData.value)) }
     }
 
+    private var cookieHostsReply: kotlinx.coroutines.CompletableDeferred<List<String>>? = null
+
+    /** Çerezi olan sitelerin adları (yalnızca silme sırasında istenir); yanıt gelmezse boş liste. */
+    suspend fun cookieHosts(): List<String> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+        val port = helperPort ?: return@withContext emptyList()
+        val reply = kotlinx.coroutines.CompletableDeferred<List<String>>().also { cookieHostsReply = it }
+        runCatching { port.postMessage(JSONObject().put("type", "cookie-hosts")) }
+        kotlinx.coroutines.withTimeoutOrNull(4_000) { reply.await() }.orEmpty()
+    }
+
+    private fun postSmartCache(port: Port? = helperPort) {
+        runCatching { port?.postMessage(JSONObject().put("type", "smart-cache").put("on", settings.smartCache.value)) }
+    }
+
     private fun postPrivateProxy(port: Port? = helperPort) {
         val route = router?.helper?.value ?: return
         runCatching {
@@ -269,6 +285,7 @@ class ExtensionManager(
 
     private fun registerHelperMessages(extension: WebExtension) {
         scope.launch { saveData.collect { postSaveData() } }
+        scope.launch { settings.smartCache.collect { postSmartCache() } }
         router?.let { scope.launch { it.helper.collect { postPrivateProxy() } } }
         scope.launch { takeover.collect { postTakeover() } }
         scope.launch {
@@ -281,6 +298,7 @@ class ExtensionManager(
             override fun onPortConnected(port: Port) {
                 helperPort = port
                 postSaveData(port)
+                postSmartCache(port)
                 postPrivateProxy(port)
                 postTakeover(port)
                 postFilters(port)
@@ -301,6 +319,15 @@ class ExtensionManager(
                     router?.onApplied(
                         com.gtarayici.browser.tor.HelperRoute(number("port"), number("normal"), json.optBoolean("strict"), json.optString("salt")),
                     )
+                    return
+                }
+                if (json.optString("type") == "cookie-hosts") {
+                    val hosts = json.optJSONArray("hosts")
+                    cookieHostsReply?.complete((0 until (hosts?.length() ?: 0)).map { hosts!!.getString(it) })
+                    return
+                }
+                if (json.optString("type") == "cache-count") {
+                    onCacheCount(json.optInt("all"), json.optInt("hit"), json.optLong("bytes"))
                     return
                 }
                 if (json.optString("type") == "page-gestures") {

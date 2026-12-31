@@ -54,6 +54,9 @@ class BrowserUiState {
     /** Uygulamanın görüntüleyicisinde açılacak dosyalar ve ilk gösterilecek dosya. */
     var viewer by mutableStateOf<Pair<List<com.gtarayici.browser.viewer.FileSource>, Int>?>(null)
     var profileSwitcherOpen by mutableStateOf(false)
+
+    /** "Verileri sil" penceresi. */
+    var fireOpen by mutableStateOf(false)
     var installDialogOpen by mutableStateOf(false)
     var translateOpen by mutableStateOf(false)
     var siteInfoOpen by mutableStateOf(false)

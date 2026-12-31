@@ -19,6 +19,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FabPosition
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
@@ -51,6 +52,7 @@ fun OverlayScaffold(
     onBack: () -> Unit,
     actions: @Composable RowScope.() -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
+    floatingActionButtonPosition: FabPosition = FabPosition.End,
     /** Başlığın yanındaki küçük sayı hapı ("Sekmeler (24)" gibi); null ise gösterilmez. */
     badge: String? = null,
     /** true: sayfa ana sayfadaki yumuşak renkli duvar kâğıdının üstünde, cam görünümünde durur. */
@@ -59,13 +61,13 @@ fun OverlayScaffold(
 ) {
     if (LocalBackdropBehind.current) {
         // Zemin sayfa kabında (durum ve gezinme çubuğunun arkasına uzanarak) çizildi; burada yinelenmez.
-        OverlayScaffoldContent(title, badge, onBack, actions, floatingActionButton, Color.Transparent, content)
+        OverlayScaffoldContent(title, badge, onBack, actions, floatingActionButton, floatingActionButtonPosition, Color.Transparent, content)
     } else if (backdrop) {
         GlassBackdrop(Modifier.fillMaxSize()) {
-            OverlayScaffoldContent(title, badge, onBack, actions, floatingActionButton, Color.Transparent, content)
+            OverlayScaffoldContent(title, badge, onBack, actions, floatingActionButton, floatingActionButtonPosition, Color.Transparent, content)
         }
     } else {
-        OverlayScaffoldContent(title, badge, onBack, actions, floatingActionButton, MaterialTheme.colorScheme.surface, content)
+        OverlayScaffoldContent(title, badge, onBack, actions, floatingActionButton, floatingActionButtonPosition, MaterialTheme.colorScheme.surface, content)
     }
 }
 
@@ -80,6 +82,7 @@ private fun OverlayScaffoldContent(
     onBack: () -> Unit,
     actions: @Composable RowScope.() -> Unit,
     floatingActionButton: @Composable () -> Unit,
+    floatingActionButtonPosition: FabPosition,
     background: Color,
     content: @Composable (Modifier) -> Unit,
 ) {
@@ -114,6 +117,7 @@ private fun OverlayScaffoldContent(
             )
         },
         floatingActionButton = floatingActionButton,
+        floatingActionButtonPosition = floatingActionButtonPosition,
         containerColor = background,
         contentColor = MaterialTheme.colorScheme.onSurface,
         contentWindowInsets = WindowInsets(0),

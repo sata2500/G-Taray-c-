@@ -75,6 +75,7 @@ object UrlInput {
     /** Adres çubuğunda gösterilecek sade metin: şema ve "www." gizlenir. */
     fun displayUrl(url: String): String {
         if (url.isBlank() || url == "about:blank") return ""
+        com.gtarayici.browser.reading.SavedPages.hostOf(url)?.let { return it }
         val plain = url.removePrefix("https://").removePrefix("http://").removePrefix("www.").trimEnd('/')
         // Yol kısmındaki "%C4%B0stanbul" gibi kodlamalar okunur hale getirilir; alan adına dokunulmaz.
         val slash = plain.indexOf('/')
@@ -130,6 +131,6 @@ object UrlInput {
 
     private val DIRECT_SCHEMES = listOf("about:", "view-source:", "data:", "moz-extension:")
 
-    fun host(url: String): String =
+    fun host(url: String): String = com.gtarayici.browser.reading.SavedPages.hostOf(url) ?:
         runCatching { url.toUri().host.orEmpty().removePrefix("www.") }.getOrDefault("")
 }

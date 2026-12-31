@@ -85,7 +85,6 @@
     <string name="settings_gpc_summary">Sitelere verilerinizi satmamalarını ve paylaşmamalarını söyler (GPC)</string>
     <string name="settings_clear_data">Tarama verilerini temizle</string>
     <string name="settings_clear_data_summary">Geçmiş, çerezler, önbellek ve site verileri</string>
-    <string name="settings_clear_data_confirm">Geçmiş, çerezler, önbellek ve tüm site verileri silinecek. Açık sekmeler kapatılacak.</string>
     <string name="settings_data_cleared">Tarama verileri temizlendi</string>
     <string name="settings_about">Hakkında</string>
     <string name="settings_version">Sürüm</string>
@@ -428,8 +427,6 @@
     <string name="settings_unload_tabs">Kullanılmayan sekmeleri uyut</string>
     <string name="settings_unload_tabs_summary">30 dakika açılmayan sekme bellekten çıkar, dokununca yeniden yüklenir</string>
     <string name="onboarding_make_default">Varsayılan tarayıcı yap</string>
-    <string name="onboarding_default_done">G-Tarayıcı varsayılan tarayıcınız</string>
-    <string name="onboarding_start">Başla</string>
     <string name="history_today">Bugün</string>
     <string name="history_yesterday">Dün</string>
     <string name="history_this_week">Bu hafta</string>
@@ -855,7 +852,7 @@
     <plurals name="tabs_close_old"><item quantity="one">1 haftadır açılmayan %d sekmeyi kapat</item><item quantity="other">1 haftadır açılmayan %d sekmeyi kapat</item></plurals>
     <string name="menu_read_aloud">Sesli oku</string>
     <string name="reading_list">Okuma listesi</string>
-    <string name="reading_empty">Okuma listeniz boş. Bir makalede menüden "Sonra oku"ya dokunun; internet olmadan da okuyabilirsiniz.</string>
+    <string name="reading_empty">Burada bir şey yok. Menüden \"Sayfayı sakla\" ile sayfayı olduğu gibi, \"Sonra oku\" ile yalnızca yazısını saklayın; ikisi de internetsiz açılır.</string>
     <string name="reading_saved">Okuma listesine kaydedildi</string>
     <string name="reading_open_list">Listeyi aç</string>
     <string name="reading_deleted">Okuma listesinden çıkarıldı</string>
@@ -943,12 +940,6 @@
     <string name="guide_backup_text">Yer imleri, ayarlar, profiller ve (şifreli yedekte) parolalar tek dosyaya. Chrome ve Firefox\'tan yer imi aktarılabilir.</string>
     <string name="guide_report_title">Sorun bildir</string>
     <string name="guide_report_text">Bir şey ters giderse bildirin; ekran görüntüsü ve tanılama kaydı eklenir, kişisel bilgiler maskelenir.</string>
-    <string name="onboarding_title">G-Tarayıcı\'ya hoş geldiniz</string>
-    <string name="onboarding_subtitle">Her şey hazır; hiçbir ayar yapmanız gerekmiyor.</string>
-    <string name="onboarding_point_block">Reflex koruması reklamları, izleyicileri ve çerez pencerelerini engeller, zararlı bağlantılarda sizi uyarır.</string>
-    <string name="onboarding_point_media">Videolar ve müzik arka planda çalar; YouTube videoları indirilebilir.</string>
-    <string name="onboarding_point_swipe">Alttaki adres çubuğunu yana kaydırarak sekmeler arasında geçebilirsiniz.</string>
-    <string name="onboarding_point_more">Gizli sekmeler, parolalar, VPN ve çeviri menüde.</string>
     <string name="menu_tile_download_video">Videoyu indir</string>
     <string name="menu_tile_translate">Çevir</string>
     <string name="menu_tile_reader_settings">Okuma ayarı</string>
@@ -1344,4 +1335,68 @@
     <string name="settings_widget_summary">Uygulamayı açmadan arayın, gizli sekme açın, QR kod okutun</string>
     <string name="widget_search_label">Arama çubuğu</string>
     <string name="widget_search_description">Ana ekrandan arayın, gizli sekme açın ya da QR kod okutun</string>
+
+    <!-- Saklanan sayfalar ve akıllı önbellek -->
+    <string name="menu_tile_save_page">Sayfayı sakla</string>
+    <string name="menu_group_browser">Tarayıcı</string>
+    <string name="saved_pages">Saklanan sayfalar</string>
+    <string name="reading_articles">Sonra okunacak yazılar</string>
+    <string name="saved_page_working">Sayfa saklanıyor…</string>
+    <string name="saved_page_done">Sayfa saklandı (%1$s). İnternetsiz de açılır.</string>
+    <string name="saved_page_failed">Sayfa saklanamadı. Sayfa tamamen yüklenince yeniden deneyin.</string>
+    <string name="saved_page_deleted">Saklanan sayfa silindi</string>
+    <string name="saved_page_opened">%1$s tarihinde saklanan kopya</string>
+    <string name="saved_page_live">Canlı sayfa</string>
+    <string name="saved_page_mark">Saklanan kopya</string>
+    <string name="errpage_saved">Saklanan kopyayı aç</string>
+    <string name="smart_cache_section">Akıllı önbellek</string>
+    <string name="smart_cache">Sayfaları önbellekle hızlandır</string>
+    <string name="smart_cache_summary">Resim, stil ve betikler telefondan hemen gelir, tazelenmesi arkada yapılır. Yazılar ve haberler her zaman internetten alınır.</string>
+    <string name="smart_cache_stats">Dosyaların %%%1$d kadarı önbellekten geldi</string>
+    <string name="smart_cache_stats_summary">%2$d dosyanın %1$d tanesi; en az %3$s yeniden indirilmedi</string>
+
+    <!-- Verileri sil -->
+    <string name="menu_tile_fire">Verileri sil</string>
+    <string name="fire_title">Sekmeler ve veriler silinsin mi?</string>
+    <string name="fire_text">Açık sekmeler, geçmiş, çerezler ve önbellek silinir. Yer imleri, parolalar, indirilenler ve saklanan sayfalar kalır.</string>
+    <string name="fire_confirm">Sekmeleri ve verileri sil</string>
+    <string name="fire_protected">Korunan siteler</string>
+    <string name="fire_protected_none">Burada seçtiğiniz sitelerde oturumunuz açık kalır</string>
+    <plurals name="fire_protected_count">
+        <item quantity="one">%1$d sitede oturumunuz açık kalır</item>
+        <item quantity="other">%1$d sitede oturumunuz açık kalır</item>
+    </plurals>
+    <string name="fire_protected_add">Koru</string>
+    <string name="fire_protected_remove">Korumayı kaldır</string>
+    <string name="fire_protected_hint">Site ekleyin: ornek.com</string>
+    <string name="fire_on_exit">Uygulama kapanınca sil</string>
+    <string name="fire_on_exit_summary">Uygulamayı son uygulamalardan attığınızda aynı temizlik yapılır</string>
+
+    <!-- Adres çubuğundaki düğme -->
+    <string name="section_toolbar">Adres çubuğu</string>
+    <string name="toolbar_button">Adres çubuğundaki düğme</string>
+    <string name="toolbar_button_none">Düğme yok</string>
+    <string name="toolbar_button_home">Ana sayfa</string>
+    <string name="toolbar_button_bookmark">Yer imine ekle</string>
+    <string name="toolbar_button_unbookmark">Yer iminden çıkar</string>
+
+    <!-- Karşılama -->
+    <string name="welcome_skip">Geç</string>
+    <string name="welcome_hello">Merhaba! Ben G-Tarayıcı. Reklamları, izleyicileri ve çerez pencerelerini ben hallederim; siz yalnızca gezinirsiniz.</string>
+    <string name="welcome_hello_answer">Başlayalım</string>
+    <string name="welcome_engine">Aramalarınızı nerede yapayım? Sonra ayarlardan değiştirebilirsiniz.</string>
+    <string name="welcome_look">Nasıl görünmemi istersiniz?</string>
+    <string name="welcome_look_system">Telefonla aynı</string>
+    <string name="welcome_look_light">Açık</string>
+    <string name="welcome_look_dark">Koyu</string>
+    <string name="welcome_default">Beni varsayılan tarayıcınız yaparsanız, başka uygulamalardaki bağlantılar da reklamsız açılır.</string>
+    <string name="welcome_default_yes">Varsayılan tarayıcım sensin</string>
+    <string name="welcome_default_later">Belki sonra</string>
+    <string name="welcome_ready">Her şey hazır. Adres çubuğu altta: yana kaydırınca sekmeler, üç noktaya dokununca menü açılır.</string>
+    <string name="welcome_first_search">İlk aramayı yap</string>
+    <string name="welcome_close">Gezinmeye başla</string>
+    <string name="guide_saved_title">Sayfayı olduğu gibi saklayın</string>
+    <string name="guide_saved_text">Menüdeki \"Sayfayı sakla\" resimleri ve düzeniyle birlikte kaydeder; bağlantı yokken de açılır.</string>
+    <string name="guide_fire_title">Tek dokunuşla temizlik</string>
+    <string name="guide_fire_text">\"Verileri sil\" sekmeleri, geçmişi ve çerezleri siler; koruduğunuz sitelerde oturumunuz açık kalır.</string>
 </resources>

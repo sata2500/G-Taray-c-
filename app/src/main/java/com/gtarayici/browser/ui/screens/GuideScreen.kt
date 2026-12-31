@@ -19,7 +19,9 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.OfflinePin
 import androidx.compose.material.icons.rounded.ManageAccounts
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shield
@@ -67,6 +69,8 @@ fun GuideScreen(controller: BrowserController, onBack: () -> Unit) {
                 GuideItem(Icons.Rounded.Swipe, R.string.guide_swipe_title, R.string.guide_swipe_text),
                 GuideItem(Icons.Rounded.TouchApp, R.string.guide_longpress_title, R.string.guide_longpress_text),
                 GuideItem(Icons.Rounded.Search, R.string.guide_shortcuts_title, R.string.guide_shortcuts_text) { controller.open(Overlay.SEARCH) },
+                GuideItem(Icons.Rounded.OfflinePin, R.string.guide_saved_title, R.string.guide_saved_text) { controller.open(Overlay.READING) },
+                GuideItem(Icons.Rounded.LocalFireDepartment, R.string.guide_fire_title, R.string.guide_fire_text) { controller.fireOpen = true },
                 GuideItem(Icons.Rounded.Tab, R.string.guide_tabs_title, R.string.guide_tabs_text) { controller.open(Overlay.TABS) },
             ),
         ),
