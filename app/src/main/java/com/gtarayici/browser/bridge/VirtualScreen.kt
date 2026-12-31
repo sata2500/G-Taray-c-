@@ -80,6 +80,9 @@ object VirtualScreen {
     private const val OWN_FOCUS = 1 shl 14
     private const val DEVICE_DISPLAY_GROUP = 1 shl 15
 
+    /** Yoksa ayrı ekrana her dokunuşta odak oraya geçer; kullanıcının geri tuşu ve klavyesi denenen uygulamaya gider. */
+    private const val STEAL_TOP_FOCUS_DISABLED = 1 shl 16
+
     @JvmStatic
     fun main(args: Array<String>) {
         try {
@@ -240,7 +243,7 @@ object VirtualScreen {
         var flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC or DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION or
             DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or SUPPORTS_TOUCH or ROTATES_WITH_CONTENT or DESTROY_CONTENT_ON_REMOVAL
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) flags = flags or TRUSTED or OWN_DISPLAY_GROUP or ALWAYS_UNLOCKED or TOUCH_FEEDBACK_DISABLED
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) flags = flags or OWN_FOCUS or DEVICE_DISPLAY_GROUP
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) flags = flags or OWN_FOCUS or DEVICE_DISPLAY_GROUP or STEAL_TOP_FOCUS_DISABLED
         return flags
     }
 

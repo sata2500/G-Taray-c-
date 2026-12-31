@@ -82,6 +82,7 @@ bitince geri koyar. Yine de koparsa ekran telefonun gerçek ölçüsünde yenide
 
 0.53.1: Kilitte ayrı ekranın güç grubu da uyuyordu; görüntü ve ağaç sürüyor, ama Android dokunma ve yazıyı hata vermeden atıyordu.
 `VirtualScreen.keepAwake` yalnızca o grubu uyandırır ve kilit ekranının 7 saniyelik zaman aşımına karşı ara ara kullanımda sayar.
+Ayrı ekran `STEAL_TOP_FOCUS_DISABLED` ile açılır: yoksa her dokunuşta odak oraya geçiyor, kullanıcının geri tuşu ve klavyesi denenen uygulamaya gidiyordu.
 
 ## Sıradaki fikirler
 
