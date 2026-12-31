@@ -35,6 +35,12 @@ const val DEFAULT_MENU_PINS = "find,save_page,save_later,read_aloud,new_tab,priv
 /** Veri tasarrufu: kapalı, ölçülü/yavaş bağlantıda kendiliğinden ya da her zaman açık. */
 enum class DataSaverMode { OFF, AUTO, ON }
 
+/** Pil tasarrufu: kapalı, pil azalınca ya da telefonun pil tasarrufuyla kendiliğinden, her zaman. */
+enum class BatterySaverMode { OFF, AUTO, ON }
+
+/** Ana sayfanın zemini: temanın yumuşak renkleri, hazır manzaralar ya da kullanıcının fotoğrafı. */
+enum class HomeWallpaper { NONE, DAWN, SEA, FOREST, NIGHT, PHOTO }
+
 /** Sayfa önbelleğinin (HTTP disk önbelleği) en büyük boyutu; [AUTO] Gecko'nun kendi hesabıdır. */
 enum class CacheSize(val megabytes: Int) { AUTO(0), MB_256(256), MB_512(512), GB_1(1024), GB_2(2048) }
 
@@ -135,6 +141,8 @@ class AppSettings(context: Context) {
     private val diagnosticsPref = bool("diagnostics_log", true)
     private val crashPromptPref = bool("crash_prompt", true)
     private val dataSaverPref = enum("data_saver", DataSaverMode.AUTO)
+    private val batterySaverPref = enum("battery_saver", BatterySaverMode.AUTO)
+    private val homeWallpaperPref = enum("home_wallpaper", HomeWallpaper.NONE)
     private val dataSaverImagesPref = bool("data_saver_block_images", false)
     private val cacheSizePref = enum("cache_size", CacheSize.MB_512)
     private val smartCachePref = bool("smart_cache", true)
@@ -200,6 +208,8 @@ class AppSettings(context: Context) {
     val diagnosticsLog get() = diagnosticsPref.flow
     val crashPrompt get() = crashPromptPref.flow
     val dataSaver get() = dataSaverPref.flow
+    val batterySaver get() = batterySaverPref.flow
+    val homeWallpaper get() = homeWallpaperPref.flow
     val dataSaverBlockImages get() = dataSaverImagesPref.flow
     val cacheSize get() = cacheSizePref.flow
 
@@ -296,6 +306,8 @@ class AppSettings(context: Context) {
     fun setDiagnosticsLog(value: Boolean) = diagnosticsPref.set(value)
     fun setCrashPrompt(value: Boolean) = crashPromptPref.set(value)
     fun setDataSaver(value: DataSaverMode) = dataSaverPref.set(value)
+    fun setBatterySaver(value: BatterySaverMode) = batterySaverPref.set(value)
+    fun setHomeWallpaper(value: HomeWallpaper) = homeWallpaperPref.set(value)
     fun setDataSaverBlockImages(value: Boolean) = dataSaverImagesPref.set(value)
     fun setCacheSize(value: CacheSize) = cacheSizePref.set(value)
     fun setSmartCache(value: Boolean) = smartCachePref.set(value)

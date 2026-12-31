@@ -56,10 +56,11 @@ class GTarayiciApplication : Application() {
         components.engine.warmUp()
         components.applyGeckoPrefs()
         components.dataSaver.start()
+        components.batterySaver.start()
         components.siteSettingsApplier.start()
         com.gtarayici.browser.media.BackgroundAutoplay(
-            components.store, components.permissionStorage, components.dataSaver, components.applicationScope,
-        ).start(this)
+            components.store, components.permissionStorage, components.applicationScope,
+        ) { components.dataSaver.active.value || components.batterySaver.active.value }.start(this)
         // Telefonun duvar kâğıdı renkleri (Android 12+) ve uygulamanın teması, Mozilla'nın pencerelerine de uygulanır.
         com.google.android.material.color.DynamicColors.applyToActivitiesIfAvailable(this)
         applyNightMode(components.settings.theme.value)
@@ -87,7 +88,7 @@ class GTarayiciApplication : Application() {
         // target="_blank", window.open ve giriş pencereleri yeni sekmede açılır.
         com.gtarayici.browser.tabs.WindowRequests(components.store, components.tabsUseCases, components.applicationScope) {
             startActivity(
-                android.content.Intent(this, MainActivity::class.java)
+                android.content.Intent(this, BrowserActivity::class.java)
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
             )
         }.start()

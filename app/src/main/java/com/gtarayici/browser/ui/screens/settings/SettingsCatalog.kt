@@ -66,7 +66,7 @@ enum class SettingsGroup(val title: Int) {
 }
 
 /** Açık pencere: her seferinde en fazla biri. */
-internal enum class SettingsDialog { ENGINE, CUSTOM_ENGINE, DNS, DNS_CUSTOM, PASSWORD, CLEAR_DATA, TOOLBAR_BUTTON, LOG, CACHE_SIZE, SITES, PRIVATE_KEEP, TOR_PATH, TOR_BRIDGES }
+internal enum class SettingsDialog { ENGINE, CUSTOM_ENGINE, DNS, DNS_CUSTOM, PASSWORD, CLEAR_DATA, TOOLBAR_BUTTON, WALLPAPER, APP_ICON, LOG, CACHE_SIZE, SITES, PRIVATE_KEEP, TOR_PATH, TOR_BRIDGES }
 
 /** Satırların ekran dışına çıkan eylemleri. */
 internal class SettingsActions(

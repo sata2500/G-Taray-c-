@@ -45,7 +45,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import com.gtarayici.browser.MainActivity
+import com.gtarayici.browser.BrowserActivity
 import com.gtarayici.browser.R
 import com.gtarayici.browser.components
 import com.gtarayici.browser.media.PipController
@@ -126,7 +126,7 @@ class WebAppActivity : AppCompatActivity() {
             ?: run { if (components.webAppIntentProcessor.process(intent)) intent.getSessionId() else null }
         if (id == null) {
             // Bilinmeyen web uygulaması: normal tarayıcıda aç.
-            intent.data?.let { startActivity(Intent(Intent.ACTION_VIEW, it, this, MainActivity::class.java)) }
+            intent.data?.let { startActivity(Intent(Intent.ACTION_VIEW, it, this, BrowserActivity::class.java)) }
             finish()
             return
         }
@@ -307,7 +307,7 @@ class WebAppActivity : AppCompatActivity() {
 
     private fun ask(download: DownloadState, accept: () -> Unit, cancel: () -> Unit) {
         val name = download.fileName.orEmpty()
-        val open = { startActivity(Intent(this, MainActivity::class.java).setAction(MainActivity.ACTION_OPEN_DOWNLOADS)) }
+        val open = { startActivity(Intent(this, BrowserActivity::class.java).setAction(BrowserActivity.ACTION_OPEN_DOWNLOADS)) }
         downloadPrompt = DownloadPrompt(
             fileName = name,
             url = download.url,
@@ -333,7 +333,7 @@ class WebAppActivity : AppCompatActivity() {
         private val url get() = tab?.content?.url.orEmpty()
         private val reading = ReadingController(
             components, this@WebAppActivity, { tab }, {}, { engineView },
-            { startActivity(Intent(this@WebAppActivity, MainActivity::class.java).setAction(MainActivity.ACTION_OPEN_READING)) },
+            { startActivity(Intent(this@WebAppActivity, BrowserActivity::class.java).setAction(BrowserActivity.ACTION_OPEN_READING)) },
         )
 
         override fun home() {
@@ -352,7 +352,7 @@ class WebAppActivity : AppCompatActivity() {
         }
         override fun openInBrowser() = openInBrowser(url)
         override fun openDownloads() =
-            startActivity(Intent(this@WebAppActivity, MainActivity::class.java).setAction(MainActivity.ACTION_OPEN_DOWNLOADS))
+            startActivity(Intent(this@WebAppActivity, BrowserActivity::class.java).setAction(BrowserActivity.ACTION_OPEN_DOWNLOADS))
         override fun downloadVideo() {
             if (YouTubeDownloader.isVideoPage(url)) {
                 downloadUrl = url
@@ -410,7 +410,7 @@ class WebAppActivity : AppCompatActivity() {
     }
 
     private fun openInBrowser(url: String) {
-        startActivity(Intent(Intent.ACTION_VIEW, url.toUri(), this, MainActivity::class.java))
+        startActivity(Intent(Intent.ACTION_VIEW, url.toUri(), this, BrowserActivity::class.java))
     }
 
     private fun <T> request(feature: ViewBoundFeatureWrapper<T>, permissions: Array<String>)

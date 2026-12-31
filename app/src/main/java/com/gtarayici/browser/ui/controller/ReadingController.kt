@@ -1,17 +1,23 @@
 package com.gtarayici.browser.ui.controller
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ContentValues
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import com.gtarayici.browser.Components
 import com.gtarayici.browser.R
 import com.gtarayici.browser.diagnostics.Diagnostics
 import com.gtarayici.browser.reading.Article
+import com.gtarayici.browser.reading.Highlights
 import com.gtarayici.browser.ui.feedback.MessageAction
 import com.gtarayici.browser.ui.feedback.UiText
 import kotlinx.coroutines.Dispatchers
@@ -84,6 +90,35 @@ class ReadingController(
             val article = extracted?.let { Article.fromExtraction(it, tab.content.url, "page", System.currentTimeMillis()) }
             if (article == null) messenger.warning(UiText.res(R.string.reading_no_article)) else speak(article)
         }
+    }
+
+    /** Açık olan "Öne çıkanlar" penceresi: yazı ve seçilen cümleler. */
+    var highlights by mutableStateOf<Pair<Article, List<String>>?>(null)
+        private set
+
+    fun showHighlights() {
+        onStart()
+        val tab = tab() ?: return
+        val session = tab.engineState.engineSession ?: return
+        scope.launch {
+            val article = components.resourceScanner.article(session)?.let { Article.fromExtraction(it, tab.content.url, "page", System.currentTimeMillis()) }
+            val sentences = article?.let { withContext(Dispatchers.Default) { Highlights.of(it) } }.orEmpty()
+            when {
+                article == null -> messenger.warning(UiText.res(R.string.reading_no_article))
+                sentences.isEmpty() -> messenger.info(UiText.res(R.string.highlights_short))
+                else -> highlights = article to sentences
+            }
+        }
+    }
+
+    fun closeHighlights() {
+        highlights = null
+    }
+
+    fun copyHighlights(text: String) {
+        activity.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("", text))
+        closeHighlights()
+        messenger.info(UiText.res(R.string.image_text_copied))
     }
 
     fun speak(article: Article, from: Int = 0) {

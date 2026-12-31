@@ -198,8 +198,34 @@ internal fun ClosedTabsUndo(controller: BrowserController) {
 
 /** Bağlamsal ipuçları: özellik ilk kez anlamlı olduğunda bir kez (kilit ekranı açıkken hiç). */
 @Composable
-internal fun ContextualHints(pageUrl: String?, loading: Boolean, tabCount: Int, toolbarSwipe: Boolean, locked: Boolean) {
-    val hints = LocalContext.current.components.hints
+internal fun ContextualHints(
+    pageUrl: String?,
+    loading: Boolean,
+    tabCount: Int,
+    toolbarSwipe: Boolean,
+    locked: Boolean,
+    /** Okunabilir uzun bir yazı açık. */
+    article: Boolean,
+    onReadAloud: () -> Unit,
+) {
+    val components = LocalContext.current.components
+    val hints = components.hints
+    val longArticle = article && pageUrl != null && !loading
+    LaunchedEffect(longArticle, pageUrl, locked) {
+        if (longArticle && !locked) {
+            // Kullanıcı yazıda kaldıysa okuyordur; hemen çıkan bir öneri okumayı böler.
+            delay(ARTICLE_DELAY_MS)
+            hints.offer(Hint.LongArticle, onReadAloud)
+        }
+    }
+    val savingBattery by components.batterySaver.active.collectAsState()
+    LaunchedEffect(savingBattery, locked) {
+        // Kendisi "her zaman" seçtiyse anlatmaya gerek yok.
+        if (savingBattery && !locked && components.settings.batterySaver.value == com.gtarayici.browser.settings.BatterySaverMode.AUTO) {
+            delay(HINT_DELAY_MS)
+            hints.offer(Hint.BatterySaver)
+        }
+    }
     val videoPageLoaded = pageUrl != null && !loading && YouTubeDownloader.isVideoPage(pageUrl)
     LaunchedEffect(videoPageLoaded, locked) {
         if (videoPageLoaded && !locked) {
@@ -302,6 +328,23 @@ internal fun BrowserSheets(controller: BrowserController, menuState: () -> MenuS
     if (controller.translateOpen) {
         selectedTabId?.let { id -> TranslateSheet(id) { controller.translateOpen = false } }
     }
+    controller.imageText.state?.let { state ->
+        val reader = controller.imageText
+        com.gtarayici.browser.ui.components.ImageTextSheet(state, reader::copy, reader::translate, reader::searchFor, reader::close)
+    }
+    controller.reading.highlights?.let { (article, sentences) ->
+        val reading = controller.reading
+        com.gtarayici.browser.ui.components.HighlightsSheet(
+            article = article,
+            sentences = sentences,
+            onCopy = reading::copyHighlights,
+            onListen = {
+                reading.closeHighlights()
+                reading.speak(article)
+            },
+            onDismiss = reading::closeHighlights,
+        )
+    }
     if (controller.pageDownloadsOpen) {
         selectedTabId?.let { id ->
             PageDownloadsSheet(
@@ -332,4 +375,5 @@ internal fun BrowserSheets(controller: BrowserController, menuState: () -> MenuS
 private const val UNDO_TABS_KEY = "geri-al-sekmeler"
 
 /** Sayfa açıldıktan sonra ipucu gösterilmeden önceki bekleme (kullanıcı önce sayfayı görsün). */
+private const val ARTICLE_DELAY_MS = 12_000L
 private const val HINT_DELAY_MS = 2_500L

@@ -195,6 +195,8 @@ fun BrowserApp(
         tabCount = profileTabs.size,
         toolbarSwipe = toolbarSwipe,
         locked = lockKey != null,
+        article = current?.readerable == true,
+        onReadAloud = { controller.runToolbarButton(com.gtarayici.browser.settings.ToolbarButton.READ_ALOUD) },
     )
 
     // Araç çubuğunu kaydırınca sayfa parmakla birlikte kayar, komşu sekme yandan gelir.
@@ -217,7 +219,9 @@ fun BrowserApp(
     }
 
     val view = LocalView.current
-    val darkChrome = private && privateLook == com.gtarayici.browser.settings.PrivateLook.FULL || isDarkTheme(themeMode)
+    // Ana sayfada duvar kâğıdı varsa sistem çubuklarının simgeleri de resme uyar.
+    val wallpaper = com.gtarayici.browser.ui.home.homeWallpaper(private).takeIf { showHome && controller.overlay == Overlay.NONE }
+    val darkChrome = wallpaper?.tone?.dark ?: (private && privateLook == com.gtarayici.browser.settings.PrivateLook.FULL || isDarkTheme(themeMode))
     // Yalnız renk değişince uygulanır: dosya görüntüleyici gibi ekranlar kendi durum çubuğu rengini ayarlar.
     LaunchedEffect(darkChrome) {
         val window = (view.context as? Activity)?.window ?: return@LaunchedEffect
@@ -234,7 +238,9 @@ fun BrowserApp(
     GTarayiciTheme(mode = themeMode, private = private, look = privateLook) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
             // Ana sayfa ve sekmeler renkli zemindedir: durum ve gezinme çubuğunun arkası da aynı zemin olsun.
-            if (!fullscreen && (showHome || controller.overlay == Overlay.TABS)) {
+            if (!fullscreen && showHome && controller.overlay != Overlay.TABS) {
+                com.gtarayici.browser.ui.home.HomeSurface(private, Modifier.fillMaxSize()) {}
+            } else if (!fullscreen && controller.overlay == Overlay.TABS) {
                 com.gtarayici.browser.ui.designsystem.GlassBackdrop(Modifier.fillMaxSize()) {}
             }
             val chrome = if (fullscreen) Modifier else Modifier.systemBarsPadding()

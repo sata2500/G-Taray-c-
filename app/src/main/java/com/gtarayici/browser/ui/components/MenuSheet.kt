@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.BugReport
@@ -471,6 +472,7 @@ private fun pageItems(state: MenuState, controller: BrowserController): List<Men
     if (!state.readerActive) add(MenuItem("save_later", Icons.Rounded.BookmarkAdd, R.string.menu_tile_save_later, page = true) { controller.reading.saveForLater() })
     if (!state.readerActive && !state.saved) add(MenuItem("save_page", Icons.Rounded.OfflinePin, R.string.menu_tile_save_page, page = true) { controller.reading.savePage() })
     if (!state.readerActive) add(MenuItem("read_aloud", Icons.Rounded.RecordVoiceOver, R.string.menu_tile_read_aloud, page = true) { controller.reading.readAloud() })
+    if (!state.readerActive) add(MenuItem("highlights", Icons.Rounded.AutoAwesome, R.string.menu_tile_highlights, page = true) { controller.reading.showHighlights() })
     add(MenuItem("copy_link", Icons.Rounded.ContentCopy, R.string.menu_tile_copy_link, page = true) { controller.copyLink() })
     add(MenuItem("screenshot", Icons.Rounded.Screenshot, R.string.menu_tile_screenshot, page = true) { controller.reading.captureFullPage() })
     add(MenuItem("print", Icons.Rounded.Print, R.string.menu_tile_print, page = true) { controller.reading.print() })
@@ -625,7 +627,7 @@ private fun tileColor(id: String): androidx.compose.ui.graphics.Color? = when (i
     "vpn" -> 0xFF5562BE
     "new_tab", "save_later", "save_page", "install" -> 0xFF2F8A52
     "private_tab" -> 0xFF6B6894
-    "reading", "read_aloud" -> 0xFF4E8463
+    "reading", "read_aloud", "highlights" -> 0xFF4E8463
     "settings", "desktop", "print" -> 0xFF67707C
     "qr", "pdf", "report", "fire" -> 0xFFC9524B
     "extensions", "amo_install" -> 0xFF8E52BE

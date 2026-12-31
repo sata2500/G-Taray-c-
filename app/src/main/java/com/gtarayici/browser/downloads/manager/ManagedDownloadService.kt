@@ -13,7 +13,7 @@ import android.text.format.Formatter
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
-import com.gtarayici.browser.MainActivity
+import com.gtarayici.browser.BrowserActivity
 import com.gtarayici.browser.R
 import com.gtarayici.browser.components
 import kotlinx.coroutines.CoroutineScope
@@ -103,7 +103,7 @@ class ManagedDownloadService : Service() {
     private fun openDownloads(): PendingIntent = PendingIntent.getActivity(
         this,
         0,
-        Intent(this, MainActivity::class.java).setAction(MainActivity.ACTION_OPEN_DOWNLOADS),
+        Intent(this, BrowserActivity::class.java).setAction(BrowserActivity.ACTION_OPEN_DOWNLOADS),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 

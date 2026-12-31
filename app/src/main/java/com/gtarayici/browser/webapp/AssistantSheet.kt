@@ -65,7 +65,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.gtarayici.browser.MainActivity
+import com.gtarayici.browser.BrowserActivity
 import com.gtarayici.browser.R
 import com.gtarayici.browser.components
 import com.gtarayici.browser.downloads.manager.MediaKind
@@ -286,7 +286,7 @@ private fun VpnCard(private: Boolean, modifier: Modifier, onDismiss: () -> Unit)
     val privateOnly by vpn.privateOnly.collectAsState()
     val openScreen = {
         onDismiss()
-        context.startActivity(Intent(context, MainActivity::class.java).setAction(MainActivity.ACTION_OPEN_VPN).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(Intent(context, BrowserActivity::class.java).setAction(BrowserActivity.ACTION_OPEN_VPN).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
     val now = status
     ToggleCard(

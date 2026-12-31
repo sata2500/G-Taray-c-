@@ -35,3 +35,6 @@
 # Cihaz köprüsünün ayrı ekranı uygulamanın dışından, hata ayıklama kabuğundan adıyla başlatılır (bkz. bridge/VirtualScreen).
 -keep class com.gtarayici.browser.bridge.VirtualScreen { public static void main(java.lang.String[]); }
 -keepclassmembers class com.gtarayici.browser.bridge.VirtualScreen$ShellContext { *; }
+
+# ML Kit parçalarını manifestteki adlarından boş kurucuyla oluşturur; R8 (tam kip) kurucuları kullanılmıyor sanıp siliyordu.
+-keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }

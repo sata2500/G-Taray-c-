@@ -139,6 +139,10 @@ class Components(private val context: Context) {
      * geçileceği söylenir. Bu adresi web sayfaları bilemez: kimlik rastgeledir ve hiçbir siteye verilmez.
      */
     private fun interceptSaved(session: mozilla.components.concept.engine.EngineSession, url: String): mozilla.components.concept.engine.request.RequestInterceptor.InterceptionResponse? {
+        if (url == com.gtarayici.browser.ocr.ImageText.ADDRESS) {
+            imageText.pageUri()?.let { page -> android.os.Handler(android.os.Looper.getMainLooper()).post { com.gtarayici.browser.engine.LocalPages.load(session, page) } }
+            return mozilla.components.concept.engine.request.RequestInterceptor.InterceptionResponse.Deny
+        }
         if (!url.startsWith("${com.gtarayici.browser.reading.SavedPages.SCHEME}:")) return null
         savedPages.byId(url.substringAfter(':').trim('/'))?.let { page ->
             android.os.Handler(android.os.Looper.getMainLooper()).post {
@@ -345,7 +349,7 @@ class Components(private val context: Context) {
             webPlayer.current.value?.private == true
         }
     }
-    val tabUnloader by lazy { com.gtarayici.browser.tabs.TabUnloader(store, settings, applicationScope) }
+    val tabUnloader by lazy { com.gtarayici.browser.tabs.TabUnloader(store, settings, applicationScope) { batterySaver.active.value } }
     val tabGroups by lazy { com.gtarayici.browser.tabs.TabGroups(context, store, applicationScope) }
 
     val sessionStorage by lazy { SessionStorage(context, engine, applicationScope = applicationScope) }
@@ -367,6 +371,9 @@ class Components(private val context: Context) {
         )
     }
 
+    val imageText by lazy { com.gtarayici.browser.ocr.ImageText(context, client) }
+    val homeWallpapers by lazy { com.gtarayici.browser.ui.home.HomeWallpapers(context, settings, applicationScope) }
+    val batterySaver by lazy { com.gtarayici.browser.network.BatterySaver(context, settings, applicationScope) }
     val dataSaver by lazy { com.gtarayici.browser.network.DataSaver(context, settings, applicationScope) }
 
     val extensions by lazy { ExtensionManager(context, engine, store, settings, applicationScope, dataSaver.active, proxyRouter, takeoverRules, compiledFilters, cacheStats::add) }

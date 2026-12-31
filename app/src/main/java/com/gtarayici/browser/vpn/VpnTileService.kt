@@ -6,7 +6,7 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import com.gtarayici.browser.MainActivity
+import com.gtarayici.browser.BrowserActivity
 import com.gtarayici.browser.R
 import com.gtarayici.browser.components
 import kotlinx.coroutines.CoroutineScope
@@ -42,8 +42,8 @@ class VpnTileService : TileService() {
     }
 
     private fun openVpnScreen() {
-        val intent = Intent(this, MainActivity::class.java)
-            .setAction(MainActivity.ACTION_OPEN_VPN)
+        val intent = Intent(this, BrowserActivity::class.java)
+            .setAction(BrowserActivity.ACTION_OPEN_VPN)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startActivityAndCollapse(PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE))

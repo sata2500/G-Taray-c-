@@ -8,7 +8,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import com.gtarayici.browser.MainActivity
+import com.gtarayici.browser.BrowserActivity
 import com.gtarayici.browser.R
 import com.gtarayici.browser.components
 import android.app.Notification
@@ -83,7 +83,7 @@ class VpnNotifier(
         val open = PendingIntent.getActivity(
             context,
             0,
-            Intent(context, MainActivity::class.java).setAction(MainActivity.ACTION_OPEN_VPN).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            Intent(context, BrowserActivity::class.java).setAction(BrowserActivity.ACTION_OPEN_VPN).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val disconnect = PendingIntent.getBroadcast(

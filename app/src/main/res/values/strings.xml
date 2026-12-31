@@ -1399,4 +1399,49 @@
     <string name="guide_saved_text">Menüdeki \"Sayfayı sakla\" resimleri ve düzeniyle birlikte kaydeder; bağlantı yokken de açılır.</string>
     <string name="guide_fire_title">Tek dokunuşla temizlik</string>
     <string name="guide_fire_text">\"Verileri sil\" sekmeleri, geçmişi ve çerezleri siler; koruduğunuz sitelerde oturumunuz açık kalır.</string>
+
+    <!-- Pil tasarrufu -->
+    <string name="battery_saver">Pil tasarrufu</string>
+    <string name="battery_saver_summary">Otomatik: pil %20\'ye inince ya da telefonun pil tasarrufu açılınca</string>
+    <string name="battery_saver_active">Şu an açık</string>
+    <string name="battery_saver_note">Açıkken hareketli resimler durur, sessiz videolar kendiliğinden oynamaz, arka plandaki sekmeler yavaşlar ve 5 dakika sonra uyutulur. Çalan müzik ve videolar etkilenmez.</string>
+
+    <!-- Duvar kâğıdı ve uygulama simgesi -->
+    <string name="wallpaper_title">Ana sayfa duvar kâğıdı</string>
+    <string name="wallpaper_note">Yazılar resme göre açık ya da koyu olur; her zaman okunur kalır.</string>
+    <string name="wallpaper_none">Sade</string>
+    <string name="wallpaper_dawn">Şafak</string>
+    <string name="wallpaper_sea">Deniz</string>
+    <string name="wallpaper_forest">Orman</string>
+    <string name="wallpaper_night">Gece</string>
+    <string name="wallpaper_photo">Fotoğrafım</string>
+    <string name="wallpaper_photo_failed">Bu fotoğraf açılamadı. Başka bir fotoğraf deneyin.</string>
+    <string name="icon_title">Uygulama simgesi</string>
+    <string name="icon_note">Yeni simge uygulamadan çıkınca görünür. Bazı telefonlarda simge ana ekrandan kalkar; uygulama listesinden yeniden ekleyebilirsiniz.</string>
+    <string name="icon_original">Özgün</string>
+    <string name="icon_night">Gece</string>
+    <string name="icon_light">Açık</string>
+    <string name="icon_sunset">Gün batımı</string>
+    <string name="icon_forest">Orman</string>
+
+    <!-- Resimdeki yazı -->
+    <string name="image_text_menu">Resimdeki yazıyı oku</string>
+    <string name="image_text_title">Resimdeki yazı</string>
+    <string name="image_text_working">Yazı okunuyor…</string>
+    <string name="image_text_empty">Bu resimde okunabilen bir yazı yok.</string>
+    <string name="image_text_failed">Bu resim açılamadı ya da türü desteklenmiyor.</string>
+    <string name="image_text_search">Ara</string>
+    <string name="image_text_copied">Yazı kopyalandı</string>
+    <string name="image_text_same_language">Bu yazı zaten sizin dilinizde</string>
+    <string name="menu_tile_highlights">Öne çıkanlar</string>
+    <string name="highlights_title">Öne çıkanlar</string>
+    <plurals name="highlights_note">
+        <item quantity="one">Yazıdan aynen alınan cümleler. Tamamını okumak %d dakika sürer.</item>
+        <item quantity="other">Yazıdan aynen alınan cümleler. Tamamını okumak %d dakika sürer.</item>
+    </plurals>
+    <string name="highlights_short">Bu yazı zaten kısa</string>
+    <string name="highlights_listen">Tamamını dinle</string>
+    <string name="hint_long_article">Bu yazıyı size sesli okuyabilirim.</string>
+    <string name="hint_long_article_action">Dinle</string>
+    <string name="hint_battery_saver">Pil azaldı, pil tasarrufu açıldı: hareketli resimler ve arka plandaki sekmeler yavaşlatıldı. Ayarlar › Veri ve depolama</string>
 </resources>

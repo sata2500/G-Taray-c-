@@ -47,6 +47,7 @@ import kotlinx.coroutines.launch
 import mozilla.components.browser.state.selector.selectedTab
 import mozilla.components.lib.state.ext.flow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import mozilla.components.feature.sitepermissions.SitePermissionsFeature
@@ -56,7 +57,7 @@ import mozilla.components.feature.sitepermissions.SitePermissionsRules.AutoplayA
 import mozilla.components.support.base.feature.PermissionsFeature
 import mozilla.components.support.base.feature.ViewBoundFeatureWrapper
 
-class MainActivity : AppCompatActivity() {
+class BrowserActivity : AppCompatActivity() {
     private val components by lazy { applicationContext.components }
     private lateinit var engineView: EngineView
     private lateinit var controller: BrowserController
@@ -105,6 +106,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        com.gtarayici.browser.ui.AppIcon.opened()
 
         controller = BrowserController(this, components) {
             thumbnailsFeature.get()?.requestScreenshot(BrowserThumbnailsFacts.CaptureAttemptedTriggers.TAB_COUNTER_CLICK)
@@ -265,7 +267,7 @@ class MainActivity : AppCompatActivity() {
         val playing = components.store.state.tabs.any {
             it.mediaSessionState?.playbackState == mozilla.components.concept.engine.mediasession.MediaSession.PlaybackState.PLAYING
         }
-        if (isFinishing && components.settings.wipeOnExit.value && !playing) {
+        if (isFinishing && !com.gtarayici.browser.ui.AppIcon.switching && components.settings.wipeOnExit.value && !playing) {
             components.applicationScope.launch { components.wiper.wipe() }
         }
     }
@@ -336,6 +338,7 @@ class MainActivity : AppCompatActivity() {
         // Üstte kendi oynatıcımız açıksa uygulamadan çıkılmamıştır; o kapanınca ya da arka plana geçince kilit onda.
         if (!isChangingConfigurations && !components.appLock.authenticating && !inPictureInPicture && !components.webPlayer.showing) {
             components.appLock.lockAll()
+            com.gtarayici.browser.ui.AppIcon.applyPending(this)
         }
     }
 
@@ -426,7 +429,7 @@ class MainActivity : AppCompatActivity() {
                     downloadsLocation = {
                         Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).path
                     },
-                ),
+                ) + controller.imageText.menuItem(),
                 engineView = engineView,
                 useCases = components.contextMenuUseCases,
             ),
@@ -480,7 +483,7 @@ class MainActivity : AppCompatActivity() {
                 context = this,
                 storage = components.permissionStorage,
                 fragmentManager = supportFragmentManager,
-                sitePermissionsRules = sitePermissionRules(components.dataSaver.active.value),
+                sitePermissionsRules = sitePermissionRules(components.dataSaver.active.value || components.batterySaver.active.value),
                 onNeedToRequestPermissions = { requestPermissionsFor(sitePermissionsFeature, it) },
                 onShouldShowRequestPermissionRationale = { shouldShowRequestPermissionRationale(it) },
                 store = store,
@@ -489,10 +492,16 @@ class MainActivity : AppCompatActivity() {
             owner = this,
             view = view,
         )
-        // Veri tasarrufunda sessiz videolar da kendiliğinden oynamaz (izin verilen siteler hariç).
+        // Veri ve pil tasarrufunda sessiz videolar da kendiliğinden oynamaz (izin verilen siteler hariç).
         lifecycleScope.launch {
-            components.dataSaver.active.collect { saving ->
+            combine(components.dataSaver.active, components.batterySaver.active) { data, battery -> data || battery }.collect { saving ->
                 sitePermissionsFeature.get()?.sitePermissionsRules = sitePermissionRules(saving)
+            }
+        }
+        // Yüksek yenileme hızlı ekranlarda pil tasarrufu sürerken 60 Hz yeter; 0 seçimi telefona bırakır.
+        lifecycleScope.launch {
+            components.batterySaver.active.collect { saving ->
+                window.attributes = window.attributes.apply { preferredRefreshRate = if (saving) SAVING_HZ else 0f }
             }
         }
     }
@@ -500,9 +509,9 @@ class MainActivity : AppCompatActivity() {
     private fun currentGesture() =
         components.extensions.pageGestures.value.of(components.store.state.selectedTab?.content?.url)
 
-    private fun sitePermissionRules(dataSaver: Boolean) = SitePermissionsRules(
+    private fun sitePermissionRules(saving: Boolean) = SitePermissionsRules(
         autoplayAudible = AutoplayAction.BLOCKED,
-        autoplayInaudible = if (dataSaver) AutoplayAction.BLOCKED else AutoplayAction.ALLOWED,
+        autoplayInaudible = if (saving) AutoplayAction.BLOCKED else AutoplayAction.ALLOWED,
         camera = Action.ASK_TO_ALLOW,
         location = Action.ASK_TO_ALLOW,
         notification = Action.ASK_TO_ALLOW,
@@ -631,6 +640,7 @@ class MainActivity : AppCompatActivity() {
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     companion object {
+        private const val SAVING_HZ = 60f
         const val ACTION_OPEN_DOWNLOADS = "com.gtarayici.browser.OPEN_DOWNLOADS"
         const val ACTION_OPEN_VPN = "com.gtarayici.browser.OPEN_VPN"
         const val ACTION_OPEN_BRIDGE = "com.gtarayici.browser.OPEN_BRIDGE"

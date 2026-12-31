@@ -4,7 +4,6 @@ import android.app.Activity
 import android.app.Application
 import android.os.Bundle
 import com.gtarayici.browser.diagnostics.Diagnostics
-import com.gtarayici.browser.network.DataSaver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -24,13 +23,14 @@ import mozilla.components.support.ktx.kotlin.getOrigin
  * Motor, oynatma listesinde veya YouTube/YouTube Music'te sıradaki video başlarken otomatik oynatma izni ister.
  * Mozilla'nın site izinleri bileşeni yalnızca pencere görünürken çalışır; ekran kapalıyken istek yanıtsız kalır ve
  * yeni video duraklatılmış bekler. Burada yalnızca otomatik oynatma istekleri, site izinlerine ve varsayılan kurallara
- * göre (sesli: izin verilen sitelerde, sessiz: veri tasarrufu kapalıysa) yanıtlanır; diğer izinlere dokunulmaz.
+ * göre (sesli: izin verilen sitelerde, sessiz: tasarruf kapalıysa) yanıtlanır; diğer izinlere dokunulmaz.
  */
 class BackgroundAutoplay(
     private val store: BrowserStore,
     private val storage: SitePermissionsStorage,
-    private val dataSaver: DataSaver,
     private val scope: CoroutineScope,
+    /** Veri ya da pil tasarrufu sürüyor. */
+    private val saving: () -> Boolean,
 ) : Application.ActivityLifecycleCallbacks {
     private val started = MutableStateFlow(0)
 
@@ -71,7 +71,7 @@ class BackgroundAutoplay(
                 is Permission.ContentAutoPlayInaudible -> when (stored?.autoplayInaudible) {
                     SitePermissions.AutoplayStatus.ALLOWED -> true
                     SitePermissions.AutoplayStatus.BLOCKED -> false
-                    null -> continuingPlayback || !dataSaver.active.value
+                    null -> continuingPlayback || !saving()
                 }
                 else -> false
             }

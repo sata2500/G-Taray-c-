@@ -17,6 +17,7 @@ import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.NetworkCheck
 import androidx.compose.material.icons.rounded.ReportProblem
+import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.runtime.Composable
@@ -32,6 +33,7 @@ import com.gtarayici.browser.BuildConfig
 import com.gtarayici.browser.R
 import com.gtarayici.browser.components
 import com.gtarayici.browser.diagnostics.Diagnostics
+import com.gtarayici.browser.settings.BatterySaverMode
 import com.gtarayici.browser.settings.DataSaverMode
 import com.gtarayici.browser.ui.feedback.UiText
 import com.gtarayici.browser.update.UpdateState
@@ -55,6 +57,8 @@ internal fun storageSections(actions: SettingsActions): List<SettingSection> {
     val settings = components.settings
     val mode by settings.dataSaver.collectAsState()
     val images by settings.dataSaverBlockImages.collectAsState()
+    val battery by settings.batterySaver.collectAsState()
+    val saving by components.batterySaver.active.collectAsState()
     val cacheSize by settings.cacheSize.collectAsState()
     val smart by settings.smartCache.collectAsState()
     val saved by components.cacheStats.totals.collectAsState()
@@ -80,6 +84,27 @@ internal fun storageSections(actions: SettingsActions): List<SettingSection> {
                 } else null,
                 SettingItem.Info(stringResource(R.string.data_saver_connection), connectionLabel(link), Icons.Rounded.NetworkCheck),
             ),
+        ),
+        SettingSection(
+            stringResource(R.string.battery_saver),
+            listOf(
+                SettingItem.Segments(
+                    stringResource(R.string.battery_saver),
+                    stringResource(if (saving) R.string.battery_saver_active else R.string.battery_saver_summary),
+                    Icons.Rounded.BatterySaver,
+                    BatterySaverMode.entries.map {
+                        it to stringResource(
+                            when (it) {
+                                BatterySaverMode.OFF -> R.string.data_saver_off
+                                BatterySaverMode.AUTO -> R.string.opt_saver_auto
+                                BatterySaverMode.ON -> R.string.data_saver_on
+                            },
+                        )
+                    },
+                    battery,
+                ) { settings.setBatterySaver(it) },
+            ),
+            note = stringResource(R.string.battery_saver_note),
         ),
         SettingSection(
             stringResource(R.string.smart_cache_section),

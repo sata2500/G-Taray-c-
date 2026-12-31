@@ -178,6 +178,12 @@ class BrowserController private constructor(
         ctx.components, ctx.activity, { ctx.selectedTab }, { ctx.ui.menuOpen = false }, { dynamicToolbar.engineView }, { open(Overlay.READING) },
     )
 
+    val imageText = com.gtarayici.browser.ui.controller.ImageTextController(
+        ctx.components, ctx.activity,
+        search = { loadUrl(com.gtarayici.browser.search.UrlInput.toLoadableUrl(it, ctx.components.settings.searchEngine.value), inNewTab = true) },
+        chooseLanguage = { translateOpen = true },
+    )
+
     /** Sayfanın o anki tam çözünürlüklü görüntüsünü alır (etkinlik bağlar; gizli sekmede kullanılmaz). */
     var captureScreenshot: ((Bitmap?) -> Unit) -> Unit = { it(null) }
 
@@ -296,6 +302,8 @@ class BrowserController private constructor(
             readerControls.open -> readerControls.hideControls()
             translateOpen -> translateOpen = false
             fireOpen -> fireOpen = false
+            imageText.state != null -> imageText.close()
+            reading.highlights != null -> reading.closeHighlights()
             profileSwitcherOpen -> profileSwitcherOpen = false
             youtubeUrl != null -> youtubeUrl = null
             overlay != Overlay.NONE -> backFromOverlay()

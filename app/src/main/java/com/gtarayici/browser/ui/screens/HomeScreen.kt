@@ -76,7 +76,6 @@ import com.gtarayici.browser.ui.designsystem.TileGrid
 import com.gtarayici.browser.ui.theme.GTarayiciTheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
-import com.gtarayici.browser.ui.designsystem.GlassBackdrop
 import com.gtarayici.browser.ui.designsystem.GlassLevel
 import com.gtarayici.browser.ui.designsystem.glass
 import com.gtarayici.browser.ui.designsystem.glassColors
@@ -187,9 +186,9 @@ fun HomeScreen(
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
     val feedUi = rememberFeedUi(list)
     var feedSettings by remember { mutableStateOf(false) }
-    // Surface içerik rengini (onSurface) de sağlar: renk belirtilmeyen metinler koyu temada siyah kalmaz.
-    Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
-        GlassBackdrop(Modifier.fillMaxSize()) {
+    com.gtarayici.browser.ui.home.HomeSurface(private, Modifier.fillMaxSize()) {
+        // Surface içerik rengini (onSurface) de sağlar: renk belirtilmeyen metinler koyu temada siyah kalmaz.
+        Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 androidx.compose.foundation.lazy.LazyColumn(
                     state = list,

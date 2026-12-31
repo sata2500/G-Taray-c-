@@ -30,8 +30,8 @@ class SavedPages(context: Context, scope: CoroutineScope) {
 
     init {
         scope.launch(Dispatchers.IO) {
-            // "Geri al" süresi dolmuş silinenler ve yarıda kalmış kayıtlar.
-            dir.listFiles().orEmpty().filter { it.name.endsWith(TRASH) || it.name.endsWith(PARTIAL) }.forEach { it.delete() }
+            // "Geri al" süresi dolmuş silinenler, yarıda kalmış kayıtlar ve son çevrilen resim yazısı.
+            dir.listFiles().orEmpty().filter { it.name.endsWith(TRASH) || it.name.endsWith(PARTIAL) || it.name == com.gtarayici.browser.ocr.ImageText.PAGE }.forEach { it.delete() }
             reload()
         }
     }

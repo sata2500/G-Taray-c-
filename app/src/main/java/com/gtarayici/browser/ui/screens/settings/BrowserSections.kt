@@ -38,6 +38,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.gtarayici.browser.R
 import com.gtarayici.browser.widget.SearchWidget
+import androidx.compose.material.icons.rounded.Interests
+import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.Widgets
 import com.gtarayici.browser.components
 import com.gtarayici.browser.ui.components.icon
@@ -130,6 +132,8 @@ internal fun appearanceSections(actions: SettingsActions): List<SettingSection> 
     val feed by components.feed.prefs.enabled.collectAsState()
     val hints by settings.contextualHints.collectAsState()
     val button by settings.toolbarButton.collectAsState()
+    val wallpaper by settings.homeWallpaper.collectAsState()
+    val context = LocalContext.current
     return listOf(
         SettingSection(
             stringResource(R.string.section_colors),
@@ -171,11 +175,13 @@ internal fun appearanceSections(actions: SettingsActions): List<SettingSection> 
             stringResource(R.string.section_toolbar),
             listOf(
                 SettingItem.Choice(stringResource(R.string.toolbar_button), stringResource(button.label), button.icon) { actions.open(SettingsDialog.TOOLBAR_BUTTON) },
+                SettingItem.Choice(stringResource(R.string.icon_title), stringResource((com.gtarayici.browser.ui.AppIcon.pending ?: com.gtarayici.browser.ui.AppIcon.current(context)).label), Icons.Rounded.Interests) { actions.open(SettingsDialog.APP_ICON) },
             ),
         ),
         SettingSection(
             stringResource(R.string.section_home),
             listOf(
+                SettingItem.Choice(stringResource(R.string.wallpaper_title), stringResource(wallpaper.label), Icons.Rounded.Wallpaper) { actions.open(SettingsDialog.WALLPAPER) },
                 SettingItem.Toggle(stringResource(R.string.settings_feed), stringResource(R.string.settings_feed_summary), Icons.Rounded.Newspaper, feed) { components.feed.setEnabled(it) },
                 SettingItem.Toggle(stringResource(R.string.settings_hints), stringResource(R.string.settings_hints_summary), Icons.Rounded.Lightbulb, hints) { settings.setContextualHints(it) },
             ),

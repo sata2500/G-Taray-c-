@@ -20,8 +20,8 @@ android {
         // Android 9+: sürümler yalnızca APK İmza Şeması v3 (anahtar döndürme) ile imzalanır.
         minSdk = 28
         targetSdk = 37
-        versionCode = 92
-        versionName = "0.55.0"
+        versionCode = 93
+        versionName = "0.56.0"
         // Cihaz üstü testler (app/src/androidTest): GitHub'daki sanal telefonda "Emülatör testi" iş akışıyla çalışır.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Uygulama içi güncellemelerin alındığı GitHub deposu (sürümler GitHub Releases'ta yayınlanır).
@@ -204,6 +204,8 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
     implementation(libs.zxing.core)
+    // Resimdeki yazıyı telefonda okuma (Latin harfleri; model uygulamanın içinde).
+    implementation(libs.mlkit.text.recognition)
     // Gizli kasadaki şifreli videoların/seslerin oynatılması.
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.ui)

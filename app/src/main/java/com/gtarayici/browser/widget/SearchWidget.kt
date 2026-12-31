@@ -7,7 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
-import com.gtarayici.browser.MainActivity
+import com.gtarayici.browser.BrowserActivity
 import com.gtarayici.browser.R
 
 /** Ana ekran arama çubuğu: dokununca yeni sekmede arama; yanında gizli sekme ve QR kod. Ağ kullanmaz, kendini yenilemez. */
@@ -16,13 +16,13 @@ class SearchWidget : AppWidgetProvider() {
         fun open(action: String) = PendingIntent.getActivity(
             context,
             action.hashCode(),
-            Intent(context, MainActivity::class.java).setAction(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            Intent(context, BrowserActivity::class.java).setAction(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val views = RemoteViews(context.packageName, R.layout.widget_search).apply {
-            setOnClickPendingIntent(R.id.widget_search, open(MainActivity.ACTION_NEW_TAB))
-            setOnClickPendingIntent(R.id.widget_private, open(MainActivity.ACTION_NEW_PRIVATE_TAB))
-            setOnClickPendingIntent(R.id.widget_qr, open(MainActivity.ACTION_SCAN_QR))
+            setOnClickPendingIntent(R.id.widget_search, open(BrowserActivity.ACTION_NEW_TAB))
+            setOnClickPendingIntent(R.id.widget_private, open(BrowserActivity.ACTION_NEW_PRIVATE_TAB))
+            setOnClickPendingIntent(R.id.widget_qr, open(BrowserActivity.ACTION_SCAN_QR))
         }
         manager.updateAppWidget(ids, views)
     }

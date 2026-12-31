@@ -408,7 +408,7 @@ class PlayerActivity : AppCompatActivity() {
         if (!::player.isInitialized) return
         // Ses arka planda sürer (sayfadaki videolarda olduğu gibi, ayara bağlı).
         if (!isInPictureInPictureMode && !components.settings.backgroundPlay.value) player.pause()
-        // Tarayıcı ekranı arkada durduğunda kilitlemez (bkz. MainActivity.onStop); kilidi burası üstlenir.
+        // Tarayıcı ekranı arkada durduğunda kilitlemez (bkz. BrowserActivity.onStop); kilidi burası üstlenir.
         if (!isFinishing && !isChangingConfigurations && !isInPictureInPictureMode) components.appLock.lockAll()
     }
 
