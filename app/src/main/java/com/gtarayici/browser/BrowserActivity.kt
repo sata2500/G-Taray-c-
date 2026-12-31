@@ -263,6 +263,7 @@ class BrowserActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         engineView.setActivityContext(null)
+        uprightReturn.cancel()
         pip.stop()
         runCatching { unregisterReceiver(screenOffReceiver) }
         // "Kapanınca sil": süreç bir indirme ya da hizmet yüzünden yaşamayı sürdürürse temizlik hemen yapılır; süreç de
@@ -290,11 +291,22 @@ class BrowserActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        if (!behindPlayer && components.webPlayer.current.value != null) {
+            behindPlayer = true
+            uprightReturn.entered()
+        }
         components.webPlayer.detach(playerHost)
     }
 
+    /** Üstte kendi oynatıcımız açıldı: orada ekran yana çevrilmiş olabilir, dönünce dikliğe bakılır. */
+    private var behindPlayer = false
+
     override fun onResume() {
         super.onResume()
+        if (behindPlayer) {
+            behindPlayer = false
+            uprightReturn.left()
+        }
         components.webPlayer.attach(playerHost)
         if (::controller.isInitialized) controller.resumePendingWebApkInstall()
         components.sync.syncSoon()
@@ -545,6 +557,7 @@ class BrowserActivity : AppCompatActivity() {
 
     /** Tam ekranda ekranı videonun yönüne biz döndürdük mü (çıkınca geri bırakmak için). */
     private var rotatedForVideo = false
+    private val uprightReturn = com.gtarayici.browser.media.UprightReturn(this)
 
     /**
      * Sayfa tam ekrana geçince oynayan video varsa ekran videonun yönüne döner. Motorun kendi döndürmesi yalnızca video
@@ -571,12 +584,17 @@ class BrowserActivity : AppCompatActivity() {
         updatePullToRefresh()
         miniPlayer.setFullscreen(enabled)
         if (enabled) {
+            uprightReturn.entered()
             rotateForVideo()
             // Video bilgisi (boyut) tam ekrana geçişten biraz sonra gelebilir: bir kez daha bakılır.
             window.decorView.postDelayed({ if (fullscreen) rotateForVideo() }, 800)
-        } else if (rotatedForVideo) {
-            rotatedForVideo = false
-            requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        } else {
+            if (rotatedForVideo) {
+                rotatedForVideo = false
+                requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
+            // Ekranı bazen motorun kendisi döndürür; çıkışta dikliğe dönüş her iki durumda da gerekir.
+            uprightReturn.left()
         }
         val insets = WindowCompat.getInsetsController(window, window.decorView)
         if (enabled) {

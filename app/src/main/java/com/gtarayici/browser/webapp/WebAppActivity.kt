@@ -92,6 +92,7 @@ class WebAppActivity : AppCompatActivity() {
     private lateinit var engineView: EngineView
     private var tabId: String? = null
     private var fullscreen by mutableStateOf(false)
+    private val uprightReturn = com.gtarayici.browser.media.UprightReturn(this)
     private var inPip by mutableStateOf(false)
     private var pip: PipController? = null
     /** İndirme penceresi açıkken indirilecek video sayfası */
@@ -181,6 +182,7 @@ class WebAppActivity : AppCompatActivity() {
         fullScreenFeature.set(
             FullScreenFeature(components.store, components.sessionUseCases, tabId = id, fullScreenChanged = { enabled ->
                 fullscreen = enabled
+                if (enabled) uprightReturn.entered() else uprightReturn.left()
                 val insets = WindowCompat.getInsetsController(window, window.decorView)
                 if (enabled) {
                     insets.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -429,6 +431,7 @@ class WebAppActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         if (::engineView.isInitialized) engineView.setActivityContext(null)
+        uprightReturn.cancel()
         pip?.stop()
     }
 }

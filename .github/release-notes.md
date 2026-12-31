@@ -1,15 +1,18 @@
 ## Daha hızlı ilk sayfa
 
-- Tarayıcı kapalıyken açtığınız ilk sayfa biraz daha erken görünür: reklam engelleyici artık sayfa istenince değil, uygulama açılırken hazırlanır.
-- Reklam engelleme motorunun dosyaları küçültüldü ve birleştirildi.
+- Tarayıcı kapalıyken bir bağlantıya dokununca sayfa daha erken görünür. Sayfa isteği artık reklam engelleyicinin hazırlanmasını beklemez; ikisi aynı anda ilerler, denetim sayfanın yanıtı gelince yapılır.
 
-## Bellek
+## Reklam listelerinin yenilenmesi
 
-- Telefonun belleği daralınca arka plandaki sekmeler kendiliğinden uyutulur. Android 14 ve sonrasında sistem bu uyarıyı uygulamalara göndermediği için eskiden hiç çalışmıyordu; tarayıcı artık durumu kendisi izler.
-- Arka planda yüklü duran sekme sayısı telefonun belleğine göre sınırlanır. Uyuyan sekme listede kalır, dokununca yeniden yüklenir.
-- Uzun süre okuduğunuz bir sekme, başka sekmeye geçer geçmez uyutulmaz: süre artık sekmeden ayrıldığınız anda başlar.
+- Listeler siz sayfa açarken değil, tarayıcı sakinken yenilenir ve daha az işlemci kullanır.
+- Yenileme sırasında eski listeler çalışmayı sürdürür; reklamların geçebildiği kısa boşluk kapandı.
+- Yenileme bitince kullanılan bellek geri verilir. Eskiden bazen yüksek kalabiliyordu.
+- Yenileme yarıda kesilirse sonraki açılış yavaşlamaz.
 
-## Eklentiler
+## Video
 
-- Eski sürümlerin kendiliğinden kurduğu uBlock Origin ve Dark Reader eklentileri kaldırılır; bu işleri tarayıcı kendi yapıyor.
-- İsterseniz bunları ya da başka eklentileri Eklentiler ekranından kendiniz kurabilirsiniz; sizin kurduklarınıza dokunulmaz.
+- Telefon düz bir yerde dururken tam ekran videodan çıkınca ekran yan kalmaz, dik hale döner. G Oynatıcı'dan dönüşte de böyledir. Telefonu yan tutuyorsanız ekrana dokunulmaz.
+
+## Çerez kutuları
+
+- Yalnızca "Okudum" düğmesi olan çerez kutuları da kaldırılır. Çerezler sizin adınıza kabul edilmez.
