@@ -80,6 +80,9 @@ işlevini değiştirir, bu da hata ayıklama hizmetini (adbd) yeniden başlatır
 (vivo V2244, Android 15'te günlükte görüldü). Köprü oturum boyunca bu ayarı kapatır (`svc usb setScreenUnlockedFunctions`),
 bitince geri koyar. Yine de koparsa ekran telefonun gerçek ölçüsünde yeniden kurulur ve izleme penceresi temizlenir.
 
+0.53.1: Kilitte ayrı ekranın güç grubu da uyuyordu; görüntü ve ağaç sürüyor, ama Android dokunma ve yazıyı hata vermeden atıyordu.
+`VirtualScreen.keepAwake` yalnızca o grubu uyandırır ve kilit ekranının 7 saniyelik zaman aşımına karşı ara ara kullanımda sayar.
+
 ## Sıradaki fikirler
 
 | # | Fikir | Neden |

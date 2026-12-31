@@ -21,6 +21,8 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
+import android.os.WorkSource
 import android.view.Surface
 import androidx.annotation.RequiresApi
 import androidx.core.graphics.createBitmap
@@ -58,6 +60,11 @@ object VirtualScreen {
 
     /** WindowManager.DISPLAY_IME_POLICY_HIDE */
     private const val IME_HIDE = 2
+
+    /** SCREEN_BRIGHT_WAKE_LOCK ve ACQUIRE_CAUSES_WAKEUP */
+    private const val WAKE = 0x0000000a or 0x10000000
+    private const val WAKE_CHECK_MS = 500L
+    private const val USE_MS = 3_000L
 
     private const val SHELL = "com.android.shell"
     private const val SHELL_UID = 2000
@@ -106,6 +113,7 @@ object VirtualScreen {
         val id = display.display.displayId
         // Yoksa ayrı ekranda bir yazı alanına dokunulunca klavye kullanıcının ekranında açılır; `input text` klavye istemez.
         runCatching { hideKeyboard(id) }.onFailure { System.err.println("klavye kapatılamadı: $it") }
+        thread(isDaemon = true) { runCatching { keepAwake(id) }.onFailure { System.err.println("uyanık tutulamıyor: $it") } }
         val watching = AtomicInteger(0) // her açılışta büyür (yeni yüzey demektir); eksiyse kapalı
         thread(isDaemon = true) {
             var opened = 0
@@ -193,6 +201,39 @@ object VirtualScreen {
         val binder = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java).invoke(null, "window")
         val windows = Class.forName("android.view.IWindowManager\$Stub").getMethod("asInterface", IBinder::class.java).invoke(null, binder)
         Class.forName("android.view.IWindowManager").getMethod("setDisplayImePolicy", Int::class.java, Int::class.java).invoke(windows, display, IME_HIDE)
+    }
+
+    /**
+     * Telefon kilitlenince ayrı ekranın güç grubu da uyur; Android o zaman dokunma ve yazıyı hata vermeden atar. Yalnızca
+     * bu ekranın grubu uyandırılır: telefonun kendi ekranı kapalı, kilidi yerinde kalır. Kilit ekranının birkaç saniyelik
+     * zaman aşımı bu gruba da uygulandığından ona ara ara "kullanımda" denir. İşlem bitince Android kilidi bırakır.
+     */
+    private fun keepAwake(display: Int) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
+        val type = Class.forName("android.os.IPowerManager")
+        val binder = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java).invoke(null, "power")
+        val power = Class.forName("android.os.IPowerManager\$Stub").getMethod("asInterface", IBinder::class.java).invoke(null, binder)
+        val interactive = type.getMethod("isDisplayInteractive", Int::class.java)
+        val acquire = type.getMethod(
+            "acquireWakeLock", IBinder::class.java, Int::class.java, String::class.java, String::class.java,
+            WorkSource::class.java, String::class.java, Int::class.java, Class.forName("android.os.IWakeLockCallback"),
+        )
+        val release = type.getMethod("releaseWakeLock", IBinder::class.java, Int::class.java)
+        val use = type.getMethod("userActivity", Int::class.java, Long::class.java, Int::class.java, Int::class.java)
+        var lock: IBinder? = null
+        var used = 0L
+        while (true) {
+            if (lock == null || interactive.invoke(power, display) == false) {
+                lock?.let { release.invoke(power, it, 0) }
+                lock = Binder().also { acquire.invoke(power, it, WAKE, "gtarayici:ayri-ekran", SHELL, null, null, display, null) }
+            }
+            val now = SystemClock.uptimeMillis()
+            if (now - used >= USE_MS) {
+                used = now
+                use.invoke(power, display, now, 0, 0)
+            }
+            Thread.sleep(WAKE_CHECK_MS)
+        }
     }
 
     private fun flags(): Int {
