@@ -15,5 +15,5 @@
 
 ## Bellek ve pil
 
-- Boşta bekleyen yedek süreç kaldırıldı (yaklaşık 30 MB kazanç), sayfa dosyaları RAM yerine depolamadaki önbellekte tutuluyor.
+- Boşta bekleyen yedek süreç kaldırıldı, sayfa dosyaları RAM yerine depolamadaki önbellekte tutuluyor.
 - Videosu olmayan sayfalarda arka planda çalışan zamanlayıcılar durduruldu.
