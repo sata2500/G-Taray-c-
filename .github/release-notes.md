@@ -13,7 +13,7 @@
 - Koyu logolar, simgeler ve menü çizgileri artık karanlıkta kaybolmuyor.
 - Değişiklik sayfayı yenilemeden uygulanır. Site simgesinden yalnızca o sitede kapatabilirsiniz.
 
-## Daha az bellek
+## Bellek ve pil
 
-- Boşta bekleyen yedek süreç kaldırıldı, sayfa dosyaları RAM yerine depolamadaki önbellekte tutuluyor.
+- Boşta bekleyen yedek süreç kaldırıldı (yaklaşık 30 MB kazanç), sayfa dosyaları RAM yerine depolamadaki önbellekte tutuluyor.
 - Videosu olmayan sayfalarda arka planda çalışan zamanlayıcılar durduruldu.
