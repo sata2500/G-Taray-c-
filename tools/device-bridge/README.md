@@ -56,6 +56,9 @@ Araç tarafında yalnızca Node 22+ gerekir:
     node telefon.mjs tree                    # ekrandaki öğeler; tap "Kaydet", type "yazı", shot, crash…
     node telefon.mjs help
 
+`bildir "metin"` telefonun sahibine bildirim yollar, `sor "soru" "Evet" "Hayır"` sorup yanıtı yazar (0.54.0 ve sonrası). İkisi de
+"Köprüdeki araç…" başlığıyla görünür. Pil, telefonda seçilen sınıra inince köprü kendiliğinden kapanır ve araca nedeni yazılır.
+
 Bağlantı arka planda açık kalır; `stop` kapatır. `install`, uygulama kuruluysa yalnızca değişen kısmı yollar. `adb` kuruluysa
 `node telefon.mjs adb` cihazı ona da tanıtır ve olağan `adb` komutları çalışır. Aracın internet erişimi kısıtlıysa (ör.
 Claude Code'un "Default" bulut ortamı) sunucu adresinize izin verilmelidir.

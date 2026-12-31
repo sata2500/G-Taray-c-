@@ -7,6 +7,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import mozilla.components.browser.state.action.EngineAction
+import mozilla.components.browser.state.action.TabListAction
+import mozilla.components.browser.state.action.UndoAction
 import mozilla.components.browser.state.state.BrowserState
 import mozilla.components.browser.state.state.TabSessionState
 import mozilla.components.browser.state.store.BrowserStore
@@ -30,13 +32,33 @@ class TabUnloader(
                         store.dispatch(EngineAction.SuspendEngineSessionAction(it))
                     }
                 }
+                if (settings.closeEmptyTabs.value) closeEmpty()
             }
         }
+    }
+
+    /** Kullanıcı bir şey kapatmadı: "Geri al" gösterilmez. Kendi kapattığı sekmeyi geri alabilecekken beklenir. */
+    private fun closeEmpty() {
+        if (store.state.undoHistory.tabs.isNotEmpty()) return
+        val empty = emptyTabs(store.state, System.currentTimeMillis())
+        if (empty.isEmpty()) return
+        store.dispatch(TabListAction.RemoveTabsAction(empty))
+        store.dispatch(UndoAction.ClearRecoverableTabs(store.state.undoHistory.tag ?: return))
     }
 
     companion object {
         private val CHECK_INTERVAL_MS = TimeUnit.MINUTES.toMillis(1)
         val INACTIVE_AFTER_MS = TimeUnit.MINUTES.toMillis(30)
+
+        /** Hiç sayfa açılmamış, 30 dakikadır bakılmayan sekmeler; o an seçili olana dokunulmaz. */
+        internal fun emptyTabs(state: BrowserState, now: Long): List<String> = state.tabs
+            .filter { tab ->
+                tab.id != state.selectedTabId &&
+                    (tab.content.url.isBlank() || tab.content.url == "about:blank") &&
+                    !tab.content.loading && !tab.content.canGoBack && !tab.content.canGoForward &&
+                    now - maxOf(tab.lastAccess, tab.createdAt) > INACTIVE_AFTER_MS
+            }
+            .map { it.id }
 
         /** Uyutulacak sekmelerin kimlikleri. [isLoaded]: sekmenin motor oturumu bellekte mi (testte değiştirilebilir). */
         internal fun candidates(

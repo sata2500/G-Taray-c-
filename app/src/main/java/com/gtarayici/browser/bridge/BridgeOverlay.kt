@@ -382,6 +382,9 @@ private class Watcher(context: Context, private val onWatch: (Boolean) -> Unit, 
     /** Düğmeler görünürse bitiş zamanı. */
     private var controlsUntil = 0L
     private var pulsedAt = 0L
+
+    /** Aracın son işi; hiç yoksa pencerenin açılışı. */
+    private var lastWork = SystemClock.uptimeMillis()
     private var touch: FloatArray? = null
     private var touchAt = 0L
 
@@ -489,6 +492,7 @@ private class Watcher(context: Context, private val onWatch: (Boolean) -> Unit, 
     /** [at]: dokunulan yer (x, y) ve kaydırmada bitişi; denenen ekranın kendi ölçüsüyle. */
     fun pulse(at: List<Float?>?) {
         pulsedAt = SystemClock.uptimeMillis()
+        lastWork = pulsedAt
         val x = at?.getOrNull(0)
         val y = at?.getOrNull(1)
         if (x != null && y != null) {
@@ -521,6 +525,7 @@ private class Watcher(context: Context, private val onWatch: (Boolean) -> Unit, 
             canvas.drawBitmap(icon, (w - icon.width) / 2, (h - icon.height) / 2, paint)
         } else {
             drawTouch(canvas, now, w)
+            drawIdle(canvas, now, w, h)
             if (now < controlsUntil) drawControls(canvas, w)
         }
         paint.style = Paint.Style.STROKE
@@ -533,7 +538,17 @@ private class Watcher(context: Context, private val onWatch: (Boolean) -> Unit, 
         paint.style = Paint.Style.FILL
         paint.alpha = 255
         // Canlandırma yalnızca iş olunca sürer; boşta duran pencere hiç çizilmez.
-        if (beat > 0f || now - touchAt < TOUCH_MS) postInvalidateOnAnimation() else if (now < controlsUntil) postInvalidateDelayed(controlsUntil - now + 20)
+        if (beat > 0f || now - touchAt < TOUCH_MS) {
+            postInvalidateOnAnimation()
+        } else {
+            // Bekleme yazısı ilk dakikada on saniyede bir, sonra dakikada bir yenilenir.
+            val idle = now - lastWork
+            val step = if (idle < 60_000) IDLE_MS else 60_000L
+            val next = if (small) Long.MAX_VALUE else step - idle % step
+            val wait = if (now < controlsUntil) min(next, controlsUntil - now) else next
+            removeCallbacks(refresh)
+            if (wait != Long.MAX_VALUE) postDelayed(refresh, wait + 20)
+        }
     }
 
     private fun drawTouch(canvas: Canvas, now: Long, w: Float) {
@@ -549,6 +564,28 @@ private class Watcher(context: Context, private val onWatch: (Boolean) -> Unit, 
         paint.alpha = (230 * (1f - age)).roundToInt()
         canvas.drawCircle((t[0] + (t[2] - t[0]) * go) * scale, (t[1] + (t[3] - t[1]) * go) * scale, dp(5) + dp(9) * age, paint)
         paint.alpha = 255
+    }
+
+    private val refresh = Runnable { invalidate() }
+
+    /** Araç bir süredir komut göndermiyor: görüntünün durması arıza sanılmasın. */
+    private fun drawIdle(canvas: Canvas, now: Long, w: Float, h: Float) {
+        val idle = now - lastWork
+        if (idle < IDLE_MS) return
+        val text = if (idle < 60_000) {
+            resources.getString(R.string.bridge_watch_idle_seconds, idle / IDLE_MS * (IDLE_MS / 1000))
+        } else {
+            resources.getString(R.string.bridge_watch_idle_minutes, idle / 60_000)
+        }
+        paint.textSize = dp(11).toFloat()
+        paint.textAlign = Paint.Align.CENTER
+        paint.color = PANEL
+        paint.alpha = 215
+        val half = min(paint.measureText(text) / 2 + dp(8), w / 2 - dp(6))
+        val bottom = h - dp(8)
+        canvas.drawRoundRect(w / 2 - half, bottom - dp(20), w / 2 + half, bottom, dp(10).toFloat(), dp(10).toFloat(), paint)
+        paint.color = Color.WHITE
+        canvas.drawText(text, w / 2, bottom - dp(6), paint)
     }
 
     private fun drawControls(canvas: Canvas, w: Float) {
@@ -631,6 +668,8 @@ private class Watcher(context: Context, private val onWatch: (Boolean) -> Unit, 
         const val PANEL = 0xFF23211F.toInt()
         const val CONTROLS_MS = 4_000L
         const val PULSE_MS = 900L
+        /** Bu kadar komut gelmezse "araç bekliyor" yazar. */
+        const val IDLE_MS = 10_000L
         const val TOUCH_MS = 700L
     }
 }

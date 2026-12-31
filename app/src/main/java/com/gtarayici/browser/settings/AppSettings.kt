@@ -113,6 +113,11 @@ class AppSettings(context: Context) {
     private val encryptPrivateDownloadsPref = bool("encrypt_private_downloads", false)
     private val backgroundPlayPref = bool("background_play", true)
     private val sponsorBlockPref = bool("sponsorblock", true)
+    private val youtubeShortsPref = bool("youtube_hide_shorts", false)
+    private val youtubeRelatedPref = bool("youtube_hide_related", false)
+    private val youtubeCommentsPref = bool("youtube_hide_comments", false)
+    private val closeEmptyTabsPref = bool("close_empty_tabs", true)
+    private val skipAmpPref = bool("skip_amp", true)
     private val autoPipPref = bool("auto_pip", true)
     private val inAppPipPref = bool("in_app_pip", false)
     private val autoUpdatePref = bool("auto_update_check", true)
@@ -165,6 +170,15 @@ class AppSettings(context: Context) {
     val encryptPrivateDownloads get() = encryptPrivateDownloadsPref.flow
     val backgroundPlay get() = backgroundPlayPref.flow
     val sponsorBlock get() = sponsorBlockPref.flow
+    val youtubeHideShorts get() = youtubeShortsPref.flow
+    val youtubeHideRelated get() = youtubeRelatedPref.flow
+    val youtubeHideComments get() = youtubeCommentsPref.flow
+
+    /** Hiç sayfa açılmamış sekmeler bir süre sonra kendiliğinden kapansın. */
+    val closeEmptyTabs get() = closeEmptyTabsPref.flow
+
+    /** Google'ın hızlı (AMP) kopyası yerine sitenin kendi sayfası açılsın. */
+    val skipAmp get() = skipAmpPref.flow
     val autoPictureInPicture get() = autoPipPref.flow
     val inAppPictureInPicture get() = inAppPipPref.flow
     val autoUpdateCheck get() = autoUpdatePref.flow
@@ -250,6 +264,11 @@ class AppSettings(context: Context) {
     fun setPrivateLook(value: PrivateLook) = privateLookPref.set(value)
     fun setEncryptPrivateDownloads(value: Boolean) = encryptPrivateDownloadsPref.set(value)
     fun setBackgroundPlay(value: Boolean) = backgroundPlayPref.set(value)
+    fun setYoutubeHideShorts(value: Boolean) = youtubeShortsPref.set(value)
+    fun setYoutubeHideRelated(value: Boolean) = youtubeRelatedPref.set(value)
+    fun setYoutubeHideComments(value: Boolean) = youtubeCommentsPref.set(value)
+    fun setCloseEmptyTabs(value: Boolean) = closeEmptyTabsPref.set(value)
+    fun setSkipAmp(value: Boolean) = skipAmpPref.set(value)
     fun setSponsorBlock(value: Boolean) = sponsorBlockPref.set(value)
     fun setAutoPictureInPicture(value: Boolean) = autoPipPref.set(value)
     fun setInAppPictureInPicture(value: Boolean) = inAppPipPref.set(value)

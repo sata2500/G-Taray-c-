@@ -336,8 +336,11 @@ class Components(private val context: Context) {
     val myFilters by lazy { com.gtarayici.browser.reflex.MyFilters(context).also { it.start(store, applicationScope) } }
 
     private val compiledFilters by lazy {
-        kotlinx.coroutines.flow.combine(myFilters.saved, myFilters.session) { saved, session ->
-            com.gtarayici.browser.reflex.FilterRules.compile(saved.filter { it.on }.map { it.text }, session)
+        kotlinx.coroutines.flow.combine(
+            myFilters.saved, myFilters.session, settings.youtubeHideShorts, settings.youtubeHideRelated, settings.youtubeHideComments,
+        ) { saved, session, shorts, related, comments ->
+            val youtube = com.gtarayici.browser.reflex.YoutubeFocus.lines(shorts, related, comments)
+            com.gtarayici.browser.reflex.FilterRules.compile(saved.filter { it.on }.map { it.text } + youtube, session)
         }
     }
 

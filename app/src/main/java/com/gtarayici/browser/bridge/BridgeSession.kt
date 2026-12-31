@@ -37,6 +37,12 @@ interface BridgeHost {
     /** Kurulu paketin APK'sı. Engelleyicidir. */
     fun installedApk(packageName: String): File?
 
+    /** Telefonun sahibine bildirim; gösterilemiyorsa false. */
+    fun notify(text: String): Boolean
+
+    /** Telefonun sahibine sorar; [onAnswer] yanıtla (vazgeçildiyse null) bir kez çağrılır. Dönen işlev soruyu geri çeker. */
+    fun ask(text: String, options: List<String>, onAnswer: (String?) -> Unit): () -> Unit
+
     /** Ana ekranın görüntüsü alınırken köprünün kendi işaretleri gizlenir. Engelleyicidir. */
     fun capturing(on: Boolean) = Unit
 
@@ -73,7 +79,7 @@ class BridgeSession(private val server: String, private val policy: BridgePolicy
         fun onProblem(error: Exception) = Unit
     }
 
-    enum class End { STOPPED, DENIED, TOOL_LEFT, ROOM_CLOSED, UNREACHABLE, ERROR }
+    enum class End { STOPPED, LOW_BATTERY, DENIED, TOOL_LEFT, ROOM_CLOSED, UNREACHABLE, ERROR }
 
     private val secret = BridgeProtocol.randomSecret()
     private val room = BridgeProtocol.roomOf(secret)
@@ -118,6 +124,9 @@ class BridgeSession(private val server: String, private val policy: BridgePolicy
     fun refresh() = post { if (accepted) send(BridgeProtocol.HELLO, 0, host.hello().toByteArray()) }
 
     fun stop() = post { finish(End.STOPPED, "telefon köprüyü kapattı") }
+
+    /** Pil, telefonun sahibinin seçtiği sınıra indi. */
+    fun stopForBattery(level: Int) = post { finish(End.LOW_BATTERY, "telefonun pili %$level'e indi; sahibinin seçtiği sınırda köprü kapandı") }
 
     /** Ağ geri geldi: sıradaki deneme beklenmeden bağlanılır. */
     fun networkBack() = post {
@@ -321,6 +330,11 @@ class BridgeSession(private val server: String, private val policy: BridgePolicy
                 val run = { write(id, service, action.text) }
                 if (action.screen) whenVisible(id, service, run) else run()
             }
+            is BridgeAction.Notify -> if (host.notify(action.text)) reply(id, service, ByteArray(0), ByteArray(0), 0) else deny(id, service, "G-Tarayıcı'nın bildirim izni kapalı")
+            is BridgeAction.Ask -> streams[id] = Ask(id).also {
+                it.okay()
+                it.start(action)
+            }
             is BridgeAction.Index -> workers.execute {
                 val index = runCatching { host.installedApk(action.packageName)?.let(ApkPatch::index) }.getOrNull()
                 post { if (index == null) deny(id, service, "${action.packageName} kurulu değil ya da okunamıyor") else reply(id, service, index, ByteArray(0), 0) }
@@ -416,6 +430,27 @@ class BridgeSession(private val server: String, private val policy: BridgePolicy
         override fun onClose() {
             onEnd()
             post { end() }
+        }
+    }
+
+    /** Yanıt gelene dek açık kalan soru; araç vazgeçerse (akışı kapatırsa) bildirim de kalkar. */
+    private inner class Ask(id: Int) : Stream(id) {
+        private var withdraw: (() -> Unit)? = null
+
+        fun start(action: BridgeAction.Ask) {
+            withdraw = host.ask(action.text, action.options) { answer ->
+                post {
+                    if (streams[id] !== this) return@post
+                    withdraw = null
+                    if (answer != null) sender.write(answer.toByteArray())
+                    end(if (answer == null) "yerine yeni bir soru soruldu" else "")
+                }
+            }
+        }
+
+        override fun input(data: ByteArray) = credit(data.size)
+        override fun kill() {
+            withdraw?.invoke()
         }
     }
 
@@ -584,6 +619,8 @@ class BridgeSession(private val server: String, private val policy: BridgePolicy
         fun describe(service: String): String = when (service.substringBefore(':', "").let { if (it == "gt") service.split(':')[1] else "" }) {
             "tree" -> "ekrandaki yazılar okundu"
             "text" -> "yazı yazıldı"
+            "notify" -> "size bildirim yolladı"
+            "ask" -> "size soru sordu"
             "index" -> "kurulu sürüme bakıldı: ${service.substringAfterLast(':')}"
             "patch" -> "değişen kısım alınıyor: ${service.split(':').getOrElse(2) { "" }}"
             else -> command(service)

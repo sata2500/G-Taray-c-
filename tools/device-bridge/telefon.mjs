@@ -34,6 +34,11 @@ EKRAN
   swipe up|down|left|right     kaydırır; ya da: swipe X1 Y1 X2 Y2 [ms]
   wait "yazı" [sn]             yazı görünene dek bekler (--gone: kaybolana dek)
 
+TELEFONUN SAHİBİ
+  bildir "metin"               telefonuna bildirim yollar (ör. iş bitince)
+  sor "soru" [seçenek…]        sorar, yanıtı yazar. En çok üç seçenek; yanıt elle de yazılabilir. --wait SN: beklenecek süre
+                               (varsayılan 600). Yalnızca gerçekten gerektiğinde sorun
+
 HATA AYIKLAMA
   log PAKET [satır]            uygulamanın günlüğü      crash [PAKET]   son çökmeler ve donmalar
   shell 'komut'                telefonda kabuk komutu (çıkış kodu korunur)
@@ -49,6 +54,7 @@ const SOCKET = path.join(HOME, "kapi");
 const LOG = path.join(HOME, "gunluk.txt");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 class Problem extends Error {}
+const OLD = "telefondaki G-Tarayıcı bunu bilmiyor; 0.54.0 ya da yenisine güncellenmeli";
 const quote = (w) => (/^[\w./:=,%@+-]+$/.test(w) ? w : `'${w.replaceAll("'", "'\\''")}'`);
 
 // --- arka plandaki işlem: bağlantıyı tutar ---
@@ -326,7 +332,7 @@ const commands = {
   async tree(_, flags) {
     const nodes = (await tree()).filter((n) => shown(n) && (flags.all || n.text || n.desc || n.flags.some((f) => f !== "disabled")));
     // Yazısı olmayan düğmenin adı içindeki metindedir; ikisi tek satırda görünsün.
-    console.log(nodes.map((n) => `${String(n.x).padStart(5)},${String(n.y).padEnd(5)} ${n.type}${n.text ? ` "${n.text}"` : ""}${n.desc && n.desc !== n.text ? ` [${n.desc}]` : ""}${n.id ? ` #${n.id.split("/").pop()}` : ""}${n.flags.length ? ` (${n.flags.join(" ")})` : ""}`).join("\n") || "ekranda öğe yok");
+    console.log(nodes.map((n) => `${String(n.x).padStart(5)},${String(n.y).padEnd(5)} ${n.type}${n.text ? ` "${n.text}"` : ""}${n.desc && n.desc !== n.text ? ` [${n.desc}]` : ""}${n.id ? ` #${n.id.split("/").pop()}` : ""}${n.flags.length ? ` (${n.flags.join(" ")})` : ""}`).join("\n") || "ekranda öğe yok (uygulama kapanmış olabilir: open PAKET)");
   },
   async shot([file = "ekran.png"]) {
     let data, why;
@@ -370,6 +376,23 @@ const commands = {
     console.log("kaydırıldı");
   },
   async wait([text, seconds = "20"], flags) { const n = await waitFor(need(text, "yazı"), number(seconds), flags.gone); console.log(n === true ? "kayboldu" : `göründü: "${n.text || n.desc}" ${n.x},${n.y}`); },
+  async bildir(words) {
+    const text = need(words.join(" "), "metin");
+    if (!(await own("notify"))) throw new Problem(OLD);
+    const { why } = await raw(`gt:notify:${text}`);
+    if (why) throw new Problem(why);
+    console.log("bildirildi");
+  },
+  async sor([question, ...options], flags) {
+    need(question, "soru");
+    if (!(await own("ask"))) throw new Problem(OLD);
+    const seconds = number(flags.wait ?? 600);
+    const late = setTimeout(() => { console.error(`HATA: ${seconds} saniyede yanıt gelmedi; soru geri çekildi`); process.exit(3); }, seconds * 1000);
+    const { data, why } = await raw(`gt:ask:${[question, ...options].map((w) => w.replaceAll("\t", " ")).join("\t")}`);
+    clearTimeout(late);
+    if (!data.length) throw new Problem(why || "yanıt gelmedi");
+    console.log(data.toString("utf8"));
+  },
   async log([pkg, lines = "200"]) {
     need(pkg, "paket");
     const { info } = await status();

@@ -847,6 +847,11 @@
     <string name="tabs_search">Sekmelerde ara</string>
     <string name="tabs_search_empty">Bu aramayla eşleşen sekme yok</string>
     <plurals name="tabs_selected"><item quantity="one">%d seçildi</item><item quantity="other">%d seçildi</item></plurals>
+    <plurals name="tabs_inactive"><item quantity="one">Kullanılmayan %d sekme</item><item quantity="other">Kullanılmayan %d sekme</item></plurals>
+    <string name="tabs_inactive_text">2 haftadır açılmadı</string>
+    <string name="tabs_inactive_show">Göster</string>
+    <string name="tabs_inactive_hide">Gizle</string>
+    <string name="tabs_inactive_close">Tümünü kapat</string>
     <plurals name="tabs_close_old"><item quantity="one">1 haftadır açılmayan %d sekmeyi kapat</item><item quantity="other">1 haftadır açılmayan %d sekmeyi kapat</item></plurals>
     <string name="menu_read_aloud">Sesli oku</string>
     <string name="reading_list">Okuma listesi</string>

@@ -85,4 +85,12 @@ class FilterRulesTest {
         assertEquals("https://a.com/?a=b%20c&&d", LinkCleaner.clean("https://a.com/?a=b%20c&&d"))
         assertEquals("about:blank", LinkCleaner.clean("about:blank"))
     }
+
+    @Test
+    fun `YouTube sadeleştirme satırlarının hepsi geçerli filtredir`() {
+        val lines = YoutubeFocus.lines(shorts = true, related = true, comments = true)
+        lines.forEach { assertTrue(it, FilterRules.parse(it) is ParsedFilter.Valid) }
+        assertEquals(lines.size, FilterRules.compile(lines).getJSONArray("hide").length())
+        assertTrue(YoutubeFocus.lines(shorts = false, related = false, comments = false).isEmpty())
+    }
 }

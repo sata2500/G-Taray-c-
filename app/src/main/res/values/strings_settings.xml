@@ -95,6 +95,16 @@
     <string name="section_open_with">Bağlantıları açma</string>
     <string name="section_player">Oynatıcı</string>
     <string name="section_leaving_video">Sayfadan ya da uygulamadan çıkınca</string>
+    <string name="section_youtube_focus">YouTube\'u sadeleştir</string>
+    <string name="settings_youtube_shorts">Shorts\'u gizle</string>
+    <string name="settings_youtube_shorts_summary">Alt çubuktaki düğme ve listelerdeki Shorts rafları görünmez</string>
+    <string name="settings_youtube_related">Önerilen videoları gizle</string>
+    <string name="settings_youtube_related_summary">Videonun altındaki ve sonundaki öneriler</string>
+    <string name="settings_youtube_comments">Yorumları gizle</string>
+    <string name="settings_close_empty">Boş sekmeleri kapat</string>
+    <string name="settings_close_empty_summary">Hiç sayfa açılmamış sekme 30 dakika sonra kapanır</string>
+    <string name="settings_skip_amp">AMP yerine asıl sayfayı aç</string>
+    <string name="settings_skip_amp_summary">Google\'ın hızlı kopyası yerine sitenin kendi sayfası</string>
     <string name="section_youtube">YouTube ve web uygulamaları</string>
     <string name="section_delete">Temizlik</string>
     <string name="section_help">Yardım</string>

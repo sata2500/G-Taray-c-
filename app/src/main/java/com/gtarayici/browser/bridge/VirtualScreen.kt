@@ -55,6 +55,8 @@ object VirtualScreen {
     const val TURNED = 3 // ekran döndü; bir bayt: 1 yan, 0 dik
 
     private const val FRAME_MS = 25L
+    private const val RETRIES = 8
+    private const val RETRY_MS = 150L
     private const val JPEG_MS = 100L
     private const val FRAME_WIDTH = 480
 
@@ -122,6 +124,7 @@ object VirtualScreen {
             var opened = 0
             var target: Target? = null
             var turned = -1
+            var failures = 0
             // Sık değişen ekranda aradaki kareler atlanır; en son hâl hep gider.
             while (true) {
                 changed.acquire()
@@ -130,6 +133,7 @@ object VirtualScreen {
                 if (wanted != opened) {
                     opened = wanted
                     turned = -1
+                    failures = 0
                     target?.close()
                     target = if (wanted <= 0) null else runCatching { target(app) }.onFailure { System.err.println("yüzey alınamadı: $it") }.getOrNull()
                 }
@@ -141,8 +145,20 @@ object VirtualScreen {
                 }
                 val drawn = synchronized(lock) { last?.let { image -> target?.let { t -> runCatching { t.draw(image, rotation) }.onFailure { System.err.println("çizilemedi: $it") } } } }
                 if (drawn == null && target == null) runCatching { synchronized(lock) { last?.let { small(it, rotation) } } }.getOrNull()?.let { send(FRAME, it) }
-                // Pencere kapanıyor ya da boyu değişiyordur; yeni yüzey gelince tarayıcı yeniden haber verir.
-                if (drawn?.isFailure == true) watching.compareAndSet(wanted, -wanted)
+                if (drawn?.isSuccess == true) failures = 0
+                // Pencere kapanıyor ya da boyu değişiyordur; yeni yüzey gelince tarayıcı yeniden haber verir. Ekran yeni
+                // açıldıysa yüzey birazdan düzelir: haber beklemeden yeniden alınır, yoksa görüntü donup kalır.
+                if (drawn?.isFailure == true) {
+                    target?.close()
+                    target = null
+                    if (++failures > RETRIES) {
+                        watching.compareAndSet(wanted, -wanted)
+                    } else {
+                        Thread.sleep(RETRY_MS * failures)
+                        if (watching.get() == wanted) target = runCatching { target(app) }.getOrNull()
+                        changed.release()
+                    }
+                }
                 Thread.sleep(if (target == null) JPEG_MS else FRAME_MS)
             }
         }

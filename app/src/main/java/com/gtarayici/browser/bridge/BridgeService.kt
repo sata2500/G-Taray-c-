@@ -55,6 +55,7 @@ class BridgeService : Service() {
                         // Kullanıcı bu sırada ayarlarda ya da başka bir uygulamadadır; sonucu bildirimden öğrenir.
                         when {
                             status.justPaired -> notifyResult(R.string.bridge_notification_paired)
+                            status.ended == BridgeSession.End.LOW_BATTERY -> notifyResult(R.string.bridge_notification_battery, urgent = true)
                             status.ended != null && status.ended != BridgeSession.End.STOPPED -> notifyResult(R.string.bridge_notification_ended)
                         }
                     } else {
@@ -125,8 +126,8 @@ class BridgeService : Service() {
         return builder.build()
     }
 
-    private fun notifyResult(text: Int) {
-        val notification = NotificationCompat.Builder(this, CHANNEL)
+    private fun notifyResult(text: Int, urgent: Boolean = false) {
+        val notification = NotificationCompat.Builder(this, if (urgent) CHANNEL_URGENT else CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_bridge)
             .setContentTitle(getString(R.string.bridge_title))
             .setContentText(getString(text))
@@ -168,6 +169,10 @@ class BridgeActionReceiver : BroadcastReceiver() {
         val bridge = context.components.bridge
         when (intent.action) {
             BridgeService.ACTION_CODE -> bridge.pair(RemoteInput.getResultsFromIntent(intent)?.getCharSequence(BridgeService.KEY_CODE)?.toString().orEmpty())
+            BridgeMessages.ACTION_ANSWER -> {
+                val typed = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(BridgeMessages.KEY_ANSWER)?.toString()
+                bridge.messages.answer(intent.getIntExtra(BridgeMessages.EXTRA_ID, 0), typed ?: intent.getStringExtra(BridgeMessages.KEY_ANSWER).orEmpty())
+            }
             BridgeService.ACTION_WATCH -> bridge.showWatcher()
             BridgeService.ACTION_STOP -> bridge.stop()
         }

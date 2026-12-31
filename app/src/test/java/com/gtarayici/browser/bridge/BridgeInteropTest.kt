@@ -85,6 +85,11 @@ class BridgeInteropTest {
             override fun virtualShot() = null
             override fun virtualTree() = "<agac/>".toByteArray()
             override fun type(text: String) = if (text == "Çığ: 🎈") null else "yazılamıyor"
+            override fun notify(text: String) = text == "bitti 🎈"
+            override fun ask(text: String, options: List<String>, onAnswer: (String?) -> Unit): () -> Unit {
+                kotlin.concurrent.thread { Thread.sleep(200); onAnswer(options.last() + " 🎈") }
+                return {}
+            }
             override fun installedApk(packageName: String) = File(dir, "eski.apk")
             override fun apkSink() = object : BridgeHost.ApkSink {
                 val out = ByteArrayOutputStream()

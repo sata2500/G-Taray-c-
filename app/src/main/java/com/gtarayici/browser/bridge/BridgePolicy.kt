@@ -46,6 +46,12 @@ sealed interface BridgeAction {
     /** Kurulu APK'nın içindekiler: araç yeni sürümün yalnızca değişen kısmını yollar ([Install.base]). */
     data class Index(val packageName: String) : BridgeAction
 
+    /** Telefonun sahibine bildirim. */
+    data class Notify(val text: String) : BridgeAction
+
+    /** Telefonun sahibine soru; yanıt gelene dek akış açık kalır. */
+    data class Ask(val text: String, val options: List<String>) : BridgeAction
+
     data class Deny(val reason: String) : BridgeAction
 }
 
@@ -106,6 +112,17 @@ class BridgePolicy(
         return when (name) {
             "tree" -> BridgeAction.Tree(guarded)
             "text" -> BridgeAction.Text(rest, guarded)
+            // Ekrana ve uygulamalara dokunmazlar; her kapsamda kullanılabilir.
+            "notify" -> message(rest).let { if (it.isEmpty()) BridgeAction.Deny("bildirim boş") else BridgeAction.Notify(it) }
+            "ask" -> {
+                val parts = rest.split('\t').map { message(it) }
+                val options = parts.drop(1).filter { it.isNotEmpty() }.map { it.take(MAX_OPTION) }.distinct()
+                when {
+                    parts[0].isEmpty() -> BridgeAction.Deny("soru boş")
+                    options.size > 3 -> BridgeAction.Deny("en çok üç seçenek olabilir")
+                    else -> BridgeAction.Ask(parts[0], options)
+                }
+            }
             "index" -> if (PACKAGE.matches(rest) && (scope == BridgeScope.WHOLE_PHONE || rest in apps)) BridgeAction.Index(rest) else needApp()
             "patch" -> {
                 val base = rest.substringBefore(':')
@@ -119,6 +136,9 @@ class BridgePolicy(
             else -> BridgeAction.Deny("bilinmeyen köprü isteği: $name")
         }
     }
+
+    /** Bildirimde gösterilecek yazı: denetim karakterleri ayıklanır, boyu sınırlanır. */
+    private fun message(text: String) = text.filter { it == '\n' || (!it.isISOControl() && it.category != CharCategory.FORMAT) }.trim().take(MAX_MESSAGE)
 
     private class Parsed(val prefix: String, val words: List<String>) {
         fun run(words: List<String> = this.words, screen: Boolean = false) = BridgeAction.Run(prefix + words.joinToString(" ", transform = ::quote), screen)
@@ -151,7 +171,7 @@ class BridgePolicy(
             }
             isStart(w) && "--display" !in w -> {
                 val at = w.indexOfFirst { it.startsWith("start") } + 1
-                val moved = p.run(w.take(at) + listOf("--display", "$id") + w.drop(at))
+                val moved = p.run(w.take(at) + listOf("--display", "$id", NOT_IN_RECENTS) + w.drop(at))
                 if (scope == BridgeScope.WHOLE_PHONE) moved else checkStart(w, moved)
             }
             else -> null
@@ -271,6 +291,10 @@ class BridgePolicy(
     companion object {
         const val OWN_APP = "com.gtarayici.browser"
         const val DEBUG_APP = "com.gtarayici.browser.debug"
+        /** Kullanıcı "son uygulamalar"ı temizleyince ayrı ekrandaki uygulama kapanmasın: listede hiç görünmez. */
+        private const val NOT_IN_RECENTS = "--activity-exclude-from-recents"
+        private const val MAX_MESSAGE = 600
+        private const val MAX_OPTION = 40
         const val MAX_APK = 1024L * 1024 * 1024
 
         const val HELP = "Kullanılabilen: adb install, uninstall, logcat, am start -n, am force-stop, pm clear|grant, run-as, " +

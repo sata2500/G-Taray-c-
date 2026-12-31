@@ -31,6 +31,14 @@ class BridgeOptionsTest {
     }
 
     @Test
+    fun `pil sınırı seçilen yüzdede, zaten azken yalnız kapanmaya yakın kapatır`() {
+        assertEquals(20, BridgeManager.batteryStop(20, 60))
+        assertEquals(5, BridgeManager.batteryStop(20, 20))
+        assertEquals(5, BridgeManager.batteryStop(20, 12))
+        assertNull(BridgeManager.batteryStop(0, 60))
+    }
+
+    @Test
     fun `kilit açılınca açılan USB işlevi okunur`() {
         assertEquals("mtp", BridgeManager.usbFunctions("current_functions=MTP\n      screen_unlocked_functions=MTP\n"))
         assertEquals("mtp,ptp", BridgeManager.usbFunctions("screen_unlocked_functions=MTP|PTP\n"))

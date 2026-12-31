@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BatteryAlert
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeveloperMode
@@ -60,8 +61,10 @@ import androidx.fragment.app.FragmentActivity
 import com.gtarayici.browser.R
 import com.gtarayici.browser.bridge.BridgeEvent
 import com.gtarayici.browser.bridge.BridgeManager
+import com.gtarayici.browser.bridge.BridgeMessages
 import com.gtarayici.browser.bridge.BridgeOptions
 import com.gtarayici.browser.bridge.BridgeProblem
+import com.gtarayici.browser.bridge.BridgeQuestion
 import com.gtarayici.browser.bridge.BridgeScope
 import com.gtarayici.browser.bridge.BridgeSession
 import com.gtarayici.browser.bridge.BridgeStatus
@@ -81,6 +84,9 @@ import java.util.Date
 
 private const val SERVER_GUIDE = "https://github.com/sata2500/G-Taray-c-/blob/main/tools/device-bridge/README.md"
 private val HOURS = listOf(1, 2, 4, 8)
+
+/** Köprünün kapanacağı pil yüzdeleri; 0: kapanmaz. */
+private val BATTERY_LIMITS = listOf(0, 15, 20, 30)
 private const val SHOWN_EVENTS = 50
 
 /** Cihaz köprüsü: kurulum, seçenekler, bağlantı ve açık oturum tek sayfada; hangi aşamadaysa o görünür. */
@@ -149,6 +155,7 @@ private fun Outcome(status: BridgeStatus.Off) {
         problem != null -> problemText(problem)
         else -> when (status.ended) {
             null, BridgeSession.End.STOPPED -> return
+            BridgeSession.End.LOW_BATTERY -> stringResource(R.string.bridge_end_battery)
             BridgeSession.End.TOOL_LEFT -> stringResource(R.string.bridge_end_tool)
             BridgeSession.End.DENIED -> stringResource(R.string.bridge_end_denied)
             BridgeSession.End.ROOM_CLOSED -> stringResource(R.string.bridge_end_room)
@@ -298,6 +305,16 @@ private fun Create(bridge: BridgeManager, options: BridgeOptions, actions: Setti
             {
                 SegmentedRow(stringResource(R.string.bridge_hours), null, Icons.Rounded.Schedule, HOURS.map { it to stringResource(R.string.bridge_hours_value, it) }, options.hours) { set(options.copy(hours = it)) }
             },
+            {
+                val off = stringResource(R.string.bridge_battery_off)
+                SegmentedRow(
+                    stringResource(R.string.bridge_battery_limit),
+                    stringResource(R.string.bridge_battery_limit_text),
+                    Icons.Rounded.BatteryAlert,
+                    BATTERY_LIMITS.map { it to if (it == 0) off else stringResource(R.string.bridge_battery_value, it) },
+                    options.batteryLimit,
+                ) { set(options.copy(batteryLimit = it)) }
+            },
         ),
     )
 
@@ -424,6 +441,8 @@ private fun LinkCard(bridge: BridgeManager, link: String) {
 private fun Active(bridge: BridgeManager, status: BridgeStatus.Active, options: BridgeOptions) {
     val events by bridge.events.collectAsState()
     val watching by bridge.watching.collectAsState()
+    val question by bridge.messages.question.collectAsState()
+    question?.let { QuestionCard(it) { answer -> bridge.messages.answer(it.id, answer) } }
     val end = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(status.until))
     SectionCard(
         listOf {
@@ -450,6 +469,32 @@ private fun Active(bridge: BridgeManager, status: BridgeStatus.Active, options: 
     )
     SectionHeader(stringResource(R.string.bridge_events))
     if (events.isEmpty()) SectionNote(stringResource(R.string.bridge_events_empty)) else SectionCard(events.take(SHOWN_EVENTS).map { event -> { EventRow(event) } })
+}
+
+/** Aracın sorusu: seçeneklerden biri seçilir ya da yanıt yazılır. */
+@Composable
+private fun QuestionCard(question: BridgeQuestion, onAnswer: (String) -> Unit) {
+    var typed by remember(question.id) { mutableStateOf("") }
+    SectionCard(
+        listOf {
+            SectionContent {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    Text(stringResource(R.string.bridge_question_title), style = MaterialTheme.typography.titleMedium)
+                    Text(question.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    question.options.forEach { option -> FilledTonalButton(onClick = { onAnswer(option) }, Modifier.fillMaxWidth()) { Text(option) } }
+                    OutlinedTextField(
+                        value = typed,
+                        onValueChange = { typed = it.take(BridgeMessages.MAX_ANSWER) },
+                        label = { Text(stringResource(R.string.bridge_question_hint)) },
+                        maxLines = 4,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Button(onClick = { onAnswer(typed) }, Modifier.fillMaxWidth(), enabled = typed.isNotBlank()) { Text(stringResource(R.string.bridge_question_send)) }
+                }
+            }
+        },
+        Modifier.padding(bottom = Spacing.lg),
+    )
 }
 
 @Composable

@@ -326,10 +326,13 @@ class ExtensionManager(
                 }
             }
 
+            // Motor yanıt olarak JSONObject kabul etmez ("Invalid event data for callback"); metin gider, eklenti çözer.
             override fun onMessage(message: Any, source: EngineSession?): Any =
                 JSONObject()
                     .put("backgroundPlay", settings.backgroundPlay.value)
                     .put("sponsorBlock", settings.sponsorBlock.value)
+                    .put("skipAmp", settings.skipAmp.value)
+                    .toString()
         }
         extension.registerBackgroundMessageHandler(NATIVE_APP, handler)
     }

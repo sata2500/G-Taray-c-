@@ -97,6 +97,10 @@ try {
       assert.equal(String((await ask("gt:tree")).data), "<agac/>");
       assert.equal((await ask("gt:text:Çığ: 🎈")).why, "");
       assert.match((await ask("gt:text:olmaz")).why, /yazılamıyor/);
+      assert.equal((await ask("gt:notify:bitti 🎈")).why, "");
+      assert.match((await ask("gt:notify:olmaz")).why, /bildirim izni/);
+      assert.equal(String((await ask("gt:ask:Hangisi?\tMavi\tYeşil")).data), "Yeşil 🎈");
+      assert.match((await ask("gt:ask:s\ta\tb\tc\td")).why, /en çok üç/);
       adbd.show("com.whatsapp/.Main");
       assert.equal((await ask("gt:tree")).data.length, 0);
       adbd.show(`${app}/.MainActivity`);

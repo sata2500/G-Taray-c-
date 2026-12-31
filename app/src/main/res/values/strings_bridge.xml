@@ -65,6 +65,8 @@
     <string name="bridge_marks_own_text">Ayrı ekran küçük, yüzen bir pencerede canlı görünür. Pencere yalnızca izlemek içindir; dokunmanız denemeyi etkilemez.</string>
     <string name="bridge_marks_main_text">Araç ekranınızı kullanırken kenarlarda mor bir ışık yavaşça yanıp söner.</string>
     <string name="bridge_watch_window">Aracın çalıştığı ekran</string>
+    <string name="bridge_watch_idle_seconds">Araç düşünüyor · %1$d sn</string>
+    <string name="bridge_watch_idle_minutes">Araç düşünüyor · %1$d dk</string>
     <string name="bridge_watch_show">Pencereyi göster</string>
     <string name="bridge_without_wifi">Yalnızca mobil veriyle çalış</string>
     <string name="bridge_without_wifi_text">İlk seferde kısa süreliğine Wi‑Fi gerekir; sonra telefon yeniden başlayana dek her oturum mobil veriyle açılır. Bu sürede hata ayıklama ağa açık kalır: tanınmayan bir cihaz bağlanmak isterse telefon size sorar, izin vermeyin. Bu düğmeyi kapatınca o da kapanır.</string>
@@ -109,6 +111,18 @@
     <string name="bridge_event_denied">Engellendi</string>
 
     <string name="bridge_channel">Cihaz köprüsü</string>
+    <string name="bridge_end_battery">Pil, seçtiğiniz sınıra indiği için köprü kapatıldı.</string>
+    <string name="bridge_notification_battery">Pil azaldığı için köprü kapatıldı; telefonunuza artık kimse bağlı değil.</string>
+    <string name="bridge_battery_limit">Pil azalınca kapat</string>
+    <string name="bridge_battery_limit_text">Şarjdayken kapanmaz</string>
+    <string name="bridge_battery_off">Kapalı</string>
+    <string name="bridge_battery_value">%%%1$d</string>
+    <string name="bridge_channel_messages">Köprüdeki aracın mesajları</string>
+    <string name="bridge_note_title">Köprüdeki araçtan haber</string>
+    <string name="bridge_question_title">Köprüdeki aracın sorusu</string>
+    <string name="bridge_question_hint">Yanıtınız</string>
+    <string name="bridge_question_reply">Yaz</string>
+    <string name="bridge_question_send">Yanıtla</string>
     <string name="bridge_channel_urgent">Cihaz köprüsü istekleri</string>
     <string name="bridge_notification_waiting">Köprü bağlantısı hazır</string>
     <string name="bridge_notification_waiting_text">Aracın bağlanması bekleniyor.</string>

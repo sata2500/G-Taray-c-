@@ -1,8 +1,28 @@
-## Cihaz köprüsü: telefon kilitliyken de dokunup yazıyor
+## Cihaz köprüsü size haber veriyor
 
-- 0.53.0'da telefon kilitlenince bağlantı ve ayrı ekran sürüyordu ama **dokunma, kaydırma ve yazı uygulamaya ulaşmıyordu.** Artık ulaşıyor: telefonu kilitleyip cebinize koyduğunuzda denemeler eksiksiz sürer.
-- Bunun için yalnızca ayrı ekran uyanık tutulur; telefonunuzun kendi ekranı kapalı, kilidi yerinde kalır. Oturum sürdükçe telefon uykuya geçmediğinden pil biraz daha hızlı iner, köprü kapanınca eski hâline döner.
+- **"Görev bitti" bildirimi.** Uzun bir deneme bitince telefonunuza bildirim gelir; pencereyi izlemeniz gerekmez.
+- **"Size bir sorum var" bildirimi.** Karar size aitse soru bildirim olarak gelir. Hazır yanıta dokunursunuz ya da kendiniz yazarsınız; sorular köprü sayfasında da görünür. Yanıtlamak için telefonun kilidi açılmalıdır.
+- **Pil sınırı.** Pil %15'in altına inince köprü kendini kapatır ve nedenini söyler. Sınırı Ayarlar › Cihaz köprüsü'nden %20 ya da %30 yapabilir, tümüyle kapatabilirsiniz. Şarjdayken çalışmaz.
 
-## Cihaz köprüsü: siz telefonu kullanırken araya girmiyor
+## Cihaz köprüsü: bildirdiğiniz sorunlar
 
-- Ayrı ekranda deneme sürerken **geri tuşunuz, dokunmalarınız ve klavyeniz artık yalnızca sizin ekranınızda çalışır.** Önceden deneme uygulamasına her dokunuşta odak oraya geçiyordu: geri tuşunuz bir şey yapmıyor gibi görünüyor, yazı kutusunda klavye çıkmayabiliyordu. (Android 14 ve üstü.)
+- **Son uygulamaları temizlemek artık denemeyi kapatmaz.** Ayrı ekrandaki uygulama son uygulamalar listesine girmez, siz listeyi temizleseniz de çalışmayı sürdürür.
+- **Telefonu kilitleyip açınca izleme penceresinin donuk kalabilmesi giderildi.** Görüntü gelmezse artık birkaç kez yeniden istenir.
+- **Beklemek ile donmak ayırt ediliyor.** Uzun süre dokunma olmazsa pencerede "Araç düşünüyor · 45 sn" gibi bir yazı çıkar.
+
+## YouTube'u sadeleştirin
+
+- Ayarlar › Video ve ses içinde üç yeni seçenek: **Shorts'u gizle, önerilen videoları gizle, yorumları gizle.** Kapalı gelirler; açınca bulunduğunuz sayfada bile hemen uygulanırlar.
+
+## Daha düzenli sekmeler
+
+- Açıp hiç kullanmadığınız boş sekmeler yarım saat sonra kendiliğinden kapanır (Ayarlar › Gezinme ve sekmeler'den kapatılabilir).
+- İki haftadır açmadığınız sekmeler listenin sonunda tek satırda toplanır; tek dokunuşla hepsini kapatabilirsiniz. Hiçbiri siz istemeden silinmez.
+
+## Gizlilik
+
+- **AMP sayfaları yerine asıl site açılır.** Google'ın ara kopyası yerine doğrudan sitenin kendi sayfasına gidilir. Ayarlar'dan kapatılabilir.
+
+## Düzeltme
+
+- "Sponsor bölümlerini atla" ve "Arka planda çalar" ayarlarını kapatmak YouTube'da etkisizdi: ayar sayfaya ulaşmıyordu. Artık ulaşıyor.

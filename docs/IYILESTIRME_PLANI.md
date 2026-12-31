@@ -49,10 +49,10 @@ telefondaki kazanç ölçülmedi. İlk ölçümde görünen +0,6 sn, sabit sıra
 
 ## Yeni özellik fikirleri (0.53.0 incelemesi)
 
+1 (boş sekmeler) ve 2 (kullanılmayan sekmeler) 0.54.0'da yapıldı.
+
 | # | Fikir | Kazanç | İş |
 |---|---|---|---|
-| 1 | Boş sekmeler birikmesin: hiç kullanılmamış yeni sekme kendiliğinden kapansın | Sekme listesi sade kalır | Az |
-| 2 | Uzun süre açılmayan sekmeler "Arşiv"e geçsin | Yüzlerce sekmede düzen ve bellek | Orta |
 | 3 | Kısa video izleme süresi ve günlük sınır (isteğe bağlı) | Dijital denge | Az |
 | 4 | Sayfadaki bir görselin yazısını kopyalama ve çevirme (cihazda) | Ekran görüntüsü almadan metin | Orta |
 | 5 | Sayfayı izle: fiyat ya da duyuru değişince bildirim | Elle yenilemeye gerek kalmaz | Orta |

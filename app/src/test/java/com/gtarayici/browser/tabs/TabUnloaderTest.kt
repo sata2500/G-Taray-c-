@@ -41,4 +41,17 @@ class TabUnloaderTest {
 
         assertEquals(listOf("old"), result)
     }
+
+    @Test
+    fun closesOnlyForgottenEmptyTabs() {
+        val old = now - 31 * minute
+        val empty = createTab("about:blank", id = "empty", lastAccess = old, createdAt = old)
+        val fresh = createTab("about:blank", id = "fresh", lastAccess = now - minute, createdAt = old)
+        val selected = createTab("about:blank", id = "selected", lastAccess = old, createdAt = old)
+        val page = createTab("https://a.com", id = "page", lastAccess = old, createdAt = old)
+        val back = empty.copy(id = "back", content = empty.content.copy(canGoBack = true))
+        val state = BrowserState(tabs = listOf(empty, fresh, selected, page, back), selectedTabId = "selected")
+
+        assertEquals(listOf("empty"), TabUnloader.emptyTabs(state, now))
+    }
 }

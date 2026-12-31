@@ -3,9 +3,11 @@ package com.gtarayici.browser.bridge
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
+import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
@@ -51,6 +53,8 @@ data class BridgeOptions(
     val withoutWifi: Boolean = false,
     /** Araç çalışırken işareti görünsün: ana ekranda kenar ışığı, ayrı ekranda yüzen izleme penceresi. */
     val marks: Boolean = true,
+    /** Pil bu yüzdeye inince köprü kapanır; 0: hiç kapanmaz. */
+    val batteryLimit: Int = 15,
 ) {
     val packages: Set<String> get() = apps.split(',', ' ', '\n').map { it.trim() }.filter { PACKAGE.matches(it) && it != BridgePolicy.OWN_APP }.toSet()
 
@@ -111,17 +115,23 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
 
     private var work: Job? = null
     private var expiry: Job? = null
+    private var battery: Job? = null
     private var session: BridgeSession? = null
     private var phone: PhoneState? = null
     private var screenLock: PowerManager.WakeLock? = null
     private var network: ConnectivityManager.NetworkCallback? = null
-    private val overlay = BridgeOverlay(context, scope) { on -> phone?.let { used -> scope.launch(Dispatchers.IO) { used.watch(on) } } }
+    /** Tek sıra: hızlı kapanıp açılan ekranda "kapandı" haberi "açıldı"dan sonra işlenip pencereyi dondurmasın. */
+    private val watchLine = Dispatchers.IO.limitedParallelism(1)
+    private val overlay = BridgeOverlay(context, scope) { on -> phone?.let { used -> scope.launch(watchLine) { used.watch(on) } } }
 
     /** Yüzen pencere açık mı; kapatıldıysa bildirimden ya da ayarlardan geri açılır. */
     val watching: StateFlow<Boolean> get() = overlay.watching
     fun showWatcher() = overlay.openWatcher()
 
     val problem: BridgeProblem? get() = supportProblem()
+
+    /** Aracın bildirimleri ve soruları. */
+    val messages = BridgeMessages(context)
 
     fun setOptions(value: BridgeOptions) {
         _options.value = value
@@ -133,6 +143,7 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
             putBoolean("own_screen", value.ownScreen)
             putBoolean("without_wifi", value.withoutWifi)
             putBoolean("marks", value.marks)
+            putInt("battery_limit", value.batteryLimit)
         }
     }
 
@@ -144,6 +155,7 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
         ownScreen = prefs.getBoolean("own_screen", false),
         withoutWifi = prefs.getBoolean("without_wifi", false),
         marks = prefs.getBoolean("marks", true),
+        batteryLimit = prefs.getInt("battery_limit", 15),
     )
 
     private fun supportProblem(): BridgeProblem? = when {
@@ -285,6 +297,8 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
             keepAwake(if (_options.value.ownScreen) PowerManager.PARTIAL_WAKE_LOCK else SCREEN_ON, hours * 60L)
             expiry?.cancel()
             expiry = scope.launch { stopAfter(hours * 60L) }
+            battery?.cancel()
+            battery = scope.launch { watchBattery(_options.value.batteryLimit) }
             if (_options.value.marks) overlay.start(ownScreen = phone?.hasOwnScreen == true)
         }
     }
@@ -293,6 +307,30 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
         val end = SystemClock.elapsedRealtime() + TimeUnit.MINUTES.toMillis(minutes)
         while (SystemClock.elapsedRealtime() < end) delay(15_000)
         stop()
+    }
+
+    /** Pil, seçilen sınıra inince köprüyü kapatır. Şarjdayken kapatmaz. */
+    private suspend fun watchBattery(limit: Int) {
+        val first = readBattery() ?: return
+        val stopAt = batteryStop(limit, first.first) ?: return
+        while (true) {
+            val (level, charging) = readBattery() ?: return
+            if (!charging && level <= stopAt) {
+                Diagnostics.log("pil %$level: köprü kapatılıyor", "köprü")
+                session?.stopForBattery(level)
+                return
+            }
+            delay(BATTERY_CHECK)
+        }
+    }
+
+    /** Pil yüzdesi ve telefon şarjda mı. */
+    private fun readBattery(): Pair<Int, Boolean>? {
+        val now = ContextCompat.registerReceiver(context, null, IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED) ?: return null
+        val level = now.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = now.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+        if (level < 0 || scale <= 0) return null
+        return level * 100 / scale to (now.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0)
     }
 
     /** "Durdur": her aşamada çalışır. */
@@ -326,6 +364,8 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
         override fun onEnd(reason: BridgeSession.End) {
             Diagnostics.log("oturum bitti: $reason (kapsam ${options.scope})", "köprü")
             expiry?.cancel()
+            battery?.cancel()
+            messages.end()
             session = null
             val used = phone
             phone = null
@@ -543,7 +583,7 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
                 .put("until", System.currentTimeMillis() + TimeUnit.HOURS.toMillis(options.hours.toLong()))
                 .put("features", features ?: "shell_v2,cmd")
                 // Aracın köprüye özgü istekleri (bkz. BridgePolicy.own); eski tarayıcıda alan yoktur.
-                .put("own", "tree,text,index,patch").put("app", BuildConfig.VERSION_NAME)
+                .put("own", "tree,text,index,patch,notify,ask").put("app", BuildConfig.VERSION_NAME)
                 .put("note", note + displayId?.let { " Ayrı ekran no: $it; tek komutluk input, am start, screencap ve uiautomator dump oraya gider." }.orEmpty())
                 .toString()
         }
@@ -581,6 +621,13 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
         }
 
         override fun capturing(on: Boolean) = overlay.capturing(on)
+
+        override fun notify(text: String): Boolean = messages.notify(text)
+
+        override fun ask(text: String, options: List<String>, onAnswer: (String?) -> Unit): () -> Unit {
+            val id = messages.ask(text, options, onAnswer)
+            return { messages.cancel(id) }
+        }
 
         override fun apkSink(): BridgeHost.ApkSink = object : BridgeHost.ApkSink {
             private val file = File.createTempFile("kopru", ".apk", context.cacheDir)
@@ -750,6 +797,19 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
             val density = Regex("density: (\\d+)").findAll(text).lastOrNull()?.groupValues ?: return null
             return Triple(size[1].toInt(), size[2].toInt(), density[1].toInt())
         }
+
+        /**
+         * Köprünün kapanacağı yüzde; null: hiç kapanmaz. Oturum zaten sınırın altındayken bilerek başlatıldıysa hemen
+         * kapanmaz, yalnız telefon kapanmak üzereyken kapanır.
+         */
+        internal fun batteryStop(limit: Int, atStart: Int): Int? = when {
+            limit <= 0 -> null
+            atStart > limit -> limit
+            else -> minOf(BATTERY_LAST, limit)
+        }
+
+        private const val BATTERY_LAST = 5
+        private const val BATTERY_CHECK = 30_000L
 
         /**
          * CVE-2026-0073: Android 14-16'da Mayıs 2026 yamasından önce, kablosuz hata ayıklama açıkken aynı ağdaki biri izinsiz

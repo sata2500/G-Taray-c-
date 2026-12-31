@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.Swipe
+import androidx.compose.material.icons.rounded.Tab
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.MaterialTheme
@@ -190,6 +191,7 @@ internal fun browsingSections(actions: SettingsActions): List<SettingSection> {
     val pull by settings.pullToRefresh.collectAsState()
     val swipe by settings.toolbarSwipeTabs.collectAsState()
     val unload by settings.unloadInactiveTabs.collectAsState()
+    val closeEmpty by settings.closeEmptyTabs.collectAsState()
     val sites by components.siteSettings.sites.collectAsState()
     return listOf(
         SettingSection(
@@ -212,6 +214,9 @@ internal fun browsingSections(actions: SettingsActions): List<SettingSection> {
                 SettingItem.Toggle(stringResource(R.string.settings_unload_tabs), stringResource(R.string.settings_unload_tabs_summary), Icons.Rounded.Bedtime, unload) {
                     settings.setUnloadInactiveTabs(it)
                 },
+                SettingItem.Toggle(stringResource(R.string.settings_close_empty), stringResource(R.string.settings_close_empty_summary), Icons.Rounded.Tab, closeEmpty) {
+                    settings.setCloseEmptyTabs(it)
+                },
                 SettingItem.Action(
                     stringResource(R.string.settings_site_prefs),
                     if (sites.isEmpty()) stringResource(R.string.settings_site_prefs_none) else pluralStringResource(R.plurals.settings_site_prefs_count, sites.size, sites.size),
@@ -231,6 +236,9 @@ internal fun mediaSections(): List<SettingSection> {
     val autoPip by settings.autoPictureInPicture.collectAsState()
     val inAppPip by settings.inAppPictureInPicture.collectAsState()
     val sponsor by settings.sponsorBlock.collectAsState()
+    val hideShorts by settings.youtubeHideShorts.collectAsState()
+    val hideRelated by settings.youtubeHideRelated.collectAsState()
+    val hideComments by settings.youtubeHideComments.collectAsState()
     val assistant by settings.videoDownloadButton.collectAsState()
     return listOf(
         SettingSection(
@@ -265,6 +273,18 @@ internal fun mediaSections(): List<SettingSection> {
                 SettingItem.Toggle(stringResource(R.string.settings_assistant), stringResource(R.string.settings_assistant_summary), Icons.Rounded.AutoAwesome, assistant) {
                     settings.setVideoDownloadButton(it)
                 },
+            ),
+        ),
+        SettingSection(
+            stringResource(R.string.section_youtube_focus),
+            listOf(
+                SettingItem.Toggle(stringResource(R.string.settings_youtube_shorts), stringResource(R.string.settings_youtube_shorts_summary), Icons.Rounded.VisibilityOff, hideShorts) {
+                    settings.setYoutubeHideShorts(it)
+                },
+                SettingItem.Toggle(stringResource(R.string.settings_youtube_related), stringResource(R.string.settings_youtube_related_summary), Icons.Rounded.VisibilityOff, hideRelated) {
+                    settings.setYoutubeHideRelated(it)
+                },
+                SettingItem.Toggle(stringResource(R.string.settings_youtube_comments), null, Icons.Rounded.VisibilityOff, hideComments) { settings.setYoutubeHideComments(it) },
             ),
         ),
     )

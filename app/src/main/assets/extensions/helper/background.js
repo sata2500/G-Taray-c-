@@ -2,16 +2,26 @@
 // G-Tarayıcı yardımcı eklentisi ile uygulama arasındaki köprü.
 const DEFAULTS = { backgroundPlay: true, sponsorBlock: true };
 
-// Ayarlar (arka planda oynatma, SponsorBlock) uygulamadan okunur.
-browser.runtime.onMessage.addListener((message) => {
-  if (message && message.type === "settings") {
-    return browser.runtime
-      .sendNativeMessage("gtarayici", { type: "settings" })
-      .then((reply) => Object.assign({}, DEFAULTS, reply || {}))
-      .catch(() => DEFAULTS);
-  }
-  return undefined;
+// Ayarlar (arka planda oynatma, SponsorBlock, AMP) uygulamadan metin olarak gelir.
+const readSettings = () => browser.runtime
+  .sendNativeMessage("gtarayici", { type: "settings" })
+  .then((reply) => Object.assign({}, DEFAULTS, JSON.parse(reply)))
+  .catch(() => DEFAULTS);
+browser.runtime.onMessage.addListener((message) => (message && message.type === "settings" ? readSettings() : undefined));
+
+// AMP yerine asıl sayfa (bkz. amp.js). Aynı sekmede aynı adrese kısa süre içinde ikinci kez gidilmez: döngü olmasın.
+const ampTried = new Map();
+browser.runtime.onMessage.addListener((message, sender) => {
+  if (!message || message.type !== "gt-amp" || !sender.tab || sender.frameId !== 0) return undefined;
+  const last = ampTried.get(sender.tab.id);
+  if (last && last.url === message.url && Date.now() - last.at < 15000) return Promise.resolve(false);
+  return readSettings().then((settings) => {
+    if (settings.skipAmp !== true) return false;
+    ampTried.set(sender.tab.id, { url: message.url, at: Date.now() });
+    return true;
+  });
 });
+browser.tabs.onRemoved.addListener((tabId) => ampTried.delete(tabId));
 
 // Uygulamaya kalıcı bağlantı: sayfalardan gelen video konumları buradan iletilir.
 let nativePort = null;

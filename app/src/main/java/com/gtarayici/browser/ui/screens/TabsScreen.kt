@@ -8,11 +8,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.ClearAll
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.Tab
@@ -105,7 +108,9 @@ fun TabsScreen(
     // Bu profilde ve bu sekmede (normal/gizli) görünen sekmeleri olan gruplar
     val groups = allGroups.filter { group -> group.tabIds.any { it in visibleIds } }
     val grouped = groups.flatMap { it.tabIds }.toSet()
-    val ungrouped = visible.filter { it.id !in grouped }
+    // Uzun süredir açılmayanlar listenin sonunda, kapalı bir bölümde durur.
+    val (inactive, ungrouped) = visible.filter { it.id !in grouped }.partition { !showPrivate && it.id != selectedTabId && isInactive(it) }
+    var showInactive by remember { mutableStateOf(false) }
     var groupTarget by remember { mutableStateOf<TabSessionState?>(null) }
     var editGroup by remember { mutableStateOf<TabGroup?>(null) }
     // Arama ve seçim kipi
@@ -334,6 +339,27 @@ fun TabsScreen(
                             modifier = Modifier.animateItem(),
                         )
                     }
+                    if (inactive.isNotEmpty()) {
+                        item(key = "inactive", span = { GridItemSpan(maxLineSpan) }) {
+                            InactiveHeader(inactive.size, showInactive, { showInactive = !showInactive }) { onCloseMany(inactive.map { it.id }) }
+                        }
+                    }
+                    if (showInactive) {
+                        items(inactive, key = { it.id }) { tab ->
+                            TabCard(
+                                tab,
+                                selected = tab.id == selectedTabId,
+                                groupColor = null,
+                                onSelect = tapCard,
+                                onClose = onClose,
+                                onAddToGroup = { groupTarget = tab },
+                                onRemoveFromGroup = null,
+                                checked = picked?.contains(tab.id),
+                                onStartSelection = { picked = setOf(tab.id) },
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -381,6 +407,24 @@ fun TabsScreen(
             },
             onDismiss = { editGroup = null },
         )
+    }
+}
+
+/** Uzun süredir açılmayan sekmelerin bölümü; dokununca açılır, hepsi birden kapatılabilir. */
+@Composable
+private fun InactiveHeader(count: Int, open: Boolean, onToggle: () -> Unit, onCloseAll: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = 8.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.weight(1f).clip(CircleShape).clickable(role = Role.Button, onClick = onToggle).padding(horizontal = 8.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, stringResource(if (open) R.string.tabs_inactive_hide else R.string.tabs_inactive_show))
+            Column(Modifier.padding(start = 8.dp)) {
+                Text(pluralStringResource(R.plurals.tabs_inactive, count, count), style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.tabs_inactive_text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        androidx.compose.material3.TextButton(onClick = onCloseAll) { Text(stringResource(R.string.tabs_inactive_close)) }
     }
 }
 
@@ -444,6 +488,10 @@ private fun SegmentedSwitch(
         }
     }
 }
+
+private const val INACTIVE_TAB_MS = 14L * 24 * 60 * 60 * 1000
+
+private fun isInactive(tab: TabSessionState) = System.currentTimeMillis() - maxOf(tab.lastAccess, tab.createdAt) > INACTIVE_TAB_MS
 
 /** Bu süredir açılmamış sekmeler "eski" sayılır (7 gün). */
 private const val OLD_TAB_MS = 7L * 24 * 60 * 60 * 1000

@@ -84,15 +84,22 @@ bitince geri koyar. Yine de koparsa ekran telefonun gerçek ölçüsünde yenide
 `VirtualScreen.keepAwake` yalnızca o grubu uyandırır ve kilit ekranının 7 saniyelik zaman aşımına karşı ara ara kullanımda sayar.
 Ayrı ekran `STEAL_TOP_FOCUS_DISABLED` ile açılır: yoksa her dokunuşta odak oraya geçiyor, kullanıcının geri tuşu ve klavyesi denenen uygulamaya gidiyordu.
 
+## Bildirim, soru, pil sınırı (0.54.0)
+
+- `gt:notify:` ve `gt:ask:` telefona bildirim gönderir (`BridgeMessages`); başlıklar sabittir, metin yalnızca gövdede görünür ve temizlenir.
+- Pil sınırın altına inince (şarjda değilse) oturum kapanır; başlangıçta zaten altındaysa sınır %5 olur.
+- Son uygulamalar temizlenince ayrı ekrandaki görev de siliniyordu (`wm_task_removed`). Ayrı ekrana yönlenen `am start`
+  artık `--activity-exclude-from-recents` ile açar.
+- İzleme penceresi: başarısız çizim yeniden denenir, kapat/aç olayları sırayla işlenir, 10 saniye komut gelmezse "Araç düşünüyor" yazar.
+
 ## Sıradaki fikirler
 
 | # | Fikir | Neden |
 |---|---|---|
 | 1 | Koptuktan sonra denenen uygulamayı kendiliğinden yeniden açmak | Uzun görev insansız sürer |
-| 2 | "Görev bitti" ve "size sorum var" bildirimi | Telefon cepteyken haber |
 | 3 | Bildirimde şu an yapılan iş ve geçen süre | Pencere açmadan izleme |
 | 4 | Oturum sonunda rapor: adımlar, ekran görüntüleri, çökmeler | Ne denendiği görünür |
-| 5 | Pil ve veri sınırı (ör. %20'nin altında dur, en çok 200 MB) | Cepteyken güvenli |
+| 5 | Veri sınırı (ör. oturumda en çok 200 MB) | Mobil veride güvenli |
 | 6 | Ayrı ekranın videosunu kaydetmek | Animasyon ve takılma sorunları |
 | 7 | Dokunma kaydedip yineleme | Her sürümde aynı deneme, daha az bekleme |
 | 8 | Ayrı ekranda yazı boyutu, tema, dil ve ekran ölçüsü denemek | Telefonun kendi ayarı değişmeden |

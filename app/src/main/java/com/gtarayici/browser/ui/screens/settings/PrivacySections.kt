@@ -3,6 +3,7 @@ package com.gtarayici.browser.ui.screens.settings
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.CallSplit
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAddCheck
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Cookie
 import androidx.compose.material.icons.rounded.Dns
@@ -134,6 +135,7 @@ internal fun identitySections(): List<SettingSection> {
     val gpc by settings.globalPrivacyControl.collectAsState()
     val referrer by settings.shortReferrer.collectAsState()
     val cleanLinks by settings.cleanLinks.collectAsState()
+    val skipAmp by settings.skipAmp.collectAsState()
     return listOf(
         SettingSection(
             null,
@@ -163,6 +165,7 @@ internal fun identitySections(): List<SettingSection> {
                 SettingItem.Toggle(stringResource(R.string.settings_clean_links), stringResource(R.string.settings_clean_links_summary), Icons.Rounded.Link, cleanLinks) {
                     settings.setCleanLinks(it)
                 },
+                SettingItem.Toggle(stringResource(R.string.settings_skip_amp), stringResource(R.string.settings_skip_amp_summary), Icons.Rounded.Bolt, skipAmp) { settings.setSkipAmp(it) },
             ),
         ),
     )
