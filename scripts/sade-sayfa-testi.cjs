@@ -14,6 +14,7 @@ const T={
  bildirimayar:[`${long}<div id=k style="${F}">Bildirim almak istediğiniz konular <button>Spor</button><button>Kaydet</button><button onclick="window.no=1">Kapat</button></div>`,{stay:['k']}],
  guardian:[`${long}<div id=k style="${F}">It's your choice. Cookies and other similar technologies <button onclick="window.yes=1">Yes, I accept</button><button onclick="window.no=1;k.remove()">No, thank you</button></div>`,{gone:['k'],no:1}],
  kabulsadece:[`<style>body{overflow:hidden}</style>${long}${back}<div id=k style="${F}">Sitemizde çerez kullanıyoruz <button onclick="window.yes=1">Kabul ediyorum</button></div>`,{gone:['k','back'],scroll:1}],
+ okudum:[`${long}<div id=k style="${F}">Web sitemizdeki çerezleri (cookie) kullanıyoruz. Reddetmek istiyorsanız <a href="/kvkk">detaylı bilgi için tıklayınız.</a><button onclick="window.yes=1">OKUDUM</button></div>`,{gone:['k']}],
  bozukred:[`${long}<div id=k style="${F}">Bu sitede çerez var <button>Tümünü reddet</button><button>Kabul</button></div>`,{gone:['k']}],
  ode:[`${long}<div id=k style="${F}">Cookies: accept or subscribe for 3€ <button onclick="window.yes=1">Accept</button></div>`,{stay:['k']}],
  giris:[`${long}<div id=k style="${F}">Giriş yap. Çerez politikası <input type=email><button onclick="window.yes=1">Devam et</button><button>Kabul et</button></div>`,{stay:['k']}],

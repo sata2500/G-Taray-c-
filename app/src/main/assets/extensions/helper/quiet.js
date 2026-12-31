@@ -27,7 +27,7 @@
     "no,? (thanks|thank you)", "hayır,? (teşekkürler|teşekkür ederim|istemiyorum)", "nein,? danke", "non,? merci",
     "(alle )?ablehnen|alles ablehnen|nur (notwendige|erforderliche)( cookies)?.*|(tout |tous )?refuser.*|continuer sans accepter.*|rechazar.*|rifiuta.*|(alles )?weigeren|odrzuć.*|recusar.*",
   ].join("|") + ")$");
-  const ACCEPT = /kabul|onayl|izin ver|tamam|anladım|accept|agree|allow|got it|\bok\b|akzeptieren|zustimmen|accepter|aceptar|accetta/;
+  const ACCEPT = /kabul|onayl|izin ver|tamam|anladım|okudum|accept|understood|agree|allow|got it|\bok\b|akzeptieren|zustimmen|accepter|aceptar|accetta/;
   const APP = /uygulama(yı|da|sı|sında|sını|sına|mızı|mızda|ya)? ?(aç|indir|yükle|git|geç|devam|kullan|keşfet)|uygulamayla (aç|devam)|[a-zçğıöşü]+['’](u|ü|ı|i|yu|yü|yı|yi) aç(?![a-zçğıöşü])|(open|view|continue|watch|see|read|better) (it )?(in|on) (the |our )?[\w ]{0,14}app\b|(open|get|use|try|download|install) (the |our )?[\w ]{0,14}app\b/;
   const APP_BUTTON = /^(uygulamay[ıi] (aç|indir|yükle|kullan)|uygulamada (aç|izle|devam et)|uygulamaya (git|geç)|(open|view) (in )?(the )?app|(get|use|download) (the )?app|open app|[a-zçğıöşü]+['’](u|ü|ı|i|yu|yü|yı|yi) aç)( ?[→›>])?$/;
   const STAY = /^([x×✕✖]|kapat|close|dismiss|tarayıcıda (kal|devam et|aç)|(mobil )?(web|site|tarayıcı)(['’]?[a-zıi]*)? (ile |sitesinde |sürümüyle )?devam et|(web|site|tarayıcı)(['’]?[a-zıi]*)? kullanmaya devam et|devam et|şimdi değil|daha sonra|belki daha sonra|sonra|hayır,? ?(teşekkürler|istemiyorum)?|not now|maybe later|no,? thanks|continue|(continue|stay|keep) (in|on|to|with|using) (the )?(mobile )?(browser|web|site|website|chrome|firefox).*)$/;
