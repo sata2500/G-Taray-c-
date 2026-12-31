@@ -10,8 +10,8 @@ const TYPES = { ".js": "text/javascript", ".html": "text/html", ".json": "applic
 function stub(manifest) {
   const events = {};
   const event = (name) => ({ addListener: (f, filter) => (events[name] ??= []).push({ f, filter }), removeListener() {}, hasListener: () => false });
-  const area = () => {
-    const data = {};
+  const area = (name) => {
+    const data = (window.__saved ?? {})[name] ?? {}; (window.__areas ??= {})[name] = data;
     return {
       async get(keys) {
         if (keys == null) return { ...data };
@@ -35,7 +35,7 @@ function stub(manifest) {
       getBrowserInfo: async () => ({ name: "Firefox", vendor: "Mozilla", version: "162.0" }), getPlatformInfo: async () => ({ os: "android" }),
     },
     i18n: { getUILanguage: () => "tr-TR", getMessage: () => "" },
-    storage: { local: area(), session: area(), managed: { get: async () => ({}) }, onChanged: event("sc") },
+    storage: { local: area("local"), session: area("session"), managed: { get: async () => ({}) }, onChanged: event("sc") },
     tabs: { TAB_ID_NONE: -1, query: async () => [], get: async () => null, create: async () => ({}), executeScript: async () => [], insertCSS: async () => { }, sendMessage: async () => {},
       onActivated: event("ta"), onCreated: event("tc"), onRemoved: event("tr"), onUpdated: event("tu"), update: async () => {}, remove: async () => {}, reload: async () => {} },
     windows: { WINDOW_ID_NONE: -1 },
@@ -69,6 +69,12 @@ function stub(manifest) {
   const ready = await page.waitForFunction(() => window.__out.find((m) => m.type === "state"), null, { timeout: 25000 }).then((h) => h.jsonValue()).catch(() => null);
   check("motor hazır", ready !== null, ready ? `${ready.ready}, ${ready.lists.length} liste, ${ready.lists.reduce((a, l) => a + (l.rules || 0), 0)} kural` : "");
   if (ready) {
+    // Sonraki açılışlar: motor hazırken gelen, isteği görülmemiş sayfa da denetlenir.
+    const late = await page.evaluate(async () => {
+      const ask = async (url, id) => { for (const l of __events.onHeadersReceived) { const r = await l.f({ requestId: id, url, type: "main_frame", tabId: 950, frameId: 0, parentFrameId: -1, method: "GET", timeStamp: Date.now(), incognito: false, statusCode: 200, responseHeaders: [{ name: "content-type", value: "text/html" }] }); if (r) return JSON.stringify(r).slice(0, 80); } return "geçti"; };
+      return [await ask("https://www.haber.com/", "x1"), await ask("https://securepubads.g.doubleclick.net/", "x2"), await ask("https://securepubads.g.doubleclick.net/", "x1")];
+    });
+    check("yanıt aşamasında sayfa denetimi", late[0] === "geçti" && late[1].includes("cancel") && late[2].includes("cancel"), late.join(" | "));
     console.log("  listeler:", ready.lists.map((l) => `${l.key}:${l.rules}`).join(" "));
     const ask = (url, type, origin) => page.evaluate(async ([url, type, origin]) => {
       const tabId = (window.__tab = (window.__tab || 7) + 1);
@@ -99,6 +105,39 @@ function stub(manifest) {
     check("betik bağımlılıkları", missing.length === 0, missing.join(", "));
     const count = await page.waitForFunction(() => window.__out.filter((m) => m.type === "blocked").reduce((a, m) => a + m.count, 0), null, { timeout: 8000 }).then((h) => h.jsonValue()).catch(() => 0);
     check("sayaç", count >= 2, String(count));
+  }
+  // İkinci açılış: kayıtlı durumla başlar. Sayfanın isteği bekletilmez, yanıtı motor hazır olunca denetlenip açılır.
+  if (ready) {
+    await page.waitForTimeout(1500);
+    const saved = await page.evaluate(() => JSON.stringify({ local: __areas.local }));
+    const second = await browser.newPage();
+    await second.route("**/*", (route) => {
+      const file = join(ROOT, decodeURIComponent(new URL(route.request().url()).pathname));
+      return existsSync(file) ? route.fulfill({ body: readFileSync(file), contentType: TYPES[extname(file)] || "application/octet-stream" }) : route.abort();
+    });
+    await second.addInitScript((s) => { window.__saved = JSON.parse(s); }, saved);
+    await second.addInitScript(stub, JSON.parse(readFileSync(join(ROOT, "manifest.json"), "utf8")));
+    await second.addInitScript(() => {
+      window.__cold = [];
+      const wait = setInterval(() => {
+        const gate = __events.onHeadersReceived?.[0]; if (!gate) return; clearInterval(wait);
+        window.__held = __events.onBeforeRequest.filter((l) => l.filter.types.includes("main_frame")).flatMap((l) => l.filter.urls);
+        [["https://www.haber.com/", "1"], ["https://securepubads.g.doubleclick.net/", "2"]].forEach(([url, id]) => {
+          const out = { early: !__out.length }; __cold.push(out);
+          Promise.resolve(gate.f({ requestId: id, url, type: "main_frame", tabId: 900 + Number(id), frameId: 0, parentFrameId: -1, method: "GET", timeStamp: Date.now(), incognito: false, statusCode: 200, responseHeaders: [{ name: "content-type", value: "text/html" }] }))
+            .then((r) => { out.done = true; out.cancel = r?.cancel === true; });
+          out.done = false;
+        });
+      }, 1);
+    });
+    await second.goto("https://motor.test/background.html");
+    await second.waitForFunction(() => window.__cold?.length === 2 && __cold.every((c) => c.done), null, { timeout: 25000 }).catch(() => {});
+    const cold = await second.evaluate(() => ({ held: window.__held || [], cold: __cold }));
+    check("ilk sayfanın isteği bekletilmez", cold.held.length > 0 && !cold.held.includes("https://*/*") && cold.held.some((u) => u.includes("youtube")), `${cold.held.length} özel durum`);
+    check("ilk sayfanın yanıtı motoru bekler ve denetlenir", cold.cold.length === 2 && cold.cold.every((c) => c.early && c.done) && !cold.cold[0].cancel && cold.cold[1].cancel, JSON.stringify(cold.cold));
+    await second.waitForTimeout(1300);
+    check("sonraki sayfalar baştan denetlenir", await second.evaluate(() => __events.onBeforeRequest.some((l) => l.filter.types.includes("main_frame") && l.filter.urls.includes("https://*/*"))));
+    await second.close();
   }
   const errors = await page.evaluate(() => window.__errors);
   check("hata yok", errors.length === 0, errors.slice(0, 4).join(" || ").slice(0, 900));

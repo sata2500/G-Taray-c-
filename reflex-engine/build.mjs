@@ -55,13 +55,106 @@ function patch(file, from, to) {
 }
 // İlk kurulumda listeler derlenirken (birkaç saniye) sayfalar bekletilmez.
 patch("js/start.js", "    if ( thisVersionInt === lastVersionInt ) { return; }\n",
-  "    if ( lastVersionInt === 0 ) { vAPI.net.unsuspend({ discard: true, clear: false }); }\n" +
+  "    if ( lastVersionInt === 0 ) { vAPI.net.unsuspend({ discard: true, clear: false }); µb.openGate(false); }\n" +
   "    if ( thisVersionInt === lastVersionInt ) { return; }\n");
+patch("js/start.js", "        fetched.suspendUntilListsAreLoaded === false\n    ) {\n", "        fetched.suspendUntilListsAreLoaded === false\n    ) {\n        µb.openGate(false);\n");
 patch("js/start.js", "        fetched.suspendUntilListsAreLoaded\n    ) {", "        fetched.suspendUntilListsAreLoaded && lastVersionInt !== 0\n    ) {");
 // Sekme simgesi ve sayaç rozeti yok: her istekte arayüze ileti gitmez.
 patch("js/tab.js", "        if ( this.readyToFilter === false ) { return; }\n        if ( typeof tabId", "        if ( vAPI.noToolbar ) { return; }\n        if ( this.readyToFilter === false ) { return; }\n        if ( typeof tabId");
 // Gizli sekmelerin istekleri yerel vekile (Tor, VPN) gidebilir: adları ayrıca DNS'e sorulmaz.
 patch("js/vapi-background-ext.js", "        if ( skipDNS(details.proxyInfo) ) { return; }\n", "        if ( vAPI.noDns || details.incognito || skipDNS(details.proxyInfo) ) { return; }\n");
+
+// İlk sayfa: Gecko, parça uyanana kadar kayıtlı "blocking" dinleyicilere uyan istekleri bekletir. Sayfanın kendi isteği
+// bekletilmez; yola hemen çıkar, yanıtı motor hazır olunca açılır. Böylece ağın gecikmesiyle motorun hazırlığı aynı anda
+// geçer. Denetim (kötü adres, yönlendirme, başlık ve içerik süzgeçleri) yanıt aşamasında eksiksiz yapılır.
+patch("js/vapi-network.js", `    start() {
+        browser.webRequest.onBeforeRequest.addListener(
+            details => {`, `    start() {
+        const urls = [ 'http://*/*', 'https://*/*' ];
+        const others = Object.values(browser.webRequest.ResourceType).filter(a => a !== 'main_frame');
+        this.#listen({ urls: [ ...urls, 'ws://*/*', 'wss://*/*', \`\${this.warOrigin}/*\` ], types: others });
+        // Yanıtı ağdan değil kendi deposundan (service worker) veren YouTube ile adresinde izleme kodu taşıyan sayfalar
+        // yola çıkmadan denetlenmelidir: bunlar motoru bekler.
+        this.#listen({ urls: vAPI.Net.heldPages, types: [ 'main_frame' ] });
+        // Geri kalan sayfalar: açılış bittikten sonra eklenir ki Gecko bir sonraki açılış için kaydedip bekletmesin.
+        this.startPages = ( ) => {
+            setTimeout(( ) => { this.#listen({ urls, types: [ 'main_frame' ] }); }, 1000);
+        };
+    }
+
+    #listen(filters) {
+        browser.webRequest.onBeforeRequest.addListener(
+            details => {
+                if ( details.type === 'main_frame' ) {
+                    if ( vAPI.firstCheck(details) === false ) { return; }
+                }`);
+patch("js/vapi-network.js", `            this.denormalizeFilters({ urls: [
+                'http://*/*',
+                'https://*/*',
+                \`\${this.warOrigin}/*\`,
+            ] }),
+`, "            filters,\n");
+patch("js/vapi-network.js", "    static warOrigin =", `    static heldPages = [
+        '*://*.youtube.com/*',
+        ...[ 'utm_', 'fbclid=', 'gclid=', 'gbraid=', 'wbraid=', 'msclkid=', 'yclid=', 'igshid=', 'igsh=', 'ttclid=', 'twclid=', 'mc_eid=', '_openstat=' ]
+            .map(a => \`*://*/*\${a}*\`),
+    ];
+
+    static warOrigin =`);
+patch("js/vapi-network.js", "vAPI.Net = class {", `// Yönlendirilen sayfa aynı istek numarasını taşır: her adres ayrı denetlenir.
+const checkedPages = new Set();
+vAPI.firstCheck = ({ requestId, url }) => {
+    const key = \`\${requestId} \${url}\`;
+    if ( checkedPages.has(key) ) { return false; }
+    if ( checkedPages.size > 200 ) { checkedPages.clear(); }
+    checkedPages.add(key);
+    return true;
+};
+
+vAPI.Net = class {`);
+patch("js/traffic.js", "    const isRootDoc = fctxt.itype === fctxt.MAIN_FRAME;\n", `    const isRootDoc = fctxt.itype === fctxt.MAIN_FRAME;
+    if ( isRootDoc && vAPI.firstCheck(details) ) {
+        frameManager.addFrame(details);
+        const r = onBeforeRootFrameRequest(fctxt);
+        if ( r ) { return r; }
+    }
+`);
+patch("js/traffic.js", "const webRequest = {\n    onBeforeRequest,\n", `// İlk sayfanın yanıtı motor hazır olana kadar burada bekler; sonrasında bu dinleyici hiçbir şey yapmaz.
+let opened = false;
+const gate = Promise.withResolvers();
+browser.webRequest.onHeadersReceived.addListener(details => {
+    if ( opened ) { return; }
+    return gate.promise.then(ready => {
+        if ( ready !== true ) { return; }
+        vAPI.net.normalizeDetails(details);
+        return onHeadersReceived(details);
+    }).catch(( ) => { });
+}, {
+    types: [ 'main_frame' ],
+    urls: [ 'http://*/*', 'https://*/*' ],
+}, [ 'blocking', 'responseHeaders' ]);
+
+µb.openGate = ready => {
+    gate.resolve(ready);
+};
+
+const webRequest = {
+    onBeforeRequest,
+`);
+patch("js/traffic.js", "        onResponseStarted.start();\n        requestHeadersManager.start();\n", `        onResponseStarted.start();
+        requestHeadersManager.start();
+        opened = true;
+        µb.openGate(true);
+        vAPI.net.startPages();
+`);
+// Motor hazır olmadan açılmış sayfa kaldıysa betikleri geç de olsa eklenir.
+patch("js/vapi-scripting.js", `    for ( const { url } of frameManager.tabDict.values() ) {
+        const entry = prepareContentScript(url);
+`, `    for ( const tabId of frameManager.tabDict.keys() ) {
+        const url = frameManager.getTopURL(tabId);
+        const entry = prepareContentScript(url);
+        manuallyInject(tabId, 0, entry);
+`);
 
 // Sayfa betiğinin kabuğu da kaynak metninden kurulur; paketleyici boşlukları değiştirdiği için yer tutucular esnek aranır.
 patch("js/vapi-scripting.js", "/\\(function isolatedCode\\(\\)\\{\\}\\)\\(\\);/", "/\\(function isolatedCode\\(\\)\\s*\\{\\s*\\}\\)\\(\\);/");
