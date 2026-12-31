@@ -160,7 +160,7 @@
     <string name="filters_bad_site">Site adı geçersiz</string>
     <string name="filters_bad_selector">Seçici eksik ya da hatalı</string>
     <string name="filters_bad_broad">Bütün sayfayı gizler</string>
-    <string name="filters_bad_advanced">Bu tür desteklenmiyor; uBlock Origin\'in kendi filtrelerine ekleyebilirsiniz</string>
+    <string name="filters_bad_advanced">Bu tür desteklenmiyor; bölümü sayfada basılı tutup gizlemeyi deneyin</string>
     <plurals name="backup_n_filters">
         <item quantity="one">%1$d filtre</item>
         <item quantity="other">%1$d filtre</item>

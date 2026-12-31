@@ -1,8 +1,8 @@
 package com.gtarayici.browser.ui.screens.settings
 
+import android.text.format.DateUtils
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.CallSplit
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAddCheck
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CleaningServices
@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.Password
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Router
 import androidx.compose.material.icons.rounded.ScreenLockPortrait
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.TravelExplore
@@ -41,6 +42,7 @@ import com.gtarayici.browser.security.AppLock
 import com.gtarayici.browser.settings.DnsProvider
 import com.gtarayici.browser.ui.components.torPathLabel
 import com.gtarayici.browser.ui.feedback.UiText
+import java.text.NumberFormat
 
 // Reflex'in alt sayfaları, gizli sekmeler, kilitler ve bağlantı.
 
@@ -49,27 +51,30 @@ import com.gtarayici.browser.ui.feedback.UiText
 internal fun trackerSections(actions: SettingsActions): List<SettingSection> {
     val components = LocalContext.current.components
     val settings = components.settings
-    val adBlocker by components.extensions.adBlocker.collectAsState()
+    val engine by components.reflexEngine.state.collectAsState()
+    val lists by settings.reflexLists.collectAsState()
     val strict by settings.strictTracking.collectAsState()
     val cookies by settings.cookieBannerReject.collectAsState()
     val banners by settings.hideAppBanners.collectAsState()
-    LaunchedEffect(Unit) { components.extensions.ensureAdBlocker() }
-    val status = adBlocker
-    return listOf(
+    LaunchedEffect(Unit) {
+        components.reflexEngine.updated.collect { count ->
+            components.messenger.success(if (count > 0) UiText.res(R.string.reflex_lists_updated, count) else UiText.res(R.string.reflex_lists_fresh))
+        }
+    }
+    return listOfNotNull(
         SettingSection(
             null,
             listOf(
                 SettingItem.Toggle(
                     stringResource(R.string.adblock_title),
                     when {
-                        status == null -> stringResource(R.string.adblock_checking)
-                        !status.installed -> stringResource(R.string.adblock_missing)
-                        !status.enabled -> stringResource(R.string.adblock_row_off)
-                        else -> stringResource(R.string.adblock_row_on, status.version.orEmpty())
+                        !engine.on -> stringResource(R.string.adblock_row_off)
+                        !engine.ready -> stringResource(R.string.adblock_starting)
+                        else -> stringResource(R.string.adblock_row_on, NumberFormat.getIntegerInstance().format(engine.rules))
                     },
                     Icons.Rounded.Block,
-                    status?.enabled ?: true,
-                ) { components.extensions.setAdBlocker(it) },
+                    engine.on,
+                ) { settings.setAdBlocking(it) },
                 SettingItem.Toggle(stringResource(R.string.settings_strict_tracking), stringResource(R.string.settings_strict_tracking_summary), Icons.Rounded.Shield, strict) {
                     settings.setStrictTracking(it)
                     components.applyPrivacySettings()
@@ -83,19 +88,32 @@ internal fun trackerSections(actions: SettingsActions): List<SettingSection> {
                 },
             ),
         ),
-        SettingSection(
+        if (!engine.on) null else SettingSection(
             stringResource(R.string.section_lists),
             listOf(
-                SettingItem.Action(stringResource(R.string.adblock_lists), stringResource(R.string.adblock_lists_summary), Icons.AutoMirrored.Rounded.PlaylistAddCheck, opensPage = true) {
-                    components.extensions.adBlockerFiltersUrl { url ->
-                        if (url != null) actions.onOpenUrl(url) else components.extensions.ensureAdBlocker()
-                    }
+                SettingItem.Action(
+                    stringResource(R.string.reflex_lists_update),
+                    when {
+                        engine.updating -> stringResource(R.string.reflex_lists_updating)
+                        engine.updatedAt > 0 -> stringResource(
+                            R.string.reflex_lists_when, engine.lists,
+                            DateUtils.getRelativeTimeSpanString(engine.updatedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString(),
+                        )
+                        else -> stringResource(R.string.reflex_lists_auto)
+                    },
+                    Icons.Rounded.Update,
+                ) { if (engine.ready && !engine.updating) components.reflexEngine.update() },
+                SettingItem.Toggle(stringResource(R.string.reflex_list_links), stringResource(R.string.reflex_list_links_summary), Icons.Rounded.Link, lists.links) {
+                    settings.setReflexLists(lists.copy(links = it))
                 },
-                SettingItem.Action(stringResource(R.string.adblock_update), stringResource(R.string.adblock_update_summary), Icons.Rounded.Update) {
-                    components.messenger.info(UiText.res(R.string.adblock_updating))
-                    components.extensions.updateAll(userInitiated = true) { updated ->
-                        components.messenger.success(if (updated > 0) UiText.res(R.string.adblock_updated, updated) else UiText.res(R.string.adblock_up_to_date))
-                    }
+                SettingItem.Toggle(stringResource(R.string.reflex_list_annoyances), stringResource(R.string.reflex_list_annoyances_summary), Icons.Rounded.FrontHand, lists.annoyances) {
+                    settings.setReflexLists(lists.copy(annoyances = it))
+                },
+                SettingItem.Toggle(stringResource(R.string.reflex_list_cookies), stringResource(R.string.reflex_list_cookies_summary), Icons.Rounded.Cookie, lists.cookies) {
+                    settings.setReflexLists(lists.copy(cookies = it))
+                },
+                SettingItem.Toggle(stringResource(R.string.reflex_list_social), stringResource(R.string.reflex_list_social_summary), Icons.Rounded.Share, lists.social) {
+                    settings.setReflexLists(lists.copy(social = it))
                 },
             ),
         ),

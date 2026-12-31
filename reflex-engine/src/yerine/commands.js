@@ -1,0 +1,2 @@
+// Klavye kısayolları kullanılmaz.
+export {};

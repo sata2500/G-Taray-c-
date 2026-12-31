@@ -6,6 +6,10 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoMode
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.BrightnessMedium
+import androidx.compose.material.icons.rounded.Contrast
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.Headphones
@@ -50,6 +54,7 @@ import com.gtarayici.browser.search.SearchEngine
 import com.gtarayici.browser.search.SearchShortcuts
 import com.gtarayici.browser.settings.PrivateLook
 import com.gtarayici.browser.settings.ThemeMode
+import com.gtarayici.browser.sites.DarkLook
 import com.gtarayici.browser.sites.TextZoom
 import com.gtarayici.browser.ui.components.isDefaultBrowser
 import com.gtarayici.browser.ui.components.rememberDefaultBrowserRequest
@@ -128,6 +133,7 @@ internal fun appearanceSections(actions: SettingsActions): List<SettingSection> 
     val theme by settings.theme.collectAsState()
     val look by settings.privateLook.collectAsState()
     val dark by settings.darkSites.collectAsState()
+    val darkLook by settings.darkLook.collectAsState()
     val zoom by settings.textZoom.collectAsState()
     val feed by components.feed.prefs.enabled.collectAsState()
     val hints by settings.contextualHints.collectAsState()
@@ -145,9 +151,6 @@ internal fun appearanceSections(actions: SettingsActions): List<SettingSection> 
                     ThemeMode.entries.map { it to themeLabel(it) },
                     theme,
                 ) { settings.setTheme(it) },
-                SettingItem.Toggle(stringResource(R.string.settings_dark_sites), stringResource(R.string.settings_dark_sites_summary), Icons.Rounded.DarkMode, dark) {
-                    settings.setDarkSites(it)
-                },
                 SettingItem.Segments(
                     stringResource(R.string.settings_private_look),
                     stringResource(R.string.opt_look_summary),
@@ -169,6 +172,32 @@ internal fun appearanceSections(actions: SettingsActions): List<SettingSection> 
                         Text(stringResource(R.string.text_zoom_sample), style = style, fontSize = style.fontSize * (TextZoom.CHOICES[index] / 100f), lineHeight = style.lineHeight * (TextZoom.CHOICES[index] / 100f))
                     },
                 ) { settings.setTextZoom(TextZoom.CHOICES[it]) },
+            ),
+        ),
+        SettingSection(
+            stringResource(R.string.section_dark_sites),
+            listOfNotNull(
+                SettingItem.Toggle(stringResource(R.string.settings_dark_sites), stringResource(R.string.settings_dark_sites_summary), Icons.Rounded.DarkMode, dark) {
+                    settings.setDarkSites(it)
+                },
+                if (!dark) null else SettingItem.Steps(
+                    stringResource(R.string.dark_brightness),
+                    Icons.Rounded.BrightnessMedium,
+                    DarkLook.BRIGHTNESS.map { stringResource(R.string.text_zoom_value, it) },
+                    DarkLook.BRIGHTNESS.indexOf(darkLook.brightness).takeIf { it >= 0 } ?: DarkLook.BRIGHTNESS.indexOf(100),
+                ) { settings.setDarkLook(darkLook.copy(brightness = DarkLook.BRIGHTNESS[it])) },
+                if (!dark) null else SettingItem.Steps(
+                    stringResource(R.string.dark_warmth),
+                    Icons.Rounded.WbSunny,
+                    DarkLook.WARMTH.map { stringResource(R.string.text_zoom_value, it) },
+                    DarkLook.WARMTH.indexOf(darkLook.warmth).coerceAtLeast(0),
+                ) { settings.setDarkLook(darkLook.copy(warmth = DarkLook.WARMTH[it])) },
+                if (!dark) null else SettingItem.Toggle(stringResource(R.string.dark_black), stringResource(R.string.dark_black_summary), Icons.Rounded.Contrast, darkLook.black) {
+                    settings.setDarkLook(darkLook.copy(black = it))
+                },
+                if (!dark) null else SettingItem.Toggle(stringResource(R.string.dark_dim_images), stringResource(R.string.dark_dim_images_summary), Icons.Rounded.Image, darkLook.dimImages) {
+                    settings.setDarkLook(darkLook.copy(dimImages = it))
+                },
             ),
         ),
         SettingSection(

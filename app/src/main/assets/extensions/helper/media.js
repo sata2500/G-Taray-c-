@@ -28,6 +28,7 @@
     });
     childReport = moved;
     childReportAt = Date.now();
+    watch();
     if (isTop) schedule(50);
     else forward(moved);
   });
@@ -160,11 +161,28 @@
     clearTimeout(pending);
     pending = setTimeout(report, delay);
   }
-  document.addEventListener("playing", (e) => { if (e.target instanceof HTMLMediaElement) schedule(300); }, true);
+  document.addEventListener("playing", (e) => { if (e.target instanceof HTMLMediaElement) { schedule(300); watch(); } }, true);
   // Aynı öğede yeni video (ör. sıradaki Shorts) başlayınca boyutu değişir.
   document.addEventListener("resize", (e) => { if (e.target instanceof HTMLVideoElement) schedule(100); }, true);
   document.addEventListener("loadedmetadata", (e) => { if (e.target instanceof HTMLVideoElement) schedule(200); }, true);
   window.addEventListener("resize", () => schedule(300), true);
   window.addEventListener("scroll", () => schedule(250), true);
-  setInterval(report, 2000);
+
+  // Düzenli ölçüm yalnızca bir şey oynarken yapılır; oynatıcısı olmayan sayfa ve çerçevelerde zamanlayıcı çalışmaz.
+  let timer = 0;
+  let quietTurns = 0;
+  function watch() {
+    quietTurns = 0;
+    if (!timer) timer = setInterval(tick, 2000);
+  }
+  function tick() {
+    if (playingVideo() || playingAudio() || Date.now() - childReportAt < 5000) quietTurns = 0;
+    else if (++quietTurns > 2) {
+      clearInterval(timer);
+      timer = 0;
+      return;
+    }
+    report();
+  }
+  watch();
 })();

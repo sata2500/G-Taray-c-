@@ -742,10 +742,10 @@ def reflex_settings():
     tap(r"Hepsini aç", wait=2)
     see(r"Korunuyorsunuz", 5)
     tap(r"Reklam ve izleyiciler", scroll=4, wait=2)
-    tap(r"Reklam engelleyici", wait=5)
+    tap(r"Reklam engelleme", wait=5)
     see(r"Kapalı: sayfalarda reklamlar görünür", 10)
-    tap(r"Reklam engelleyici", wait=5)
-    see(r"uBlock Origin [\d.]+", 15)
+    tap(r"Reklam engelleme", wait=5)
+    see(r"Reflex motoru çalışıyor.*", 30)
     shot("reklam-engelleyici")
     back()
     tap(r"Gizli sekmeler", scroll=6, wait=2)
@@ -985,7 +985,7 @@ def backup():
 @step("Eklentiler ve reklam engelleyici")
 def extensions():
     menu(r"Eklentiler", 3)
-    see(r".*uBlock.*", 40)
+    see(r"Eklentileri şimdi güncelle", 40)
 
 
 @step("Reklam engelleme çalışıyor mu", False)

@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Camera
 import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DesktopWindows
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Mic
@@ -101,6 +103,38 @@ fun SiteControls(tab: SessionState) {
     }
     SwitchRow(stringResource(R.string.site_desktop), stringResource(R.string.site_desktop_summary), desktop, Icons.Rounded.DesktopWindows, RowIconStyle.Plain) {
         toggleDesktop()
+    }
+
+    // Reklam engelleme ve karartma bir siteyi bozarsa yalnızca o sitede kapatılabilir.
+    val scope = rememberCoroutineScope()
+    val blocking by components.settings.adBlocking.collectAsState()
+    if (blocking) {
+        val ads = site?.ads ?: true
+        SwitchRow(
+            stringResource(R.string.adblock_title),
+            stringResource(if (ads) R.string.site_ads_on else R.string.site_ads_off),
+            ads,
+            Icons.Rounded.Block,
+            RowIconStyle.Plain,
+        ) {
+            components.siteSettings.setAds(url, it)
+            // Motor yeni ayarı aldıktan sonra yenilenir.
+            scope.launch {
+                kotlinx.coroutines.delay(250)
+                components.sessionUseCases.reload(tab.id)
+            }
+        }
+    }
+    val darkening by components.settings.darkSites.collectAsState()
+    if (darkening) {
+        val dark = site?.dark ?: true
+        SwitchRow(
+            stringResource(R.string.site_dark),
+            stringResource(if (dark) R.string.site_dark_on else R.string.site_dark_off),
+            dark,
+            Icons.Rounded.DarkMode,
+            RowIconStyle.Plain,
+        ) { components.siteSettings.setDark(url, it) }
     }
 
     // Sade sayfa bir siteyi bozarsa yalnızca o sitede kapatılabilir.

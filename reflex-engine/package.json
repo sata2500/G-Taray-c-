@@ -1,0 +1,9 @@
+{
+  "name": "reflex-engine",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "description": "G-Tarayıcı'nın Reflex reklam ve izleyici engelleme motoru: uBlock Origin çekirdeği + uygulama köprüsü",
+  "type": "module",
+  "scripts": { "build": "node build.mjs" },
+  "devDependencies": { "esbuild": "0.28.2" }
+}

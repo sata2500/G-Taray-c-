@@ -1,0 +1,9 @@
+{
+  "manifest_version": 2,
+  "name": "Karartma",
+  "version": "1.0.0",
+  "description": "G-Tarayıcı'nın sitelere karanlık görünüm veren motoru. Dark Reader çekirdeğiyle çalışır (MIT).",
+  "browser_specific_settings": { "gecko": { "id": "dark@gtarayici.app" } },
+  "background": { "scripts": ["arka.js"] },
+  "permissions": ["storage", "tabs", "nativeMessaging", "geckoViewAddons", "<all_urls>"]
+}

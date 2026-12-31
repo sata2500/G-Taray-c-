@@ -69,10 +69,8 @@ internal fun rememberReflexState(): ReflexState {
     val localNetwork by settings.localNetworkGuard.collectAsState()
     val referrer by settings.shortReferrer.collectAsState()
     val cleanLinks by settings.cleanLinks.collectAsState()
-    val adBlocker by components.extensions.adBlocker.collectAsState()
+    val ads by settings.adBlocking.collectAsState()
     val totals by components.reflexStats.totals.collectAsState()
-    // Engelleyicinin durumu daha okunmadıysa eksik sayılmaz (sayfa açılırken yanlış uyarı görünmesin).
-    val ads = adBlocker?.let { it.installed && it.enabled } ?: true
 
     fun basics() {
         settings.setStrictTracking(true)
@@ -108,7 +106,7 @@ internal fun rememberReflexState(): ReflexState {
         enableAll = {
             basics()
             components.applyPrivacySettings()
-            if (!ads) components.extensions.enableAdBlocker()
+            if (!ads) settings.setAdBlocking(true)
         },
     )
 }

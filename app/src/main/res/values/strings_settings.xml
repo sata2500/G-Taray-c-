@@ -77,14 +77,12 @@
     <string name="layer_https">yalnızca HTTPS</string>
     <string name="layer_cookies">çerez reddi</string>
     <string name="layer_gpc">satmayın isteği</string>
-    <string name="adblock_row_on">uBlock Origin %1$s</string>
+    <string name="adblock_row_on">Reflex motoru çalışıyor · %1$s kural</string>
     <string name="adblock_row_off">Kapalı: sayfalarda reklamlar görünür</string>
-    <string name="adblock_lists">Reklam filtre listeleri</string>
-    <string name="adblock_lists_summary">uBlock Origin\'in liste sayfasını açar</string>
     <string name="fingerprint_short">Sitelerin telefonunuzu ayırt etmesini zorlaştırır. \"Her yerde\" bazı siteleri bozabilir.</string>
 
     <!-- Bölüm başlıkları ve notlar -->
-    <string name="section_lists">Listeler ve güncelleme</string>
+    <string name="section_lists">Filtre listeleri</string>
     <string name="section_when_leaving">Kapanma ve kilit</string>
     <string name="section_hide_network">Ağ ve indirmeler</string>
     <string name="section_colors">Renk ve yazı</string>
@@ -130,4 +128,26 @@
     <string name="opt_saver_summary">Otomatik: mobil veride ve yavaş bağlantıda açılır</string>
     <string name="text_zoom_sample">Sayfalardaki yazılar bu büyüklükte görünür.</string>
     <string name="text_zoom_value">%%%1$d</string>
+    <string name="adblock_starting">Motor hazırlanıyor…</string>
+    <string name="reflex_lists_update">Listeleri şimdi güncelle</string>
+    <string name="reflex_lists_updating">Güncelleniyor…</string>
+    <string name="reflex_lists_when">%1$d liste · %2$s · kendiliğinden de yenilenir</string>
+    <string name="reflex_lists_auto">Kendiliğinden yenilenir</string>
+    <string name="reflex_lists_updated">%1$d liste güncellendi</string>
+    <string name="reflex_lists_fresh">Listeler zaten güncel</string>
+    <string name="reflex_list_links">Bağlantı izleyicileri</string>
+    <string name="reflex_list_links_summary">Adreslerin sonuna eklenen izleme kodları temizlenir</string>
+    <string name="reflex_list_annoyances">Rahatsız eden öğeler</string>
+    <string name="reflex_list_annoyances_summary">Bülten pencereleri, bildirim istekleri, sohbet balonları gizlenir</string>
+    <string name="reflex_list_cookies">Çerez bildirimleri</string>
+    <string name="reflex_list_cookies_summary">Sade sayfanın reddedemediği çerez kutuları da gizlenir</string>
+    <string name="reflex_list_social">Sosyal medya düğmeleri</string>
+    <string name="reflex_list_social_summary">Paylaş ve beğen düğmeleri gizlenir; sizi izlemeleri önlenir</string>
+    <string name="section_dark_sites">Karanlık siteler</string>
+    <string name="dark_brightness">Sayfa parlaklığı</string>
+    <string name="dark_warmth">Sıcak ton</string>
+    <string name="dark_black">Tam siyah zemin</string>
+    <string name="dark_black_summary">OLED ekranda daha az pil harcar</string>
+    <string name="dark_dim_images">Resimleri kıs</string>
+    <string name="dark_dim_images_summary">Parlak resimler gece gözü almaz</string>
 </resources>

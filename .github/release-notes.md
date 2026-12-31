@@ -1,19 +1,19 @@
-## Sade sayfa
+## Reflex artık kendi reklam engelleme motorunu kullanıyor
 
-- Çerez kutuları sizin yerinize reddedilir. Reddetme düğmesi yoksa kutu kaldırılır; hiçbir zaman sizin adınıza kabul edilmez.
-- Sitelerin "Uygulamayı aç", "Uygulamaya git" bantları ve pencereleri kaldırılır; arkasında kalan karartma da temizlenir.
-- Sitelerin kendi "Bildirim almak ister misiniz?" kutuları da geri çevrilir.
-- Bir site bozulursa adres çubuğundaki site simgesine dokunup "Sade sayfa"yı yalnızca o sitede kapatabilirsiniz. Genel ayarı Ayarlar > Reflex > Reklam ve izleyiciler bölümündedir.
+- Reklam ve izleyici engelleme artık ayrı bir eklenti değil, uygulamanın bir parçası. uBlock Origin'in açık kaynak çekirdeği ve filtre listeleri üzerine kuruldu; Türkçe liste her zaman açık.
+- Listeler uygulamayla birlikte gelir, kendiliğinden yenilenir. Ayarlar > Reflex > Reklam ve izleyiciler bölümünden kaç kuralın çalıştığını görebilir, listeleri hemen yenileyebilirsiniz.
+- Yeni isteğe bağlı listeler: rahatsız eden öğeler, çerez bildirimleri, sosyal medya düğmeleri. Bağlantıların sonuna eklenen izleme kodları varsayılan olarak temizlenir.
+- Bir site bozulursa adres çubuğundaki site simgesine dokunup "Reklam engelleme"yi yalnızca o sitede kapatabilirsiniz.
+- Eski ayrı eklentiler kendiliğinden kapatılır; isterseniz Eklentiler ekranından kaldırabilirsiniz.
 
-## İzin penceresi
+## Karanlık siteler
 
-- Sitelerin konum, kamera, mikrofon ve bildirim isteği uygulamanın kendi görünümünde, büyük düğmelerle ve sade bir dille sorulur.
-- Pencere yanlışlıkla dışına dokununca kapanmaz.
+- Karanlık teması olmayan siteleri karartan sistem de uygulamanın içine alındı (Dark Reader'ın açık kaynak çekirdeğiyle).
+- Yeni ayarlar: sayfa parlaklığı, sıcak ton, tam siyah zemin ve resimleri kısma. Ayarlar > Görünüm bölümünde.
+- Koyu logolar, simgeler ve menü çizgileri artık karanlıkta kaybolmuyor.
+- Değişiklik sayfayı yenilemeden uygulanır. Site simgesinden yalnızca o sitede kapatabilirsiniz.
 
-## Film ve dizi siteleri
+## Daha az bellek
 
-- Korumalı videolar normal sekmede soru sormadan oynar. Gizli sekmede yine sorulur.
-
-## Bağlantılar
-
-- Bir site sizi kendi içinde başka bir adrese yönlendirdiğinde "uygulamada açılsın mı?" diye sorulmaz.
+- Boşta bekleyen yedek süreç kaldırıldı, sayfa dosyaları RAM yerine depolamadaki önbellekte tutuluyor.
+- Videosu olmayan sayfalarda arka planda çalışan zamanlayıcılar durduruldu.

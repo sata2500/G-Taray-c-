@@ -112,6 +112,13 @@ class AppSettings(context: Context) {
     private val httpsPref = bool("https_only", true)
     private val gpcPref = bool("global_privacy_control", true)
     private val cookieBannerPref = bool("cookie_banner_reject", true)
+    private val adBlockingPref = bool("ad_blocking", true)
+    private val reflexListsPref = Pref(
+        "reflex_lists",
+        com.gtarayici.browser.reflex.ReflexLists(),
+        { k, d -> getStringSet(k, null)?.let(com.gtarayici.browser.reflex.ReflexLists::of) ?: d },
+        { k, v -> putStringSet(k, v.names()) },
+    )
     private val hideAppBannersPref = bool("hide_app_banners", true)
     private val dnsPref = enum("dns_provider", DnsProvider.OFF)
     private val dnsCustomPref = string("dns_custom_url", "")
@@ -151,6 +158,22 @@ class AppSettings(context: Context) {
     private val autofillPasswordsPref = bool("autofill_passwords", true)
     private val textZoomPref = int("text_zoom", 100)
     private val darkSitesPref = bool("dark_sites", false)
+    private val darkLookPref = Pref(
+        "dark_look",
+        com.gtarayici.browser.sites.DarkLook(),
+        { k, d ->
+            com.gtarayici.browser.sites.DarkLook(
+                getInt("${k}_brightness", d.brightness), getInt("${k}_warmth", d.warmth),
+                getBoolean("${k}_black", d.black), getBoolean("${k}_dim_images", d.dimImages),
+            )
+        },
+        { k, v ->
+            putInt("${k}_brightness", v.brightness)
+            putInt("${k}_warmth", v.warmth)
+            putBoolean("${k}_black", v.black)
+            putBoolean("${k}_dim_images", v.dimImages)
+        },
+    )
     private val searchSuggestionsPref = bool("search_suggestions", true)
     private val vpnKeepAlivePref = bool("vpn_keep_alive", true)
     private val customSearchPref = string("custom_search_url", "")
@@ -173,6 +196,10 @@ class AppSettings(context: Context) {
     val strictTracking get() = strictPref.flow
     val httpsOnly get() = httpsPref.flow
     val globalPrivacyControl get() = gpcPref.flow
+
+    /** Reflex'in reklam ve izleyici engelleme motoru açık mı, hangi ek listeler kullanılıyor. */
+    val adBlocking get() = adBlockingPref.flow
+    val reflexLists get() = reflexListsPref.flow
     val cookieBannerReject get() = cookieBannerPref.flow
 
     /** Sitelerin "Uygulamayı aç" bantları ve pencereleri kaldırılsın mı (bkz. helper/quiet.js). */
@@ -225,6 +252,7 @@ class AppSettings(context: Context) {
     val textZoom get() = textZoomPref.flow
     /** Karanlık teması olmayan sitelere de karanlık tema (Dark Reader eklentisiyle). */
     val darkSites get() = darkSitesPref.flow
+    val darkLook get() = darkLookPref.flow
     /** Yazarken arama motorundan öneri alınsın mı (gizli sekmelerde hiç alınmaz). */
     val searchSuggestions get() = searchSuggestionsPref.flow
     /** VPN açıkken uygulama arka planda kapatılmasın (ön plan hizmeti). */
@@ -280,6 +308,8 @@ class AppSettings(context: Context) {
     fun setStrictTracking(value: Boolean) = strictPref.set(value)
     fun setHttpsOnly(value: Boolean) = httpsPref.set(value)
     fun setGlobalPrivacyControl(value: Boolean) = gpcPref.set(value)
+    fun setAdBlocking(value: Boolean) = adBlockingPref.set(value)
+    fun setReflexLists(value: com.gtarayici.browser.reflex.ReflexLists) = reflexListsPref.set(value)
     fun setCookieBannerReject(value: Boolean) = cookieBannerPref.set(value)
 
     fun setHideAppBanners(value: Boolean) = hideAppBannersPref.set(value)
@@ -320,6 +350,7 @@ class AppSettings(context: Context) {
     fun setSavePasswords(value: Boolean) = savePasswordsPref.set(value)
     fun setAutofillPasswords(value: Boolean) = autofillPasswordsPref.set(value)
     fun setTextZoom(value: Int) = textZoomPref.set(value)
+    fun setDarkLook(value: com.gtarayici.browser.sites.DarkLook) = darkLookPref.set(value)
     fun setDarkSites(value: Boolean) = darkSitesPref.set(value)
     fun setSearchSuggestions(value: Boolean) = searchSuggestionsPref.set(value)
     fun setVpnKeepAlive(value: Boolean) = vpnKeepAlivePref.set(value)

@@ -66,7 +66,11 @@ class NativeVideoPip(
     private val host = ScaledPlayerHost(context, player)
 
     /** Oynatıcı ilk karesini çizene kadar ortada dönen küçük yükleniyor göstergesi. */
-    private val spinner = android.widget.ProgressBar(context).apply {
+    // İlk gerektiğinde kurulur: hareketli çizimi açılışta birkaç milisaniye alıyordu ve çoğu oturumda hiç görünmez.
+    private val spinnerLazy = lazy(LazyThreadSafetyMode.NONE) { createSpinner(context).also { (pipView as ViewGroup).addView(it) } }
+    private val spinner by spinnerLazy
+
+    private fun createSpinner(context: Context) = android.widget.ProgressBar(context).apply {
         isIndeterminate = true
         indeterminateTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
         val size = (28 * context.resources.displayMetrics.density).toInt()
@@ -79,7 +83,6 @@ class NativeVideoPip(
         layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         addView(host)
         addView(placeholder)
-        addView(spinner)
         visibility = View.GONE
     }
 
@@ -287,6 +290,7 @@ class NativeVideoPip(
     }
 
     private fun hideSpinner() {
+        if (!spinnerLazy.isInitialized()) return
         spinner.animate().cancel()
         spinner.animate().alpha(0f).setStartDelay(0).setDuration(FADE_IN_MS).withEndAction { spinner.visibility = View.GONE }.start()
     }

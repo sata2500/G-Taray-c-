@@ -125,7 +125,8 @@ class VpnManager(
     init {
         // Önceki oturum beklenmedik biçimde kapandıysa kalmış olabilecek giriş bilgileri.
         clearCredentials()
-        watchNetwork()
+        // Sistem çağrısı olduğu için açılışta ana iş parçacığını bekletmez.
+        scope.launch(Dispatchers.Default) { watchNetwork() }
     }
 
     /**

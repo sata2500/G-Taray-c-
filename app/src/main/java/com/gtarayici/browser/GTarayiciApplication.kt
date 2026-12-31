@@ -20,6 +20,11 @@ import mozilla.components.support.webextensions.WebExtensionSupport
 class GTarayiciApplication : Application() {
     val components by lazy { Components(this) }
 
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        StartupWarmup.start(this)
+    }
+
     override fun onCreate() {
         super.onCreate()
         // GeckoView içerik süreçleri de bu sınıfı başlatır; yalnızca ana süreçte kurulum yapılır.
@@ -153,9 +158,6 @@ class GTarayiciApplication : Application() {
     }
 
     private fun initExtensions() {
-        components.extensions.onDarkReaderFailed = {
-            components.messenger.error(com.gtarayici.browser.ui.feedback.UiText.res(R.string.dark_reader_failed))
-        }
         try {
             WebExtensionSupport.initialize(
                 runtime = components.engine,
@@ -181,6 +183,10 @@ class GTarayiciApplication : Application() {
                 components.pageTakeover.attach(it)
             }
             components.extensions.start()
+            com.gtarayici.browser.reflex.ReflexEngine.migrateChoice(this, components.settings)
+            components.reflexEngine.start()
+            if (components.settings.darkSites.value) components.extensions.retire(com.gtarayici.browser.extensions.ExtensionManager.DARK_READER_ID)
+            components.darkSites.start()
             // Firefox Eklentileri sitesinde Android'e işaretlenmemiş bir eklentinin sayfası açılınca "Kur" önerilir.
             components.desktopAddons.watchAmoPages()
         } catch (e: UnsupportedOperationException) {

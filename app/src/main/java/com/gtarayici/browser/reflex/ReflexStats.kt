@@ -32,6 +32,13 @@ class ReflexStats(context: Context, private val scope: CoroutineScope) {
         }
     }
 
+    /** Reklam engelleme motorunun topluca bildirdiği istekler. */
+    fun blocked(count: Int) {
+        if (count <= 0) return
+        _totals.update { it.copy(trackers = it.trackers + count) }
+        save()
+    }
+
     fun warned() {
         _totals.update { it.copy(warnings = it.warnings + 1) }
         save()

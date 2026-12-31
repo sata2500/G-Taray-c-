@@ -1,0 +1,167 @@
+#!/usr/bin/env node
+/*
+ * Reflex motorunu üretir: app/src/main/assets/extensions/reflex/
+ *
+ *   cd reflex-engine && npm install && node build.mjs [--listeler]
+ *
+ * Çekirdek, uBlock Origin'in (GPL-3.0-or-later, Raymond Hill ve katkıda bulunanlar) aşağıdaki sürümünün değiştirilmemiş
+ * kaynağıdır; buradaki src/ klasörü onun yerine geçen ya da ona eklenen parçaları içerir. Panel, günlük, bulut, geliştirici
+ * araçları ve öğe seçici alınmaz: bunların yerini uygulamanın Reflex ekranı tutar. Çıktı küçültülmez, okunabilir kalır.
+ *
+ * --listeler: pakete giren filtre listelerini yeniden indirir (yoksa eldekiler kalır). Telefonda listeleri motor kendisi
+ * günceller; paketteki kopyalar ilk açılış ve internetsiz kullanım içindir.
+ */
+import { build } from "esbuild";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const UPSTREAM = "1.78.0";
+const here = dirname(fileURLToPath(import.meta.url));
+const cache = join(here, ".upstream");
+const root = join(cache, `uBlock-${UPSTREAM}`);
+const out = resolve(here, "../app/src/main/assets/extensions/reflex");
+const work = join(cache, "work");
+
+if (!existsSync(root)) {
+  mkdirSync(cache, { recursive: true });
+  const tar = join(cache, "ublock.tar.gz");
+  execFileSync("curl", ["-fsSL", "-o", tar, `https://codeload.github.com/gorhill/uBlock/tar.gz/refs/tags/${UPSTREAM}`]);
+  execFileSync("tar", ["xzf", tar, "-C", cache]);
+}
+
+// --- Kaynak ağacı: uBlock'un kendi paketleme düzeni (tools/copy-common-files.sh, make-firefox.sh) -----------------
+rmSync(work, { recursive: true, force: true });
+mkdirSync(join(work, "js"), { recursive: true });
+cpSync(join(root, "src/js"), join(work, "js"), { recursive: true });
+cpSync(join(root, "src/lib"), join(work, "lib"), { recursive: true });
+for (const dir of ["platform/common", "platform/firefox"]) {
+  for (const file of readdirSync(join(root, dir))) {
+    if (file.endsWith(".js")) cpSync(join(root, dir, file), join(work, "js", file));
+  }
+}
+// Yerine geçenler ve eklenenler.
+for (const file of readdirSync(join(here, "src/yerine"))) cpSync(join(here, "src/yerine", file), join(work, "js", file));
+cpSync(join(here, "src/kopru.js"), join(work, "js/kopru.js"));
+
+/** Küçük, yeri belli değişiklikler; uBlock güncellenip satır değişirse derleme durur, sessizce atlanmaz. */
+function patch(file, from, to) {
+  const path = join(work, file);
+  const text = readFileSync(path, "utf8");
+  if (text.split(from).length !== 2) throw new Error(`Yama yeri bulunamadı: ${file}: ${from.slice(0, 60)}`);
+  writeFileSync(path, text.replace(from, () => to));
+}
+// İlk kurulumda listeler derlenirken (birkaç saniye) sayfalar bekletilmez.
+patch("js/start.js", "    if ( thisVersionInt === lastVersionInt ) { return; }\n",
+  "    if ( lastVersionInt === 0 ) { vAPI.net.unsuspend({ discard: true, clear: false }); }\n" +
+  "    if ( thisVersionInt === lastVersionInt ) { return; }\n");
+patch("js/start.js", "        fetched.suspendUntilListsAreLoaded\n    ) {", "        fetched.suspendUntilListsAreLoaded && lastVersionInt !== 0\n    ) {");
+// Sekme simgesi ve sayaç rozeti yok: her istekte arayüze ileti gitmez.
+patch("js/tab.js", "        if ( this.readyToFilter === false ) { return; }\n        if ( typeof tabId", "        if ( vAPI.noToolbar ) { return; }\n        if ( this.readyToFilter === false ) { return; }\n        if ( typeof tabId");
+// Gizli sekmelerin istekleri yerel vekile (Tor, VPN) gidebilir: adları ayrıca DNS'e sorulmaz.
+patch("js/vapi-background-ext.js", "        if ( skipDNS(details.proxyInfo) ) { return; }\n", "        if ( vAPI.noDns || details.incognito || skipDNS(details.proxyInfo) ) { return; }\n");
+
+// Sayfa betiğinin kabuğu da kaynak metninden kurulur; paketleyici boşlukları değiştirdiği için yer tutucular esnek aranır.
+patch("js/vapi-scripting.js", "/\\(function isolatedCode\\(\\)\\{\\}\\)\\(\\);/", "/\\(function isolatedCode\\(\\)\\s*\\{\\s*\\}\\)\\(\\);/");
+patch("js/vapi-scripting.js", "/\\(function earlyBailoutCode\\(\\)\\{\\}\\)\\(\\);/", "/\\(function earlyBailoutCode\\(\\)\\s*\\{\\s*\\}\\)\\(\\);/");
+
+// Uygulamada karşılığı olmayan ileti kanalları (panel, günlük, bulut, öğe seçici, geliştirici araçları) çıkarılır.
+{
+  const path = join(work, "js/messaging.js");
+  let text = readFileSync(path, "utf8");
+  for (const channel of ["popupPanel", "elementPicker", "cloudWidget", "dashboard", "loggerUI", "domInspectorContent", "devTools"]) {
+    const start = text.search(new RegExp(`// Channel:\\n//      ${channel}\\n`));
+    const end = text.indexOf("// <<<<< end of local scope\n}\n", start);
+    if (start < 0 || end < 0) throw new Error(`İleti kanalı bulunamadı: ${channel}`);
+    text = text.slice(0, start) + text.slice(end + "// <<<<< end of local scope\n}\n".length);
+  }
+  writeFileSync(path, text);
+}
+
+// --- Arka plan: tek dosya --------------------------------------------------------------------------------------
+rmSync(out, { recursive: true, force: true });
+mkdirSync(join(out, "js"), { recursive: true });
+await build({
+  entryPoints: [join(work, "js/kopru.js")],
+  outfile: join(out, "js/reflex.js"),
+  bundle: true,
+  format: "esm",
+  target: "firefox140",
+  charset: "utf8",
+  // Sayfalara verilen küçük betikler toString() ile kaynak metinleri olarak kullanılır: motora birleştirilmez.
+  plugins: [{
+    name: "betikler",
+    setup: (b) => b.onResolve({ filter: /\/resources\/scriptlets\.js$/ }, () => ({ path: "/js/resources/scriptlets.js", external: true })),
+  }],
+  define: { CORE_VERSION: JSON.stringify(UPSTREAM) },
+  legalComments: "inline",
+  logLevel: "warning",
+});
+// Betikler ve kullandıkları dosyalar olduğu gibi kopyalanır.
+cpSync(join(work, "js/resources"), join(out, "js/resources"), { recursive: true });
+for (const file of ["arglist-parser.js", "jsonpath.js", "urlskip.js"]) cpSync(join(work, "js", file), join(out, "js", file));
+const content = ["vapi.js", "vapi-client.js", "contentscript.js"].map((file) => readFileSync(join(work, "js", file), "utf8"));
+writeFileSync(join(out, "js/sayfa.js"), content.join("\n;\n"));
+for (const file of ["vapi.js", "contentscript-extra.js", "diff-updater.js", "scriptlet-begin.template.js", "scriptlet.template.js", "scriptlet-end.template.js"]) {
+  if (existsSync(join(work, "js", file))) cpSync(join(work, "js", file), join(out, "js", file));
+}
+mkdirSync(join(out, "js/scriptlets"));
+for (const file of ["cosmetic-off.js", "cosmetic-on.js", "cosmetic-report.js", "load-3p-css.js", "load-large-media-all.js", "load-large-media-interactive.js", "noscript-spoof.js", "should-inject-contentscript.js"]) {
+  cpSync(join(work, "js/scriptlets", file), join(out, "js/scriptlets", file));
+}
+cpSync(join(work, "lib/diff"), join(out, "lib/diff"), { recursive: true });
+cpSync(join(work, "lib/lz4"), join(out, "lib/lz4"), { recursive: true });
+cpSync(join(root, "src/web_accessible_resources"), join(out, "web_accessible_resources"), { recursive: true });
+for (const file of ["dom-inspector.html", "epicker-ui.html"]) rmSync(join(out, "web_accessible_resources", file));
+cpSync(join(root, "LICENSE.txt"), join(out, "LICENSE.txt"));
+for (const file of ["background.html", "document-blocked.html", "document-blocked.js"]) cpSync(join(here, "src", file), join(out, file));
+
+// --- Filtre listeleri ------------------------------------------------------------------------------------------
+const lists = join(here, "listeler");
+const CDN = "https://ublockorigin.github.io/uAssetsCDN/";
+const LISTS = {
+  "ublock/filters.min.txt": CDN + "filters/filters.min.txt",
+  "ublock/badware.min.txt": CDN + "filters/badware.min.txt",
+  "ublock/privacy.min.txt": CDN + "filters/privacy.min.txt",
+  "ublock/unbreak.min.txt": CDN + "filters/unbreak.min.txt",
+  "ublock/quick-fixes.min.txt": CDN + "filters/quick-fixes.min.txt",
+  "ublock/badlists.txt": "https://ublockorigin.github.io/uAssets/filters/badlists.txt",
+  "thirdparties/easylist/easylist.txt": CDN + "thirdparties/easylist.txt",
+  "thirdparties/easylist/easyprivacy.txt": CDN + "thirdparties/easyprivacy.txt",
+  "thirdparties/pgl.yoyo.org/as/serverlist": "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=hosts&showintro=1&mimetype=plaintext",
+  "thirdparties/urlhaus-filter/urlhaus-filter-online.txt": "https://malware-filter.gitlab.io/urlhaus-filter/urlhaus-filter-agh-online.txt",
+  "thirdparties/turkce/adguard-turkce.txt": "https://filters.adtidy.org/extension/ublock/filters/13.txt",
+};
+const assets = join(out, "assets");
+mkdirSync(assets);
+for (const [file, url] of Object.entries(LISTS)) {
+  const path = join(lists, file);
+  if (process.argv.includes("--listeler") || !existsSync(path)) {
+    mkdirSync(dirname(path), { recursive: true });
+    try {
+      execFileSync("curl", ["-fsSL", "--max-time", "60", "-o", path, url]);
+      if (readFileSync(path).length < 500) throw new Error("dosya çok küçük");
+    } catch (error) {
+      rmSync(path, { force: true });
+      throw new Error(`${file} indirilemedi: ${error.message}`);
+    }
+  }
+  mkdirSync(dirname(join(assets, file)), { recursive: true });
+  cpSync(path, join(assets, file));
+}
+const catalog = JSON.parse(readFileSync(join(root, "assets/assets.json"), "utf8"));
+// Türkçe liste her kurulumda açık ve pakette hazır.
+delete catalog["TUR-0"].off;
+catalog["TUR-0"].contentURL = [catalog["TUR-0"].contentURL].flat().concat("assets/thirdparties/turkce/adguard-turkce.txt");
+// Etki alanı listesi motorun kendisinden gelir (browser.publicSuffix).
+writeFileSync(join(assets, "assets.json"), JSON.stringify(catalog, null, "\t"));
+// Yerleşik parça yalnızca sürümü değişince yeniden yüklenir: sürüm içerikten türetilir.
+const manifest = JSON.parse(readFileSync(join(here, "src/manifest.json"), "utf8"));
+const hash = createHash("sha256");
+for (const file of ["js/reflex.js", "js/sayfa.js", "assets/assets.json", "document-blocked.js"]) hash.update(readFileSync(join(out, file)));
+for (const file of Object.keys(LISTS)) hash.update(readFileSync(join(assets, file)));
+manifest.version = `1.0.${hash.digest().readUInt32BE(0) % 1_000_000_000}`;
+writeFileSync(join(out, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
+console.log(`Reflex motoru hazır: ${basename(out)} (uBlock Origin ${UPSTREAM})`);

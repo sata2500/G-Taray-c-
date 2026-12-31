@@ -1,0 +1,47 @@
+{
+  "manifest_version": 2,
+  "name": "Reflex",
+  "version": "1.0.86072822",
+  "description": "G-Tarayıcı'nın reklam ve izleyici engelleme motoru. uBlock Origin çekirdeğiyle çalışır (GPL-3.0-or-later).",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "reflex@gtarayici.app"
+    }
+  },
+  "background": {
+    "page": "background.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*",
+        "file://*/*"
+      ],
+      "js": [
+        "/js/sayfa.js"
+      ],
+      "match_about_blank": true,
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ],
+  "permissions": [
+    "alarms",
+    "dns",
+    "publicSuffix",
+    "storage",
+    "tabs",
+    "unlimitedStorage",
+    "webNavigation",
+    "webRequest",
+    "webRequestBlocking",
+    "privacy",
+    "nativeMessaging",
+    "geckoViewAddons",
+    "<all_urls>"
+  ],
+  "web_accessible_resources": [
+    "/web_accessible_resources/*"
+  ]
+}

@@ -4,19 +4,14 @@ import com.gtarayici.browser.diagnostics.Diagnostics
 import android.content.Context
 import androidx.core.content.edit
 import com.gtarayici.browser.settings.AppSettings
-import java.io.File
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.drop
 import mozilla.components.browser.state.action.WebExtensionAction
 import mozilla.components.browser.state.state.extension.WebExtensionPromptRequest
 import mozilla.components.browser.state.store.BrowserStore
@@ -31,7 +26,7 @@ import mozilla.components.support.base.log.logger.Logger
 import org.json.JSONObject
 
 /**
- * Eklentileri yönetir: hazır gelen uBlock Origin ve G-Tarayıcı yardımcısını kurar,
+ * Eklentileri yönetir: G-Tarayıcı yardımcısını kurar,
  * kullanıcının kurduğu eklentileri listeler, açar/kapatır, kaldırır ve günlük olarak günceller.
  */
 class ExtensionManager(
@@ -61,13 +56,6 @@ class ExtensionManager(
 
     /** Kullanıcıya sormadan onaylanacak (uygulamayla birlikte gelen) eklentiler. */
     private val autoApprove = mutableSetOf<String>()
-
-    /**
-     * Gömülü uBlock Origin kurulumu sürüyor mu? Yavaş telefonlarda kurulum, açılıştaki sağlık denetiminden
-     * ([ensureAdBlocker], 4 sn sonra) uzun sürebiliyor; o zaman ikinci bir kurulum başlıyor, ilk izin istemi
-     * otomatik onaylanınca ikincisi kullanıcıya "uBlock Origin eklensin mi?" diye görünüyordu.
-     */
-    private val ublockInstalling = AtomicBoolean(false)
 
     fun isAutoApproved(id: String): Boolean = id in autoApprove
 
@@ -124,49 +112,13 @@ class ExtensionManager(
             }
         }
         installHelper()
-        installBundledUBlockOnce()
         refresh()
-        // Reklam engelleyicinin sağlığı: kurulu, açık ve gizli sekmelerde izinli mi? Değilse düzeltilir.
-        scope.launch {
-            kotlinx.coroutines.delay(4_000)
-            ensureAdBlocker()
-        }
         updateIfDue()
-        // "Sitelere karanlık tema" ayarı Dark Reader eklentisini kurar/açar/kapatır.
-        scope.launch { settings.darkSites.drop(1).collect { applyDarkReader(it) } }
     }
-
-    /**
-     * Dark Reader'ı ayara göre açar veya kapatır. Kurulu değilse addons.mozilla.org'dan kurulur (kullanıcı ayarı
-     * kendisi açtığı için izin istemi sorulmadan onaylanır). Kapatınca eklenti kaldırılmaz, yalnızca devre dışı kalır.
-     */
-    private fun applyDarkReader(enabled: Boolean) {
-        engine.listInstalledWebExtensions(onSuccess = { list ->
-            val existing = list.firstOrNull { it.id == DARK_READER_ID }
-            when {
-                existing != null -> if (existing.isEnabled() != enabled) setEnabled(existing, enabled)
-                enabled -> {
-                    autoApprove += DARK_READER_ID
-                    install(DARK_READER_URL) { result ->
-                        result.onSuccess { setAllowedInPrivate(it, true) }
-                            .onFailure {
-                                logger.warn("Dark Reader kurulamadı", it)
-                                autoApprove -= DARK_READER_ID
-                                settings.setDarkSites(false)
-                                onDarkReaderFailed(it)
-                            }
-                    }
-                }
-            }
-        })
-    }
-
-    /** Dark Reader kurulamazsa (ör. internet yok) arayüze bildirilir. */
-    var onDarkReaderFailed: (Throwable) -> Unit = {}
 
     /**
      * Motor kurulu eklentileri yükleyene kadar bekler (en fazla [timeoutMs]). Açılışta sekmeler bundan sonra geri
-     * yüklenir; aksi halde ilk sayfa uBlock Origin hazır olmadan, reklamlar engellenmeden açılabiliyordu.
+     * yüklenir; aksi halde ilk sayfa Reflex motoru hazır olmadan, reklamlar engellenmeden açılabiliyordu.
      */
     suspend fun awaitLoaded(timeoutMs: Long) {
         kotlinx.coroutines.withTimeoutOrNull(timeoutMs) {
@@ -189,17 +141,10 @@ class ExtensionManager(
     }
 
     fun setEnabled(extension: WebExtension, enabled: Boolean) {
-        // Kullanıcı reklam engelleyiciyi kendisi kapattıysa açılışta yeniden açılmaz.
-        if (extension.id == UBLOCK_ID) prefs.edit { putBoolean(KEY_UBLOCK_USER_DISABLED, !enabled) }
-        val done = {
-            refresh()
-            // Ayarlardaki ve ana sayfadaki koruma durumu da hemen güncellensin.
-            if (extension.id == UBLOCK_ID) checkAdBlocker(mayEnable = false)
-        }
         if (enabled) {
-            engine.enableWebExtension(extension, onSuccess = { done() }, onError = { done() })
+            engine.enableWebExtension(extension, onSuccess = { refresh() }, onError = { refresh() })
         } else {
-            engine.disableWebExtension(extension, onSuccess = { done() }, onError = { done() })
+            engine.disableWebExtension(extension, onSuccess = { refresh() }, onError = { refresh() })
         }
     }
 
@@ -369,115 +314,24 @@ class ExtensionManager(
         extension.registerBackgroundMessageHandler(NATIVE_APP, handler)
     }
 
-    /** uBlock Origin ilk açılışta, internet gerektirmeden pakette gelen imzalı dosyadan kurulur. */
-    private fun installBundledUBlockOnce() {
-        if (prefs.getBoolean(KEY_UBLOCK_INSTALLED, false)) return
-        if (!ublockInstalling.compareAndSet(false, true)) return
-        scope.launch {
-            val file = try {
-                withContext(Dispatchers.IO) {
-                    File(context.cacheDir, "ublock_origin.xpi").also { target ->
-                        context.assets.open("extensions/ublock_origin.xpi").use { input ->
-                            target.outputStream().use { input.copyTo(it) }
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                ublockInstalling.set(false)
-                if (e is kotlinx.coroutines.CancellationException) throw e
-                logger.warn("Gömülü uBlock Origin dosyası hazırlanamadı", e)
-                return@launch
-            }
-            autoApprove += UBLOCK_ID
-            install(file.toURI().toString()) { result ->
-                result.onSuccess { extension ->
-                    prefs.edit { putBoolean(KEY_UBLOCK_INSTALLED, true) }
-                    ublockInstalling.set(false)
-                    // Reklam engelleme gizli sekmelerde de çalışsın.
-                    setAllowedInPrivate(extension, true)
-                    checkAdBlocker(mayEnable = true)
-                }.onFailure {
-                    logger.warn("Gömülü uBlock Origin kurulamadı, AMO'dan deneniyor", it)
-                    autoApprove += UBLOCK_ID
-                    install(UBLOCK_AMO_URL) { retry ->
-                        ublockInstalling.set(false)
-                        retry.onSuccess { ext ->
-                            prefs.edit { putBoolean(KEY_UBLOCK_INSTALLED, true) }
-                            setAllowedInPrivate(ext, true)
-                        }.onFailure { autoApprove -= UBLOCK_ID }
-                    }
-                }
-                scope.launch(Dispatchers.IO) { file.delete() }
-            }
-        }
-    }
-
-    /** Reklam engelleyicinin durumu (Ayarlar'da gösterilir). */
-    data class AdBlockerStatus(val installed: Boolean, val enabled: Boolean, val version: String?)
-
-    private val _adBlocker = MutableStateFlow<AdBlockerStatus?>(null)
-    val adBlocker: StateFlow<AdBlockerStatus?> = _adBlocker.asStateFlow()
-
     /**
-     * uBlock Origin'in sağlık denetimi: kaldırılmış ya da kurulumu yarım kalmışsa yeniden kurulur, kullanıcı kapatmadığı
-     * hâlde kapalıysa açılır, gizli sekmelerde izni yoksa verilir. Durum tanılama kaydına yazılır.
+     * Reklam engelleme ve sitelere karanlık tema artık uygulamanın kendi parçaları (bkz. ReflexEngine, DarkSites).
+     * Eski sürümlerin kurduğu ayrı eklentiler bir kez kapatılır: iki motor aynı işi iki kez yapmasın. Silinmezler,
+     * içlerinde kullanıcının kendi ayarları olabilir; Eklentiler sayfasından kaldırılabilir ya da yeniden açılabilirler.
      */
-    fun ensureAdBlocker() = checkAdBlocker(mayEnable = true)
-
-    /** Kullanıcı "tüm korumaları aç" dedi: daha önce kendisi kapatmış olsa da engelleyici açılır. */
-    fun enableAdBlocker() {
-        prefs.edit { putBoolean(KEY_UBLOCK_USER_DISABLED, false) }
-        ensureAdBlocker()
-    }
-
-    /** Ayarlardaki anahtar: engelleyiciyi açar (kurulu değilse kurar) ya da kullanıcı kararı olarak kapatır. */
-    fun setAdBlocker(on: Boolean) {
-        if (on) return enableAdBlocker()
-        engine.listInstalledWebExtensions(onSuccess = { list -> list.firstOrNull { it.id == UBLOCK_ID }?.let { setEnabled(it, false) } })
-    }
-
-    private fun checkAdBlocker(mayEnable: Boolean) {
-        val installingBefore = ublockInstalling.get()
-        val installedBefore = prefs.getBoolean(KEY_UBLOCK_INSTALLED, false)
+    fun retire(id: String) {
+        val key = "retired_$id"
+        if (prefs.getBoolean(key, false)) return
         engine.listInstalledWebExtensions(onSuccess = { list ->
-            val ublock = list.firstOrNull { it.id == UBLOCK_ID }
-            when {
-                // İlk açılıştaki kurulum sürerken alınan liste eskidir: yeniden kurmak yeni kurulan uBlock'u ayarlarını
-                // yüklerken kapatıp baştan başlatıyordu. Kurulum bitince durum yeniden sorulur.
-                ublock == null && (installingBefore || ublockInstalling.get()) -> return@listInstalledWebExtensions
-                ublock == null && !installedBefore && prefs.getBoolean(KEY_UBLOCK_INSTALLED, false) -> {
-                    checkAdBlocker(mayEnable)
-                    return@listInstalledWebExtensions
-                }
-                ublock == null -> {
-                    Diagnostics.log("reklam engelleyici kurulu değil; yeniden kuruluyor", "reklam")
-                    prefs.edit { putBoolean(KEY_UBLOCK_INSTALLED, false) }
-                    installBundledUBlockOnce()
-                }
-                // Motor eklentiyi kendisi kapattıysa açma isteği başarılı dönse de kapalı kalır; yalnızca bir kez denenir.
-                mayEnable && !ublock.isEnabled() && !prefs.getBoolean(KEY_UBLOCK_USER_DISABLED, false) -> {
-                    Diagnostics.log("reklam engelleyici kapalıydı; açılıyor", "reklam")
-                    engine.enableWebExtension(ublock, onSuccess = { refresh(); checkAdBlocker(mayEnable = false) }, onError = { refresh() })
-                }
-                else -> {
-                    if (!ublock.isAllowedInPrivateBrowsing()) setAllowedInPrivate(ublock, true)
-                    val version = ublock.getMetadata()?.version
-                    // Kurulu sürüm uygulamayla gelenden eskiyse (güncelleme bir şekilde yapılamadıysa) paketteki
-                    // sürüme yükseltilir; ayarlar ve filtre listeleri korunur.
-                    if (version != null && olderThan(version, BUNDLED_UBLOCK_VERSION)) {
-                        Diagnostics.log("reklam engelleyici eski ($version); $BUNDLED_UBLOCK_VERSION sürümüne yükseltiliyor", "reklam")
-                        prefs.edit { putBoolean(KEY_UBLOCK_INSTALLED, false) }
-                        installBundledUBlockOnce()
-                    }
-                    _adBlocker.value = AdBlockerStatus(true, ublock.isEnabled(), version)
-                    Diagnostics.log("reklam engelleyici: uBlock Origin ${version ?: "?"} ${if (ublock.isEnabled()) "açık" else "kapalı (kullanıcı)"}", "reklam")
-                }
+            prefs.edit { putBoolean(key, true) }
+            list.firstOrNull { it.id == id && it.isEnabled() }?.let {
+                Diagnostics.log("ayrı eklenti kapatıldı: ${id.take(24)}", "reklam")
+                setEnabled(it, false)
             }
-            if (ublock == null) _adBlocker.value = AdBlockerStatus(false, false, null)
         })
     }
 
-    /** Kurulu eklentileri en fazla 12 saatte bir günceller (reklam engelleyici dahil). */
+    /** Kurulu eklentileri en fazla 12 saatte bir günceller. */
     private fun updateIfDue() {
         val last = prefs.getLong(KEY_LAST_UPDATE, 0)
         if (System.currentTimeMillis() - last < TimeUnit.HOURS.toMillis(12)) return
@@ -502,7 +356,7 @@ class ExtensionManager(
                             updated++
                             Diagnostics.log("eklenti güncellendi: ${extension.id.take(24)} $before → $after", "reklam")
                         }
-                        if (--pending == 0) { refresh(); ensureAdBlocker(); onDone(updated) }
+                        if (--pending == 0) { refresh(); onDone(updated) }
                     },
                     onError = { _, error ->
                         if (userInitiated) Diagnostics.log("eklenti güncellenemedi: ${error.javaClass.simpleName}", "reklam")
@@ -513,41 +367,14 @@ class ExtensionManager(
         })
     }
 
-    /**
-     * uBlock Origin'in filtre listeleri sayfası. Listeleri uBlock kendisi, süreleri dolunca (çoğu 1–5 günde bir)
-     * günceller; bu sayfadaki "Şimdi güncelle" düğmesi hepsini hemen yeniler.
-     */
-    fun adBlockerFiltersUrl(onResult: (String?) -> Unit) {
-        engine.listInstalledWebExtensions(onSuccess = { list ->
-            val options = list.firstOrNull { it.id == UBLOCK_ID }?.getMetadata()?.optionsPageUrl?.takeIf { it.isNotBlank() }
-            onResult(options?.substringBefore('#')?.let { "$it#3p-filters.html" })
-        }, onError = { onResult(null) })
-    }
-
     companion object {
         const val HELPER_ID = "helper@gtarayici.app"
         const val UBLOCK_ID = "uBlock0@raymondhill.net"
         const val DARK_READER_ID = "addon@darkreader.org"
-        private const val DARK_READER_URL = "https://addons.mozilla.org/firefox/downloads/latest/darkreader/latest.xpi"
+        /** Yaptıkları iş artık uygulamanın içinde olan eklentiler. */
+        val REPLACED = setOf(UBLOCK_ID, DARK_READER_ID)
         const val NATIVE_APP = "gtarayici"
         const val AMO_ANDROID_URL = "https://addons.mozilla.org/android/"
-        private const val UBLOCK_AMO_URL = "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi"
-        private const val KEY_UBLOCK_INSTALLED = "ublock_installed"
-        private const val KEY_UBLOCK_USER_DISABLED = "ublock_user_disabled"
-        /** assets/extensions/ublock_origin.xpi içindeki sürüm. */
-        const val BUNDLED_UBLOCK_VERSION = "1.78.0"
-
-        /** "1.76.4" < "1.77.4" gibi sürüm karşılaştırması (sayısal parçalar). */
-        internal fun olderThan(version: String, other: String): Boolean {
-            val a = version.split('.').map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }
-            val b = other.split('.').map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }
-            for (i in 0 until maxOf(a.size, b.size)) {
-                val x = a.getOrElse(i) { 0 }
-                val y = b.getOrElse(i) { 0 }
-                if (x != y) return x < y
-            }
-            return false
-        }
         private const val KEY_LAST_UPDATE = "last_update_check"
     }
 }

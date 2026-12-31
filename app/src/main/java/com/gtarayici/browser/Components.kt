@@ -378,6 +378,16 @@ class Components(private val context: Context) {
 
     val extensions by lazy { ExtensionManager(context, engine, store, settings, applicationScope, dataSaver.active, proxyRouter, takeoverRules, compiledFilters, cacheStats::add, siteSettings::quietOff) }
 
+    /** Reflex'in reklam ve izleyici engelleme motoru; hazır olunca eski sürümlerin kurduğu ayrı eklenti kapatılır. */
+    val reflexEngine by lazy {
+        com.gtarayici.browser.reflex.ReflexEngine(engine, settings, applicationScope, siteSettings.adsOff, reflexStats::blocked) {
+            extensions.retire(ExtensionManager.UBLOCK_ID)
+        }
+    }
+
+    /** Karanlık teması olmayan siteleri karartan motor. */
+    val darkSites by lazy { com.gtarayici.browser.sites.DarkSites(engine, settings, siteSettings.darkOff, applicationScope) }
+
     /** Reflex → Filtrelerim: kullanıcının gizlediği bölümler ve engellediği adresler. */
     val myFilters by lazy { com.gtarayici.browser.reflex.MyFilters(context).also { it.start(store, applicationScope) } }
 
@@ -523,6 +533,11 @@ class Components(private val context: Context) {
         GeckoPrefs.set("media.peerconnection.ice.default_address_only", true)
         // Arka planda (ör. ekran kapalıyken) oynatma listesindeki sonraki video başlayabilsin.
         GeckoPrefs.set("media.block-autoplay-until-in-foreground", false)
+        // Bellek: boşta bekleyen yedek sayfa süreci tutulmaz, sayfa dosyaları RAM yerine depolamadaki önbellekte durur,
+        // geri dönüş için bellekte en çok iki sayfa saklanır (ölçüm: ~30 MB ve bir süreç az, sayfa açılışı aynı).
+        GeckoPrefs.set("dom.ipc.processPrelaunch.enabled", false)
+        GeckoPrefs.set("browser.cache.memory.capacity", 4096)
+        GeckoPrefs.set("browser.sessionhistory.max_total_viewers", 2)
         // Cihaz üzerinde sayfa çevirisi.
         GeckoPrefs.set("browser.translations.enable", true)
     }

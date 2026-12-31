@@ -5,11 +5,13 @@ import androidx.core.content.edit
 import com.gtarayici.browser.search.UrlInput
 import com.gtarayici.browser.settings.AppSettings
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import mozilla.components.browser.state.selector.selectedTab
 import mozilla.components.browser.state.store.BrowserStore
@@ -22,6 +24,7 @@ import org.json.JSONObject
  * Bir siteye özel ayarlar. [zoom] yüzde olarak yazı boyutu; null ise genel ayar kullanılır. [pip] küçük pencere
  * (resim içinde resim); null ise varsayılan kullanılır (müzik sitelerinde kapalı, diğerlerinde açık).
  * [quiet] sade sayfa (çerez kutularının reddi, uygulama bantlarının kaldırılması).
+ * [ads] Reflex'in reklam engellemesi, [dark] karartma (ayar açıkken).
  */
 data class SitePrefs(
     val zoom: Int? = null,
@@ -29,8 +32,10 @@ data class SitePrefs(
     val pip: Boolean? = null,
     val player: Boolean? = null,
     val quiet: Boolean = true,
+    val ads: Boolean = true,
+    val dark: Boolean = true,
 ) {
-    val isDefault: Boolean get() = zoom == null && !desktop && pip == null && player == null && quiet
+    val isDefault: Boolean get() = zoom == null && !desktop && pip == null && player == null && quiet && ads && dark
 }
 
 /** Müzik siteleri: uygulamadan çıkınca küçük pencere yerine yalnızca arka planda çalınır. */
@@ -91,6 +96,14 @@ class SiteSettings(context: Context) {
     /** Sade sayfanın kapatıldığı siteler. */
     fun quietOff(): List<String> = _sites.value.filterValues { !it.quiet }.keys.toList()
 
+    fun setAds(url: String, on: Boolean) = update(url) { it.copy(ads = on) }
+
+    fun setDark(url: String, on: Boolean) = update(url) { it.copy(dark = on) }
+
+    /** Reklam engellemenin / karartmanın kapatıldığı siteler. */
+    val adsOff: Flow<List<String>> = _sites.map { sites -> sites.filterValues { !it.ads }.keys.toList() }.distinctUntilChanged()
+    val darkOff: Flow<List<String>> = _sites.map { sites -> sites.filterValues { !it.dark }.keys.toList() }.distinctUntilChanged()
+
     fun reset(host: String) = update(host) { SitePrefs() }
 
     private fun update(url: String, change: (SitePrefs) -> SitePrefs) {
@@ -111,6 +124,8 @@ class SiteSettings(context: Context) {
                 pip = if (o.has("pip")) o.getBoolean("pip") else null,
                 player = if (o.has("player")) o.getBoolean("player") else null,
                 quiet = o.optBoolean("quiet", true),
+                ads = o.optBoolean("ads", true),
+                dark = o.optBoolean("dark", true),
             )
         }
     }.getOrDefault(emptyMap())
@@ -126,6 +141,8 @@ class SiteSettings(context: Context) {
                     site.pip?.let { put("pip", it) }
                     site.player?.let { put("player", it) }
                     if (!site.quiet) put("quiet", false)
+                    if (!site.ads) put("ads", false)
+                    if (!site.dark) put("dark", false)
                 },
             )
         }

@@ -29,6 +29,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Update
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Public
@@ -118,6 +119,14 @@ fun ExtensionsScreen(controller: BrowserController, onBack: () -> Unit) {
                             }
                         },
                         {
+                            NavRow(stringResource(R.string.adblock_update), stringResource(R.string.adblock_update_summary), Icons.Rounded.Update, hue = Color(0xFF2F8A52)) {
+                                components.messenger.info(UiText.res(R.string.adblock_updating))
+                                components.extensions.updateAll(userInitiated = true) { updated ->
+                                    components.messenger.success(if (updated > 0) UiText.res(R.string.adblock_updated, updated) else UiText.res(R.string.adblock_up_to_date))
+                                }
+                            }
+                        },
+                        {
                             NavRow(stringResource(R.string.extensions_from_link), stringResource(R.string.extensions_from_link_summary), Icons.Rounded.Link, hue = Color(0xFF23917F)) {
                                 askLink = true
                             }
@@ -163,7 +172,7 @@ private fun ExtensionRow(extension: WebExtension, controller: BrowserController)
             Text(
                 listOfNotNull(
                     metadata?.version?.let { "v$it" },
-                    stringResource(R.string.extension_builtin).takeIf { extension.id == ExtensionManager.UBLOCK_ID },
+                    stringResource(R.string.extension_replaced).takeIf { !extension.isEnabled() && extension.id in ExtensionManager.REPLACED },
                 ).joinToString(" · ") + (metadata?.description?.let { "\n$it" } ?: ""),
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
@@ -294,9 +303,7 @@ fun ExtensionPrompts() {
             )
         }
         is WebExtensionPromptRequest.AfterInstallation.PostInstallation -> LaunchedEffect(current) {
-            if (current.extension.id != ExtensionManager.UBLOCK_ID) {
-                context.components.messenger.success(UiText.res(R.string.extension_installed, current.extension.displayName()))
-            }
+            context.components.messenger.success(UiText.res(R.string.extension_installed, current.extension.displayName()))
             components.extensions.refresh()
             consume()
         }

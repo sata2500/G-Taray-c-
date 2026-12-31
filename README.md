@@ -11,7 +11,9 @@ sizi koruyan, reklamsız ve hızlı bir tarama deneyimi sunmaktır.
 ## Özellikler
 
 ### Gizlilik (kurduğunuz anda açık)
-- **uBlock Origin hazır kurulu** gelir (internetsiz, paketle birlikte); gizli sekmelerde de çalışır
+- **Reflex reklam engelleme motoru** uygulamanın içindedir (ayrı eklenti yok); uBlock Origin'in açık kaynak çekirdeği ve
+  filtre listeleriyle, internetsiz ve gizli sekmelerde de çalışır
+- **Karanlık siteler**: Dark Reader'ın açık kaynak çekirdeğiyle; parlaklık, sıcak ton, tam siyah ve site bazında kapatma
 - Sıkı izleyici ve parmak izi koruması, yalnızca HTTPS, Global Privacy Control
 - **Çerez onay pencerelerini otomatik reddetme**
 - URL'lerdeki izleme parametrelerinin temizlenmesi
@@ -31,7 +33,7 @@ sizi koruyan, reklamsız ve hızlı bir tarama deneyimi sunmaktır.
 ### Eklentiler
 - Firefox Eklentileri (addons.mozilla.org) sitesinden doğrudan eklenti kurma
 - Eklenti yönetimi: aç/kapat, gizli sekmelerde çalıştır, ayarlar, kaldır; günlük otomatik güncelleme
-- Eklenti panelleri (ör. uBlock Origin) menüden alttan açılan sayfada
+- Eklenti panelleri menüden alttan açılan sayfada
 
 ### Medya ve YouTube
 - **G Oynatıcı:** sayfadaki ve indirilen videolar için oynatıcı; basılı tutup kaydırarak hız, konuşmayı öne çıkarma
@@ -116,7 +118,7 @@ sizi koruyan, reklamsız ve hızlı bir tarama deneyimi sunmaktır.
 |---|---|---|
 | 1. Temel | GeckoView, sekmeler, adres çubuğu, geçmiş, yer imleri, gizli mod, indirmeler | ✅ |
 | 2. Profiller | Ayrı veri alanlı profiller, biyometrik kilit | ✅ |
-| 3. Gizlilik | uBlock Origin, eklentiler, çerez pencereleri, güvenli DNS | ✅ |
+| 3. Gizlilik | Reflex motoru, eklentiler, çerez pencereleri, güvenli DNS | ✅ |
 | 4. Medya | Arka planda oynatma, resim içinde resim, YouTube indirme, SponsorBlock | ✅ |
 | 5. PWA | Bağımsız pencere ve cihazda üretilen gerçek APK (WebAPK) | ✅ |
 | 6. VPN | sing-box ile tarayıcıya özel VPN | ✅ · Profile özel VPN ⏳ |
@@ -140,7 +142,7 @@ WebAPK yüklemek için G-Tarayıcı'ya bir kez "bilinmeyen uygulamaları yüklem
 | VPN çekirdeği | sing-box 1.14, OpenVPN 2.7.10 (OpenSSL 3.5 LTS) + Go/gVisor köprüsü |
 | Tor | tor-android 0.4.9 (BSD-3), köprüler için IPtProxy 5.11 |
 | YouTube çözümleme | NewPipe Extractor 0.27 |
-| Reklam engelleme | uBlock Origin 1.78 (hazır kurulu) |
+| Reklam engelleme | Reflex motoru (uBlock Origin 1.78 çekirdeği, `reflex-engine/`) |
 | Derleme | Gradle 9.9, Android Gradle Plugin 9.5 |
 | Android | En az Android 9 (API 28), hedef Android 17 (API 37) |
 
@@ -161,7 +163,7 @@ app/src/main/java/com/gtarayici/browser/
 ├── vault/                    # Şifreli kasa
 ├── viewer/                   # Belge ve medya görüntüleyici
 ├── engine/                   # Gecko tercihleri
-├── extensions/               # Eklenti yönetimi (uBlock Origin, AMO)
+├── extensions/               # Eklenti yönetimi (yerleşik parçalar, AMO)
 ├── media/                    # Medya bildirimi ve arka planda oynatma servisi
 ├── profiles/                 # Profil yönetimi
 ├── qr/                       # QR kod tarayıcı (CameraX + ZXing)
@@ -181,7 +183,8 @@ app/src/main/java/com/gtarayici/browser/
 └── ui/                       # Compose arayüzü: designsystem/ (ortak bileşenler), feedback/ (mesajlar,
                               #   hatalar, ipuçları), navigation/, controller/, screens/, theme/
 app/src/main/assets/extensions/
-├── ublock_origin.xpi         # Hazır kurulu reklam engelleyici (imzalı, AMO)
+├── reflex/                   # Reklam engelleme motoru (üretimi: reflex-engine/build.mjs)
+├── dark/                     # Karartma motoru (üretimi: dark-engine/build.mjs)
 └── helper/                   # Arka planda oynatma, resim içinde resim, medya kontrolleri, SponsorBlock
 webapk-shell/                 # Cihazda kişiselleştirilen 8 KB'lık WebAPK şablonu (saf Java)
 vpn-core/                     # VPN bileşeni: yalnızca VPN çekirdeklerini taşıyan kodsuz paket
@@ -251,5 +254,5 @@ Gerekli depo gizli değişkenleri: `GT_KEYSTORE_BASE64`, `GT_KEYSTORE_PASSWORD`.
 ## Lisans
 
 G-Tarayıcı, [GNU Genel Kamu Lisansı v3.0](LICENSE) (GPL-3.0-or-later) ile lisanslanmış özgür bir yazılımdır.
-GeckoView ve Mozilla Android Components MPL-2.0; sing-box, NewPipe Extractor ve uBlock Origin GPL-3.0;
+GeckoView ve Mozilla Android Components MPL-2.0; sing-box, NewPipe Extractor ve uBlock Origin GPL-3.0; Dark Reader MIT;
 OpenVPN GPL-2.0 (OpenSSL istisnasıyla; uygulamayla birleştirilmez, ayrı bir program olarak çalıştırılır), OpenSSL Apache-2.0, WireGuard-go/gVisor MIT/Apache-2.0, ZXing ve CameraX Apache-2.0 lisanslıdır. Konuşmayı ayıklayan [DPDFNet](https://github.com/ceva-ip/DPDFNet) modeli ve onu çalıştıran LiteRT de Apache-2.0 lisanslıdır.

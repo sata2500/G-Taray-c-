@@ -1,0 +1,108 @@
+// Reflex motorunu (assets/extensions/reflex) sahte bir uzantı arayüzüyle Chromium'da başlatır; hazır oluşunu, liste
+// yüklenmesini, örnek isteklerin engellenmesini, site istisnasını ve öğe gizlemeyi sınar.
+//   node scripts/reflex-motor-testi.cjs
+const { chromium } = require("playwright");
+const { readFileSync, existsSync } = require("fs");
+const { join, extname } = require("path");
+const ROOT = join(__dirname, "../app/src/main/assets/extensions/reflex");
+const TYPES = { ".js": "text/javascript", ".html": "text/html", ".json": "application/json", ".wasm": "application/wasm", ".txt": "text/plain" };
+
+function stub(manifest) {
+  const events = {};
+  const event = (name) => ({ addListener: (f, filter) => (events[name] ??= []).push({ f, filter }), removeListener() {}, hasListener: () => false });
+  const area = () => {
+    const data = {};
+    return {
+      async get(keys) {
+        if (keys == null) return { ...data };
+        const out = {};
+        const list = typeof keys === "string" ? [keys] : Array.isArray(keys) ? keys : Object.keys(keys);
+        for (const k of list) if (k in data) out[k] = data[k]; else if (!Array.isArray(keys) && typeof keys === "object") out[k] = keys[k];
+        return out;
+      },
+      async set(o) { Object.assign(data, structuredClone(o)); }, async remove(k) { [].concat(k).forEach((x) => delete data[x]); },
+      async clear() {}, async getBytesInUse() { return 0; }, onChanged: event("storage"),
+    };
+  };
+  window.__events = events; window.__out = []; window.__errors = [];
+  addEventListener("unhandledrejection", (e) => __errors.push(String(e.reason?.stack || e.reason)));
+  addEventListener("error", (e) => __errors.push(e.message + " " + e.filename + ":" + e.lineno));
+  const real = {
+    runtime: {
+      id: "reflex@gtarayici.app", getManifest: () => manifest, getURL: (p) => location.origin + "/" + String(p).replace(/^\//, ""), reload() {},
+      onMessage: event("message"), onConnect: event("connect"), onUpdateAvailable: event("update"), onInstalled: event("installed"),
+      connectNative: () => ({ postMessage: (m) => __out.push(m), onMessage: { addListener: (f) => { window.__native = f; } }, onDisconnect: event("nd"), disconnect() {} }),
+      getBrowserInfo: async () => ({ name: "Firefox", vendor: "Mozilla", version: "162.0" }), getPlatformInfo: async () => ({ os: "android" }),
+    },
+    i18n: { getUILanguage: () => "tr-TR", getMessage: () => "" },
+    storage: { local: area(), session: area(), managed: { get: async () => ({}) }, onChanged: event("sc") },
+    tabs: { TAB_ID_NONE: -1, query: async () => [], get: async () => null, create: async () => ({}), executeScript: async () => [], insertCSS: async () => { }, sendMessage: async () => {},
+      onActivated: event("ta"), onCreated: event("tc"), onRemoved: event("tr"), onUpdated: event("tu"), update: async () => {}, remove: async () => {}, reload: async () => {} },
+    windows: { WINDOW_ID_NONE: -1 },
+    alarms: { create() {}, clear: async () => true, get: async () => null, onAlarm: event("alarm") },
+    webNavigation: { onBeforeNavigate: event("wbn"), onCommitted: event("wc"), onCreatedNavigationTarget: event("wct"), getFrame: async () => null, getAllFrames: async () => [] },
+    webRequest: { MAX_HANDLER_BEHAVIOR_CHANGED_CALLS_PER_10_MINUTES: 20, handlerBehaviorChanged: async () => {}, filterResponseData: () => ({}),
+      ResourceType: { MAIN_FRAME: "main_frame", SUB_FRAME: "sub_frame", STYLESHEET: "stylesheet", SCRIPT: "script", IMAGE: "image", FONT: "font", OBJECT: "object", XMLHTTPREQUEST: "xmlhttprequest", PING: "ping", BEACON: "beacon", MEDIA: "media", WEBSOCKET: "websocket", OTHER: "other", IMAGESET: "imageset", CSP_REPORT: "csp_report" } },
+    contentScripts: { register: async (o) => { (window.__codes ??= []).push(...o.js.map((j) => j.code)); return { unregister() {} }; } },
+    privacy: { network: {}, websites: {} }, dns: { resolve: async () => ({ addresses: [] }) },
+  };
+  for (const n of ["onBeforeRequest", "onBeforeSendHeaders", "onSendHeaders", "onHeadersReceived", "onResponseStarted", "onBeforeRedirect", "onCompleted", "onErrorOccurred"]) real.webRequest[n] = event(n);
+  window.browser = real; delete window.chrome; window.chrome = real;
+}
+
+(async () => {
+  let failed = 0;
+  const check = (name, ok, more = "") => { if (!ok) failed++; console.log(`${ok ? "geçti " : "KALDI "} ${name}${more ? "  " + more : ""}`); };
+  const browser = await chromium.launch();
+  const page = await browser.newPage();
+  page.on("console", (m) => { if (m.type() === "error") console.log("  konsol:", m.text().slice(0, 300)); });
+  await page.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    const file = join(ROOT, decodeURIComponent(url.pathname));
+    if (url.hostname !== "motor.test" || !existsSync(file)) return route.abort();
+    return route.fulfill({ body: readFileSync(file), contentType: TYPES[extname(file)] || "application/octet-stream" });
+  });
+  await page.addInitScript(stub, JSON.parse(readFileSync(join(ROOT, "manifest.json"), "utf8")));
+  await page.goto("https://motor.test/background.html");
+  await page.waitForFunction(() => window.__native, null, { timeout: 8000 }).catch(() => {});
+  await page.evaluate(() => window.__native?.({ type: "config", trusted: ["guvenilen.com"], groups: { links: true } }));
+  const ready = await page.waitForFunction(() => window.__out.find((m) => m.type === "state"), null, { timeout: 25000 }).then((h) => h.jsonValue()).catch(() => null);
+  check("motor hazır", ready !== null, ready ? `${ready.ready}, ${ready.lists.length} liste, ${ready.lists.reduce((a, l) => a + (l.rules || 0), 0)} kural` : "");
+  if (ready) {
+    console.log("  listeler:", ready.lists.map((l) => `${l.key}:${l.rules}`).join(" "));
+    const ask = (url, type, origin) => page.evaluate(async ([url, type, origin]) => {
+      const tabId = (window.__tab = (window.__tab || 7) + 1);
+      browser.tabs.get = async () => ({ id: tabId, url: origin, title: "", windowId: 1, active: true });
+      const details = { requestId: String(Math.random()), url, type, tabId, frameId: 0, parentFrameId: -1, method: "GET", documentUrl: origin, originUrl: origin, timeStamp: Date.now(), incognito: false };
+      const main = { ...details, url: origin, type: "main_frame", documentUrl: undefined };
+      for (const l of __events.onBeforeRequest) await l.f(main);
+      for (const l of __events.wc) await l.f({ tabId, frameId: 0, parentFrameId: -1, url: origin, timeStamp: Date.now(), transitionType: "typed", transitionQualifiers: [] });
+      await new Promise((r) => setTimeout(r, 300));
+      for (const l of __events.onBeforeRequest) { const r = await l.f(details); if (r && (r.cancel || r.redirectUrl)) return r.cancel ? "engellendi" : "zararsız kopya"; }
+      return "geçti";
+    }, [url, type, origin]);
+    for (const [name, url, type, origin, want] of [
+      ["reklam betiği", "https://securepubads.g.doubleclick.net/tag/js/gpt.js", "script", "https://www.haber.com/", /engel|zararsız/],
+      ["ölçüm isteği", "https://www.google-analytics.com/g/collect?v=2", "xmlhttprequest", "https://www.haber.com/", /engel|zararsız/],
+      ["sitenin kendi betiği", "https://www.haber.com/app.js", "script", "https://www.haber.com/", /geçti/],
+      ["kapatılan sitede reklam", "https://securepubads.g.doubleclick.net/tag/js/gpt.js", "script", "https://www.guvenilen.com/", /geçti/],
+    ]) { const got = await ask(url, type, origin); check(name, want.test(got), got); }
+    // Sayfaya yazılan betikler: üretilmiş, sözdizimi doğru ve başvurduğu adlar içinde tanımlı olmalı.
+    await ask("https://www.youtube.com/app.js", "script", "https://www.youtube.com/");
+    const codes = await page.evaluate(() => window.__codes || []);
+    const youtube = codes.filter((c) => c && c.includes("youtube.com")).join("\n");
+    let syntax = "";
+    for (const code of codes) try { new Function(code); } catch (e) { syntax = e.message; }
+    check("sayfa betikleri", youtube.length > 5000 && !syntax, `${codes.length} betik, YouTube ${youtube.length} bayt ${syntax}`);
+    const defined = new Set([...youtube.matchAll(/(?:function|class)\s+([A-Za-z_$][\w$]*)/g)].map((m) => m[1]));
+    const missing = [...new Set([...youtube.matchAll(/\b(safeSelf|proxyApplyFn|matchObjectPropertiesFn|JSONPath|ArglistParser|\w+Fn)\(/g)].map((m) => m[1]))].filter((n) => !defined.has(n));
+    check("betik bağımlılıkları", missing.length === 0, missing.join(", "));
+    const count = await page.waitForFunction(() => window.__out.filter((m) => m.type === "blocked").reduce((a, m) => a + m.count, 0), null, { timeout: 8000 }).then((h) => h.jsonValue()).catch(() => 0);
+    check("sayaç", count >= 2, String(count));
+  }
+  const errors = await page.evaluate(() => window.__errors);
+  check("hata yok", errors.length === 0, errors.slice(0, 4).join(" || ").slice(0, 900));
+  await browser.close();
+  console.log(failed ? `${failed} sınama kaldı` : "hepsi geçti");
+  process.exit(failed ? 1 : 0);
+})();

@@ -1,0 +1,9 @@
+{
+  "name": "dark-engine",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "description": "G-Tarayıcı karartma motoru: Dark Reader çekirdeği (MIT) + uygulama köprüsü",
+  "type": "module",
+  "scripts": { "build": "node build.mjs" },
+  "devDependencies": { "esbuild": "0.28.2" }
+}

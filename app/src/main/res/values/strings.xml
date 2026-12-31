@@ -177,7 +177,6 @@
     <string name="extension_installed">%1$s eklendi</string>
     <string name="extension_install_failed">Eklenti yüklenemedi</string>
     <string name="extension_allow_private">Gizli sekmelerde de çalışsın</string>
-    <string name="extension_builtin">Hazır gelen</string>
 
     <!-- DNS ve çerez pencereleri -->
     <string name="settings_dns">Güvenli DNS</string>
@@ -189,6 +188,12 @@
     <string name="settings_cookie_banner_summary">Çerez kutularını sizin yerinize reddeder; reddetme düğmesi yoksa kutuyu kaldırır, hiçbirini kabul etmez</string>
     <string name="settings_app_banners">Uygulama ve bildirim kutularını kaldır</string>
     <string name="settings_app_banners_summary">“Uygulamayı aç” bantları ve “bildirim ister misiniz?” kutuları görünmez</string>
+    <string name="site_ads_on">Reklamlar ve izleyiciler engellenir</string>
+    <string name="site_ads_off">Bu sitede reklamlar görünür</string>
+    <string name="site_dark">Karartma</string>
+    <string name="site_dark_on">Site açık renkliyse karartılır</string>
+    <string name="site_dark_off">Bu site kendi renkleriyle açılır</string>
+    <string name="extension_replaced">Bu iş artık uygulamanın içinde; kaldırabilirsiniz</string>
     <string name="site_quiet">Sade sayfa</string>
     <string name="site_quiet_on">Çerez kutuları reddedilir, uygulama ve bildirim kutuları kaldırılır</string>
     <string name="site_quiet_off">Bu sitede kutulara karışılmaz</string>
@@ -824,14 +829,13 @@
     <string name="site_perm_autoplay_blocked">Engelli (videolar dokununca başlar)</string>
     <string name="settings_text_zoom">Sayfalarda yazı boyutu</string>
     <string name="settings_dark_sites">Sitelere karanlık tema</string>
-    <string name="settings_dark_sites_summary">Karanlık teması olmayan siteler de karartılır (Dark Reader kurulur)</string>
+    <string name="settings_dark_sites_summary">Karanlık teması olmayan siteler de karartılır; koyu logolar okunur kalır</string>
     <string name="settings_site_prefs">Siteye özel ayarlar</string>
     <string name="settings_site_prefs_none">Henüz yok; site bilgisi penceresinden ayarlanır</string>
     <string name="settings_site_prefs_empty">Hiçbir siteye özel yazı boyutu veya masaüstü görünümü ayarlanmamış. Adres çubuğunun solundaki site simgesine dokunup "Bu site için" bölümünden ayarlayabilirsiniz.</string>
     <string name="site_prefs_zoom">Yazı %%%1$d</string>
     <string name="site_prefs_reset">Sıfırla</string>
     <plurals name="settings_site_prefs_count"><item quantity="one">%d site</item><item quantity="other">%d site</item></plurals>
-    <string name="dark_reader_failed">Dark Reader kurulamadı. İnternet bağlantınızı denetleyip ayarı yeniden açın.</string>
     <string name="tab_crashed_title">Bu sayfa kapandı</string>
     <string name="tab_crashed_summary">Sayfanın çalıştığı süreç beklenmedik biçimde durdu (çoğunlukla telefonun belleği azaldığında olur). Diğer sekmeleriniz etkilenmedi.</string>
     <string name="tab_crashed_restore">Yeniden yükle</string>
@@ -1164,11 +1168,9 @@
     <string name="weather_storm">Fırtınalı</string>
     <string name="feed_end">Şimdilik bu kadar</string>
     <string name="mini_player_resize">Boyutlandır</string>
-    <string name="adblock_title">Reklam engelleyici</string>
-    <string name="adblock_checking">Denetleniyor…</string>
-    <string name="adblock_missing">Kurulu değil; yeniden kuruluyor</string>
+    <string name="adblock_title">Reklam engelleme</string>
     <string name="adblock_update">Eklentileri şimdi güncelle</string>
-    <string name="adblock_update_summary">Reklam engelleyici de güncellenir; kendiliğinden 12 saatte bir bakılır</string>
+    <string name="adblock_update_summary">Kendiliğinden 12 saatte bir bakılır</string>
     <string name="adblock_updating">Eklentiler güncelleniyor…</string>
     <string name="adblock_updated">%1$d eklenti güncellendi</string>
     <string name="adblock_up_to_date">Eklentiler güncel</string>
