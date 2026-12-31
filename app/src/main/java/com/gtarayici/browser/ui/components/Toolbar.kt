@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -357,7 +358,10 @@ private fun UrlPill(
                 onClick = { menu = false; actions.onPasteAndGo() },
             )
         }
+        // Reflex'in "bu sayfayı engelledim" sayfası motorun kendi adresindedir; adres yerine adı yazılır.
+        val blocked = state.pageUrl.startsWith("moz-extension:") && "/document-blocked.html" in state.pageUrl
         val (icon, description, tint) = when {
+            blocked -> Triple(Icons.Rounded.Shield, stringResource(R.string.reflex_blocked_page), MaterialTheme.colorScheme.primary)
             com.gtarayici.browser.reading.SavedPages.isSaved(state.pageUrl) ->
                 Triple(Icons.Rounded.OfflinePin, stringResource(R.string.saved_page_mark), MaterialTheme.colorScheme.primary)
             state.secure == false -> Triple(
@@ -388,7 +392,7 @@ private fun UrlPill(
         }
         Text(
             // Sade adres: yalnızca site adı (tam adres dokununca açılan arama alanında görünür).
-            text = state.displayUrl.substringBefore('/').removePrefix("www.").ifBlank { state.displayUrl },
+            text = if (blocked) stringResource(R.string.reflex_blocked_page) else state.displayUrl.substringBefore('/').removePrefix("www.").ifBlank { state.displayUrl },
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Reflex",
-  "version": "1.0.86072822",
+  "version": "1.0.178477324",
   "description": "G-Tarayıcı'nın reklam ve izleyici engelleme motoru. uBlock Origin çekirdeğiyle çalışır (GPL-3.0-or-later).",
   "browser_specific_settings": {
     "gecko": {

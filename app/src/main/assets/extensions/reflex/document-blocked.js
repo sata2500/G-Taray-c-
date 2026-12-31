@@ -2,7 +2,7 @@
 const TEXT = {
     tr: {
         title: 'Reflex bu sayfayı engelledi',
-        text: 'Adres; reklam, izleme ya da zararlı site listelerinden birinde. Buraya bilerek gelmediysen geri dönmen yeterli.',
+        text: 'Adres; reklam, izleme ya da zararlı site listelerinden birinde. Buraya bilerek gelmediyseniz geri dönmeniz yeterli.',
         back: 'Geri dön',
         proceed: 'Bu seferlik aç',
         always: 'Bu siteyi hep aç',
