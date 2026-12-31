@@ -349,7 +349,7 @@ class Components(private val context: Context) {
             webPlayer.current.value?.private == true
         }
     }
-    val tabUnloader by lazy { com.gtarayici.browser.tabs.TabUnloader(store, settings, applicationScope) { batterySaver.active.value } }
+    val tabUnloader by lazy { com.gtarayici.browser.tabs.TabUnloader(store, settings, applicationScope, { batterySaver.active.value }) { com.gtarayici.browser.tabs.TabUnloader.memoryOf(context) } }
     val tabGroups by lazy { com.gtarayici.browser.tabs.TabGroups(context, store, applicationScope) }
 
     val sessionStorage by lazy { SessionStorage(context, engine, applicationScope = applicationScope) }
@@ -378,10 +378,10 @@ class Components(private val context: Context) {
 
     val extensions by lazy { ExtensionManager(context, engine, store, settings, applicationScope, dataSaver.active, proxyRouter, takeoverRules, compiledFilters, cacheStats::add, siteSettings::quietOff) }
 
-    /** Reflex'in reklam ve izleyici engelleme motoru; hazır olunca eski sürümlerin kurduğu ayrı eklenti kapatılır. */
+    /** Reflex'in reklam ve izleyici engelleme motoru; hazır olunca eski sürümlerin kurduğu ayrı eklenti kaldırılır. */
     val reflexEngine by lazy {
         com.gtarayici.browser.reflex.ReflexEngine(engine, settings, applicationScope, siteSettings.adsOff, reflexStats::blocked) {
-            extensions.retire(ExtensionManager.UBLOCK_ID)
+            extensions.removeLegacy(ExtensionManager.UBLOCK_ID)
         }
     }
 

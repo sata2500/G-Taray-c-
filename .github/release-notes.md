@@ -1,19 +1,15 @@
-## Reflex artık kendi reklam engelleme motorunu kullanıyor
+## Daha hızlı ilk sayfa
 
-- Reklam ve izleyici engelleme artık ayrı bir eklenti değil, uygulamanın bir parçası. uBlock Origin'in açık kaynak çekirdeği ve filtre listeleri üzerine kuruldu; Türkçe liste her zaman açık.
-- Listeler uygulamayla birlikte gelir, kendiliğinden yenilenir. Ayarlar > Reflex > Reklam ve izleyiciler bölümünden kaç kuralın çalıştığını görebilir, listeleri hemen yenileyebilirsiniz.
-- Yeni isteğe bağlı listeler: rahatsız eden öğeler, çerez bildirimleri, sosyal medya düğmeleri. Bağlantıların sonuna eklenen izleme kodları varsayılan olarak temizlenir.
-- Bir site bozulursa adres çubuğundaki site simgesine dokunup "Reklam engelleme"yi yalnızca o sitede kapatabilirsiniz.
-- Eski ayrı eklentiler kendiliğinden kapatılır; isterseniz Eklentiler ekranından kaldırabilirsiniz.
+- Tarayıcı kapalıyken açtığınız ilk sayfa biraz daha erken görünür: reklam engelleyici artık sayfa istenince değil, uygulama açılırken hazırlanır.
+- Reklam engelleme motorunun dosyaları küçültüldü ve birleştirildi.
 
-## Karanlık siteler
+## Bellek
 
-- Karanlık teması olmayan siteleri karartan sistem de uygulamanın içine alındı (Dark Reader'ın açık kaynak çekirdeğiyle).
-- Yeni ayarlar: sayfa parlaklığı, sıcak ton, tam siyah zemin ve resimleri kısma. Ayarlar > Görünüm bölümünde.
-- Koyu logolar, simgeler ve menü çizgileri artık karanlıkta kaybolmuyor.
-- Değişiklik sayfayı yenilemeden uygulanır. Site simgesinden yalnızca o sitede kapatabilirsiniz.
+- Telefonun belleği daralınca arka plandaki sekmeler kendiliğinden uyutulur. Android 14 ve sonrasında sistem bu uyarıyı uygulamalara göndermediği için eskiden hiç çalışmıyordu; tarayıcı artık durumu kendisi izler.
+- Arka planda yüklü duran sekme sayısı telefonun belleğine göre sınırlanır. Uyuyan sekme listede kalır, dokununca yeniden yüklenir.
+- Uzun süre okuduğunuz bir sekme, başka sekmeye geçer geçmez uyutulmaz: süre artık sekmeden ayrıldığınız anda başlar.
 
-## Bellek ve pil
+## Eklentiler
 
-- Boşta bekleyen yedek süreç kaldırıldı, sayfa dosyaları RAM yerine depolamadaki önbellekte tutuluyor.
-- Videosu olmayan sayfalarda arka planda çalışan zamanlayıcılar durduruldu.
+- Eski sürümlerin kendiliğinden kurduğu uBlock Origin ve Dark Reader eklentileri kaldırılır; bu işleri tarayıcı kendi yapıyor.
+- İsterseniz bunları ya da başka eklentileri Eklentiler ekranından kendiniz kurabilirsiniz; sizin kurduklarınıza dokunulmaz.

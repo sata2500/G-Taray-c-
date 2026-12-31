@@ -16,6 +16,8 @@ import mozilla.components.browser.state.store.BrowserStore
 /**
  * Uzun süredir açılmayan sekmeleri bellekten boşaltır ("uyutur"). Sekme listede kalır; dokununca
  * kaldığı yerden yeniden yüklenir. Çok sekme açıkken RAM ve pil tasarrufu sağlar.
+ * Telefonun belleği daralınca daha erken davranılır ([Memory]): Android 14'ten beri açık uygulamalara "bellek azaldı"
+ * uyarısı gönderilmediğinden durum buradan sorulur. Arka planda yüklü duran sekme sayısı da telefona göre sınırlıdır.
  * Seçili sekme ve medya oynatan/duraklatılmış sekmeler hiçbir zaman uyutulmaz.
  */
 class TabUnloader(
@@ -24,16 +26,31 @@ class TabUnloader(
     private val scope: CoroutineScope,
     /** Pil tasarrufunda sekmeler çok daha erken uyutulur. */
     private val savingBattery: () -> Boolean,
+    private val memory: () -> Memory,
 ) {
+    /** Telefonun bellek durumu ve arka planda en çok kaç sekmenin yüklü kalacağı. */
+    data class Memory(val low: Boolean, val tight: Boolean, val maxLoaded: Int)
+
+    /** Sekmenin son görüldüğü an: motor yalnızca sekmeye girişi kaydeder, uzun okunan sekme ayrılır ayrılmaz eski sayılırdı. */
+    private val seen = HashMap<String, Long>()
+
+    /** Uygulama ekrandan çekilirken: bellek darsa beklemeden yer açılır, sistem tarayıcıyı kapatmak zorunda kalmaz. */
+    fun checkNow() {
+        val now = System.currentTimeMillis()
+        store.state.selectedTabId?.let { seen[it] = now }
+        if (!settings.unloadInactiveTabs.value) return
+        seen.keys.retainAll(store.state.tabs.mapTo(HashSet()) { it.id })
+        val memory = memory()
+        (candidates(store.state, now, waitFor(memory, savingBattery()), seen) + overLimit(store.state, now, memory.maxLoaded, seen)).distinct().forEach {
+            store.dispatch(EngineAction.SuspendEngineSessionAction(it))
+        }
+    }
+
     fun start() {
         scope.launch {
             while (isActive) {
                 delay(CHECK_INTERVAL_MS)
-                if (settings.unloadInactiveTabs.value) {
-                    candidates(store.state, System.currentTimeMillis(), if (savingBattery()) SAVING_AFTER_MS else INACTIVE_AFTER_MS).forEach {
-                        store.dispatch(EngineAction.SuspendEngineSessionAction(it))
-                    }
-                }
+                checkNow()
                 if (settings.closeEmptyTabs.value) closeEmpty()
             }
         }
@@ -54,6 +71,49 @@ class TabUnloader(
 
         val SAVING_AFTER_MS = TimeUnit.MINUTES.toMillis(5)
 
+        /** Bellek darken sekme bu süreden sonra, bitmek üzereyken ise hemen denecek kadar kısa sürede uyutulur. */
+        private val TIGHT_AFTER_MS = TimeUnit.MINUTES.toMillis(5)
+        private val LOW_AFTER_MS = TimeUnit.SECONDS.toMillis(30)
+        private val LIMIT_AFTER_MS = TimeUnit.MINUTES.toMillis(2)
+
+        internal fun waitFor(memory: Memory, savingBattery: Boolean): Long = when {
+            memory.low -> LOW_AFTER_MS
+            memory.tight -> TIGHT_AFTER_MS
+            savingBattery -> SAVING_AFTER_MS
+            else -> INACTIVE_AFTER_MS
+        }
+
+        private fun lastSeen(tab: TabSessionState, seen: Map<String, Long>) = maxOf(tab.lastAccess, tab.createdAt, seen[tab.id] ?: 0)
+
+        fun memoryOf(context: android.content.Context): Memory {
+            val info = android.app.ActivityManager.MemoryInfo()
+            context.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(info)
+            return memoryOf(info.lowMemory, info.availMem, info.threshold, info.totalMem)
+        }
+
+        internal fun memoryOf(low: Boolean, available: Long, threshold: Long, total: Long) = Memory(
+            low = low,
+            tight = available < maxOf(threshold * 2, total / 7),
+            // Haber sitesi gibi bir sekme yaklaşık 100 MB tutar.
+            maxLoaded = (total / GB).toInt().coerceIn(2, 10),
+        )
+
+        private const val GB = 1L shl 30
+
+        /** Sınırı aşan yüklü sekmelerin en eskileri; yeni bakılmış olanlar (2 dakika) sayılır ama uyutulmaz. */
+        internal fun overLimit(
+            state: BrowserState,
+            now: Long,
+            limit: Int,
+            seen: Map<String, Long> = emptyMap(),
+            isLoaded: (TabSessionState) -> Boolean = { it.engineState.engineSession != null },
+        ): List<String> {
+            val loaded = state.tabs.count { it.id != state.selectedTabId && isLoaded(it) }
+            if (loaded <= limit) return emptyList()
+            val ids = candidates(state, now, LIMIT_AFTER_MS, seen, isLoaded).toSet()
+            return state.tabs.filter { it.id in ids }.sortedBy { lastSeen(it, seen) }.take(loaded - limit).map { it.id }
+        }
+
         /** Hiç sayfa açılmamış, 30 dakikadır bakılmayan sekmeler; o an seçili olana dokunulmaz. */
         internal fun emptyTabs(state: BrowserState, now: Long): List<String> = state.tabs
             .filter { tab ->
@@ -69,6 +129,7 @@ class TabUnloader(
             state: BrowserState,
             now: Long,
             after: Long = INACTIVE_AFTER_MS,
+            seen: Map<String, Long> = emptyMap(),
             isLoaded: (TabSessionState) -> Boolean = { it.engineState.engineSession != null },
         ): List<String> = state.tabs
             .filter { tab ->
@@ -76,7 +137,7 @@ class TabUnloader(
                     isLoaded(tab) &&
                     tab.mediaSessionState == null &&
                     !tab.content.loading &&
-                    now - maxOf(tab.lastAccess, tab.createdAt) > after
+                    now - lastSeen(tab, seen) > after
             }
             .map { it.id }
     }

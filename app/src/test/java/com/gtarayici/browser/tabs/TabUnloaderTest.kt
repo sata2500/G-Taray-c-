@@ -54,4 +54,31 @@ class TabUnloaderTest {
 
         assertEquals(listOf("empty"), TabUnloader.emptyTabs(state, now))
     }
+
+    private fun tabs(vararg ages: Long) = ages.mapIndexed { i, age -> createTab("https://$i.com", id = "$i", lastAccess = now - age * minute, createdAt = now - 200 * minute) }
+
+    @Test
+    fun countsFromTheMomentTheTabWasLeft() {
+        val state = BrowserState(tabs = tabs(40, 41, 0), selectedTabId = "2")
+        assertEquals(listOf("1"), TabUnloader.candidates(state, now, seen = mapOf("0" to now - minute)) { true })
+    }
+
+    @Test
+    fun unloadsEarlierWhenThePhoneRunsOutOfMemory() {
+        val gb = 1L shl 30
+        val roomy = TabUnloader.memoryOf(false, 3 * gb, gb / 4, 8 * gb)
+        val tight = TabUnloader.memoryOf(false, gb, gb / 4, 8 * gb)
+        val low = TabUnloader.memoryOf(true, gb / 5, gb / 4, 8 * gb)
+        assertEquals(listOf(30 * minute, 5 * minute, minute / 2), listOf(roomy, tight, low).map { TabUnloader.waitFor(it, false) })
+        assertEquals(5 * minute, TabUnloader.waitFor(roomy, true))
+        assertEquals(listOf(2, 8, 10), listOf(gb, 8 * gb, 16 * gb).map { TabUnloader.memoryOf(false, gb, 0, it).maxLoaded })
+    }
+
+    @Test
+    fun keepsOnlyTheMostRecentTabsLoaded() {
+        val state = BrowserState(tabs = tabs(9, 3, 7, 1, 0), selectedTabId = "4")
+        assertEquals(listOf("0", "2"), TabUnloader.overLimit(state, now, 2) { true })
+        assertEquals(listOf("0", "2", "1"), TabUnloader.overLimit(state, now, 0) { true })
+        assertEquals(emptyList<String>(), TabUnloader.overLimit(state, now, 4) { true })
+    }
 }

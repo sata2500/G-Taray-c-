@@ -316,17 +316,19 @@ class ExtensionManager(
 
     /**
      * Reklam engelleme ve sitelere karanlık tema artık uygulamanın kendi parçaları (bkz. ReflexEngine, DarkSites).
-     * Eski sürümlerin kurduğu ayrı eklentiler bir kez kapatılır: iki motor aynı işi iki kez yapmasın. Silinmezler,
-     * içlerinde kullanıcının kendi ayarları olabilir; Eklentiler sayfasından kaldırılabilir ya da yeniden açılabilirler.
+     * Eski sürümlerin kendiliğinden kurduğu ayrı eklentiler bir kez kaldırılır. 0.58.0 bunları kapatmıştı; kullanıcı
+     * sonradan yeniden açtıysa onun seçimidir, dokunulmaz. Bu denetim bir kez yapıldığı için kullanıcının mağazadan
+     * kendi kuracağı uBlock Origin ya da Dark Reader etkilenmez.
      */
-    fun retire(id: String) {
-        val key = "retired_$id"
+    fun removeLegacy(id: String) {
+        val key = "legacy_removed_$id"
         if (prefs.getBoolean(key, false)) return
+        val alreadyDisabledByUs = prefs.getBoolean("retired_$id", false)
         engine.listInstalledWebExtensions(onSuccess = { list ->
             prefs.edit { putBoolean(key, true) }
-            list.firstOrNull { it.id == id && it.isEnabled() }?.let {
-                Diagnostics.log("ayrı eklenti kapatıldı: ${id.take(24)}", "reklam")
-                setEnabled(it, false)
+            list.firstOrNull { it.id == id && !(alreadyDisabledByUs && it.isEnabled()) }?.let {
+                Diagnostics.log("eski ayrı eklenti kaldırıldı: ${id.take(24)}", "reklam")
+                uninstall(it)
             }
         })
     }
@@ -371,8 +373,6 @@ class ExtensionManager(
         const val HELPER_ID = "helper@gtarayici.app"
         const val UBLOCK_ID = "uBlock0@raymondhill.net"
         const val DARK_READER_ID = "addon@darkreader.org"
-        /** Yaptıkları iş artık uygulamanın içinde olan eklentiler. */
-        val REPLACED = setOf(UBLOCK_ID, DARK_READER_ID)
         const val NATIVE_APP = "gtarayici"
         const val AMO_ANDROID_URL = "https://addons.mozilla.org/android/"
         private const val KEY_LAST_UPDATE = "last_update_check"

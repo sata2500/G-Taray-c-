@@ -6,7 +6,7 @@
  *
  * Çekirdek, uBlock Origin'in (GPL-3.0-or-later, Raymond Hill ve katkıda bulunanlar) aşağıdaki sürümünün değiştirilmemiş
  * kaynağıdır; buradaki src/ klasörü onun yerine geçen ya da ona eklenen parçaları içerir. Panel, günlük, bulut, geliştirici
- * araçları ve öğe seçici alınmaz: bunların yerini uygulamanın Reflex ekranı tutar. Çıktı küçültülmez, okunabilir kalır.
+ * araçları ve öğe seçici alınmaz: bunların yerini uygulamanın Reflex ekranı tutar. Arka plan dosyasından yalnızca boşluklar çıkarılır.
  *
  * --listeler: pakete giren filtre listelerini yeniden indirir (yoksa eldekiler kalır). Telefonda listeleri motor kendisi
  * günceller; paketteki kopyalar ilk açılış ve internetsiz kullanım içindir.
@@ -90,6 +90,8 @@ await build({
   format: "esm",
   target: "firefox140",
   charset: "utf8",
+  // Boşluk ve açıklamalar çıkarılır (adlar değişmez): dosya her açılışta okunup çözümlenir. Okunabilir kaynak bu klasördedir.
+  minifyWhitespace: true,
   // Sayfalara verilen küçük betikler toString() ile kaynak metinleri olarak kullanılır: motora birleştirilmez.
   plugins: [{
     name: "betikler",
@@ -99,9 +101,29 @@ await build({
   legalComments: "inline",
   logLevel: "warning",
 });
-// Betikler ve kullandıkları dosyalar olduğu gibi kopyalanır.
-cpSync(join(work, "js/resources"), join(out, "js/resources"), { recursive: true });
-for (const file of ["arglist-parser.js", "jsonpath.js", "urlskip.js"]) cpSync(join(work, "js", file), join(out, "js", file));
+// Sayfalara verilen betikler ayrı durur ama tek dosyadır: 30 küçük dosyanın sırayla istenmesi her açılışta motoru
+// geciktiriyordu. Paketleyici kullanılmaz: sınıf ve işlevlerin kaynak metinleri sayfaya adlarıyla yazılır, değişmemelidir.
+{
+  const parts = [];
+  const seen = new Set();
+  const add = (path) => {
+    if (seen.has(path)) return;
+    seen.add(path);
+    const text = readFileSync(path, "utf8")
+      .replace(/^import\s+(?:\{[^}]*\}\s+from\s+)?['"]([^'"]+)['"];?[ \t]*$/gm, (_, from) => (add(join(dirname(path), from)), ""))
+      // Kendi adıyla yeniden dışa aktarılanlar (shared.js) zaten aynı dosyadadır.
+      .replace(/^export const (\w+) = __\1__;$/gm, "")
+      .replace(/^export (?=(?:async )?function|class|const|let)/gm, "");
+    if (/^(?:import|export)\b/m.test(text)) throw new Error(`Beklenmeyen içe/dışa aktarma: ${path}`);
+    parts.push(text);
+  };
+  add(join(work, "js/resources/scriptlets.js"));
+  mkdirSync(join(out, "js/resources"), { recursive: true });
+  const file = join(out, "js/resources/scriptlets.js");
+  writeFileSync(file, parts.join("\n") + "\nexport { builtinScriptlets };\n");
+  // Aynı ad iki dosyada varsa burada durur.
+  execFileSync(process.execPath, ["--check", "--input-type=module"], { input: readFileSync(file) });
+}
 const content = ["vapi.js", "vapi-client.js", "contentscript.js"].map((file) => readFileSync(join(work, "js", file), "utf8"));
 writeFileSync(join(out, "js/sayfa.js"), content.join("\n;\n"));
 for (const file of ["vapi.js", "contentscript-extra.js", "diff-updater.js", "scriptlet-begin.template.js", "scriptlet.template.js", "scriptlet-end.template.js"]) {
@@ -116,7 +138,7 @@ cpSync(join(work, "lib/lz4"), join(out, "lib/lz4"), { recursive: true });
 cpSync(join(root, "src/web_accessible_resources"), join(out, "web_accessible_resources"), { recursive: true });
 for (const file of ["dom-inspector.html", "epicker-ui.html"]) rmSync(join(out, "web_accessible_resources", file));
 cpSync(join(root, "LICENSE.txt"), join(out, "LICENSE.txt"));
-for (const file of ["background.html", "document-blocked.html", "document-blocked.js"]) cpSync(join(here, "src", file), join(out, file));
+for (const file of ["background.html", "uyan.js", "document-blocked.html", "document-blocked.js"]) cpSync(join(here, "src", file), join(out, file));
 
 // --- Filtre listeleri ------------------------------------------------------------------------------------------
 const lists = join(here, "listeler");
@@ -160,7 +182,7 @@ writeFileSync(join(assets, "assets.json"), JSON.stringify(catalog, null, "\t"));
 // Yerleşik parça yalnızca sürümü değişince yeniden yüklenir: sürüm içerikten türetilir.
 const manifest = JSON.parse(readFileSync(join(here, "src/manifest.json"), "utf8"));
 const hash = createHash("sha256");
-for (const file of ["js/reflex.js", "js/sayfa.js", "assets/assets.json", "document-blocked.js"]) hash.update(readFileSync(join(out, file)));
+for (const file of ["js/reflex.js", "js/sayfa.js", "js/resources/scriptlets.js", "assets/assets.json", "background.html", "uyan.js", "document-blocked.js"]) hash.update(readFileSync(join(out, file)));
 for (const file of Object.keys(LISTS)) hash.update(readFileSync(join(assets, file)));
 manifest.version = `1.0.${hash.digest().readUInt32BE(0) % 1_000_000_000}`;
 writeFileSync(join(out, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");

@@ -172,7 +172,6 @@ private fun ExtensionRow(extension: WebExtension, controller: BrowserController)
             Text(
                 listOfNotNull(
                     metadata?.version?.let { "v$it" },
-                    stringResource(R.string.extension_replaced).takeIf { !extension.isEnabled() && extension.id in ExtensionManager.REPLACED },
                 ).joinToString(" · ") + (metadata?.description?.let { "\n$it" } ?: ""),
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,

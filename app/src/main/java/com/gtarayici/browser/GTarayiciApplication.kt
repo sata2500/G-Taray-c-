@@ -60,6 +60,7 @@ class GTarayiciApplication : Application() {
 
         components.engine.warmUp()
         components.applyGeckoPrefs()
+        if (components.settings.adBlocking.value) com.gtarayici.browser.reflex.EngineWake.start(components.runtime, components.applicationScope)
         components.dataSaver.start()
         components.batterySaver.start()
         components.siteSettingsApplier.start()
@@ -81,6 +82,9 @@ class GTarayiciApplication : Application() {
             }
         }
         initExtensions()
+        // İlk sekmenin penceresi önceden açılır. Motor, reklam engelleyicinin sürecini ancak ilk pencere açıldıktan sonra
+        // başlatıyor; pencere geç açılınca ilk sayfa engelleyicinin uyanmasını bekliyordu.
+        components.engine.speculativeCreateSession(private = false, contextId = components.profiles.activeProfile.contextId)
         components.profileVpn.start(components.profiles.active)
         components.vpnNotifier.start()
         components.tor.start()
@@ -185,7 +189,9 @@ class GTarayiciApplication : Application() {
             components.extensions.start()
             com.gtarayici.browser.reflex.ReflexEngine.migrateChoice(this, components.settings)
             components.reflexEngine.start()
-            if (components.settings.darkSites.value) components.extensions.retire(com.gtarayici.browser.extensions.ExtensionManager.DARK_READER_ID)
+            // uBlock Origin, yerine geçen motor hazır olunca kaldırılır (bkz. Components.reflexEngine); engelleme kapalıysa hemen.
+            components.extensions.removeLegacy(com.gtarayici.browser.extensions.ExtensionManager.DARK_READER_ID)
+            if (!components.settings.adBlocking.value) components.extensions.removeLegacy(com.gtarayici.browser.extensions.ExtensionManager.UBLOCK_ID)
             components.darkSites.start()
             // Firefox Eklentileri sitesinde Android'e işaretlenmemiş bir eklentinin sayfası açılınca "Kur" önerilir.
             components.desktopAddons.watchAmoPages()
@@ -263,6 +269,7 @@ class GTarayiciApplication : Application() {
         if (isMainProcess()) {
             components.store.dispatch(SystemAction.LowMemoryAction(level))
             components.icons.onTrimMemory(level)
+            if (level >= TRIM_MEMORY_UI_HIDDEN) components.tabUnloader.checkNow()
         }
     }
 }

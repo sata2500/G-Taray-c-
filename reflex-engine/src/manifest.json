@@ -25,6 +25,7 @@
     "webRequest",
     "webRequestBlocking",
     "privacy",
+    "proxy",
     "nativeMessaging",
     "geckoViewAddons",
     "<all_urls>"
