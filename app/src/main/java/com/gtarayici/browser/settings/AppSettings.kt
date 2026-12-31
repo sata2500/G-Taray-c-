@@ -112,6 +112,7 @@ class AppSettings(context: Context) {
     private val httpsPref = bool("https_only", true)
     private val gpcPref = bool("global_privacy_control", true)
     private val cookieBannerPref = bool("cookie_banner_reject", true)
+    private val hideAppBannersPref = bool("hide_app_banners", true)
     private val dnsPref = enum("dns_provider", DnsProvider.OFF)
     private val dnsCustomPref = string("dns_custom_url", "")
     private val dnsStrictPref = bool("dns_strict", false)
@@ -173,6 +174,9 @@ class AppSettings(context: Context) {
     val httpsOnly get() = httpsPref.flow
     val globalPrivacyControl get() = gpcPref.flow
     val cookieBannerReject get() = cookieBannerPref.flow
+
+    /** Sitelerin "Uygulamayı aç" bantları ve pencereleri kaldırılsın mı (bkz. helper/quiet.js). */
+    val hideAppBanners get() = hideAppBannersPref.flow
     val dnsProvider get() = dnsPref.flow
     val dnsCustomUrl get() = dnsCustomPref.flow
     val dnsStrict get() = dnsStrictPref.flow
@@ -277,6 +281,8 @@ class AppSettings(context: Context) {
     fun setHttpsOnly(value: Boolean) = httpsPref.set(value)
     fun setGlobalPrivacyControl(value: Boolean) = gpcPref.set(value)
     fun setCookieBannerReject(value: Boolean) = cookieBannerPref.set(value)
+
+    fun setHideAppBanners(value: Boolean) = hideAppBannersPref.set(value)
     fun setDnsProvider(value: DnsProvider) = dnsPref.set(value)
     fun setDnsCustomUrl(value: String) = dnsCustomPref.set(value.trim())
     fun setDnsStrict(value: Boolean) = dnsStrictPref.set(value)

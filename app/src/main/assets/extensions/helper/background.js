@@ -23,6 +23,17 @@ browser.runtime.onMessage.addListener((message, sender) => {
 });
 browser.tabs.onRemoved.addListener((tabId) => ampTried.delete(tabId));
 
+// Sade sayfa (bkz. quiet.js): genel ayar ve sitenin kendi ayarı. Çerçevelerde sekmenin sitesine bakılır.
+browser.runtime.onMessage.addListener((message, sender) => {
+  if (!message || message.type !== "gt-quiet" || !sender.tab) return undefined;
+  return readSettings().then((settings) => {
+    let host = "";
+    try { host = new URL(sender.tab.url || sender.url).hostname.replace(/^www\./, ""); } catch (e) {}
+    if ((settings.quietOff || []).includes(host)) return null;
+    return { cookies: settings.quietCookies === true, apps: settings.quietApps === true };
+  });
+});
+
 // Uygulamaya kalıcı bağlantı: sayfalardan gelen video konumları buradan iletilir.
 let nativePort = null;
 function connectNative() {

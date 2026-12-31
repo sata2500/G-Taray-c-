@@ -39,6 +39,18 @@ class AppLinkRulesTest {
     }
 
     @Test
+    fun `dokunmadan gelen site ici yonlendirme tarayicida kalir`() {
+        fun ask(from: String, to: String, gesture: Boolean = false) =
+            AppLinkRules.shouldLookUp(request(to, from = from, gesture = gesture, redirect = true), AppLinksMode.ASK)
+        assertFalse(ask("https://www.ornek.com/", "https://secure.ornek.com/giris"))
+        assertFalse(ask("https://www.ornek.com.tr/", "https://secure.ornek.com.tr/giris"))
+        assertTrue(ask("https://bir.com.tr/", "https://iki.com.tr/"))
+        assertTrue(ask("https://t.co/a", "https://youtube.com/watch?v=1"))
+        // Kullanıcının dokunduğu alt alan (ör. Google → Haritalar) yine uygulamada açılabilir.
+        assertTrue(ask("https://www.google.com/", "https://maps.google.com/", gesture = true))
+    }
+
+    @Test
     fun `yalnizca uygulamanin acabildigi adresler`() {
         val market = "market://details?id=a.b"
         assertTrue(AppLinkRules.shouldLookUp(request(market), AppLinksMode.NEVER))

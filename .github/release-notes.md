@@ -1,26 +1,19 @@
-## Resimdeki yazı
+## Sade sayfa
 
-- Bir resme basılı tutup "Resimdeki yazıyı oku" deyin: yazıyı kopyalayabilir, arayabilir, paylaşabilir ya da çevirebilirsiniz. Okuma ve çeviri telefonda yapılır, resim hiçbir yere gönderilmez.
+- Çerez kutuları sizin yerinize reddedilir. Reddetme düğmesi yoksa kutu kaldırılır; hiçbir zaman sizin adınıza kabul edilmez.
+- Sitelerin "Uygulamayı aç", "Uygulamaya git" bantları ve pencereleri kaldırılır; arkasında kalan karartma da temizlenir.
+- Sitelerin kendi "Bildirim almak ister misiniz?" kutuları da geri çevrilir.
+- Bir site bozulursa adres çubuğundaki site simgesine dokunup "Sade sayfa"yı yalnızca o sitede kapatabilirsiniz. Genel ayarı Ayarlar > Reflex > Reklam ve izleyiciler bölümündedir.
 
-## Öne çıkanlar
+## İzin penceresi
 
-- Uzun bir yazıda menüden "Öne çıkanlar"ı seçin: yazının en önemli cümleleri aynen listelenir. Telefonda yapılır, internete bir şey gitmez.
+- Sitelerin konum, kamera, mikrofon ve bildirim isteği uygulamanın kendi görünümünde, büyük düğmelerle ve sade bir dille sorulur.
+- Pencere yanlışlıkla dışına dokununca kapanmaz.
 
-## Pil tasarrufu
+## Film ve dizi siteleri
 
-- Pil %20'ye inince ya da telefonun pil tasarrufu açılınca kendiliğinden devreye girer. Hareketli resimler durur, sessiz videolar kendiliğinden oynamaz, arka plandaki sekmeler yavaşlar ve daha erken uyutulur. Çalan müzik ve videolar etkilenmez.
-- Ayarlar > Veri ve depolama bölümünden kapatabilir ya da hep açık tutabilirsiniz.
+- Korumalı videolar normal sekmede soru sormadan oynar. Gizli sekmede yine sorulur.
 
-## Görünüm
+## Bağlantılar
 
-- Ana sayfaya duvar kâğıdı: Şafak, Deniz, Orman, Gece ya da kendi fotoğrafınız. Yazılar resme göre açık ya da koyu olur.
-- Uygulama simgesi için beş renk. Yeni simge uygulamadan çıkınca görünür.
-
-## Öneriler
-
-- Uzun bir yazı okurken "Bu yazıyı size sesli okuyabilirim" önerisi çıkar; "Dinle" deyince başlar.
-
-## Cihaz köprüsü
-
-- Bağlantı kopup geri gelince denenen uygulama kendiliğinden yeniden açılır.
-- Oturumda yapılanlar, ekran görüntüleriyle birlikte tek dosyada raporlanabilir.
+- Bir site sizi kendi içinde başka bir adrese yönlendirdiğinde "uygulamada açılsın mı?" diye sorulmaz.

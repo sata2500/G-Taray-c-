@@ -268,11 +268,13 @@ async function install(file, options) {
     return (out.toString("utf8") || why).trim();
   };
   if (name && (await own("patch"))) {
-    const { data } = await raw(`gt:index:${name}`);
+    // Paket telefonda yoksa kardeşi temel alınır (…browser.benchmark → …browser): dosyaların çoğu aynıdır.
+    let base = name, { data } = await raw(`gt:index:${base}`);
+    for (const up of [name.replace(/\.[^.]+$/, "")]) if (!data.length && up.includes(".")) ({ data } = await raw(`gt:index:${(base = up)}`));
     const patch = data.length ? makePatch(apk, zlib.gunzipSync(data).toString("utf8")) : null;
     if (patch && patch.length < apk.length * 0.8) {
       console.log(`${name}: ${mb(apk.length)} yerine değişen ${mb(patch.length)} yollanıyor`);
-      const r = await send(`gt:patch:${name}:-S ${patch.length} ${options.join(" ")}`, patch);
+      const r = await send(`gt:patch:${base}:-S ${patch.length} ${options.join(" ")}`, patch);
       if (/^Success/m.test(r)) return console.log(`${name} kuruldu (${seconds()})`);
       if (/INSTALL_FAILED_(UPDATE_INCOMPATIBLE|VERSION_DOWNGRADE|OLDER_SDK|INSUFFICIENT_STORAGE|USER_RESTRICTED)/.test(r)) throw new Problem(r);
       console.log(`farkla kurulamadı (${r.split("\n")[0]}); tamamı yollanıyor`);

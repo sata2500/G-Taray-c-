@@ -21,9 +21,16 @@ import org.json.JSONObject
 /**
  * Bir siteye özel ayarlar. [zoom] yüzde olarak yazı boyutu; null ise genel ayar kullanılır. [pip] küçük pencere
  * (resim içinde resim); null ise varsayılan kullanılır (müzik sitelerinde kapalı, diğerlerinde açık).
+ * [quiet] sade sayfa (çerez kutularının reddi, uygulama bantlarının kaldırılması).
  */
-data class SitePrefs(val zoom: Int? = null, val desktop: Boolean = false, val pip: Boolean? = null, val player: Boolean? = null) {
-    val isDefault: Boolean get() = zoom == null && !desktop && pip == null && player == null
+data class SitePrefs(
+    val zoom: Int? = null,
+    val desktop: Boolean = false,
+    val pip: Boolean? = null,
+    val player: Boolean? = null,
+    val quiet: Boolean = true,
+) {
+    val isDefault: Boolean get() = zoom == null && !desktop && pip == null && player == null && quiet
 }
 
 /** Müzik siteleri: uygulamadan çıkınca küçük pencere yerine yalnızca arka planda çalınır. */
@@ -79,6 +86,11 @@ class SiteSettings(context: Context) {
         it.copy(player = on.takeIf { com.gtarayici.browser.player.TakeoverRules.allowed(key(url), null) != on })
     }
 
+    fun setQuiet(url: String, on: Boolean) = update(url) { it.copy(quiet = on) }
+
+    /** Sade sayfanın kapatıldığı siteler. */
+    fun quietOff(): List<String> = _sites.value.filterValues { !it.quiet }.keys.toList()
+
     fun reset(host: String) = update(host) { SitePrefs() }
 
     private fun update(url: String, change: (SitePrefs) -> SitePrefs) {
@@ -98,6 +110,7 @@ class SiteSettings(context: Context) {
                 desktop = o.optBoolean("desktop"),
                 pip = if (o.has("pip")) o.getBoolean("pip") else null,
                 player = if (o.has("player")) o.getBoolean("player") else null,
+                quiet = o.optBoolean("quiet", true),
             )
         }
     }.getOrDefault(emptyMap())
@@ -112,6 +125,7 @@ class SiteSettings(context: Context) {
                     put("desktop", site.desktop)
                     site.pip?.let { put("pip", it) }
                     site.player?.let { put("player", it) }
+                    if (!site.quiet) put("quiet", false)
                 },
             )
         }

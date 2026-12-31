@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mozilla bileşenlerinin pencerelerindeki yazıların sadeleştirilmiş hâli. -->
+<resources>
+    <string name="mozac_feature_sitepermissions_media_key_system_access_title">%1$s korumalı video oynatabilsin mi?</string>
+    <string name="mozac_feature_sitepermissions_persistent_storage_title">%1$s verilerini telefonda kalıcı olarak saklayabilsin mi?</string>
+    <string name="mozac_feature_sitepermissions_local_device_access_title">%1$s telefondaki başka uygulamalara bağlanabilsin mi?</string>
+    <string name="mozac_feature_sitepermissions_local_network_access_title">%1$s evdeki ağınızda bulunan cihazlara bağlanabilsin mi?</string>
+    <string name="mozac_feature_sitepermissions_storage_access_title">%1$s, %2$s sitesindeyken çerezlerini kullanabilsin mi?</string>
+    <string name="mozac_feature_sitepermissions_do_not_ask_again_on_this_site2">Bu sitede kararımı hatırla</string>
+</resources>

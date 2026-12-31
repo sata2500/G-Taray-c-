@@ -20,8 +20,8 @@ android {
         // Android 9+: sürümler yalnızca APK İmza Şeması v3 (anahtar döndürme) ile imzalanır.
         minSdk = 28
         targetSdk = 37
-        versionCode = 93
-        versionName = "0.56.0"
+        versionCode = 94
+        versionName = "0.57.0"
         // Cihaz üstü testler (app/src/androidTest): GitHub'daki sanal telefonda "Emülatör testi" iş akışıyla çalışır.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Uygulama içi güncellemelerin alındığı GitHub deposu (sürümler GitHub Releases'ta yayınlanır).
@@ -61,6 +61,11 @@ android {
                 keyPassword = signingValue("keyPassword", "GT_KEY_PASSWORD")
             }
         }
+    }
+
+    lint {
+        // Uygulama tek dillidir (Türkçe yazılar res/values içinde); values-tr yalnızca Mozilla yazılarını değiştirir.
+        disable += listOf("MissingTranslation", "ExtraTranslation")
     }
 
     buildTypes {

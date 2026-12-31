@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Camera
+import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.DesktopWindows
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Mic
@@ -100,6 +101,23 @@ fun SiteControls(tab: SessionState) {
     }
     SwitchRow(stringResource(R.string.site_desktop), stringResource(R.string.site_desktop_summary), desktop, Icons.Rounded.DesktopWindows, RowIconStyle.Plain) {
         toggleDesktop()
+    }
+
+    // Sade sayfa bir siteyi bozarsa yalnızca o sitede kapatılabilir.
+    val rejects by components.settings.cookieBannerReject.collectAsState()
+    val hidesBanners by components.settings.hideAppBanners.collectAsState()
+    if (rejects || hidesBanners) {
+        val quiet = site?.quiet ?: true
+        SwitchRow(
+            stringResource(R.string.site_quiet),
+            stringResource(if (quiet) R.string.site_quiet_on else R.string.site_quiet_off),
+            quiet,
+            Icons.Rounded.CleaningServices,
+            RowIconStyle.Plain,
+        ) {
+            components.siteSettings.setQuiet(url, it)
+            components.sessionUseCases.reload(tab.id)
+        }
     }
 
     // Küçük pencere (resim içinde resim): müzik sitelerinde varsayılan olarak kapalı, yalnızca arka planda çalınır.

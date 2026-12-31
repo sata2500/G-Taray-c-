@@ -50,6 +50,8 @@ class ExtensionManager(
     private val filters: kotlinx.coroutines.flow.Flow<JSONObject> = kotlinx.coroutines.flow.emptyFlow(),
     /** Akıllı önbelleğin sayıları: istenen dosyalar, önbellekten gelenler, bu sayede indirilmeyen bayt. */
     private val onCacheCount: (files: Int, hits: Int, bytes: Long) -> Unit = { _, _, _ -> },
+    /** Sade sayfanın kapatıldığı siteler ("www." olmadan). */
+    private val quietOff: () -> List<String> = { emptyList() },
 ) {
     private val logger = Logger("ExtensionManager")
     private val prefs = context.getSharedPreferences("gtarayici_extensions", Context.MODE_PRIVATE)
@@ -359,6 +361,9 @@ class ExtensionManager(
                     .put("backgroundPlay", settings.backgroundPlay.value)
                     .put("sponsorBlock", settings.sponsorBlock.value)
                     .put("skipAmp", settings.skipAmp.value)
+                    .put("quietCookies", settings.cookieBannerReject.value)
+                    .put("quietApps", settings.hideAppBanners.value)
+                    .put("quietOff", org.json.JSONArray(quietOff()))
                     .toString()
         }
         extension.registerBackgroundMessageHandler(NATIVE_APP, handler)

@@ -133,6 +133,9 @@ class BrowserActivity : AppCompatActivity() {
         supportFragmentManager.registerFragmentLifecycleCallbacks(
             com.gtarayici.browser.ui.components.ReadableContextMenuTitle, false,
         )
+        supportFragmentManager.registerFragmentLifecycleCallbacks(
+            com.gtarayici.browser.ui.components.PermissionPromptLook, false,
+        )
         setupFeatures()
         com.gtarayici.browser.diagnostics.StartupTimer.watch(this, components.store, lifecycleScope)
         // Tam ekran videoda ekran videonun yönüne döner (yatay video → yatay, dikey video → dikey).
@@ -483,7 +486,8 @@ class BrowserActivity : AppCompatActivity() {
                 context = this,
                 storage = components.permissionStorage,
                 fragmentManager = supportFragmentManager,
-                sitePermissionsRules = sitePermissionRules(components.dataSaver.active.value || components.batterySaver.active.value),
+                promptsStyling = SitePermissionsFeature.PromptsStyling(gravity = android.view.Gravity.BOTTOM, shouldWidthMatchParent = true),
+                sitePermissionsRules = sitePermissionRules(components.dataSaver.active.value || components.batterySaver.active.value, store.state.selectedTab?.content?.private == true),
                 onNeedToRequestPermissions = { requestPermissionsFor(sitePermissionsFeature, it) },
                 onShouldShowRequestPermissionRationale = { shouldShowRequestPermissionRationale(it) },
                 store = store,
@@ -494,9 +498,10 @@ class BrowserActivity : AppCompatActivity() {
         )
         // Veri ve pil tasarrufunda sessiz videolar da kendiliğinden oynamaz (izin verilen siteler hariç).
         lifecycleScope.launch {
-            combine(components.dataSaver.active, components.batterySaver.active) { data, battery -> data || battery }.collect { saving ->
-                sitePermissionsFeature.get()?.sitePermissionsRules = sitePermissionRules(saving)
-            }
+            val private = store.flow().map { it.selectedTab?.content?.private == true }.distinctUntilChanged()
+            combine(components.dataSaver.active, components.batterySaver.active, private) { data, battery, isPrivate ->
+                sitePermissionRules(data || battery, isPrivate)
+            }.collect { rules -> sitePermissionsFeature.get()?.sitePermissionsRules = rules }
         }
         // Yüksek yenileme hızlı ekranlarda pil tasarrufu sürerken 60 Hz yeter; 0 seçimi telefona bırakır.
         lifecycleScope.launch {
@@ -509,7 +514,11 @@ class BrowserActivity : AppCompatActivity() {
     private fun currentGesture() =
         components.extensions.pageGestures.value.of(components.store.state.selectedTab?.content?.url)
 
-    private fun sitePermissionRules(saving: Boolean) = SitePermissionsRules(
+    /**
+     * Korumalı videolar (dizi ve film siteleri) normal sekmede sormadan oynar, Chrome gibi. Gizli sekmede sorulur: oynatma
+     * için telefona ait bir kimlik kullanılır.
+     */
+    private fun sitePermissionRules(saving: Boolean, private: Boolean) = SitePermissionsRules(
         autoplayAudible = AutoplayAction.BLOCKED,
         autoplayInaudible = if (saving) AutoplayAction.BLOCKED else AutoplayAction.ALLOWED,
         camera = Action.ASK_TO_ALLOW,
@@ -517,7 +526,7 @@ class BrowserActivity : AppCompatActivity() {
         notification = Action.ASK_TO_ALLOW,
         microphone = Action.ASK_TO_ALLOW,
         persistentStorage = Action.ASK_TO_ALLOW,
-        mediaKeySystemAccess = Action.ASK_TO_ALLOW,
+        mediaKeySystemAccess = if (private) Action.ASK_TO_ALLOW else Action.ALLOWED,
         crossOriginStorageAccess = Action.ASK_TO_ALLOW,
         localDeviceAccess = Action.ASK_TO_ALLOW,
         localNetworkAccess = Action.ASK_TO_ALLOW,

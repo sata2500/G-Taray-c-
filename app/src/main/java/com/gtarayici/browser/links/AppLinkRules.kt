@@ -55,7 +55,9 @@ object AppLinkRules {
             // Adresi kendisi yazan ya da yer iminden açan kullanıcı siteyi görmek istiyordur.
             !request.direct &&
             (request.gesture || request.redirect) &&
-            !sameHost(request.from, request.url)
+            !sameHost(request.from, request.url) &&
+            // Dokunmadan gelen yönlendirme sitenin kendi içindeyse (ornek.com → giris.ornek.com) sorulmaz.
+            (request.gesture || !sameSite(request.from, request.url))
     }
 
     /** Uygulama bulundu: sorulsun mu, doğrudan açılsın mı? */
@@ -76,6 +78,22 @@ object AppLinkRules {
     fun sameHost(a: String?, b: String?): Boolean {
         if (a == null || b == null || !isWeb(a) || !isWeb(b)) return false
         return plainHost(a) == plainHost(b)
+    }
+
+    /** Aynı kuruluşun alt alanları: "secure.ornek.com.tr" ile "www.ornek.com.tr". */
+    fun sameSite(a: String?, b: String?): Boolean {
+        if (a == null || b == null || !isWeb(a) || !isWeb(b)) return false
+        return siteOf(a) == siteOf(b)
+    }
+
+    private val SECOND_LEVEL = setOf("com", "org", "net", "gov", "edu", "gen", "web", "k12", "bel", "co", "ac", "or", "ne", "go")
+
+    private fun siteOf(url: String): String {
+        val host = plainHost(url)
+        val parts = host.split('.')
+        if (parts.all { part -> part.all(Char::isDigit) }) return host
+        val keep = if (parts.size >= 3 && parts.last().length == 2 && parts[parts.size - 2] in SECOND_LEVEL) 3 else 2
+        return parts.takeLast(keep).joinToString(".")
     }
 
     private fun plainHost(url: String): String {

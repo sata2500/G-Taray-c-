@@ -5,6 +5,7 @@ import androidx.compose.material.icons.automirrored.rounded.CallSplit
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAddCheck
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Cookie
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.EnhancedEncryption
@@ -51,6 +52,7 @@ internal fun trackerSections(actions: SettingsActions): List<SettingSection> {
     val adBlocker by components.extensions.adBlocker.collectAsState()
     val strict by settings.strictTracking.collectAsState()
     val cookies by settings.cookieBannerReject.collectAsState()
+    val banners by settings.hideAppBanners.collectAsState()
     LaunchedEffect(Unit) { components.extensions.ensureAdBlocker() }
     val status = adBlocker
     return listOf(
@@ -75,6 +77,9 @@ internal fun trackerSections(actions: SettingsActions): List<SettingSection> {
                 SettingItem.Toggle(stringResource(R.string.settings_cookie_banner), stringResource(R.string.settings_cookie_banner_summary), Icons.Rounded.Cookie, cookies) {
                     settings.setCookieBannerReject(it)
                     components.applyPrivacySettings()
+                },
+                SettingItem.Toggle(stringResource(R.string.settings_app_banners), stringResource(R.string.settings_app_banners_summary), Icons.Rounded.CleaningServices, banners) {
+                    settings.setHideAppBanners(it)
                 },
             ),
         ),

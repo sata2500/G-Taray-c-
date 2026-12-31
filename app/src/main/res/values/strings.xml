@@ -186,7 +186,12 @@
     <string name="settings_dns_strict">Yalnızca güvenli DNS kullan</string>
     <string name="settings_dns_strict_summary">Güvenli DNS çalışmazsa site açılmaz, şifresiz DNS\'e dönülmez</string>
     <string name="settings_cookie_banner">Çerez pencerelerini reddet</string>
-    <string name="settings_cookie_banner_summary">Desteklenen sitelerde onay penceresini sizin yerinize reddeder</string>
+    <string name="settings_cookie_banner_summary">Çerez kutularını sizin yerinize reddeder; reddetme düğmesi yoksa kutuyu kaldırır, hiçbirini kabul etmez</string>
+    <string name="settings_app_banners">Uygulama ve bildirim kutularını kaldır</string>
+    <string name="settings_app_banners_summary">“Uygulamayı aç” bantları ve “bildirim ister misiniz?” kutuları görünmez</string>
+    <string name="site_quiet">Sade sayfa</string>
+    <string name="site_quiet_on">Çerez kutuları reddedilir, uygulama ve bildirim kutuları kaldırılır</string>
+    <string name="site_quiet_off">Bu sitede kutulara karışılmaz</string>
 
     <!-- Medya -->
     <string name="settings_background_play">Arka planda oynatma</string>

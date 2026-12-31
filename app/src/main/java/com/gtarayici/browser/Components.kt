@@ -376,7 +376,7 @@ class Components(private val context: Context) {
     val batterySaver by lazy { com.gtarayici.browser.network.BatterySaver(context, settings, applicationScope) }
     val dataSaver by lazy { com.gtarayici.browser.network.DataSaver(context, settings, applicationScope) }
 
-    val extensions by lazy { ExtensionManager(context, engine, store, settings, applicationScope, dataSaver.active, proxyRouter, takeoverRules, compiledFilters, cacheStats::add) }
+    val extensions by lazy { ExtensionManager(context, engine, store, settings, applicationScope, dataSaver.active, proxyRouter, takeoverRules, compiledFilters, cacheStats::add, siteSettings::quietOff) }
 
     /** Reflex → Filtrelerim: kullanıcının gizlediği bölümler ve engellediği adresler. */
     val myFilters by lazy { com.gtarayici.browser.reflex.MyFilters(context).also { it.start(store, applicationScope) } }
