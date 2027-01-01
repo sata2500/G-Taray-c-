@@ -48,14 +48,11 @@ telefondaki kazanç ölçülmedi. İlk ölçümde görünen +0,6 sn, sabit sıra
 
 ## Yeni özellik fikirleri (0.53.0 incelemesi)
 
-1 (boş sekmeler) ve 2 (kullanılmayan sekmeler) 0.54.0'da, 3 (kısa video sınırı) 0.65.0'da yapıldı.
+1 (boş sekmeler) ve 2 (kullanılmayan sekmeler) 0.54.0'da, 3 (kısa video sınırı) 0.65.0'da,
+4 (görselden yazı) ve 6 (çevrimdışı saklama) 0.55.0–0.56.0'da, 5 (sayfayı izle) ve 7 (vurgu, not) 0.66.0'da yapıldı.
 
 | # | Fikir | Kazanç | İş |
 |---|---|---|---|
-| 4 | Sayfadaki bir görselin yazısını kopyalama ve çevirme (cihazda) | Ekran görüntüsü almadan metin | Orta |
-| 5 | Sayfayı izle: fiyat ya da duyuru değişince bildirim | Elle yenilemeye gerek kalmaz | Orta |
-| 6 | Sayfayı çevrimdışı saklama (resimleriyle tek dosya) | İnternetsiz okuma | Orta |
-| 7 | Sayfada seçilen yere not ve vurgu | Araştırma, ders | Orta |
 | 8 | Uzun sayfanın cihazda özeti | Hızlı okuma | Çok; küçük modelin Türkçesi önce ölçülmeli |
 
 ## 0.65.0 açılış ölçümü
@@ -72,3 +69,13 @@ haber akışını kaydırma %1. Aynı koşulda Chrome'un menüsü %14. Neden: d�
 (`CompositingStrategy.Offscreen`); menü ve sekme düğmelerinde dalga efekti yoktur.
 
 **Arka plan**: site açıkken uygulama arkaya alındıktan 20 sn sonra 60 sn boyunca altı sürecin toplam işlemci kullanımı 0,00 sn.
+
+## 0.66.0 kararları
+
+- **Site bildirimleri** yalnızca uygulama çalışırken gelir. Kapalıyken gelmesi için GeckoView'in `WebPushController`'ına bir itme
+  sunucusu (Firebase gibi) bağlamak gerekir; bu, Google hizmeti ve bir anahtar sunucusu ister, bilinçli olarak eklenmedi.
+- **Sayfayı izle** `:izle` sürecinde `JobService` ile çalışır, motoru başlatmaz. Sayfanın sunucudan gelen HTML'ini okur: giriş ya da betik
+  isteyen sayfalar izlenemez. VPN açıkken vekil üzerinden çıkar; yol bilinmiyorsa denetlemez.
+- **Adres doldurma**: motor bölgeyi bilmezse ABD sayar ve Türkiye'nin illerini atar; `browser.search.region` telefonun dilinden verilir.
+  İl, Türkçe yazımıyla ("İstanbul") tanınır; "Istanbul" yazılırsa motor ili kayda almaz.
+- **Kart**: güvenlik kodu hiç saklanmaz; doldurmadan önce kilit sorulur. Web uygulaması pencerelerinde form doldurma yoktur.
