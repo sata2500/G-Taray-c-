@@ -484,7 +484,19 @@ class BrowserActivity : AppCompatActivity() {
             kotlinx.coroutines.flow.combine(
                 store.flow().map { it.selectedTab?.content?.url },
                 components.extensions.pageGestures,
-            ) { url, gestures -> gestures.of(url).feed }.distinctUntilChanged().collect { controller.dynamicToolbar.feed = it }
+            ) { url, gestures -> gestures.of(url).feed }.distinctUntilChanged().collectLatest { feed ->
+                controller.dynamicToolbar.feed = feed
+                if (!feed) return@collectLatest
+                // Günlük sınır yalnızca akış ekrandayken sayar.
+                lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+                    components.settings.shortVideoLimit.collectLatest { limit ->
+                        while (limit > 0) {
+                            kotlinx.coroutines.delay(1_000)
+                            components.shortVideoLimit.tick()
+                        }
+                    }
+                }
+            }
         }
 
         readerViewFeature.set(

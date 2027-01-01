@@ -30,7 +30,7 @@ internal fun settingsPages(actions: SettingsActions, backup: BackupUi, sync: Syn
     SettingsPage.SEARCH to searchSections(actions),
     SettingsPage.APPEARANCE to appearanceSections(actions),
     SettingsPage.BROWSING to browsingSections(actions),
-    SettingsPage.MEDIA to mediaSections(),
+    SettingsPage.MEDIA to mediaSections(actions),
     SettingsPage.BACKUP to listOf(
         SettingSection(stringResource(R.string.sync_section), sync.items),
         SettingSection(stringResource(R.string.backup_section), backup.items),

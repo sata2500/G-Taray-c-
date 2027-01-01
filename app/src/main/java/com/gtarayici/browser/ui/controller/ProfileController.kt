@@ -47,6 +47,7 @@ class ProfileController(private val ctx: ControllerContext, private val tabs: Ta
             tabs.forgetClosedTabs()
             target.contextId?.let { components.runtime.storageController.clearDataForSessionContext(it) }
             components.profiles.delete(target)
+            components.closedTabs.clear(target.id)
             components.profileVpn.remove(target.id)
         }
     }

@@ -20,8 +20,8 @@ android {
         // Android 9+: sürümler yalnızca APK İmza Şeması v3 (anahtar döndürme) ile imzalanır.
         minSdk = 28
         targetSdk = 37
-        versionCode = 101
-        versionName = "0.64.0"
+        versionCode = 102
+        versionName = "0.65.0"
         // Cihaz üstü testler (app/src/androidTest): GitHub'daki sanal telefonda "Emülatör testi" iş akışıyla çalışır.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Uygulama içi güncellemelerin alındığı GitHub deposu (sürümler GitHub Releases'ta yayınlanır).
@@ -202,6 +202,7 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
@@ -240,6 +241,8 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.json)
+    // Veritabanı geçişlerinin gerçek SQLite üzerinde denenmesi.
+    testImplementation(libs.sqlite.jdbc)
 
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.runner)

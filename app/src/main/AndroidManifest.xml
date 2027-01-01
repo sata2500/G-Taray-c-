@@ -202,6 +202,17 @@
 
         <!-- ML Kit (resimdeki yazı): açılışta yüklenmez, ilk kullanımda başlatılır (ImageText.kt). Kullanım ölçümünü Google'a
              gönderen parçaları çıkarılır; tanıma bütünüyle telefonda yapılır. -->
+        <!-- WorkManager ilk kullanıldığında kurulur (bkz. GTarayiciApplication.workManagerConfiguration). -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
         <provider
             android:name="com.google.mlkit.common.internal.MlKitInitProvider"
             android:authorities="${applicationId}.mlkitinitprovider"

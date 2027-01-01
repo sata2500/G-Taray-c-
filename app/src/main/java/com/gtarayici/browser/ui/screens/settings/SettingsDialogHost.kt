@@ -89,6 +89,22 @@ internal fun SettingsDialogs(
         SettingsDialog.LOG -> DiagnosticsLogDialog(onDismiss)
         SettingsDialog.PRIVATE_KEEP -> PrivateKeepDialog(settings, onDismiss)
         SettingsDialog.SITES -> SitePrefsDialog(onDismiss)
+        SettingsDialog.HISTORY_KEEP -> ChoiceSheet(
+            title = stringResource(R.string.settings_history_keep),
+            options = com.gtarayici.browser.settings.HistoryKeep.entries.map { it to historyKeepLabel(it) },
+            selected = settings.historyKeep.collectAsState().value,
+            onSelect = { settings.setHistoryKeep(it); onDismiss() },
+            onDismiss = onDismiss,
+            note = stringResource(R.string.settings_history_keep_note),
+        )
+        SettingsDialog.SHORT_LIMIT -> ChoiceSheet(
+            title = stringResource(R.string.settings_short_limit),
+            options = com.gtarayici.browser.sites.ShortVideoLimit.CHOICES.map { it to shortLimitLabel(it) },
+            selected = settings.shortVideoLimit.collectAsState().value,
+            onSelect = { settings.setShortVideoLimit(it); onDismiss() },
+            onDismiss = onDismiss,
+            note = stringResource(R.string.settings_short_limit_note),
+        )
         SettingsDialog.CACHE_SIZE -> ChoiceSheet(
             title = stringResource(R.string.settings_cache_size),
             options = CacheSize.entries.map { it to cacheSizeLabel(it) },

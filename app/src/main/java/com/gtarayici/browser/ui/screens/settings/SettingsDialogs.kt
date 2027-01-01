@@ -70,6 +70,20 @@ fun PrivateKeepDialog(settings: com.gtarayici.browser.settings.AppSettings, onDi
 )
 
 @Composable
+fun historyKeepLabel(keep: com.gtarayici.browser.settings.HistoryKeep) = stringResource(
+    when (keep) {
+        com.gtarayici.browser.settings.HistoryKeep.ALWAYS -> R.string.history_keep_always
+        com.gtarayici.browser.settings.HistoryKeep.DAYS_7 -> R.string.history_keep_7
+        com.gtarayici.browser.settings.HistoryKeep.DAYS_30 -> R.string.history_keep_30
+        com.gtarayici.browser.settings.HistoryKeep.DAYS_90 -> R.string.history_keep_90
+        com.gtarayici.browser.settings.HistoryKeep.YEAR_1 -> R.string.history_keep_year
+    },
+)
+
+@Composable
+fun shortLimitLabel(minutes: Int) = if (minutes == 0) stringResource(R.string.short_limit_none) else stringResource(R.string.short_limit_minutes, minutes)
+
+@Composable
 fun cacheSizeLabel(size: CacheSize) =
     if (size == CacheSize.AUTO) stringResource(R.string.cache_size_auto)
     else if (size.megabytes >= 1024) "${size.megabytes / 1024} GB" else "${size.megabytes} MB"

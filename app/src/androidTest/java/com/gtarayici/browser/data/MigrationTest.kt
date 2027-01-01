@@ -29,11 +29,9 @@ class MigrationTest {
 
         val db = helper.runMigrationsAndValidate(
             dbName,
-            4,
+            5,
             true,
-            AppDatabase.MIGRATION_1_2,
-            AppDatabase.MIGRATION_2_3,
-            AppDatabase.MIGRATION_3_4,
+            *AppDatabase.MIGRATIONS,
         )
 
         db.query("SELECT profileId, url, title, visitCount FROM history").use { c ->
@@ -58,7 +56,7 @@ class MigrationTest {
     @Test
     fun surum3ten4eParolaTablosuEklenir() {
         helper.createDatabase(dbName, 3).close()
-        helper.runMigrationsAndValidate(dbName, 4, true, AppDatabase.MIGRATION_3_4).use { db ->
+        helper.runMigrationsAndValidate(dbName, 4, true, AppDatabase.MIGRATIONS[2]).use { db ->
             db.query("SELECT COUNT(*) FROM logins").use { c ->
                 c.moveToFirst()
                 assertEquals(0, c.getInt(0))

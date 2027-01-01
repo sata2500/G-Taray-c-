@@ -196,6 +196,7 @@ internal fun PlayerScreen(
     // Yetişilemediği için kapanırsa söylenir; yoksa özellik sessizce çalışmıyor gibi görünür.
     val voice by state.sound.voice.collectAsState()
     LaunchedEffect(voice) {
+        if (voice == PlayerSound.Voice.DOWNLOAD_FAILED) Toast.makeText(view.context, R.string.player_voice_download_failed, Toast.LENGTH_LONG).show()
         if (voice == PlayerSound.Voice.TOO_SLOW) Toast.makeText(view.context, R.string.player_voice_slow, Toast.LENGTH_LONG).show()
     }
     LaunchedEffect(jump) { if (jump != null) { delay(700); jump = null } }

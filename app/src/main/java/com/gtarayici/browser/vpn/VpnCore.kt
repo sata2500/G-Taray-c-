@@ -39,9 +39,16 @@ sealed interface VpnCoreState {
  * G-Tarayıcı'nın anahtarıyla imzalanmış olanı kabul edilir.
  */
 class VpnCore(private val context: Context, private val scope: CoroutineScope) {
-    private val _state = MutableStateFlow(if (isReady()) VpnCoreState.Ready else VpnCoreState.Missing)
+    private val _state = MutableStateFlow<VpnCoreState>(VpnCoreState.Missing)
     val state: StateFlow<VpnCoreState> = _state.asStateFlow()
     private var job: Job? = null
+
+    init {
+        // Paket yöneticisine sorulur; açılışta kimse beklemez.
+        scope.launch(Dispatchers.IO) {
+            if (isReady()) _state.compareAndSet(VpnCoreState.Missing, VpnCoreState.Ready)
+        }
+    }
 
     /** Çekirdek dosyası: önce uygulamanın kendisinde (geliştirme derlemeleri), sonra güvenilir bileşende aranır. */
     fun binary(name: String): File? {

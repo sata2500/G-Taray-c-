@@ -347,6 +347,10 @@ class BrowserController private constructor(
         return true
     }
 
+    fun goHome() {
+        selectedTab?.let { goHome(it.id) }
+    }
+
     /** Sekmeyi ana sayfaya döndürür. Geçmişteki kaydın yerine geçer; yoksa ana sayfadan "geri" yine sayfaya dönerdi. */
     private fun goHome(tabId: String) {
         components.sessionUseCases.loadUrl(

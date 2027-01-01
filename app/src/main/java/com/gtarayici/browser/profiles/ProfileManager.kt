@@ -23,6 +23,16 @@ val PROFILE_COLORS = listOf(
     0xFF1A73E8, 0xFF188038, 0xFFE37400, 0xFFD93025, 0xFF9334E6, 0xFF007B83, 0xFFC2185B, 0xFF5F6368,
 )
 
+/** Profil seçiminin kuralları (saf, test edilebilir). */
+internal object ProfileRules {
+    /** Yazılanlar ve veritabanına henüz yazılmamış yeniler; yazılınca ikinci kez görünmez. */
+    fun visible(stored: List<Profile>, waiting: Map<String, Profile>): List<Profile> =
+        stored + waiting.values.filter { p -> stored.none { it.id == p.id } }
+
+    /** Seçili profil silinmişse varsayılana dönülür. */
+    fun active(list: List<Profile>, id: String): Profile? = list.firstOrNull { it.id == id } ?: list.firstOrNull { it.id == DEFAULT_PROFILE_ID }
+}
+
 /**
  * Profilleri ve etkin profili yönetir. Profil listesi Room'da, etkin profil SharedPreferences'ta tutulur.
  */
@@ -52,14 +62,14 @@ class ProfileManager(
 
     val profiles: StateFlow<List<Profile>> =
         combine(database.profiles().all(), pending) { stored, waiting ->
-            stored + waiting.values.filter { p -> stored.none { it.id == p.id } }
+            ProfileRules.visible(stored, waiting)
         }.stateIn(scope, SharingStarted.Eagerly, initial)
 
     private val activeId = MutableStateFlow(prefs.getString(KEY_ACTIVE, DEFAULT_PROFILE_ID) ?: DEFAULT_PROFILE_ID)
 
     val active: StateFlow<Profile> = combine(profiles, activeId) { list, id ->
-        list.firstOrNull { it.id == id } ?: list.firstOrNull { it.id == DEFAULT_PROFILE_ID } ?: defaultProfile
-    }.stateIn(scope, SharingStarted.Eagerly, initial.firstOrNull { it.id == activeId.value } ?: defaultProfile)
+        ProfileRules.active(list, id) ?: defaultProfile
+    }.stateIn(scope, SharingStarted.Eagerly, ProfileRules.active(initial, activeId.value) ?: defaultProfile)
 
     val activeProfile: Profile get() = active.value
 
@@ -105,6 +115,7 @@ class ProfileManager(
             database.history().clear(profile.id)
             database.bookmarks().clear(profile.id)
             database.logins().clear(profile.id)
+            database.closedTabs().clear(profile.id)
             database.profiles().delete(profile.id)
         }
     }

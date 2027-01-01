@@ -144,6 +144,9 @@ internal fun TabCard(
                 },
             )
             .combinedClickable(
+                interactionSource = null,
+                // Seçilen karta yaklaşılır; dalga efekti bu hareketi takıyordu.
+                indication = if (checked == null) null else androidx.compose.foundation.LocalIndication.current,
                 onClick = {
                     if (checked == null) {
                         place?.takeIf { it.isAttached }?.let {

@@ -112,11 +112,16 @@ internal fun OverlayPage(
             onCloseMany = { components.tabsUseCases.removeTabs(it) },
             onNewTab = { controller.newTab(it) },
             onNewTabInGroup = { controller.newTabInGroup(it) },
+            onReopen = { controller.loadUrl(it, inNewTab = true, private = false) },
             onBack = { controller.backFromOverlay() },
             privateLocked = lockPrivate && !components.appLock.isUnlocked(AppLock.PRIVATE),
             onUnlockPrivate = { controller.unlock(AppLock.PRIVATE, privateLockTitle) },
         )
-        Overlay.HISTORY -> HistoryScreen(onOpen = { controller.loadUrl(it) }, onBack = { controller.backFromOverlay() })
+        Overlay.HISTORY -> HistoryScreen(
+            onOpen = { controller.loadUrl(it) },
+            onReopen = { controller.loadUrl(it, inNewTab = true, private = false) },
+            onBack = { controller.backFromOverlay() },
+        )
         Overlay.BOOKMARKS -> BookmarksScreen(onOpen = { controller.loadUrl(it) }, onBack = { controller.backFromOverlay() })
         Overlay.DOWNLOADS -> DownloadsScreen(
             private = private,

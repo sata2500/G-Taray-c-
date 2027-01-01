@@ -6,6 +6,7 @@ import android.content.Context
 import android.os.Looper
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -17,8 +18,11 @@ import mozilla.components.support.base.log.logger.Logger
 import mozilla.components.support.ktx.android.content.isMainProcess
 import mozilla.components.support.webextensions.WebExtensionSupport
 
-class GTarayiciApplication : Application() {
+class GTarayiciApplication : Application(), androidx.work.Configuration.Provider {
     val components by lazy { Components(this) }
+
+    /** Zamanlanmış işler ilk gerektiğinde kurulur; her açılışta kurmak ana iş parçacığında 4-5 ms sürüyordu. */
+    override val workManagerConfiguration get() = androidx.work.Configuration.Builder().build()
 
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
@@ -58,6 +62,9 @@ class GTarayiciApplication : Application() {
         components.crashReporter.install()
         com.gtarayici.browser.diagnostics.Diagnostics.log("uygulama açıldı · ${BuildConfig.VERSION_NAME}", "uygulama")
 
+        // Profil listesi veritabanından, VPN ayarları şifreli depodan okunur; ana iş parçacığı sıra onlara gelince
+        // (telefonda 25 ms kadar) beklemesin diye motor başlarken arka planda hazırlanır. İkisi de motora bağlı değildir.
+        kotlin.concurrent.thread(name = "gt-hazirlik") { runCatching { components.profiles; components.vpn } }
         components.engine.warmUp()
         components.applyGeckoPrefs()
         components.accessibilityGate.start()
@@ -104,10 +111,13 @@ class GTarayiciApplication : Application() {
         }.start()
         com.gtarayici.browser.diagnostics.startDiagnosticsWatchers(components)
         com.gtarayici.browser.diagnostics.HealthWatchers.start(this, components.store, components.applicationScope)
-        com.gtarayici.browser.ui.feedback.startNetworkMonitor(
-            this,
-            com.gtarayici.browser.ui.feedback.NetworkStatusReporter(components.messenger, components.applicationScope),
-        )
+        // Sistem çağrısı; VPN'in ağ kaydıyla aynı kilidi beklediği için ana iş parçacığını 25 ms'ye kadar durduruyordu.
+        components.applicationScope.launch(Dispatchers.Default) {
+            com.gtarayici.browser.ui.feedback.startNetworkMonitor(
+                this@GTarayiciApplication,
+                com.gtarayici.browser.ui.feedback.NetworkStatusReporter(components.messenger, components.applicationScope),
+            )
+        }
         com.gtarayici.browser.downloads.DownloadCompletionNotifier(components.store, components.messenger, components.applicationScope) {
             components.downloadFileUtils.openFile(fileName = it.fileName, directoryPath = it.directoryPath, contentType = it.contentType)
         }.start()
@@ -132,6 +142,15 @@ class GTarayiciApplication : Application() {
             allowMediaSiteAutoplay()
             com.gtarayici.browser.ui.AppShortcuts.publish(this)
             components.tabUnloader.start()
+            // Seçilen süreden eski geçmiş: açılışta ve uygulama açık kaldıkça birkaç saatte bir; ayar değişince hemen.
+            components.applicationScope.launch {
+                components.settings.historyKeep.collectLatest { keep ->
+                    while (keep.days != null) {
+                        components.trimHistory()
+                        kotlinx.coroutines.delay(HISTORY_TRIM_MS)
+                    }
+                }
+            }
             false
         }
     }
@@ -293,3 +312,6 @@ val Context.components: Components
 
 /** Hata ayıklama sürümünde StrictMode, açılış ölçümünü etkilemesin diye bu kadar sonra açılır. */
 private const val STRICT_MODE_DELAY_MS = 5_000L
+
+/** Seçilen süreden eski geçmiş, uygulama açık kaldıkça bu aralıkla da silinir. */
+private const val HISTORY_TRIM_MS = 6 * 60 * 60 * 1000L

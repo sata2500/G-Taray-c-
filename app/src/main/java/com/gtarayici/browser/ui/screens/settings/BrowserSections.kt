@@ -1,6 +1,7 @@
 package com.gtarayici.browser.ui.screens.settings
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.HourglassBottom
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoMode
@@ -272,7 +273,7 @@ internal fun browsingSections(actions: SettingsActions): List<SettingSection> {
 }
 
 @Composable
-internal fun mediaSections(): List<SettingSection> {
+internal fun mediaSections(actions: SettingsActions): List<SettingSection> {
     val settings = LocalContext.current.components.settings
     val player by settings.ownPlayer.collectAsState()
     val auto by settings.ownPlayerAuto.collectAsState()
@@ -316,6 +317,14 @@ internal fun mediaSections(): List<SettingSection> {
                 SettingItem.Toggle(stringResource(R.string.settings_sponsorblock), stringResource(R.string.settings_sponsorblock_summary), Icons.Rounded.SkipNext, sponsor) { settings.setSponsorBlock(it) },
                 SettingItem.Toggle(stringResource(R.string.settings_assistant), stringResource(R.string.settings_assistant_summary), Icons.Rounded.AutoAwesome, assistant) {
                     settings.setVideoDownloadButton(it)
+                },
+            ),
+        ),
+        SettingSection(
+            stringResource(R.string.section_short_video),
+            listOf(
+                SettingItem.Choice(stringResource(R.string.settings_short_limit), shortLimitLabel(settings.shortVideoLimit.collectAsState().value), Icons.Rounded.HourglassBottom) {
+                    actions.open(SettingsDialog.SHORT_LIMIT)
                 },
             ),
         ),

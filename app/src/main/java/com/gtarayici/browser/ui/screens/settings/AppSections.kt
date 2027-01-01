@@ -3,6 +3,7 @@ package com.gtarayici.browser.ui.screens.settings
 import android.text.format.Formatter
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.BugReport
@@ -123,6 +124,11 @@ internal fun storageSections(actions: SettingsActions): List<SettingSection> {
         SettingSection(
             stringResource(R.string.section_delete),
             listOf(
+                SettingItem.Choice(
+                    stringResource(R.string.settings_history_keep),
+                    historyKeepLabel(settings.historyKeep.collectAsState().value),
+                    Icons.Rounded.History,
+                ) { actions.open(SettingsDialog.HISTORY_KEEP) },
                 SettingItem.Action(stringResource(R.string.settings_clear_data), stringResource(R.string.settings_clear_data_summary), Icons.Rounded.CleaningServices) {
                     actions.open(SettingsDialog.CLEAR_DATA)
                 },

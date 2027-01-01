@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteSweep
@@ -28,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -36,7 +38,10 @@ import com.gtarayici.browser.components
 import com.gtarayici.browser.search.TextMatch
 import com.gtarayici.browser.search.UrlInput
 import com.gtarayici.browser.ui.designsystem.EmptyState
+import com.gtarayici.browser.ui.components.ClosedTabsSheet
 import com.gtarayici.browser.ui.components.Favicon
+import com.gtarayici.browser.ui.components.rememberClosedTabs
+import com.gtarayici.browser.ui.designsystem.NavRow
 import com.gtarayici.browser.ui.designsystem.OverlayScaffold
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.LaunchedEffect
@@ -48,7 +53,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 @Composable
-fun HistoryScreen(onOpen: (String) -> Unit, onBack: () -> Unit) {
+fun HistoryScreen(
+    onOpen: (String) -> Unit,
+    onBack: () -> Unit,
+    /** Son kapatılanlardan seçilen sayfayı yeni sekmede açar. */
+    onReopen: (String) -> Unit = onOpen,
+) {
     val context = LocalContext.current
     val dao = context.components.database.history()
     val profileId = context.components.profiles.active.collectAsState().value.id
@@ -73,6 +83,8 @@ fun HistoryScreen(onOpen: (String) -> Unit, onBack: () -> Unit) {
     // Ekran kapansa da iş yarıda kalmaz (silme, içe aktarma, "Geri al").
     val scope = context.components.applicationScope
     var confirmClear by remember { mutableStateOf(false) }
+    val closed by rememberClosedTabs()
+    var showClosed by remember { mutableStateOf(false) }
 
     OverlayScaffold(
         title = stringResource(R.string.menu_history),
@@ -87,6 +99,10 @@ fun HistoryScreen(onOpen: (String) -> Unit, onBack: () -> Unit) {
     ) { modifier ->
         Column(modifier) {
             if (page.total > 0 || filter.isNotBlank()) FilterField(filter) { filter = it }
+            val count = closed.orEmpty().size
+            if (count > 0 && filter.isBlank()) {
+                NavRow(stringResource(R.string.closed_tabs), pluralStringResource(R.plurals.closed_tabs_count, count, count), Icons.Rounded.Restore) { showClosed = true }
+            }
             if (page.groups.isEmpty()) {
                 EmptyState(
                     stringResource(if (filter.isBlank()) R.string.history_empty else R.string.search_no_results),
@@ -114,6 +130,7 @@ fun HistoryScreen(onOpen: (String) -> Unit, onBack: () -> Unit) {
                                 IconButton(onClick = {
                                     val app = context.components
                                     app.applicationScope.launch(Dispatchers.IO) { dao.delete(profileId, entry.url) }
+                                    app.closedTabs.forgetPage(profileId, entry.url)
                                     app.messenger.undoable(UiText.res(R.string.history_entry_deleted), UNDO_HISTORY_KEY) {
                                         app.applicationScope.launch(Dispatchers.IO) { dao.upsert(entry) }
                                     }
@@ -130,6 +147,8 @@ fun HistoryScreen(onOpen: (String) -> Unit, onBack: () -> Unit) {
         }
     }
 
+    if (showClosed) ClosedTabsSheet(onOpen = onReopen, onDismiss = { showClosed = false })
+
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
@@ -138,6 +157,7 @@ fun HistoryScreen(onOpen: (String) -> Unit, onBack: () -> Unit) {
                 TextButton(onClick = {
                     confirmClear = false
                     scope.launch(Dispatchers.IO) { dao.clear(profileId) }
+                    context.components.closedTabs.clear(profileId)
                 }) { Text(stringResource(R.string.action_delete)) }
             },
             dismissButton = {

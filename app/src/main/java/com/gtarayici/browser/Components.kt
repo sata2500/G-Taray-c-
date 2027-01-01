@@ -162,7 +162,11 @@ class Components(private val context: Context) {
         com.gtarayici.browser.data.Wiper(
             context,
             engine,
-            database.history(),
+            clearHistory = {
+                database.history().clearAll()
+                closedTabs.clearAll()
+            },
+            visited = { database.history().everything().map { it.url } },
             openUrls = { store.state.tabs.map { it.content.url } },
             closeTabs = { tabsUseCases.removeAllTabs() },
             cookieHosts = extensions::cookieHosts,
@@ -322,6 +326,7 @@ class Components(private val context: Context) {
                     deleteFileFromStorage = { false },
                     downloadFileUtils = downloadFileUtils,
                 ),
+                closedTabs.middleware,
                 // Sıra önemli: önizleme önbelleği, diske kaydeden Mozilla katmanından önce gelir.
                 tabThumbnails.middleware,
                 ThumbnailsMiddleware(thumbnailStorage),
@@ -354,6 +359,9 @@ class Components(private val context: Context) {
         }
     }
     val tabUnloader by lazy { com.gtarayici.browser.tabs.TabUnloader(store, settings, applicationScope, { batterySaver.active.value }) { com.gtarayici.browser.tabs.TabUnloader.memoryOf(context) } }
+
+    /** Son kapatılan sekmeler (gizli sekmeler hariç). */
+    val closedTabs by lazy { com.gtarayici.browser.tabs.ClosedTabs({ database.closedTabs() }, applicationScope) { profiles.byContextId(it)?.id } }
     val tabGroups by lazy { com.gtarayici.browser.tabs.TabGroups(context, store, applicationScope) }
 
     val sessionStorage by lazy { SessionStorage(context, engine, applicationScope = applicationScope) }
@@ -373,6 +381,16 @@ class Components(private val context: Context) {
             profileIdFor = { contextId -> profiles.byContextId(contextId)?.id },
             isFailed = { url -> url in errorPages.failedUrls.value },
         )
+    }
+
+    /** Kısa video akışları için isteğe bağlı günlük sınır. */
+    val shortVideoLimit by lazy { com.gtarayici.browser.sites.ShortVideoLimit(context, settings.shortVideoLimit) }
+
+    /** Ayarda seçilen süreden eski geçmiş kayıtlarını siler. */
+    suspend fun trimHistory() {
+        val before = settings.historyKeep.value.before(System.currentTimeMillis()) ?: return
+        kotlinx.coroutines.withContext(Dispatchers.IO) { database.history().deleteOlderThan(before) }
+        closedTabs.removeOlderThan(before)
     }
 
     val imageText by lazy { com.gtarayici.browser.ocr.ImageText(context, client) }

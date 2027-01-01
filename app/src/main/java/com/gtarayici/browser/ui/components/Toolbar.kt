@@ -209,8 +209,11 @@ fun BottomToolbar(
                 ) {
                     TabCounter(state.tabCount, !isHome, onTabsClick, actions, state.profile, onProfileClick)
                 }
-                IconButton(onClick = onMenuClick, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.action_menu))
+                // Dalga efekti yok: menü ayrı bir pencerede açılır; efekt arkadaki pencereyi de her karede çizdirip menüyü bekletiyordu.
+                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalRippleConfiguration provides null) {
+                    IconButton(onClick = onMenuClick, modifier = Modifier.size(44.dp)) {
+                        Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.action_menu))
+                    }
                 }
             }
             // Yükleme çizgisi: camın alt kenarında ince bir şerit.
@@ -460,7 +463,10 @@ private fun TabCounter(
             .size(44.dp)
             .semantics(mergeDescendants = true) { contentDescription = tabsLabel }
             .clip(CircleShape)
+            // Dalga efekti yok: sayfa zaten buradan büyür; efekt her karede fazladan bir çizim ekleyip hareketi takıyordu.
             .combinedClickable(
+                interactionSource = null,
+                indication = null,
                 onClick = onClick,
                 onLongClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)

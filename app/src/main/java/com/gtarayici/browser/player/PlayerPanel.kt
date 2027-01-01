@@ -190,9 +190,13 @@ private fun SoundPage(sound: PlayerSound) {
         },
         enabled = voice != PlayerSound.Voice.UNSUPPORTED,
     )
-    Hint(
+    if (voice == PlayerSound.Voice.DOWNLOADING) {
+        val progress by sound.download.collectAsState()
+        Hint(stringResource(R.string.player_voice_download, (progress * 100).toInt()))
+    } else Hint(
         when (voice) {
-            PlayerSound.Voice.READY -> R.string.player_voice_hint
+            PlayerSound.Voice.READY, PlayerSound.Voice.DOWNLOADING -> R.string.player_voice_hint
+            PlayerSound.Voice.DOWNLOAD_FAILED -> R.string.player_voice_download_failed
             PlayerSound.Voice.UNSUPPORTED -> R.string.player_voice_unsupported
             PlayerSound.Voice.TOO_SLOW -> R.string.player_voice_slow
         },
@@ -377,8 +381,11 @@ private fun Chips(options: List<Triple<String, Boolean, () -> Unit>>, enabled: B
 }
 
 @Composable
-private fun Hint(text: Int) = Text(
-    stringResource(text),
+private fun Hint(text: Int) = Hint(stringResource(text))
+
+@Composable
+private fun Hint(text: String) = Text(
+    text,
     style = MaterialTheme.typography.bodySmall,
     color = MaterialTheme.colorScheme.onSurfaceVariant,
     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),

@@ -29,6 +29,14 @@ enum class PrivateTabsKeep(val minutes: Long?) {
     fun expired(lastUsed: Long, now: Long): Boolean = stored && minutes != null && now - lastUsed > minutes * 60_000
 }
 
+/** Gezilen sayfalar geçmişte ne kadar kalır. */
+enum class HistoryKeep(val days: Int?) {
+    ALWAYS(null), DAYS_7(7), DAYS_30(30), DAYS_90(90), YEAR_1(365);
+
+    /** Bu andan eski kayıtlar silinir; hiç silinmeyecekse null. */
+    fun before(now: Long): Long? = days?.let { now - it * 24L * 60 * 60 * 1000 }
+}
+
 /** Menünün ana ızgarasında varsayılan olarak duran öğeler (en sık kullanılanlar). */
 const val DEFAULT_MENU_PINS = "find,save_page,save_later,read_aloud,new_tab,private_tab,bookmarks,history,downloads,reading,vpn,fire"
 
@@ -141,6 +149,8 @@ class AppSettings(context: Context) {
     private val videoDownloadButtonPref = bool("video_download_button", true)
     private val pullToRefreshPref = bool("pull_to_refresh", true)
     private val toolbarButtonPref = enum("toolbar_button", ToolbarButton.NONE)
+    private val historyKeepPref = enum("history_keep", HistoryKeep.ALWAYS)
+    private val shortVideoLimitPref = int("short_video_limit", 0)
     private val wipeOnExitPref = bool("wipe_on_exit", false)
     private val toolbarSwipePref = bool("toolbar_swipe_tabs", true)
     private val unloadTabsPref = bool("unload_inactive_tabs", true)
@@ -230,6 +240,11 @@ class AppSettings(context: Context) {
     val videoDownloadButton get() = videoDownloadButtonPref.flow
     val pullToRefresh get() = pullToRefreshPref.flow
     val toolbarButton get() = toolbarButtonPref.flow
+    val historyKeep get() = historyKeepPref.flow
+
+    /** Shorts, Reels, TikTok gibi kısa video akışları için günlük sınır (dakika); 0: sınır yok. */
+    val shortVideoLimit get() = shortVideoLimitPref.flow
+
     /** Uygulama kullanıcı tarafından kapatılınca tarama verileri silinir. */
     val wipeOnExit get() = wipeOnExitPref.flow
     val toolbarSwipeTabs get() = toolbarSwipePref.flow
@@ -334,6 +349,8 @@ class AppSettings(context: Context) {
     fun setVideoDownloadButton(value: Boolean) = videoDownloadButtonPref.set(value)
     fun setPullToRefresh(value: Boolean) = pullToRefreshPref.set(value)
     fun setToolbarButton(value: ToolbarButton) = toolbarButtonPref.set(value)
+    fun setHistoryKeep(value: HistoryKeep) = historyKeepPref.set(value)
+    fun setShortVideoLimit(minutes: Int) = shortVideoLimitPref.set(minutes)
     fun setWipeOnExit(value: Boolean) = wipeOnExitPref.set(value)
     fun setToolbarSwipeTabs(value: Boolean) = toolbarSwipePref.set(value)
     fun setUnloadInactiveTabs(value: Boolean) = unloadTabsPref.set(value)

@@ -30,8 +30,6 @@ import kotlinx.coroutines.withContext
 import mozilla.components.browser.state.state.content.DownloadState
 import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.lib.state.ext.flow
-import org.json.JSONArray
-import org.json.JSONObject
 
 /** Kitaplıktaki bir kitap. Dosya telefonda kalır; kitaplık yalnızca adresini, kapağını ve bilgilerini tutar. */
 data class Book(
@@ -166,7 +164,8 @@ class Library(private val context: Context) {
         }
     }
 
-    private val seen = HashSet<String>().apply { addAll(context.getSharedPreferences("gtarayici_library", Context.MODE_PRIVATE).getStringSet("seen", emptySet()).orEmpty()) }
+    /** Ana iş parçacığında eklenir, arka planda yazılır. */
+    private val seen = java.util.concurrent.ConcurrentHashMap.newKeySet<String>().apply { addAll(context.getSharedPreferences("gtarayici_library", Context.MODE_PRIVATE).getStringSet("seen", emptySet()).orEmpty()) }
 
     private suspend fun update(change: (List<Book>) -> List<Book>) = withContext(Dispatchers.IO) {
         lock.withLock {
@@ -185,38 +184,9 @@ class Library(private val context: Context) {
         return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
     }
 
-    private fun load(): List<Book> = runCatching {
-        val array = JSONArray(indexFile.readText())
-        (0 until array.length()).map { i ->
-            val o = array.getJSONObject(i)
-            Book(
-                id = o.getString("id"),
-                uri = o.getString("uri"),
-                fileName = o.getString("file"),
-                mime = o.optString("mime").ifEmpty { null },
-                title = o.getString("title"),
-                author = o.optString("author").ifEmpty { null },
-                kind = runCatching { FileKind.valueOf(o.getString("kind")) }.getOrDefault(FileKind.OTHER),
-                pages = o.optInt("pages"),
-                added = o.optLong("added"),
-                opened = o.optLong("opened"),
-            )
-        }
-    }.getOrDefault(emptyList())
+    private fun load() = LibraryIndex.load(indexFile)
 
-    private fun save(list: List<Book>) {
-        val array = JSONArray()
-        list.forEach {
-            array.put(
-                JSONObject().put("id", it.id).put("uri", it.uri).put("file", it.fileName).put("mime", it.mime ?: "")
-                    .put("title", it.title).put("author", it.author ?: "").put("kind", it.kind.name).put("pages", it.pages)
-                    .put("added", it.added).put("opened", it.opened),
-            )
-        }
-        val tmp = File(dir, "index.json.tmp")
-        tmp.writeText(array.toString())
-        tmp.renameTo(indexFile)
-    }
+    private fun save(list: List<Book>) = LibraryIndex.save(indexFile, list)
 
     companion object {
         /** Bu sayfa sayısından kısa PDF'ler kitap değil belge sayılır. */

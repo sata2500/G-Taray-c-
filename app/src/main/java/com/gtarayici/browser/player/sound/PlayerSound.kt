@@ -12,7 +12,9 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import com.gtarayici.browser.diagnostics.Diagnostics
+import java.io.File
 import java.io.FileInputStream
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.channels.FileChannel
@@ -24,7 +26,12 @@ import org.tensorflow.lite.Interpreter
 
 /** Bir oynatıcının ses ayarları ve işleyicisi. Ses yalnızca bu cihazda işlenir, hiçbir yere gönderilmez. */
 class PlayerSound(private val context: Context) {
-    enum class Voice { READY, UNSUPPORTED, TOO_SLOW }
+    enum class Voice { READY, DOWNLOADING, DOWNLOAD_FAILED, UNSUPPORTED, TOO_SLOW }
+
+    private val _download = MutableStateFlow(0f)
+
+    /** Model inerken ilerleme (0..1). */
+    val download: StateFlow<Float> = _download.asStateFlow()
 
     private val _settings = MutableStateFlow(SoundSettings())
     val settings: StateFlow<SoundSettings> = _settings.asStateFlow()
@@ -48,7 +55,7 @@ class PlayerSound(private val context: Context) {
     fun update(change: (SoundSettings) -> SoundSettings) {
         val next = change(_settings.value)
         if (next.voice != VoiceMode.OFF) {
-            if (_voice.value == Voice.TOO_SLOW) _voice.value = Voice.READY
+            if (_voice.value == Voice.TOO_SLOW || _voice.value == Voice.DOWNLOAD_FAILED) _voice.value = Voice.READY
             model.prepare()
         }
         _settings.value = next
@@ -118,6 +125,8 @@ class PlayerSound(private val context: Context) {
         private val input = ByteBuffer.allocateDirect(SoundEngine.MODEL_BINS * 2 * 4).order(ByteOrder.nativeOrder())
         private val output = ByteBuffer.allocateDirect(SoundEngine.MODEL_BINS * 2 * 4).order(ByteOrder.nativeOrder())
 
+        private val modelFile = SpeechModelFile(context.filesDir)
+
         /** Son ölçüm aralığında işleme giden süre (ns), kare sayısı ve art arda yetişilemeyen aralıklar. */
         private var spent = 0L
         private var frames = 0
@@ -132,11 +141,13 @@ class PlayerSound(private val context: Context) {
                 loading = true
             }
             thread(name = "konusma-agi") {
+                val file = fetch()
+                if (file == null) {
+                    synchronized(lock) { loading = false }
+                    return@thread
+                }
                 val loaded = runCatching {
-                    val file = context.assets.openFd(ASSET)
-                    val mapped = file.use { fd ->
-                        FileInputStream(fd.fileDescriptor).use { it.channel.map(FileChannel.MapMode.READ_ONLY, fd.startOffset, fd.declaredLength) }
-                    }
+                    val mapped = FileInputStream(file).use { it.channel.map(FileChannel.MapMode.READ_ONLY, 0, file.length()) }
                     // 8 bitlik ağırlıklar niteliği bozuyor, 16 bitlik olanlar yavaş çekirdekte dört kat yavaş: 32 bit kalır.
                     Interpreter(mapped, Interpreter.Options().setNumThreads(1).setUseXNNPACK(true))
                 }.onFailure { Diagnostics.log("konuşma ağı açılamadı: ${it.javaClass.simpleName}", "oynatıcı") }.getOrNull()
@@ -146,6 +157,22 @@ class PlayerSound(private val context: Context) {
                     if (closed) loaded?.close() else interpreter = loaded
                     if (loaded == null) giveUp()
                 }
+            }
+        }
+
+        /** Modelin dosyası; ilk kullanımda iner. İndirilemezse durum bildirilir ve null döner. */
+        private fun fetch(): File? {
+            if (!modelFile.ready) {
+                _download.value = 0f
+                _voice.value = Voice.DOWNLOADING
+            }
+            return try {
+                modelFile.get { _download.value = it }.also { _voice.compareAndSet(Voice.DOWNLOADING, Voice.READY) }
+            } catch (e: IOException) {
+                Diagnostics.log("konuşma modeli indirilemedi: ${e.javaClass.simpleName}", "oynatıcı")
+                _voice.value = Voice.DOWNLOAD_FAILED
+                _settings.value = _settings.value.copy(voice = VoiceMode.OFF)
+                null
             }
         }
 
@@ -206,8 +233,6 @@ class PlayerSound(private val context: Context) {
     }
 
     private companion object {
-        const val ASSET = "ses/konusma.tflite"
-
         /** Bir kare 10 ms sestir; yük 2 saniyelik aralıklarla ölçülür. */
         const val FRAME_MS = 10
         const val WINDOW = 200

@@ -1450,4 +1450,28 @@
     <string name="hint_long_article">Bu yazıyı size sesli okuyabilirim.</string>
     <string name="hint_long_article_action">Dinle</string>
     <string name="hint_battery_saver">Pil azaldı, pil tasarrufu açıldı: hareketli resimler ve arka plandaki sekmeler yavaşlatıldı. Ayarlar › Veri ve depolama</string>
+
+    <!-- Son kapatılan sekmeler, geçmişin süresi, kısa video sınırı -->
+    <string name="closed_tabs">Son kapatılan sekmeler</string>
+    <string name="closed_tabs_now">az önce</string>
+    <string name="closed_tabs_clear">Temizle</string>
+    <plurals name="closed_tabs_count"><item quantity="one">%d sekme yeniden açılabilir</item><item quantity="other">%d sekme yeniden açılabilir</item></plurals>
+    <string name="settings_history_keep">Geçmişi sakla</string>
+    <string name="settings_history_keep_note">Daha eski ziyaretler ve kapatılan sekmeler kendiliğinden silinir. Yer imleriniz ve indirdikleriniz kalır.</string>
+    <string name="history_keep_always">Ben silene kadar</string>
+    <string name="history_keep_7">7 gün</string>
+    <string name="history_keep_30">30 gün</string>
+    <string name="history_keep_90">3 ay</string>
+    <string name="history_keep_year">1 yıl</string>
+    <string name="section_short_video">Kısa videolar</string>
+    <string name="settings_short_limit">Kısa video süresi</string>
+    <string name="settings_short_limit_note">Shorts, Reels, TikTok gibi durmadan akan videolarda geçen süre sayılır. Süre dolunca akış kapanır; isterseniz birkaç dakika daha ekleyebilirsiniz. Hangi videoları izlediğiniz kaydedilmez.</string>
+    <string name="short_limit_none">Sınır yok</string>
+    <string name="short_limit_minutes">Günde %d dakika</string>
+    <string name="short_limit_over">Bugünkü kısa video süreniz doldu</string>
+    <string name="short_limit_over_text">Kendinize günde %d dakika ayırmıştınız. Yarın yeniden başlar.</string>
+    <string name="short_limit_leave">Ana sayfaya dön</string>
+    <string name="short_limit_more">%d dakika daha</string>
+    <string name="player_voice_download">Konuşmayı ayıran model indiriliyor (9 MB, bir kez)… %%%1$d</string>
+    <string name="player_voice_download_failed">Model indirilemedi. İnternete bağlıyken yeniden deneyin.</string>
 </resources>

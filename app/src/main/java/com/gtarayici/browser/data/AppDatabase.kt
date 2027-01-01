@@ -98,8 +98,51 @@ interface HistoryDao {
     @Query("DELETE FROM history")
     suspend fun clearAll()
 
+    @Query("DELETE FROM history WHERE lastVisited < :time")
+    suspend fun deleteOlderThan(time: Long): Int
+
     @Query("SELECT * FROM history")
     suspend fun everything(): List<HistoryEntry>
+}
+
+/** Son kapatılan sekme (gizli sekmeler yazılmaz). */
+@Entity(tableName = "closed_tabs", indices = [Index(value = ["profileId", "closedAt"])])
+data class ClosedTab(
+    @PrimaryKey val tabId: String,
+    val profileId: String,
+    val url: String,
+    val title: String,
+    val closedAt: Long,
+)
+
+@Dao
+interface ClosedTabDao {
+    @Query("SELECT * FROM closed_tabs WHERE profileId = :profileId ORDER BY closedAt DESC")
+    fun recent(profileId: String): Flow<List<ClosedTab>>
+
+    @Upsert
+    suspend fun insert(tabs: List<ClosedTab>)
+
+    @Query(
+        "DELETE FROM closed_tabs WHERE profileId = :profileId AND tabId NOT IN " +
+            "(SELECT tabId FROM closed_tabs WHERE profileId = :profileId ORDER BY closedAt DESC LIMIT :keep)",
+    )
+    suspend fun trim(profileId: String, keep: Int)
+
+    @Query("DELETE FROM closed_tabs WHERE tabId IN (:ids)")
+    suspend fun deleteTabs(ids: List<String>)
+
+    @Query("DELETE FROM closed_tabs WHERE profileId = :profileId AND url = :url")
+    suspend fun deletePage(profileId: String, url: String)
+
+    @Query("DELETE FROM closed_tabs WHERE profileId = :profileId")
+    suspend fun clear(profileId: String)
+
+    @Query("DELETE FROM closed_tabs")
+    suspend fun clearAll()
+
+    @Query("DELETE FROM closed_tabs WHERE closedAt < :time")
+    suspend fun deleteOlderThan(time: Long)
 }
 
 @Dao
@@ -183,8 +226,8 @@ interface LoginDao {
 }
 
 @Database(
-    entities = [Profile::class, HistoryEntry::class, Bookmark::class, LoginRow::class],
-    version = 4,
+    entities = [Profile::class, HistoryEntry::class, Bookmark::class, LoginRow::class, ClosedTab::class],
+    version = 5,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -196,38 +239,19 @@ abstract class AppDatabase : RoomDatabase() {
 
     abstract fun logins(): LoginDao
 
+    abstract fun closedTabs(): ClosedTabDao
+
     companion object {
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "gtarayici.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(*MIGRATIONS)
                 .build()
 
-        /** v0.11: parola yöneticisi. */
-        val MIGRATION_3_4 = object : Migration(3, 4) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL(
-                    "CREATE TABLE IF NOT EXISTS `logins` (`guid` TEXT NOT NULL, `profileId` TEXT NOT NULL, `origin` TEXT NOT NULL, " +
-                        "`host` TEXT NOT NULL, `formActionOrigin` TEXT, `httpRealm` TEXT, `usernameField` TEXT NOT NULL, " +
-                        "`passwordField` TEXT NOT NULL, `username` TEXT NOT NULL, `password` TEXT NOT NULL, " +
-                        "`timesUsed` INTEGER NOT NULL, `timeCreated` INTEGER NOT NULL, `timeLastUsed` INTEGER NOT NULL, " +
-                        "`timePasswordChanged` INTEGER NOT NULL, PRIMARY KEY(`guid`))",
-                )
-                db.execSQL("CREATE INDEX IF NOT EXISTS `index_logins_profileId_host` ON `logins` (`profileId`, `host`)")
+        /** Her sürümden bir sonrakine geçiş; kullanıcının verisi korunur (bkz. Migrations.kt ve MigrationSqlTest). */
+        val MIGRATIONS: Array<Migration> = MIGRATION_SQL.map { (from, statements) ->
+            object : Migration(from, from + 1) {
+                override fun migrate(db: SupportSQLiteDatabase) = statements.forEach(db::execSQL)
             }
-        }
-
-        /** v0.7: yer imi klasörleri. */
-        val MIGRATION_2_3 = object : Migration(2, 3) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE `bookmarks` ADD COLUMN `folder` TEXT NOT NULL DEFAULT ''")
-            }
-        }
-
-        /** v0.1.x verileri varsayılan profile taşınır; hiçbir geçmiş veya yer imi kaybolmaz. */
-        val MIGRATION_1_2 = object : Migration(1, 2) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                MIGRATION_1_2_SQL.forEach(db::execSQL)
-            }
-        }
+        }.toTypedArray()
     }
 }

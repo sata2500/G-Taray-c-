@@ -34,28 +34,41 @@ telefondaki kazanç ölçülmedi. İlk ölçümde görünen +0,6 sn, sabit sıra
 
 ## Sıradaki öneriler (öncelik sırasıyla)
 
+1 (açılış), 3 (konuşma modeli) ve 7 (eski geçmiş) 0.65.0'da yapıldı; 2'den veritabanı geçişleri, kütüphane ve profil testleri de.
+
 | # | Öneri | Kazanç | İş | Not |
 |---|---|---|---|---|
-| 1 | Açılıştaki işleri ölçüp ertelemek (`GTarayiciApplication.onCreate`, profilin eşzamanlı okunması) | Daha hızlı açılış | Orta | Açılış profili bunu çözmüyor (yukarıdaki ölçüm). Önce izleme kaydıyla (Perfetto) sürenin nereye gittiği bulunmalı |
 | 2 | Testsiz paketlere test: data, library, profiles, qr, reader, thumbnails, translate, weather, webapp | Güncellemede bozulmayı önler | Orta | Önce veritabanı geçişleri |
-| 3 | Oynatıcının "konuşmayı öne çıkar" modelini isteyince indirmek | İndirme ~9 MB küçülür | Az | İlk kullanımda internet gerekir |
 | 4 | Tablet ve yatay ekran düzeni | Geniş ekranda iki sütun | Çok | Tablet kullanılacaksa |
 | 5 | Klavye kısayolları (Ctrl+T, Ctrl+L, Ctrl+F…) | Bluetooth klavye ve masaüstü kipi | Az | |
 | 6 | Bağımlılıklar için güvenlik uyarısı ve özet doğrulaması | Kötü niyetli güncellemeye karşı koruma | Az | Depo ayarı gerekir |
-| 7 | Eski geçmişi süreyle silme ayarı (ör. 1 yıl) | Gizlilik, küçük veritabanı | Az | Varsayılan kapalı olmalı |
 | 8 | Büyük dosyaları bölmek (`DownloadQueue` 1.070 satır vb.) | Bakım kolaylığı | Orta | Kullanıcı bir fark görmez |
 | 9 | İngilizce arayüz | Başkalarıyla paylaşma | Çok | Yalnızca istenirse |
 | 10 | LiteRT 2.x'e geçiş | Güncel kalmak | Orta | Konuşma ayırma yeniden sınanmalı |
 
 ## Yeni özellik fikirleri (0.53.0 incelemesi)
 
-1 (boş sekmeler) ve 2 (kullanılmayan sekmeler) 0.54.0'da yapıldı.
+1 (boş sekmeler) ve 2 (kullanılmayan sekmeler) 0.54.0'da, 3 (kısa video sınırı) 0.65.0'da yapıldı.
 
 | # | Fikir | Kazanç | İş |
 |---|---|---|---|
-| 3 | Kısa video izleme süresi ve günlük sınır (isteğe bağlı) | Dijital denge | Az |
 | 4 | Sayfadaki bir görselin yazısını kopyalama ve çevirme (cihazda) | Ekran görüntüsü almadan metin | Orta |
 | 5 | Sayfayı izle: fiyat ya da duyuru değişince bildirim | Elle yenilemeye gerek kalmaz | Orta |
 | 6 | Sayfayı çevrimdışı saklama (resimleriyle tek dosya) | İnternetsiz okuma | Orta |
 | 7 | Sayfada seçilen yere not ve vurgu | Araştırma, ders | Orta |
 | 8 | Uzun sayfanın cihazda özeti | Hızlı okuma | Çok; küçük modelin Türkçesi önce ölçülmeli |
+
+## 0.65.0 açılış ölçümü
+
+Gerçek telefon (Android 15), soğuk açılış, `am start -W` TotalTime, 16'şar açılış, peş peşe iki sürüm: 0.64.0 ortası ~710 ms
+(632–1.062), 0.65.0 ~600 ms (568–681). Ana iş parçacığını bekletenler (Perfetto): etkin profilin eşzamanlı okunması 10–13 ms,
+VPN hazırlığı 11–14 ms, iki ağ dinleyicisinin aynı anda kaydı 16–26 ms, yazı motorunun ilk kurulumu (ICU) 20–28 ms,
+WorkManager'ın kendiliğinden başlaması 4 ms. Hepsi arka plana alındı ya da ihtiyaç anına bırakıldı.
+
+**Akıcılık** (aynı telefon, 60 Hz, `dumpsys gfxinfo`, dört aç-kapa): ana sayfada menü 61 → 23 takılan kare (%15 → %8),
+sekmeler 57 → 15 (%25 → %9), ikişer ölçümün ortalaması;
+haber akışını kaydırma %1. Aynı koşulda Chrome'un menüsü %14. Neden: düğmedeki dalga efekti ile açılma hareketi, arkadaki ana sayfayı
+(haber görselleri dahil) her karede baştan çizdiriyordu. Hareket sürerken iki sayfa da bir kez çizilip doku olarak taşınır
+(`CompositingStrategy.Offscreen`); menü ve sekme düğmelerinde dalga efekti yoktur.
+
+**Arka plan**: site açıkken uygulama arkaya alındıktan 20 sn sonra 60 sn boyunca altı sürecin toplam işlemci kullanımı 0,00 sn.

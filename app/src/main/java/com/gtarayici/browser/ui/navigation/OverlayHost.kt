@@ -35,6 +35,7 @@ import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
@@ -151,6 +152,8 @@ fun <T> OverlayHost(
             translationX = (if (edge == BackEventCompat.EDGE_RIGHT) -1f else 1f) * p * 32.dp.toPx()
             shape = RoundedCornerShape(28.dp * p)
             clip = p > 0f
+            // Hareket sürerken sayfa bir kez çizilip resim olarak taşınır; her karede bütün kartlar yeniden çizilmez.
+            compositingStrategy = if (p > 0f || transition.isRunning) CompositingStrategy.Offscreen else CompositingStrategy.Auto
         }
         if (fullBleed(page)) {
             Box(Modifier.fillMaxSize().then(dragged)) { states.SaveableStateProvider(page as Any) { content(page) } }

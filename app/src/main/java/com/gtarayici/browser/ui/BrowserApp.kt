@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.gtarayici.browser.ui.navigation.OverlayHost
 import com.gtarayici.browser.ui.feedback.MessageHost
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
@@ -374,7 +375,24 @@ fun BrowserApp(
                         // Yüzen cam çubuk ana sayfanın üstünde durur: duvar kâğıdı çubuğun arkasına kadar uzanır.
                         // Haber görselleri (24 MB'a kadar) site gezilirken bellekte durmaz.
                         androidx.compose.runtime.DisposableEffect(Unit) { onDispose { components.feedImages.trimMemory() } }
-                        Box {
+                        val busy = controller.menuOpen || controller.overlay != Overlay.NONE
+                        var frozen by remember { mutableStateOf(false) }
+                        // Kapanış hareketi bitene kadar da öyle kalır.
+                        LaunchedEffect(busy) {
+                            if (!busy) kotlinx.coroutines.delay(HOME_THAW_MS)
+                            frozen = busy
+                        }
+                        Box(
+                            // Üstünde menü ya da sayfa açılırken ana sayfa durağandır: bir kez çizilip saklanır, yoksa bütün
+                            // kartlar ve haber görselleri hareketin her karesinde yeniden çiziliyordu.
+                            Modifier.graphicsLayer {
+                                compositingStrategy = if (busy || frozen) {
+                                    androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+                                } else {
+                                    androidx.compose.ui.graphics.CompositingStrategy.Auto
+                                }
+                            },
+                        ) {
                             HomeScreen(
                                 private = private,
                                 bottomInset = if (floatingBars) with(LocalDensity.current) { toolbarHeight.toDp() } else 0.dp,
@@ -400,6 +418,22 @@ fun BrowserApp(
                         com.gtarayici.browser.ui.components.CrashedTabNotice(
                             onRestore = { selectedTabId?.let { components.sessionUseCases.crashRecovery.invoke(listOf(it)) } },
                         )
+                    }
+                    // Kısa videolar için konan günlük süre dolduysa akış kapanır.
+                    val shortLimit by components.settings.shortVideoLimit.collectAsState()
+                    if (shortLimit > 0 && dynamic.feed && !pictureInPicture) {
+                        val over by components.shortVideoLimit.over.collectAsState(initial = false)
+                        if (over) {
+                            com.gtarayici.browser.ui.components.ShortVideoNotice(
+                                shortLimit,
+                                playing = components.store.observe { state ->
+                                    state.selectedTab?.mediaSessionState
+                                        ?.takeIf { it.playbackState == mozilla.components.concept.engine.mediasession.MediaSession.PlaybackState.PLAYING }?.controller
+                                }.value,
+                                onMore = components.shortVideoLimit::more,
+                                onLeave = { controller.goHome() },
+                            )
+                        }
                     }
                     // Tor bağlanmadan gizli sayfa açılmaz; bu sırada boş sayfa yerine durum görünür.
                     val torHeld = selectedTabId in torWaiting
@@ -544,3 +578,6 @@ fun BrowserApp(
 
 /** Yüzen eylem düğmesi (AddFab) olan tam ekran sayfalar. */
 private val PAGES_WITH_FAB = setOf(Overlay.TABS, Overlay.VPN, Overlay.PROFILES)
+
+/** Kapanan sayfanın hareketi bu sürede biter. */
+private const val HOME_THAW_MS = 500L

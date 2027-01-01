@@ -17,6 +17,7 @@ import androidx.compose.material.icons.rounded.ClearAll
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.Tab
 import androidx.compose.material.icons.rounded.Timer
@@ -93,6 +94,8 @@ fun TabsScreen(
     onNewTab: (private: Boolean) -> Unit,
     onNewTabInGroup: (groupId: String) -> Unit,
     onBack: () -> Unit,
+    /** Son kapatılanlardan seçilen sayfayı yeni sekmede açar. */
+    onReopen: (String) -> Unit = {},
     /** Gizli sekmeler kilitliyse bölümün içeriği (sayı, önizleme, adlar) gösterilmez. */
     privateLocked: Boolean = false,
     onUnlockPrivate: () -> Unit = {},
@@ -119,6 +122,9 @@ fun TabsScreen(
     var picked by remember { mutableStateOf<Set<String>?>(null) }
     var groupPicked by remember { mutableStateOf(false) }
     var overflow by remember { mutableStateOf(false) }
+    val closedTabs by com.gtarayici.browser.ui.components.rememberClosedTabs()
+    var showClosed by remember { mutableStateOf(false) }
+    val canReopen = !showPrivate && !closedTabs.isNullOrEmpty()
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     var revealGroup by remember { mutableStateOf<String?>(null) }
     androidx.activity.compose.BackHandler(enabled = picked != null || searching) {
@@ -166,9 +172,17 @@ fun TabsScreen(
                     AddFab(stringResource(if (showPrivate) R.string.menu_new_private_tab else R.string.menu_new_tab)) {
                         onNewTab(showPrivate)
                     }
-                    if (visible.isNotEmpty()) Box {
+                    if (visible.isNotEmpty() || canReopen) Box {
                         RoundKey(Icons.Rounded.MoreVert, stringResource(R.string.action_menu)) { overflow = true }
                         DropdownMenu(expanded = overflow, onDismissRequest = { overflow = false }) {
+                        if (canReopen) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.closed_tabs)) },
+                                leadingIcon = { Icon(Icons.Rounded.Restore, null) },
+                                onClick = { overflow = false; showClosed = true },
+                            )
+                        }
+                        if (visible.isNotEmpty()) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.tabs_select)) },
                             leadingIcon = { Icon(Icons.Rounded.Checklist, null) },
@@ -186,6 +200,7 @@ fun TabsScreen(
                             leadingIcon = { Icon(Icons.Rounded.ClearAll, null) },
                             onClick = { overflow = false; onCloseAll(showPrivate) },
                         )
+                        }
                     }
                     }
                 }
@@ -193,6 +208,7 @@ fun TabsScreen(
         },
         floatingActionButtonPosition = androidx.compose.material3.FabPosition.Center,
     ) { modifier ->
+        if (showClosed) com.gtarayici.browser.ui.components.ClosedTabsSheet(onOpen = onReopen, onDismiss = { showClosed = false })
         Column(modifier) {
             // Normal / gizli sekmeler: cam zemin üstünde iki bölümlü seçici.
             SegmentedSwitch(

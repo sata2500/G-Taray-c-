@@ -21,3 +21,31 @@ internal val MIGRATION_1_2_SQL = listOf(
     "ALTER TABLE `bookmarks_new` RENAME TO `bookmarks`",
     "CREATE UNIQUE INDEX IF NOT EXISTS `index_bookmarks_profileId_url` ON `bookmarks` (`profileId`, `url`)",
 )
+
+/** v2 → v3: yer imi klasörleri. */
+internal val MIGRATION_2_3_SQL = listOf("ALTER TABLE `bookmarks` ADD COLUMN `folder` TEXT NOT NULL DEFAULT ''")
+
+/** v3 → v4: parola yöneticisi. */
+internal val MIGRATION_3_4_SQL = listOf(
+    "CREATE TABLE IF NOT EXISTS `logins` (`guid` TEXT NOT NULL, `profileId` TEXT NOT NULL, `origin` TEXT NOT NULL, " +
+        "`host` TEXT NOT NULL, `formActionOrigin` TEXT, `httpRealm` TEXT, `usernameField` TEXT NOT NULL, " +
+        "`passwordField` TEXT NOT NULL, `username` TEXT NOT NULL, `password` TEXT NOT NULL, " +
+        "`timesUsed` INTEGER NOT NULL, `timeCreated` INTEGER NOT NULL, `timeLastUsed` INTEGER NOT NULL, " +
+        "`timePasswordChanged` INTEGER NOT NULL, PRIMARY KEY(`guid`))",
+    "CREATE INDEX IF NOT EXISTS `index_logins_profileId_host` ON `logins` (`profileId`, `host`)",
+)
+
+/** v4 → v5: son kapatılan sekmeler. */
+internal val MIGRATION_4_5_SQL = listOf(
+    "CREATE TABLE IF NOT EXISTS `closed_tabs` (`tabId` TEXT NOT NULL, `profileId` TEXT NOT NULL, `url` TEXT NOT NULL, " +
+        "`title` TEXT NOT NULL, `closedAt` INTEGER NOT NULL, PRIMARY KEY(`tabId`))",
+    "CREATE INDEX IF NOT EXISTS `index_closed_tabs_profileId_closedAt` ON `closed_tabs` (`profileId`, `closedAt`)",
+)
+
+/** Başlangıç sürümü → o sürümden bir sonrakine geçişin komutları. */
+internal val MIGRATION_SQL: Map<Int, List<String>> = mapOf(
+    1 to MIGRATION_1_2_SQL,
+    2 to MIGRATION_2_3_SQL,
+    3 to MIGRATION_3_4_SQL,
+    4 to MIGRATION_4_5_SQL,
+)

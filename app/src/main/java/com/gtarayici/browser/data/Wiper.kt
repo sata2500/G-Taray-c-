@@ -50,7 +50,10 @@ object WipePlan {
 class Wiper(
     private val context: Context,
     private val engine: Engine,
-    private val history: HistoryDao,
+    /** Geçmişi ve son kapatılan sekmeleri siler. */
+    private val clearHistory: suspend () -> Unit,
+    /** Geçmişteki adresler. */
+    private val visited: suspend () -> List<String>,
     /** Açık sekmelerin adresleri. */
     private val openUrls: () -> List<String>,
     private val closeTabs: () -> Unit,
@@ -71,11 +74,11 @@ class Wiper(
         val hosts = if (keep.isEmpty()) {
             emptyList()
         } else {
-            val visited = withContext(Dispatchers.IO) { history.everything().map { SavedPages.siteOf(it.url) } }
-            WipePlan.targets(visited + openUrls().map(SavedPages::siteOf) + cookieHosts(), keep)
+            val seen = withContext(Dispatchers.IO) { visited().map(SavedPages::siteOf) }
+            WipePlan.targets(seen + openUrls().map(SavedPages::siteOf) + cookieHosts(), keep)
         }
         closeTabs()
-        withContext(Dispatchers.IO) { history.clearAll() }
+        withContext(Dispatchers.IO) { clearHistory() }
         if (keep.isEmpty()) {
             clear(BrowsingData.all(), null)
         } else {

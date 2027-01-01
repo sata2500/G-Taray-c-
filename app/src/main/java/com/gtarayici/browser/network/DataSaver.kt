@@ -82,26 +82,28 @@ class DataSaver(
     /** Veri tasarrufu şu an uygulanıyor mu (ayar + bağlantı). */
     val active: StateFlow<Boolean> = _active.asStateFlow()
 
-    fun start() {
-        val connectivity = context.getSystemService(ConnectivityManager::class.java)
-        if (connectivity != null) {
-            runCatching {
-                connectivity.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
-                    override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
-                        _link.value = LinkInfo(
-                            metered = !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),
-                            downstreamKbps = capabilities.linkDownstreamBandwidthKbps,
-                            systemSaver = connectivity.restrictBackgroundStatus ==
-                                ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED,
-                        )
-                    }
+    private fun watchLink() {
+        val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return
+        runCatching {
+            connectivity.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+                override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                    _link.value = LinkInfo(
+                        metered = !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),
+                        downstreamKbps = capabilities.linkDownstreamBandwidthKbps,
+                        systemSaver = connectivity.restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED,
+                    )
+                }
 
-                    override fun onLost(network: Network) {
-                        _link.value = null
-                    }
-                }, Handler(Looper.getMainLooper()))
-            }
+                override fun onLost(network: Network) {
+                    _link.value = null
+                }
+            }, Handler(Looper.getMainLooper()))
         }
+    }
+
+    fun start() {
+        // Sistem çağrısı; açılışta ana iş parçacığını bekletmez.
+        scope.launch(Dispatchers.Default) { watchLink() }
         scope.launch {
             combine(settings.dataSaver, settings.dataSaverBlockImages, _link) { mode, images, link ->
                 DataSaverPolicy.active(mode, link) to images
