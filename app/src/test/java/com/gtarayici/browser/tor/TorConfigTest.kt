@@ -59,6 +59,20 @@ class ProxyRouterTest {
     private fun apply() = router.onApplied(router.helper.value)
 
     @Test
+    fun `tunel varken onceden baglanma kapali`() {
+        val name = "network.http.speculative-parallel-limit"
+        val seen = mutableListOf<Any?>()
+        fun step(change: () -> Unit) { change(); seen += prefs[name] }
+        step { router.vpn(1080, privateOnly = true) }
+        step { router.vpn(null, false) }
+        step { router.vpn(1080, privateOnly = false) }
+        step { router.vpn(null, false) }
+        step { router.tor(dead) }
+        step { router.tor(null) }
+        assertEquals(listOf<Any?>(0, null, 0, null, 0, null), seen)
+    }
+
+    @Test
     fun `VPN tek basina`() {
         router.vpn(1080, privateOnly = false)
         assertEquals(1080, prefs["network.proxy.socks_port"])

@@ -80,6 +80,7 @@ class ProxyRouter(private val setPref: (String, Any) -> Unit, private val clearP
 
     private var lastGlobal: Int? = UNSET
     private var lastStrict: Boolean? = null
+    private var lastQuiet: Boolean? = null
 
     private fun applyPrefs() {
         val wanted = _helper.value
@@ -108,23 +109,28 @@ class ProxyRouter(private val setPref: (String, Any) -> Unit, private val clearP
             // İlk çağrıda da temizlenir: uygulama Tor açıkken kapanmışsa değerler Gecko profilinde kalır.
             else TOR_PREFS.keys.forEach(clearPref)
         }
+        // Önceden bağlanma sayfaları belirgin hızlandırır ama hangi sekmeden istendiği kesin bilinmez: VPN ya da Tor
+        // kullanılırken tümüyle kapalıdır, hiçbir bağlantı tünelin dışından kurulamaz.
+        val quiet = wanted.strict || wanted.private != null || vpnPort != null
+        if (quiet != lastQuiet) {
+            lastQuiet = quiet
+            if (quiet) setPref(PRECONNECT, 0) else clearPref(PRECONNECT)
+        }
     }
 
     companion object {
         /** Kimsenin dinlemediği kapı: buraya giden istek başarısız olur, doğrudan internete düşmez. */
         const val DEAD_PORT = 9
         private const val UNSET = -1
+        private const val PRECONNECT = "network.http.speculative-parallel-limit"
 
         val TOR_PREFS: Map<String, Any> = mapOf(
             "network.dns.blockDotOnion" to false,
             "network.proxy.failover_direct" to false,
             // Gecko telefonun kendi adresini (localhost) vekile hiç sormaz: Tor'daki site yerel hizmetleri yoklayabilirdi.
             "network.proxy.allow_hijacking_localhost" to true,
-            "network.dns.disablePrefetch" to true,
-            "network.dns.disablePrefetchFromHTTPS" to true,
             "network.dns.upgrade_with_https_rr" to false,
             "network.dns.use_https_rr_as_altsvc" to false,
-            "network.http.speculative-parallel-limit" to 0,
             "security.OCSP.enabled" to 0,
         )
     }

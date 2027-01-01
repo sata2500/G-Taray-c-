@@ -53,6 +53,9 @@ function patch(file, from, to) {
   if (text.split(from).length !== 2) throw new Error(`Yama yeri bulunamadı: ${file}: ${from.slice(0, 60)}`);
   writeFileSync(path, text.replace(from, () => to));
 }
+// Önceden bağlanmayı uygulama yönetir (bkz. tor/ProxyRouter.kt). uBlock kapatınca her yeni sunucuya bağlantı geç kuruluyordu;
+// engellenen sunuculara önceden bağlanma isteği de ağ süzgecinden geçer ve durdurulur.
+patch("js/background.js", "    prefetchingDisabled: true,\n", "    prefetchingDisabled: false,\n");
 // İlk kurulumda listeler derlenirken (birkaç saniye) sayfalar bekletilmez.
 patch("js/start.js", "    if ( thisVersionInt === lastVersionInt ) { return; }\n",
   "    if ( lastVersionInt === 0 ) { vAPI.net.unsuspend({ discard: true, clear: false }); µb.openGate(false); }\n" +

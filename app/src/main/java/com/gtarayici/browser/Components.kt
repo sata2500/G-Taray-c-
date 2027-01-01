@@ -541,8 +541,30 @@ class Components(private val context: Context) {
         GeckoPrefs.set("dom.ipc.processPrelaunch.enabled", false)
         GeckoPrefs.set("browser.cache.memory.capacity", 4096)
         GeckoPrefs.set("browser.sessionhistory.max_total_viewers", 2)
+        // Motor, izleyici sandığı ortak dosyaları (Google Fonts, Cloudflare'deki JS/CSS) saniyelerce geciktiriyordu;
+        // gizlilik yararı yok, Mozilla da Firefox'ta kapattı (bug 2008101). Engelleme Reflex'in işidir, etkilenmez.
+        GeckoPrefs.set("privacy.annotate_channels.strict_list.enabled", false)
+        GeckoPrefs.set("privacy.annotate_channels.strict_list.pbmode.enabled", false)
+        // Bağlantıların site adları ve "sonra lazım olabilir" dosyaları önceden sorulmaz/indirilmez (gizlilik, veri, pil).
+        // Sayfanın istediği sunuculara önceden bağlanma ise açıktır (bkz. ProxyRouter).
+        GeckoPrefs.set("network.dns.disablePrefetch", true)
+        GeckoPrefs.set("network.dns.disablePrefetchFromHTTPS", true)
+        GeckoPrefs.set("network.prefetch-next", false)
+        applyTileSize()
         // Cihaz üzerinde sayfa çevirisi.
         GeckoPrefs.set("browser.translations.enable", true)
+    }
+
+    /**
+     * Motor sayfayı 1024x512'lik karolarla çizer; 1080 piksellik telefonda kalan 56 piksel için ikinci bir karo sütunu
+     * tutuyordu. Karo ekranın genişliğine göre seçilir (ölçüm: çizim sürecinde 20-45 MB az, kaydırma aynı). Motor değeri
+     * ekranı kurarken okur; burada ondan önce yazılır.
+     */
+    private fun applyTileSize() {
+        val screen = android.content.res.Resources.getSystem().displayMetrics
+        val size = com.gtarayici.browser.engine.TileSize.forScreen(screen.widthPixels, screen.heightPixels)
+        GeckoPrefs.set("gfx.webrender.picture-tile-width", size.width)
+        GeckoPrefs.set("gfx.webrender.picture-tile-height", size.height)
     }
 
     private fun applyDns(target: mozilla.components.concept.engine.Settings) {

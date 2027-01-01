@@ -117,6 +117,8 @@ function siteOf(info) {
 }
 
 function onProxyRequest(info) {
+  // Önceden bağlanmanın hangi sekmeden istendiği kesin değildir: tünel kullanılırken hiç yapılmaz.
+  if (info.type === "speculative") return socks(DEAD_PORT);
   if (info.incognito) {
     if (route.port === null) return route.strict ? socks(DEAD_PORT) : { type: "direct" };
     if (!route.strict) return socks(route.port);
