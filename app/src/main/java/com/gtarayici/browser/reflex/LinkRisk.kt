@@ -23,6 +23,9 @@ data class LinkRisk(val reason: Reason, /** Taklit edilen site. */ val brand: St
 
         /** turkiye.gov.tr.giris.xyz: bilinen adres başka bir sitenin alt alanı olarak kullanılmış. */
         BORROWED_NAME,
+
+        /** Oltalama ya da zararlı yazılım yaydığı bildirilmiş site (bkz. DangerList). */
+        LISTED,
     }
 
     companion object {
@@ -131,6 +134,9 @@ data class FileRisk(val kind: Kind, val severe: Boolean) {
         /** Şifresiz bağlantıdan ya da çıplak IP adresinden gelen uygulama. */
         UNSAFE_SOURCE,
 
+        /** Zararlı yazılım yaydığı bildirilmiş siteden gelen dosya. */
+        LISTED_SOURCE,
+
         /** Bilgisayarda çalışan program. */
         PROGRAM,
     }
@@ -143,7 +149,9 @@ data class FileRisk(val kind: Kind, val severe: Boolean) {
         )
         private const val APK_MIME = "application/vnd.android.package-archive"
 
-        fun of(fileName: String, mime: String?, url: String): FileRisk? {
+        /** [listed]: dosyanın geldiği site zararlı siteler listesindeyse dosyanın türüne bakılmaz. */
+        fun of(fileName: String, mime: String?, url: String, listed: Boolean = false): FileRisk? {
+            if (listed) return FileRisk(Kind.LISTED_SOURCE, true)
             val parts = fileName.trim().lowercase().split('.').map(String::trim)
             val ext = parts.last().takeIf { parts.size > 1 }.orEmpty()
             val before = parts.getOrNull(parts.size - 2).orEmpty()

@@ -1,5 +1,6 @@
 package com.gtarayici.browser.data
 
+import com.gtarayici.browser.engine.PageLimits
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -35,7 +36,7 @@ class HistoryRecorder(
                         .mapNotNull { tab ->
                             val profileId = profileIdFor(tab.contextId) ?: return@mapNotNull null
                             // Çevrilmiş sayfanın başlığı da çevrilir; geçmişe sayfanın özgün başlığı kalsın.
-                            val title = if (tab.translationsState.isTranslated) "" else tab.content.title
+                            val title = if (tab.translationsState.isTranslated) "" else PageLimits.cut(tab.content.title, PageLimits.TITLE)
                             Visit(tab.id, profileId, tab.content.url, title)
                         }
                         .filter { isRecordable(it.url) && !isFailed(it.url) }
@@ -78,5 +79,5 @@ class HistoryRecorder(
     }
 
     private fun isRecordable(url: String): Boolean =
-        url.startsWith("http://") || url.startsWith("https://")
+        (url.startsWith("http://") || url.startsWith("https://")) && url.length <= PageLimits.URL
 }

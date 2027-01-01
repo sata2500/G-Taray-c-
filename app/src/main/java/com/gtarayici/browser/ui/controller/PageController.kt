@@ -4,6 +4,7 @@ import androidx.core.content.edit
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import com.gtarayici.browser.sites.switchDesktop
 import com.gtarayici.browser.R
 import com.gtarayici.browser.data.Bookmark
 import com.gtarayici.browser.search.UrlInput
@@ -76,9 +77,7 @@ class PageController(private val ctx: ControllerContext, private val tabs: TabAc
     override fun toggleDesktopMode() {
         val tab = ctx.selectedTab ?: return
         val enable = !tab.content.desktopMode
-        // Seçim siteye kaydedilir: bu siteye sonra (başka sekmede de) masaüstü görünümüyle girilir.
-        components.siteSettings.setDesktop(tab.content.url, enable)
-        components.sessionUseCases.requestDesktopSite(enable, tab.id)
+        components.switchDesktop(tab.id, tab.content.url, enable)
         ctx.ui.menuOpen = false
     }
 

@@ -46,6 +46,8 @@ import androidx.compose.ui.unit.dp
 import com.gtarayici.browser.R
 import com.gtarayici.browser.components
 import com.gtarayici.browser.links.ExternalApps
+import com.gtarayici.browser.reflex.ApkFacts
+import com.gtarayici.browser.reflex.ApkVerdict
 import com.gtarayici.browser.reflex.FileRisk
 import com.gtarayici.browser.reflex.LinkRisk
 import com.gtarayici.browser.reflex.ReflexGuard
@@ -177,6 +179,7 @@ private fun LinkWarningSheet(warning: ReflexGuard.Warning, onBack: () -> Unit, o
                 LinkRisk.Reason.MIXED_LETTERS -> stringResource(R.string.reflex_risk_mixed)
                 LinkRisk.Reason.LOOKALIKE -> stringResource(R.string.reflex_risk_lookalike, brand)
                 LinkRisk.Reason.BORROWED_NAME -> stringResource(R.string.reflex_risk_borrowed, brand)
+                LinkRisk.Reason.LISTED -> stringResource(R.string.reflex_risk_listed)
             },
         )
         Text(stringResource(R.string.reflex_warning_question), style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
@@ -187,11 +190,60 @@ private fun LinkWarningSheet(warning: ReflexGuard.Warning, onBack: () -> Unit, o
     }
 }
 
+/** Uygulama dosyası kurulmadan önce: kimin uygulaması, neleri isteyecek. */
+@Composable
+fun ApkCheckSheet(facts: ApkFacts?, verdict: ApkVerdict, onInstall: () -> Unit, onDismiss: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val danger = verdict.level == ApkVerdict.Level.DANGER
+    QuestionSheet(
+        if (danger) Icons.Rounded.GppMaybe else Icons.Rounded.Android,
+        stringResource(
+            when (verdict.level) {
+                ApkVerdict.Level.DANGER -> R.string.apk_danger
+                ApkVerdict.Level.CAREFUL -> R.string.apk_careful
+                ApkVerdict.Level.CALM -> R.string.apk_calm
+            },
+        ),
+        onDismiss = onDismiss,
+        iconContainer = if (danger) colors.errorContainer else colors.primaryContainer,
+        iconContent = if (danger) colors.onErrorContainer else colors.onPrimaryContainer,
+    ) {
+        facts?.let { AddressPill("${it.name}\n${it.packageName}") }
+        verdict.findings.forEach { finding ->
+            Body(
+                "• " + stringResource(
+                    when (finding) {
+                        ApkVerdict.Finding.OTHER_OWNER -> R.string.apk_other_owner
+                        ApkVerdict.Finding.FAKE_NAME -> R.string.apk_fake_name
+                        ApkVerdict.Finding.CONTROL -> R.string.apk_control
+                        ApkVerdict.Finding.DEVICE_ADMIN -> R.string.apk_admin
+                        ApkVerdict.Finding.READ_NOTIFICATIONS -> R.string.apk_notifications
+                        ApkVerdict.Finding.SMS -> R.string.apk_sms
+                        ApkVerdict.Finding.CALLS -> R.string.apk_calls
+                        ApkVerdict.Finding.OVERLAY -> R.string.apk_overlay
+                        ApkVerdict.Finding.INSTALLER -> R.string.apk_installer
+                        ApkVerdict.Finding.UNREADABLE -> R.string.apk_unreadable
+                    },
+                ),
+            )
+        }
+        if (verdict.findings.isEmpty()) Body(stringResource(R.string.apk_nothing))
+        if (danger) {
+            Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.apk_cancel)) }
+            TextButton(onClick = onInstall, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.apk_anyway), color = colors.error) }
+        } else {
+            Button(onClick = onInstall, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.apk_install)) }
+            TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.action_cancel)) }
+        }
+    }
+}
+
 /** İndirme penceresinde: dosya bir uygulama ya da programsa ne olduğu ve neye dikkat edileceği. */
 @Composable
 fun FileRiskNotice(fileName: String, mime: String?, url: String) {
-    val enabled by LocalContext.current.components.settings.linkGuard.collectAsState()
-    val risk = remember(fileName, mime, url) { FileRisk.of(fileName, mime, url) } ?: return
+    val components = LocalContext.current.components
+    val enabled by components.settings.linkGuard.collectAsState()
+    val risk = remember(fileName, mime, url) { FileRisk.of(fileName, mime, url, components.dangerList.contains(UrlInput.host(url))) } ?: return
     if (!enabled) return
     val colors = MaterialTheme.colorScheme
     Surface(
@@ -213,6 +265,7 @@ fun FileRiskNotice(fileName: String, mime: String?, url: String) {
                             FileRisk.Kind.APP -> R.string.reflex_file_app
                             FileRisk.Kind.DISGUISED -> R.string.reflex_file_disguised
                             FileRisk.Kind.UNSAFE_SOURCE -> R.string.reflex_file_unsafe
+                            FileRisk.Kind.LISTED_SOURCE -> R.string.reflex_file_listed
                             FileRisk.Kind.PROGRAM -> R.string.reflex_file_program
                         },
                         UrlInput.host(url),

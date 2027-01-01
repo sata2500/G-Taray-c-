@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import mozilla.components.browser.state.selector.findTabOrCustomTab
 import mozilla.components.browser.state.selector.selectedTab
 import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.concept.engine.Engine
@@ -50,6 +51,63 @@ object MusicSites {
     fun contains(host: String): Boolean = HOSTS.any { host == it || host.endsWith(".$it") }
 }
 
+/**
+ * Masaüstü görünümünün siteleri. Görünüm değişince site çoğu zaman başka bir adrese geçer (m.youtube.com → youtube.com);
+ * ikisi ayrı tutulsaydı, kapatma öbür adresin kaydını silmez ve sayfa yeniden masaüstüne dönerdi.
+ */
+object DesktopSites {
+    private val MOBILE = setOf("m", "mobile", "mobil", "touch")
+
+    /** Mobil adresin asıl adresi: "m.youtube.com" → "youtube.com", "tr.m.wikipedia.org" → "tr.wikipedia.org". */
+    fun base(host: String): String {
+        val parts = host.split('.')
+        val at = parts.indexOfFirst { it in MOBILE }
+        return if (at in 0..1 && parts.size - at >= 3) parts.filterIndexed { i, _ -> i != at }.joinToString(".") else host
+    }
+
+    fun isOn(sites: Map<String, SitePrefs>, host: String): Boolean =
+        base(host).let { base -> sites.any { (site, prefs) -> prefs.desktop && base(site) == base } }
+
+    /** Açma asıl adrese yazılır; kapatma sitenin bütün adreslerindeki kaydı siler. */
+    fun set(sites: Map<String, SitePrefs>, host: String, on: Boolean): Map<String, SitePrefs> {
+        val base = base(host)
+        val cleared = sites.mapValues { (site, prefs) -> if (base(site) == base) prefs.copy(desktop = false) else prefs }
+        val all = if (on) cleared + (base to (cleared[base] ?: SitePrefs()).copy(desktop = true)) else cleared
+        return all.filterValues { !it.isDefault }
+    }
+}
+
+/**
+ * YouTube "masaüstü" seçimini kendi çerezinde de saklar: tarayıcı mobile dönse bile masaüstü sayfasını vermeyi sürdürür.
+ * Seçimi, kendi sayfasındaki "Mobil" ve "Masaüstü" bağlantılarının kullandığı adres değiştirir. Başka sitede null.
+ */
+internal object YouTubeMobile {
+    private val HOST = Regex("^https://(www\\.|m\\.)?youtube\\.com(?=[/?#]|$)", RegexOption.IGNORE_CASE)
+    private val OWN = setOf("app", "persist_app", "noapp", "desktop_uri")
+
+    fun address(url: String, desktop: Boolean): String? {
+        val host = HOST.find(url) ?: return null
+        val rest = url.substring(host.range.last + 1).substringBefore('#')
+        val kept = rest.substringAfter('?', "").split('&').filter { it.isNotEmpty() && it.substringBefore('=') !in OWN }
+        // Mobil seçimi yalnızca mobil adres kaydeder; "www" yönlendirir ama eski seçim çerezde kalır.
+        return (if (desktop) "https://www.youtube.com" else "https://m.youtube.com") + rest.substringBefore('?').ifEmpty { "/" } + "?" + (kept + listOf(if (desktop) "app=desktop" else "app=m", "persist_app=1")).joinToString("&")
+    }
+}
+
+/** Masaüstü görünümünü açar ya da kapatır; seçim siteye kaydedilir (bu siteye sonra başka sekmede de öyle girilir). */
+fun com.gtarayici.browser.Components.switchDesktop(tabId: String, url: String, on: Boolean) {
+    siteSettings.setDesktop(url, on)
+    val address = YouTubeMobile.address(url, on)
+    val session = store.state.findTabOrCustomTab(tabId)?.engineState?.engineSession
+    if (address == null || session == null) {
+        sessionUseCases.requestDesktopSite(on, tabId)
+    } else {
+        // Motorun kendi yenilemesi bu adresin önüne geçerdi: görünüm yenilemeden değişir, sayfa bir kez açılır.
+        session.toggleDesktopMode(on, reload = false)
+        session.loadUrl(address)
+    }
+}
+
 /** Yazı boyutu adımları ve sınırları (saf, test edilebilir). */
 object TextZoom {
     const val MIN = 50
@@ -76,7 +134,15 @@ class SiteSettings(context: Context) {
 
     fun setZoom(url: String, percent: Int?) = update(url) { it.copy(zoom = percent) }
 
-    fun setDesktop(url: String, on: Boolean) = update(url) { it.copy(desktop = on) }
+    /** Masaüstü görünümü sitenin mobil ve asıl adresinde ortaktır (m.youtube.com ile youtube.com). */
+    fun desktop(url: String): Boolean = DesktopSites.isOn(_sites.value, key(url))
+
+    fun setDesktop(url: String, on: Boolean) {
+        val host = key(url)
+        if (host.isEmpty()) return
+        _sites.value = DesktopSites.set(_sites.value, host, on)
+        save()
+    }
 
     /** Bu sitede uygulamadan çıkınca küçük pencere açılsın mı (site ayarı yoksa müzik sitelerinde hayır). */
     fun pipAllowed(url: String): Boolean = get(url).pip ?: !MusicSites.contains(key(url))
@@ -192,7 +258,7 @@ class SiteSettingsApplier(
                 val (tabId, url, global) = info
                 val site = sites.get(url)
                 applyZoom(site.zoom ?: global)
-                if (tabId != null && site.desktop && !desktopNow && url.startsWith("http")) {
+                if (tabId != null && !desktopNow && sites.desktop(url) && url.startsWith("http")) {
                     sessionUseCases.requestDesktopSite(true, tabId)
                 }
             }

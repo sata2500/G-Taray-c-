@@ -54,6 +54,15 @@ internal val MIGRATION_5_6_SQL = listOf(
     "CREATE INDEX IF NOT EXISTS `index_page_marks_profileId_page` ON `page_marks` (`profileId`, `page`)",
 )
 
+/** v6 → v7: sayfaların verdiği aşırı uzun başlık ve adresler (Android böyle satırı okuyamaz, uygulama çökerdi). */
+internal val MIGRATION_6_7_SQL = listOf(
+    "UPDATE `history` SET `title` = substr(`title`, 1, 300) WHERE length(`title`) > 300",
+    "DELETE FROM `history` WHERE length(`url`) > 8000",
+    "UPDATE `closed_tabs` SET `title` = substr(`title`, 1, 300) WHERE length(`title`) > 300",
+    "DELETE FROM `closed_tabs` WHERE length(`url`) > 8000",
+    "UPDATE `bookmarks` SET `title` = substr(`title`, 1, 300) WHERE length(`title`) > 300",
+)
+
 /** Başlangıç sürümü → o sürümden bir sonrakine geçişin komutları. */
 internal val MIGRATION_SQL: Map<Int, List<String>> = mapOf(
     1 to MIGRATION_1_2_SQL,
@@ -61,4 +70,5 @@ internal val MIGRATION_SQL: Map<Int, List<String>> = mapOf(
     3 to MIGRATION_3_4_SQL,
     4 to MIGRATION_4_5_SQL,
     5 to MIGRATION_5_6_SQL,
+    6 to MIGRATION_6_7_SQL,
 )

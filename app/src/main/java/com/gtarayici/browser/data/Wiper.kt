@@ -59,6 +59,8 @@ class Wiper(
     private val closeTabs: () -> Unit,
     /** Çerezi olan bütün siteler (yardımcı eklentiden). */
     private val cookieHosts: suspend () -> List<String>,
+    /** Sitelerin kapalıyken bildirim aboneliklerini iptal eder. */
+    private val forgetPush: () -> Unit,
 ) {
     private val prefs = context.getSharedPreferences("gtarayici_wipe", Context.MODE_PRIVATE)
     private val _protected = MutableStateFlow(prefs.getStringSet(PROTECTED, null).orEmpty().toSet())
@@ -79,6 +81,7 @@ class Wiper(
         }
         closeTabs()
         withContext(Dispatchers.IO) { clearHistory() }
+        forgetPush()
         if (keep.isEmpty()) {
             clear(BrowsingData.all(), null)
         } else {

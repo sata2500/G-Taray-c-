@@ -35,8 +35,7 @@ class LoginSavePrompts(
     val middleware = object : Middleware<BrowserState, BrowserAction> {
         override fun invoke(store: Store<BrowserState, BrowserAction>, next: (BrowserAction) -> Unit, action: BrowserAction) {
             val request = (action as? ContentAction.UpdatePromptRequestAction)?.promptRequest as? PromptRequest.SaveLoginPrompt
-            // Yüklü web uygulaması pencerelerinin kendi soru penceresi vardır.
-            val tab = request?.let { store.state.tabs.firstOrNull { it.id == action.sessionId } }
+            val tab = request?.let { (store.state.tabs + store.state.customTabs).firstOrNull { it.id == action.sessionId } }
             if (tab == null) return next(action)
             request.onDismiss()
             // Gizli sekmede girilen bilgi iz bırakmamalı: kaydetmek önerilmez.

@@ -102,6 +102,7 @@ class GTarayiciApplication : Application(), androidx.work.Configuration.Provider
         reloadFailedPagesOnVpnConnect()
         components.mediaSessionFeature.start()
         components.siteNotifications.start()
+        components.sitePush.start()
         components.pageMarks.start()
         components.pageWatcher.start(components.proxyRouter.normal, components.profiles.active, components.profileVpn.rules, components.profiles.profiles)
         components.historyRecorder.start()
@@ -146,6 +147,7 @@ class GTarayiciApplication : Application(), androidx.work.Configuration.Provider
             allowMediaSiteAutoplay()
             com.gtarayici.browser.ui.AppShortcuts.publish(this)
             components.tabUnloader.start()
+            components.dangerList.start()
             // Seçilen süreden eski geçmiş: açılışta ve uygulama açık kaldıkça birkaç saatte bir; ayar değişince hemen.
             components.applicationScope.launch {
                 components.settings.historyKeep.collectLatest { keep ->

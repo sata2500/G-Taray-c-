@@ -1,5 +1,6 @@
 package com.gtarayici.browser.ui.screens.settings
 
+import kotlinx.coroutines.launch
 import android.text.format.DateUtils
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.CallSplit
@@ -129,7 +130,9 @@ internal fun threatSections(): List<SettingSection> {
     val guard by settings.linkGuard.collectAsState()
     val https by settings.httpsOnly.collectAsState()
     val localNetwork by settings.localNetworkGuard.collectAsState()
-    return listOf(
+    val danger by components.dangerList.state.collectAsState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    return listOfNotNull(
         SettingSection(
             null,
             listOf(
@@ -145,6 +148,25 @@ internal fun threatSections(): List<SettingSection> {
                     settings.setLocalNetworkGuard(it)
                     components.applyPrivacySettings()
                 },
+            ),
+        ),
+        if (!guard) null else SettingSection(
+            null,
+            listOf(
+                SettingItem.Action(
+                    stringResource(R.string.danger_list_title),
+                    when {
+                        danger.updating -> stringResource(R.string.reflex_lists_updating)
+                        danger.failed -> stringResource(R.string.danger_list_failed)
+                        danger.count == 0 -> stringResource(R.string.danger_list_empty)
+                        else -> stringResource(
+                            R.string.danger_list_state, java.text.NumberFormat.getIntegerInstance().format(danger.count),
+                            DateUtils.getRelativeTimeSpanString(danger.updatedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString(),
+                        )
+                    },
+                    Icons.Rounded.Update,
+                ) { if (!danger.updating) scope.launch { components.dangerList.update() } },
+                SettingItem.Info(stringResource(R.string.danger_list_source), stringResource(R.string.danger_list_note), Icons.Rounded.Link),
             ),
         ),
     )

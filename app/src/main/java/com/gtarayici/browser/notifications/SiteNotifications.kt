@@ -8,6 +8,8 @@ import androidx.core.content.IntentCompat
 import com.gtarayici.browser.BrowserActivity
 import com.gtarayici.browser.Components
 import com.gtarayici.browser.R
+import com.gtarayici.browser.engine.PageLimits
+import mozilla.components.concept.engine.webnotifications.WebNotificationDelegate
 import com.gtarayici.browser.search.ExternalUrls
 import com.gtarayici.browser.webapp.WebAppActivity
 import kotlinx.coroutines.delay
@@ -36,14 +38,13 @@ internal object NotificationTarget {
 
 /**
  * Sitelerin gönderdiği bildirimler Android bildirimi olarak gösterilir; izin site başına sorulur ve site bilgisi
- * sayfasından değiştirilir. Bildirimler tarayıcı çalışırken gelir: uygulama kapalıyken bildirim taşıyan web push, Google'ın
- * ileti hizmetini gerektirir ve kullanılmaz.
+ * sayfasından değiştirilir. Uygulama kapalıyken gelen iletiler için bkz. push/SitePush.
  */
 class SiteNotifications(private val context: Context, private val components: Components) {
     private val clicks by lazy { WebNotificationIntentProcessor(components.engine) }
 
     fun start() {
-        WebNotificationFeature(
+        val feature = WebNotificationFeature(
             context = context,
             engine = components.engine,
             browserIcons = components.icons,
@@ -52,6 +53,13 @@ class SiteNotifications(private val context: Context, private val components: Co
             activityClass = BrowserActivity::class.java,
             notificationsDelegate = components.notificationsDelegate,
         )
+        // Bildirim bütün alanlarıyla Android'e tek parça verilir; sınırı aşan bildirim uygulamayı kapattırırdı, gösterilmez.
+        components.engine.registerWebNotificationDelegate(object : WebNotificationDelegate by feature {
+            override fun onShowNotification(webNotification: mozilla.components.concept.engine.webnotifications.WebNotification) = with(webNotification) {
+                val size = listOf(title, body, tag, sourceUrl, iconUrl).sumOf { it?.length ?: 0 }
+                if (size > PageLimits.NOTIFICATION) kotlinx.coroutines.CompletableDeferred(false) else feature.onShowNotification(this)
+            }
+        })
         // Sitenin arka plan betiği bildirime dokununca yeni pencere isteyebilir (clients.openWindow).
         components.engine.registerServiceWorkerDelegate(object : ServiceWorkerDelegate {
             override fun addNewTab(engineSession: EngineSession): Boolean {

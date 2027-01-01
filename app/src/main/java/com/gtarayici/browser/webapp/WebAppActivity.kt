@@ -45,6 +45,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.gtarayici.browser.sites.switchDesktop
 import com.gtarayici.browser.BrowserActivity
 import com.gtarayici.browser.R
 import com.gtarayici.browser.components
@@ -105,6 +106,10 @@ class WebAppActivity : AppCompatActivity() {
     private var findOpen by mutableStateOf(false)
     private var downloadPrompt by mutableStateOf<DownloadPrompt?>(null)
 
+    private val loginPicker = com.gtarayici.browser.ui.components.LoginPickerState()
+    private val addressPicker = com.gtarayici.browser.ui.components.FormPickerState<mozilla.components.concept.storage.Address> { it.guid }
+    private val cardPicker = com.gtarayici.browser.ui.components.FormPickerState<mozilla.components.concept.storage.CreditCardEntry> { it.guid }
+
     private val sessionFeature = ViewBoundFeatureWrapper<SessionFeature>()
     private val promptFeature = ViewBoundFeatureWrapper<PromptFeature>()
     private val sitePermissionsFeature = ViewBoundFeatureWrapper<SitePermissionsFeature>()
@@ -159,6 +164,32 @@ class WebAppActivity : AppCompatActivity() {
                 fileUploadsDirCleaner = components.fileUploadsDirCleaner,
                 isSuggestEmailMaskEnabled = { false },
                 isEmailMaskFeatureEnabled = { false },
+                // Parola, adres ve kart doldurma tarayıcıdaki gibi çalışır.
+                loginValidationDelegate = components.geckoLogins.validation,
+                isLoginAutofillEnabled = { components.settings.autofillPasswords.value },
+                isSaveLoginEnabled = { components.settings.savePasswords.value },
+                loginExceptionStorage = components.geckoLogins.exceptions,
+                loginDelegate = object : mozilla.components.feature.prompts.login.LoginDelegate {
+                    override val loginPickerView = loginPicker
+                    override val onManageLogins: () -> Unit = ::openBrowser
+                },
+                isAddressAutofillEnabled = { components.settings.autofillAddresses.value },
+                isCreditCardAutofillEnabled = { components.settings.autofillCards.value },
+                addressDelegate = object : mozilla.components.feature.prompts.address.AddressDelegate {
+                    override val addressPickerView = addressPicker
+                    override val onManageAddresses: () -> Unit = ::openBrowser
+                },
+                creditCardDelegate = object : mozilla.components.feature.prompts.creditcard.CreditCardDelegate {
+                    override val creditCardPickerView = cardPicker
+                    override val onManageCreditCards: () -> Unit = ::openBrowser
+                    override val onSelectCreditCard: () -> Unit = {
+                        components.appLock.authenticate(this@WebAppActivity, com.gtarayici.browser.ui.screens.FORMS_LOCK_KEY, getString(R.string.forms_unlock_card)) { ok ->
+                            promptFeature.get()?.onBiometricResult(ok)
+                            val guid = cardPicker.chosen
+                            if (ok && guid != null) components.applicationScope.launch { components.forms.used(guid) }
+                        }
+                    }
+                },
                 onNeedToRequestPermissions = { request(promptFeature, it) },
             ),
             this,
@@ -203,6 +234,7 @@ class WebAppActivity : AppCompatActivity() {
         fullScreenFeature.set(
             FullScreenFeature(components.store, components.sessionUseCases, tabId = id, fullScreenChanged = { enabled ->
                 fullscreen = enabled
+                if (enabled) components.store.state.findCustomTab(tabId.orEmpty())?.let { components.fullscreenNotice.show(it.content.url) }
                 if (enabled) uprightReturn.entered() else uprightReturn.left()
                 val insets = WindowCompat.getInsetsController(window, window.decorView)
                 if (enabled) {
@@ -240,7 +272,7 @@ class WebAppActivity : AppCompatActivity() {
             val themeMode by components.settings.theme.collectAsState()
             val assistant by components.settings.videoDownloadButton.collectAsState()
             val url by components.store.observe { it.findCustomTab(id)?.content?.url.orEmpty() }
-            val outOfScope = scope != null && url.isNotBlank() && !url.startsWith(scope)
+            val outOfScope = url.isNotBlank() && !WebAppScope.contains(scope, url)
             GTarayiciTheme(mode = themeMode) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
                     Column(Modifier.fillMaxSize().then(if (fullscreen || inPip) Modifier else Modifier.systemBarsPadding()).imePadding()) {
@@ -263,7 +295,12 @@ class WebAppActivity : AppCompatActivity() {
                         }
                         AndroidView(factory = { sizeLock }, modifier = Modifier.fillMaxWidth().weight(1f))
                         if (findOpen && !fullscreen && !inPip) FindInPageBar(id, ::closeFind)
-                        if (!inPip && !fullscreen) SpeakerBar(components.speaker)
+                        if (!inPip && !fullscreen) {
+                            com.gtarayici.browser.ui.components.LoginPickerBar(loginPicker)
+                            com.gtarayici.browser.ui.components.AddressPickerBar(addressPicker)
+                            com.gtarayici.browser.ui.components.CardPickerBar(cardPicker)
+                            SpeakerBar(components.speaker)
+                        }
                     }
                     // Adres çubuğu ve menü olmadığından tarayıcının özelliklerine küçük bir düğmeden ulaşılır.
                     val hasVideo = rememberVideoOnPage(id, url)
@@ -275,6 +312,8 @@ class WebAppActivity : AppCompatActivity() {
                     )
                     if (!inPip) {
                         com.gtarayici.browser.ui.components.LinkSheets(id)
+                        com.gtarayici.browser.ui.components.SaveLoginSheet()
+                        com.gtarayici.browser.ui.components.SaveFormSheet()
                         if (assistantOpen) AssistantSheet(id, hasVideo, actions) { assistantOpen = false }
                         downloadUrl?.let { page ->
                             YouTubeDownloadSheet(page, onPlaylist = { list ->
@@ -322,6 +361,8 @@ class WebAppActivity : AppCompatActivity() {
         super.onPause()
         components.webPlayer.detach(playerHost)
     }
+
+    private fun openBrowser() = startActivity(Intent(this, BrowserActivity::class.java))
 
     private fun closeFind() {
         findOpen = false
@@ -402,8 +443,7 @@ class WebAppActivity : AppCompatActivity() {
         override fun saveForLater() = reading.saveForLater()
         override fun toggleDesktop() {
             val content = tab?.content ?: return
-            components.siteSettings.setDesktop(content.url, !content.desktopMode)
-            components.sessionUseCases.requestDesktopSite(!content.desktopMode, id)
+            components.switchDesktop(id, content.url, !content.desktopMode)
         }
     }
 

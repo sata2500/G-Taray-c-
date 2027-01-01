@@ -2,6 +2,7 @@ package com.gtarayici.browser.tabs
 
 import com.gtarayici.browser.data.ClosedTab
 import com.gtarayici.browser.data.ClosedTabDao
+import com.gtarayici.browser.engine.PageLimits
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -63,8 +64,8 @@ class ClosedTabs(
         if (tabs.isEmpty()) return
         val now = System.currentTimeMillis()
         val rows = tabs.mapNotNull { tab ->
-            val profile = profileIdFor(tab.contextId) ?: return@mapNotNull null
-            ClosedTab(tabId = tab.id, profileId = profile, url = tab.content.url, title = tab.content.title, closedAt = now)
+            val profile = profileIdFor(tab.contextId)?.takeIf { tab.content.url.length <= PageLimits.URL } ?: return@mapNotNull null
+            ClosedTab(tabId = tab.id, profileId = profile, url = tab.content.url, title = PageLimits.cut(tab.content.title, PageLimits.TITLE), closedAt = now)
         }
         scope.launch(order) {
             dao().insert(rows)

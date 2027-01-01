@@ -6,6 +6,7 @@ import android.os.SystemClock
 import com.gtarayici.browser.R
 import com.gtarayici.browser.diagnostics.Diagnostics
 import com.gtarayici.browser.search.ExternalUrls
+import com.gtarayici.browser.engine.PageLimits
 import com.gtarayici.browser.settings.AppSettings
 import com.gtarayici.browser.ui.feedback.Messenger
 import com.gtarayici.browser.ui.feedback.UiText
@@ -66,6 +67,8 @@ class ExternalApps(
     fun intercept(session: EngineSession, request: LinkRequest): InterceptionResponse? {
         val mode = settings.appLinks.value
         if (!AppLinkRules.shouldLookUp(request, mode)) return null
+        // Aşırı uzun adres başka uygulamaya sorulamaz (Android uygulamayı kapatır).
+        if (request.url.length > PageLimits.SHARE) return if (AppLinkRules.isWeb(request.url)) null else InterceptionResponse.Deny
         val tab = store().state.findTabOrCustomTab(session)
         val full = request.copy(from = tab?.content?.url, private = tab?.content?.private ?: request.private)
         // Hem açık sayfayla hem de yönlendiren adresle aynı siteyse gezinme tarayıcıda sürer.

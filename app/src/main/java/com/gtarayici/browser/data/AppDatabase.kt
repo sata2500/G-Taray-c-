@@ -313,7 +313,7 @@ interface PageMarkDao {
     entities = [
         Profile::class, HistoryEntry::class, Bookmark::class, LoginRow::class, ClosedTab::class, FormRow::class, PageMark::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {

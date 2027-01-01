@@ -20,6 +20,8 @@ class ReflexGuard(
     private val settings: AppSettings,
     private val stats: ReflexStats,
     private val store: () -> BrowserStore,
+    /** Site zararlı siteler listesinde mi. */
+    private val listed: (host: String) -> Boolean,
     /** Sekmenin açacağı sayfa hiç yüklenmedi (boş kalan sekme kapatılır). */
     private val onNotLoaded: (tabId: String, url: String) -> Unit,
 ) {
@@ -35,10 +37,12 @@ class ReflexGuard(
     private val passes = LinkedHashMap<String, String>()
 
     fun intercept(session: EngineSession, url: String, subframe: Boolean): InterceptionResponse? {
-        if (subframe || !settings.linkGuard.value) return null
-        val risk = LinkRisk.of(url) ?: return null
+        if (!settings.linkGuard.value || !url.startsWith("http", ignoreCase = true)) return null
         val host = LocalHosts.hostOf(url).lowercase()
         if (host in accepted) return null
+        // Güvenli bir sayfaya gömülmüş zararlı çerçeve sorulmadan boş bırakılır.
+        if (subframe) return if (listed(host)) InterceptionResponse.Deny.also { stats.warned() } else null
+        val risk = LinkRisk.of(url) ?: if (listed(host)) LinkRisk(LinkRisk.Reason.LISTED) else return null
         val tab = store().state.findTabOrCustomTab(session) ?: return null
         _warnings.update { it + (tab.id to Warning(tab.id, url, host, risk)) }
         stats.warned()

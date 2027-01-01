@@ -1,5 +1,6 @@
 package com.gtarayici.browser.ui.screens.settings
 
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.HourglassBottom
 import androidx.compose.material.icons.rounded.Apps
@@ -237,6 +238,7 @@ internal fun browsingSections(actions: SettingsActions): List<SettingSection> {
     val swipe by settings.toolbarSwipeTabs.collectAsState()
     val unload by settings.unloadInactiveTabs.collectAsState()
     val closeEmpty by settings.closeEmptyTabs.collectAsState()
+    val push by settings.sitePush.collectAsState()
     val sites by components.siteSettings.sites.collectAsState()
     return listOf(
         SettingSection(
@@ -261,6 +263,10 @@ internal fun browsingSections(actions: SettingsActions): List<SettingSection> {
                 },
                 SettingItem.Toggle(stringResource(R.string.settings_close_empty), stringResource(R.string.settings_close_empty_summary), Icons.Rounded.Tab, closeEmpty) {
                     settings.setCloseEmptyTabs(it)
+                },
+                SettingItem.Toggle(stringResource(R.string.settings_push), stringResource(R.string.settings_push_summary), Icons.Rounded.Notifications, push) {
+                    settings.setSitePush(it)
+                    if (!it) components.sitePush.clear()
                 },
                 SettingItem.Action(
                     stringResource(R.string.settings_site_prefs),

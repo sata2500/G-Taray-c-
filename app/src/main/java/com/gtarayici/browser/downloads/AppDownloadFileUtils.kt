@@ -43,7 +43,8 @@ class AppDownloadFileUtils(private val context: Context, private val base: Downl
     override fun openFile(fileName: String?, directoryPath: String, contentType: String?): Boolean {
         val intent = createOpenFileIntent(fileName, directoryPath, contentType) ?: return false
         return try {
-            context.startActivity(intent)
+            val apk = intent.type == "application/vnd.android.package-archive" || fileName.orEmpty().endsWith(".apk", ignoreCase = true)
+            context.startActivity(if (apk) com.gtarayici.browser.reflex.ApkCheckActivity.intent(context, intent) else intent)
             true
         } catch (_: ActivityNotFoundException) {
             false

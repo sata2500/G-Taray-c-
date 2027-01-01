@@ -605,6 +605,7 @@ class BrowserActivity : AppCompatActivity() {
         updatePullToRefresh()
         miniPlayer.setFullscreen(enabled)
         if (enabled) {
+            components.store.state.selectedTab?.let { components.fullscreenNotice.show(it.content.url) }
             uprightReturn.entered()
             rotateForVideo()
             // Video bilgisi (boyut) tam ekrana geçişten biraz sonra gelebilir: bir kez daha bakılır.

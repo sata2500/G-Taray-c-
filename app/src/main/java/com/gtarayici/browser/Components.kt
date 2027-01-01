@@ -171,6 +171,7 @@ class Components(private val context: Context) {
             openUrls = { store.state.tabs.map { it.content.url } },
             closeTabs = { tabsUseCases.removeAllTabs() },
             cookieHosts = extensions::cookieHosts,
+            forgetPush = { sitePush.clear() },
         )
     }
 
@@ -221,7 +222,15 @@ class Components(private val context: Context) {
     val reflexStats by lazy { com.gtarayici.browser.reflex.ReflexStats(context, applicationScope) }
 
     /** Reflex: şüpheli bağlantıda açmadan önce sorar. */
-    val reflexGuard by lazy { com.gtarayici.browser.reflex.ReflexGuard(settings, reflexStats, { store }, ::closeIfNothingLoaded) }
+    val reflexGuard by lazy { com.gtarayici.browser.reflex.ReflexGuard(settings, reflexStats, { store }, dangerList::contains, ::closeIfNothingLoaded) }
+
+    val fullscreenNotice by lazy { com.gtarayici.browser.sites.FullscreenNotice(messenger) }
+
+    /** Tarayıcı kapalıyken gelen site bildirimleri. */
+    val sitePush by lazy { com.gtarayici.browser.push.SitePush(context, { runtime }, applicationScope) { settings.sitePush.value } }
+
+    /** Bilinen oltalama ve zararlı yazılım siteleri (denetim telefonda yapılır). */
+    val dangerList by lazy { com.gtarayici.browser.reflex.DangerList(context, applicationScope, { client }) { settings.linkGuard.value } }
 
     /** Bağlantıları telefondaki uygulamalarda açar (Play Store, YouTube, WhatsApp…). */
     val externalApps by lazy { com.gtarayici.browser.links.ExternalApps(context, settings, messenger, { store }, ::closeIfNothingLoaded) }
@@ -337,6 +346,8 @@ class Components(private val context: Context) {
     val store by lazy {
         BrowserStore(
             middleware = listOf(
+                // En başta: sonraki katmanlar sayfanın aşırı uzun metinlerini hiç görmez.
+                com.gtarayici.browser.engine.PageLimitsMiddleware { id, origin -> context.getString(id, origin) },
                 reflexStats.middleware,
                 // İndirme penceresi anlamsız (UUID) bir ad göstermesin; Mozilla'nın indirme katmanından önce gelir.
                 com.gtarayici.browser.downloads.manager.DownloadNameMiddleware(),

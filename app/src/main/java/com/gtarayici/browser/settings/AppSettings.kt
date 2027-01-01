@@ -136,6 +136,7 @@ class AppSettings(context: Context) {
     private val privateKeepPref = enum("private_tabs_keep", PrivateTabsKeep.APP_CLOSED)
     private val privateLookPref = enum("private_look", PrivateLook.ACCENT)
     private val encryptPrivateDownloadsPref = bool("encrypt_private_downloads", false)
+    private val sitePushPref = bool("site_push", true)
     private val backgroundPlayPref = bool("background_play", true)
     private val sponsorBlockPref = bool("sponsorblock", true)
     private val youtubeShortsPref = bool("youtube_hide_shorts", false)
@@ -226,6 +227,7 @@ class AppSettings(context: Context) {
     val privateLook get() = privateLookPref.flow
     /** Gizli sekmelerde indirilenler gizli kasaya şifreli kaydedilir. */
     val encryptPrivateDownloads get() = encryptPrivateDownloadsPref.flow
+    val sitePush get() = sitePushPref.flow
     val backgroundPlay get() = backgroundPlayPref.flow
     val sponsorBlock get() = sponsorBlockPref.flow
     val youtubeHideShorts get() = youtubeShortsPref.flow
@@ -319,7 +321,10 @@ class AppSettings(context: Context) {
     fun setCleanLinks(value: Boolean) = cleanLinksPref.set(value)
 
     /** Bağlantının paylaşılacak hali. */
-    fun shareable(url: String): String = if (cleanLinks.value) com.gtarayici.browser.reflex.LinkCleaner.clean(url) else url
+    fun shareable(url: String): String {
+        val short = com.gtarayici.browser.engine.PageLimits.cut(url, com.gtarayici.browser.engine.PageLimits.SHARE)
+        return if (cleanLinks.value) com.gtarayici.browser.reflex.LinkCleaner.clean(short) else short
+    }
     fun setAppLinks(value: com.gtarayici.browser.links.AppLinksMode) = appLinksPref.set(value)
     fun setAppLinksAllowed(value: Set<String>) = appLinksAllowedPref.set(value)
     fun setOwnPlayer(value: Boolean) = ownPlayerPref.set(value)
@@ -342,6 +347,7 @@ class AppSettings(context: Context) {
     fun setPrivateTabsKeep(value: PrivateTabsKeep) = privateKeepPref.set(value)
     fun setPrivateLook(value: PrivateLook) = privateLookPref.set(value)
     fun setEncryptPrivateDownloads(value: Boolean) = encryptPrivateDownloadsPref.set(value)
+    fun setSitePush(value: Boolean) = sitePushPref.set(value)
     fun setBackgroundPlay(value: Boolean) = backgroundPlayPref.set(value)
     fun setYoutubeHideShorts(value: Boolean) = youtubeShortsPref.set(value)
     fun setYoutubeHideRelated(value: Boolean) = youtubeRelatedPref.set(value)

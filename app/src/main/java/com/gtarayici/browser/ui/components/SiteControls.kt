@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.gtarayici.browser.sites.switchDesktop
 import com.gtarayici.browser.R
 import com.gtarayici.browser.components
 import com.gtarayici.browser.sites.TextZoom
@@ -98,8 +99,7 @@ fun SiteControls(tab: SessionState) {
 
     val desktop = tab.content.desktopMode
     val toggleDesktop = {
-        components.siteSettings.setDesktop(url, !desktop)
-        components.sessionUseCases.requestDesktopSite(!desktop, tab.id)
+        components.switchDesktop(tab.id, url, !desktop)
     }
     SwitchRow(stringResource(R.string.site_desktop), stringResource(R.string.site_desktop_summary), desktop, Icons.Rounded.DesktopWindows, RowIconStyle.Plain) {
         toggleDesktop()

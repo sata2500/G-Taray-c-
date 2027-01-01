@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Tarayıcı kapalıyken site bildirimleri (web push): Play Hizmetleri'nin taşıdığı iletileri almak için. -->
+    <uses-permission android:name="com.google.android.c2dm.permission.RECEIVE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
@@ -40,6 +42,7 @@
     <!-- Ayrı paket olarak gelen VPN bileşeninin (çekirdekler) bulunabilmesi için -->
     <queries>
         <package android:name="com.gtarayici.vpncore" />
+        <package android:name="com.google.android.gms" />
         <!-- Bağlantıları açabilen uygulamalar (Play Store, YouTube, WhatsApp…) ve yüklü tarayıcılar -->
         <intent>
             <action android:name="android.intent.action.VIEW" />
@@ -271,6 +274,23 @@
                 android:resource="@xml/widget_search" />
         </receiver>
 
+        <!-- Web push iletileri. İzni yalnızca Play Hizmetleri taşır: başka uygulama ileti gönderemez. -->
+        <receiver
+            android:name=".push.PushReceiver"
+            android:exported="true"
+            android:permission="com.google.android.c2dm.permission.SEND">
+            <intent-filter>
+                <action android:name="com.google.android.c2dm.intent.RECEIVE" />
+                <action android:name="com.google.android.c2dm.intent.REGISTRATION" />
+            </intent-filter>
+        </receiver>
+        <!-- İndirilen uygulama dosyası yükleyiciye verilmeden önce incelenir. -->
+        <activity
+            android:name=".reflex.ApkCheckActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/Theme.GTarayici.Soru" />
         <receiver
             android:name=".webapk.WebApkInstallReceiver"
             android:exported="false" />
