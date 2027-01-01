@@ -1,0 +1,53 @@
+# Reflex dosya taramasının imza listesi: haftada bir derlenir ve sabit bir sürüme (zararli-listesi) konur. Ön sürüm
+# olduğu için uygulamanın güncelleme denetimi onu görmez. Uygulama listeyi buradan indirir; taranan dosyalar gönderilmez.
+name: Zararlı dosya listesi
+
+on:
+  schedule:
+    - cron: "23 3 * * 1,4"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["scripts/zararli-listesi.py", ".github/workflows/zararli-listesi.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: zararli-listesi
+
+jobs:
+  derle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Kaynakları indir
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends clamav clamav-freshclam >/dev/null
+          sudo systemctl stop clamav-freshclam || true
+          sudo freshclam --quiet || sudo freshclam
+          mkdir -p kaynak/db && cd kaynak/db
+          for ad in main daily; do
+            dosya=$(sudo ls /var/lib/clamav/$ad.cvd /var/lib/clamav/$ad.cld 2>/dev/null | head -1)
+            sudo sigtool --unpack="$dosya"
+          done
+          sudo chown -R "$USER" . && cd ..
+          karma=https://raw.githubusercontent.com/romainmarcoux/malicious-hash/main
+          for ek in aa ab ac ad; do curl -fsSL --retry 3 -o "karma-$ek.txt" "$karma/full-hash-sha256-$ek.txt" || rm -f "karma-$ek.txt"; done
+          takip=https://raw.githubusercontent.com/AssoEchap/stalkerware-indicators/master
+          curl -fsSL --retry 3 -o ioc.yaml "$takip/ioc.yaml"
+          curl -fsSL --retry 3 -o samples.csv "$takip/samples.csv"
+      - name: Listeyi derle
+        run: |
+          python3 scripts/zararli-listesi.py liste.bin --clamav kaynak/db --karma kaynak/karma-*.txt --takip kaynak/ioc.yaml kaynak/samples.csv
+          gzip -9 -n -k liste.bin
+          date -u +%Y-%m-%dT%H:%M > surum.txt
+      - name: Yayınla
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view zararli-listesi >/dev/null 2>&1 || gh release create zararli-listesi --prerelease --latest=false \
+            --title "Zararlı dosya imzaları" \
+            --notes "Reflex dosya taramasının imza listesi; haftada iki kez yenilenir. Kaynaklar: ClamAV (GPL-2.0), malicious-hash (MIT; MalwareBazaar, URLhaus, AlienVault), stalkerware-indicators (CC BY, Echap)."
+          gh release upload zararli-listesi liste.bin.gz surum.txt --clobber
