@@ -60,6 +60,7 @@ class GTarayiciApplication : Application() {
 
         components.engine.warmUp()
         components.applyGeckoPrefs()
+        components.accessibilityGate.start()
         if (components.settings.adBlocking.value) com.gtarayici.browser.reflex.EngineWake.start(components.runtime, components.applicationScope)
         components.dataSaver.start()
         components.batterySaver.start()
@@ -269,7 +270,10 @@ class GTarayiciApplication : Application() {
         if (isMainProcess()) {
             components.store.dispatch(SystemAction.LowMemoryAction(level))
             components.icons.onTrimMemory(level)
-            if (level >= TRIM_MEMORY_UI_HIDDEN) components.tabUnloader.checkNow(leaving = true)
+            if (level >= TRIM_MEMORY_UI_HIDDEN) {
+                components.tabUnloader.checkNow(leaving = true)
+                components.tabThumbnails.trim(leaving = true)
+            }
         }
     }
 }

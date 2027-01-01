@@ -21,6 +21,8 @@
 
 # Sayfa yüzeyinin değiştiğini Gecko'ya kilitlenmeden bildirmek için (bkz. engine/SurfaceRelay).
 -keepclassmembers class org.mozilla.geckoview.GeckoView { *** mSurfaceWrapper; *** mDisplay; }
+# Sekme önizlemesini küçük boyda çekmek için (bkz. thumbnails/SmallCaptureView).
+-keepclassmembers class org.mozilla.geckoview.GeckoView$Display { *** mDisplay; }
 
 # LiteRT'nin yerel kodu Java sınıflarına adıyla ulaşır (oynatıcıda konuşma ayırma).
 -keep class org.tensorflow.lite.** { *; }

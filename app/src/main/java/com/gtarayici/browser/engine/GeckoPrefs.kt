@@ -27,10 +27,10 @@ object GeckoPrefs {
     }
 
     /** Kullanıcı dalındaki değeri siler; tercih Gecko'nun varsayılanına döner. */
-    fun clear(name: String) {
-        GeckoPreferenceController.clearGeckoUserPref(name).exceptionally<Void> { error ->
+    fun clear(name: String, done: () -> Unit = {}) {
+        GeckoPreferenceController.clearGeckoUserPref(name).then<Void>({ done(); null }, { error ->
             logger.warn("Tercih sıfırlanamadı: $name", error)
             null
-        }
+        })
     }
 }

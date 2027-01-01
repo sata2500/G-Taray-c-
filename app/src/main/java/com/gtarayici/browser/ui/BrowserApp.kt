@@ -233,7 +233,7 @@ fun BrowserApp(
 
     val tabsMotion = com.gtarayici.browser.ui.navigation.LocalTabsMotion.current
     // Sayfa hangi yoldan açılırsa açılsın önceki seçimin yeri kalmasın.
-    LaunchedEffect(controller.overlay) { if (controller.overlay == Overlay.TABS) tabsMotion.opened() }
+    LaunchedEffect(controller.overlay) { if (controller.overlay == Overlay.TABS) tabsMotion.opened() else components.tabThumbnails.trim() }
 
     GTarayiciTheme(mode = themeMode, private = private, look = privateLook) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {

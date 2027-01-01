@@ -1,14 +1,13 @@
-## Daha az bellek
+## Ana bölüm daha az bellek kullanıyor
 
-- Motorun kaynak dosyası artık her süreçte ayrı ayrı belleğe açılmaz. Reklam engelleyici, ana bölüm ve açık her sekme daha az bellek kullanır. Aynı telefonda, aynı üç sayfayla yapılan ölçümde toplam kullanım 691 MB'tan 652 MB'a, reklam engelleyicinin payı 102 MB'tan 85 MB'a indi.
-- Bunun karşılığında uygulama paketi yaklaşık 0,6 MB büyüdü.
+- Sekme önizlemeleri artık doğrudan küçük boyda çekilir. Eskiden her önizleme için ekranın tam boy görüntüsü (10 MB) alınıp sonra küçültülüyordu. Ana bölümün kendi ayırdığı bellek aynı telefonda 35 MB'tan 19 MB'a indi.
+- Sekmeler ekranı kapanınca ve uygulamadan çıkınca fazla önizlemeler bellekten atılır; gerektiğinde diskten yeniden okunur.
 
-- Art arda çok sayıda sekme açılınca eski sekmeler daha erken uyutulur. 72 sekmelik denemede kullanım 1.585 MB yerine 1.165 MB'ta kaldı. Sekmeler listede durur, dokununca yeniden yüklenir.
-- Uygulamadan çıkınca fazla yüklü sekmeler hemen uyutulur; tarayıcı arka planda daha az yer tutar.
+## Erişilebilirlik hizmetleri sayfaları ağırlaştırmaz
 
-## Boş reklam yerleri
+- Arama kaydı gibi bazı uygulamalar, ekranla ilgilenmedikleri hâlde erişilebilirlik hizmeti açar. Motor bu yüzden her sayfa için boşuna ekran okuyucu verisi hazırlıyordu. Artık yalnızca ekran okuyucu ya da sayfayı gerçekten okuyan bir hizmet varken hazırlar. Böyle bir hizmetin açık olduğu telefonda, aynı üç sayfada toplam bellek yaklaşık 592 MB'tan 564 MB'a indi.
+- Ekran okuyucu kullananlar için bir şey değişmez; hizmet açılınca sayfa içeriği kendiliğinden okunur hâle gelir.
 
-- Reklam engellenince geride kalan boş kutular da kaldırılır: NTV, Mynet, Habertürk, Yeni Şafak, En Son Haber, Onedio, Webtekno, Sabah ve Fanatik.
-- Resmî ilan altyapısını kullanan öteki Türk haber sitelerinde de boş reklam alanı gizlenir.
+## Cihaz köprüsü
 
-Güncellemeden sonraki ilk açılışta reklam kuralları bir kez yeniden hazırlanır. Bu sırada bellek kullanımı kısa süre yüksek görünebilir.
+- Ekran ağacı, tarayıcıda açık olan web sayfasının içeriğini de gösterir.

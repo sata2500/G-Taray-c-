@@ -115,6 +115,7 @@ class BrowserActivity : AppCompatActivity() {
         val keeperHolder = android.widget.FrameLayout(this)
         val gecko = components.engine.createView(this)
         com.gtarayici.browser.engine.SurfaceRelay.install(gecko.asView())
+        components.accessibilityGate.watch(gecko.asView())
         miniPlayer = com.gtarayici.browser.media.InAppMiniPlayer(this, components, keeperHolder, mainView = { gecko.asView() })
         engineView = com.gtarayici.browser.media.SwitchAwareEngineView(gecko) { if (::miniPlayer.isInitialized) miniPlayer else null }
         engineView.setActivityContext(this)
@@ -453,7 +454,7 @@ class BrowserActivity : AppCompatActivity() {
         )
 
         thumbnailsFeature.set(
-            feature = BrowserThumbnails(this, engineView, store),
+            feature = BrowserThumbnails(this, com.gtarayici.browser.thumbnails.SmallCaptureView(engineView), store),
             owner = this,
             view = view,
         )

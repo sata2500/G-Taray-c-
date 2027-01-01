@@ -138,6 +138,7 @@ class WebAppActivity : AppCompatActivity() {
         engineView.setActivityContext(this)
         val view = engineView.asView()
         com.gtarayici.browser.engine.SurfaceRelay.install(view)
+        components.accessibilityGate.watch(view)
 
         sessionFeature.set(
             SessionFeature(components.store, components.sessionUseCases.goBack, components.sessionUseCases.goForward, engineView, id),

@@ -25,11 +25,26 @@ internal object ScreenTree {
     private const val ALL_WINDOWS_AND_IDS = 0x40 or 0x10
     private const val MAX_NODES = 5000
     private const val MAX_DEPTH = 100
+    private const val OWN = "com.gtarayici.browser"
+    private const val PAGE_WAIT = 400L
+    private const val PAGE_TRIES = 6
+    private const val PAGE_DEPTH = 24
 
     fun dump(display: Int): ByteArray? = connected { ui ->
         runCatching { ui.waitForIdle(300, 2_000) }
-        roots(ui, display)?.let(::write)
+        var found = roots(ui, display) ?: return@connected null
+        // Tarayıcımız sayfa ağacını ancak biri sorunca kurar: ilk soruşta sayfa boşsa dolması kısa süre beklenir.
+        var left = PAGE_TRIES
+        while (left-- > 0 && found.any { it.packageName?.startsWith(OWN) == true && !it.hasPage(0) }) {
+            Thread.sleep(PAGE_WAIT)
+            found = roots(ui, display) ?: break
+        }
+        write(found)
     }
+
+    private fun AccessibilityNodeInfo.hasPage(depth: Int): Boolean =
+        className == "android.webkit.WebView" ||
+            depth < PAGE_DEPTH && (0 until childCount).any { getChild(it)?.hasPage(depth + 1) == true }
 
     /** Odaktaki yazı alanının sonuna ekler; boş yanıt başarı, yoksa nedeni. */
     fun type(display: Int, text: String): String = connected { ui ->
@@ -79,7 +94,14 @@ internal object ScreenTree {
     }
 
     private fun XmlSerializer.node(n: AccessibilityNodeInfo, index: Int, depth: Int, count: IntArray) {
-        if (!n.isVisibleToUser || depth > MAX_DEPTH || ++count[0] > MAX_NODES) return
+        if (depth > MAX_DEPTH || ++count[0] > MAX_NODES) return
+        if (!n.isVisibleToUser) {
+            // Compose, içine konan görünümü (ör. web sayfası) görünmez bildirir; içindekiler yine ekrandadır.
+            if (n.className?.endsWith(".AndroidViewHolder") == true) {
+                for (i in 0 until n.childCount) n.getChild(i)?.let { node(it, i, depth + 1, count) }
+            }
+            return
+        }
         val r = Rect().also(n::getBoundsInScreen)
         startTag("", "node")
         put("index", index)

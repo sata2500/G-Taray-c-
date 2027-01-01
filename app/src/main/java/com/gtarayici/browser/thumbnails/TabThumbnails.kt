@@ -67,6 +67,9 @@ class TabThumbnails(private val storage: ThumbnailStorage, private val scope: Co
         }
     }
 
+    /** Sekmeler ekranı kapanınca yalnızca son bakılan kartlar bellekte kalır; ötekiler gerekince diskten okunur. */
+    fun trim(leaving: Boolean = false) = cache.trimToSize((if (leaving) KEPT_WHEN_LEAVING else KEPT_WHEN_CLOSED) * CARD_BYTES)
+
     private fun remove(tabId: String) {
         cache.remove(tabId)
     }
@@ -95,8 +98,13 @@ class TabThumbnails(private val storage: ThumbnailStorage, private val scope: Co
         }
     }
 
-    private companion object {
-        val MAX_BYTES = (Runtime.getRuntime().maxMemory() / 8).coerceAtMost(96L * 1024 * 1024).toInt()
+    internal companion object {
+        private val MAX_BYTES = (Runtime.getRuntime().maxMemory() / 8).coerceAtMost(96L * 1024 * 1024).toInt()
         const val TARGET_WIDTH = 480
+
+        /** 20:9 ekranda bir kart: 480 × 1067 × 4 bayt. */
+        private const val CARD_BYTES = 2_100_000
+        private const val KEPT_WHEN_CLOSED = 4
+        private const val KEPT_WHEN_LEAVING = 1
     }
 }

@@ -266,6 +266,9 @@ class Components(private val context: Context) {
         }
     }
 
+    /** Sayfayı okumayan erişilebilirlik hizmetleri (ör. arama kaydı) sayfaları ağırlaştırmasın. */
+    val accessibilityGate by lazy { com.gtarayici.browser.engine.AccessibilityGate(context) { runtime } }
+
     val client: Client by lazy { GeckoViewFetchClient(context, runtime) }
 
     val icons by lazy { BrowserIcons(context, client) }
