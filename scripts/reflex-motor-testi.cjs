@@ -36,7 +36,7 @@ function stub(manifest) {
     },
     i18n: { getUILanguage: () => "tr-TR", getMessage: () => "" },
     storage: { local: area("local"), session: area("session"), managed: { get: async () => ({}) }, onChanged: event("sc") },
-    tabs: { TAB_ID_NONE: -1, query: async () => [], get: async () => null, create: async () => ({}), executeScript: async () => [], insertCSS: async () => { }, sendMessage: async () => {},
+    tabs: { TAB_ID_NONE: -1, query: async () => [], get: async () => null, create: async () => ({}), executeScript: async () => [], insertCSS: async (_, o) => { (window.__css ??= []).push(o.code); }, sendMessage: async () => {},
       onActivated: event("ta"), onCreated: event("tc"), onRemoved: event("tr"), onUpdated: event("tu"), update: async () => {}, remove: async () => {}, reload: async () => {} },
     windows: { WINDOW_ID_NONE: -1 },
     alarms: { create() {}, clear: async () => true, get: async () => null, onAlarm: event("alarm") },
@@ -60,7 +60,9 @@ function stub(manifest) {
     const url = new URL(route.request().url());
     const file = join(ROOT, decodeURIComponent(url.pathname));
     if (url.hostname !== "motor.test" || !existsSync(file)) return route.abort();
-    return route.fulfill({ body: readFileSync(file), contentType: TYPES[extname(file)] || "application/octet-stream" });
+    // Öğe gizleme doğrudan sorulabilsin diye motorun o parçası görünür kılınır.
+    const extra = url.pathname === "/js/reflex.js" ? ";globalThis.__gizle=cosmetic_filtering_default;" : "";
+    return route.fulfill({ body: extra ? readFileSync(file, "utf8") + extra : readFileSync(file), contentType: TYPES[extname(file)] || "application/octet-stream" });
   });
   await page.addInitScript(stub, JSON.parse(readFileSync(join(ROOT, "manifest.json"), "utf8")));
   await page.goto("https://motor.test/background.html");
@@ -93,6 +95,23 @@ function stub(manifest) {
       ["sitenin kendi betiği", "https://www.haber.com/app.js", "script", "https://www.haber.com/", /geçti/],
       ["kapatılan sitede reklam", "https://securepubads.g.doubleclick.net/tag/js/gpt.js", "script", "https://www.guvenilen.com/", /geçti/],
     ]) { const got = await ask(url, type, origin); check(name, want.test(got), got); }
+    // Kendi kurallarımız (reflex-engine/src/kurallar.txt): boş reklam kutuları gizlenir, içerik taşıyanlara dokunulmaz.
+    const css = (host, domain) => page.evaluate(([hostname, domain]) => {
+      window.__css = [];
+      __gizle.retrieveSpecificSelectors({ hostname, domain, url: `https://${hostname}/`, tabId: 5, frameId: 0 }, {});
+      return window.__css.join("\n");
+    }, [host, domain]);
+    const sample = await browser.newPage();
+    const hidden = async (host, domain, html) => {
+      await sample.setContent(`<style>${await css(host, domain)}</style>${html}`);
+      return sample.evaluate(() => [...document.querySelectorAll("[t]")].map((e) => (e.offsetHeight ? "+" : "-")).join(""));
+    };
+    const slot = '<div data-bik-reklam="true" style="height:250px"></div>';
+    const ntv = await hidden("www.ntv.com.tr", "ntv.com.tr", `<div t class="w-full h-[250px]" style="height:250px">${slot}</div><div t class="w-full h-[600px]" style="height:600px"><h2>Haber</h2>${slot}</div><div t class="w-full" style="height:50px">yazı</div>`);
+    check("boş reklam kutusu gizlenir, haber kalır", ntv === "-++", ntv);
+    const other = await hidden("www.haber.com", "haber.com", `<div t class="w-full h-[250px]" style="height:250px">${slot}</div><p t style="height:20px">yazı</p><div t data-bik-reklam="true" style="height:9px"></div>`);
+    check("öteki sitelerde yalnızca reklam alanı", other === "++-", other);
+    await sample.close();
     // Sayfaya yazılan betikler: üretilmiş, sözdizimi doğru ve başvurduğu adlar içinde tanımlı olmalı.
     await ask("https://www.youtube.com/app.js", "script", "https://www.youtube.com/");
     const codes = await page.evaluate(() => window.__codes || []);

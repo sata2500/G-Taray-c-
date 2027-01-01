@@ -269,7 +269,7 @@ class GTarayiciApplication : Application() {
         if (isMainProcess()) {
             components.store.dispatch(SystemAction.LowMemoryAction(level))
             components.icons.onTrimMemory(level)
-            if (level >= TRIM_MEMORY_UI_HIDDEN) components.tabUnloader.checkNow()
+            if (level >= TRIM_MEMORY_UI_HIDDEN) components.tabUnloader.checkNow(leaving = true)
         }
     }
 }

@@ -1,0 +1,21 @@
+! G-Tarayıcı'nın kendi kuralları: engellenen reklamın arkasında kalan boş kutular. Bu kutular başka içerik taşımaz;
+! hangi sitede ne kadar boşluk bıraktıkları telefonda ölçülerek yazıldı. Genel listelerde karşılıkları yok.
+
+! Basın İlan Kurumu'nun reklam alanı işareti (Türk haber sitelerinde ortak).
+##[data-bik-reklam="true"]
+
+ntv.com.tr##div[class*=" h-["]:has([data-bik-reklam="true"]):not(:has(h1, h2, h3, p, article))
+ntv.com.tr##.dyg-masthead
+ntv.com.tr##.taboola-class-check
+mynet.com##.ad-home-masthead-wrapper
+mynet.com##.adv-placeholder-animation
+mynet.com##.adv-item-box
+ensonhaber.com##.ad-wrap-home
+onedio.com##.sticky-masthead-root
+webtekno.com##.masthead-adv
+yenisafak.com##aside.banner-ad-mobile-only
+yenisafak.com##aside:has(> .banner-ad-rule)
+haberturk.com##.masthead-layout[data-adv]
+haberturk.com##section[data-adv]:has(.ads-zone):not(:has(p, article))
+sabah.com.tr##.sub-board-frame:has([data-bik-reklam="true"])
+fanatik.com.tr##.col-12:has(> .adRenderer)

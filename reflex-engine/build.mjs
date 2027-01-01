@@ -278,6 +278,24 @@ patch("js/cachestorage.js", `                await Promise.all([
                 if ( single.length !== keys.length ) { await extensionStorage.set(serializedbin); }
 `);
 
+// Uygulamanın kendi kuralları (src/kurallar.txt) motora gömülüdür: liste kataloğu uzaktan yenilendiği için oraya eklenen
+// bir liste silinirdi. Kurallar bir güncellemeyle değişirse hazır durum dosyası yine kullanılır, listeler arkadan yenilenir.
+{
+  const rules = readFileSync(join(here, "src/kurallar.txt"), "utf8").split("\n").filter((l) => l && !l.startsWith("!")).join("\n");
+  const id = createHash("sha256").update(rules).digest("hex").slice(0, 12);
+  writeFileSync(join(work, "js/own-filters.js"), `export const OWN_FILTERS = ${JSON.stringify(rules)};\nexport const OWN_FILTERS_ID = "${id}";\n`);
+}
+patch("js/storage.js", "import io from './assets.js';\n", "import { OWN_FILTERS, OWN_FILTERS_ID } from './own-filters.js';\nimport io from './assets.js';\n");
+patch("js/storage.js", "    snfeNew.freeze();\n    staticExtFilteringEngine.reset();\n", `    applyNetFilters(µb.userFiltersPath, µb.compileFilters(OWN_FILTERS, { assetKey: 'own-filters' }));
+
+    snfeNew.freeze();
+    staticExtFilteringEngine.reset();
+`);
+patch("js/storage.js", "                magic: µb.systemSettings.selfieMagic,\n", "                magic: µb.systemSettings.selfieMagic,\n                own: OWN_FILTERS_ID,\n");
+patch("js/storage.js", "        if ( selfie.magic !== µb.systemSettings.selfieMagic ) { return false; }\n", "        if ( selfie.magic !== µb.systemSettings.selfieMagic ) { return false; }\n        ownFiltersChanged = selfie.own !== OWN_FILTERS_ID;\n");
+patch("js/storage.js", "    const loadMain = async function() {\n", "    let ownFiltersChanged = false;\n    const loadMain = async function() {\n");
+patch("js/storage.js", "            if ( await io.fromCache('selfie/dirty') === '1' ) {\n", "            if ( ownFiltersChanged || await io.fromCache('selfie/dirty') === '1' ) {\n");
+
 // Sayfa betiğinin kabuğu da kaynak metninden kurulur; paketleyici boşlukları değiştirdiği için yer tutucular esnek aranır.
 patch("js/vapi-scripting.js", "/\\(function isolatedCode\\(\\)\\{\\}\\)\\(\\);/", "/\\(function isolatedCode\\(\\)\\s*\\{\\s*\\}\\)\\(\\);/");
 patch("js/vapi-scripting.js", "/\\(function earlyBailoutCode\\(\\)\\{\\}\\)\\(\\);/", "/\\(function earlyBailoutCode\\(\\)\\s*\\{\\s*\\}\\)\\(\\);/");

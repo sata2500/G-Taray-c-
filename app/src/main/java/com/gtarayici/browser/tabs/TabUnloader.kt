@@ -34,14 +34,17 @@ class TabUnloader(
     /** Sekmenin son görüldüğü an: motor yalnızca sekmeye girişi kaydeder, uzun okunan sekme ayrılır ayrılmaz eski sayılırdı. */
     private val seen = HashMap<String, Long>()
 
-    /** Uygulama ekrandan çekilirken: bellek darsa beklemeden yer açılır, sistem tarayıcıyı kapatmak zorunda kalmaz. */
-    fun checkNow() {
+    /**
+     * [leaving]: uygulama ekrandan çekiliyor. Sistem süreci birazdan dondurur, dakikalık denetim bir daha çalışmaz;
+     * sınırı aşan sekmeler bu yüzden hemen uyutulur ve sistem tarayıcıyı kapatmak zorunda kalmaz.
+     */
+    fun checkNow(leaving: Boolean = false) {
         val now = System.currentTimeMillis()
         store.state.selectedTabId?.let { seen[it] = now }
         if (!settings.unloadInactiveTabs.value) return
         seen.keys.retainAll(store.state.tabs.mapTo(HashSet()) { it.id })
         val memory = memory()
-        (candidates(store.state, now, waitFor(memory, savingBattery()), seen) + overLimit(store.state, now, memory.maxLoaded, seen)).distinct().forEach {
+        (candidates(store.state, now, waitFor(memory, savingBattery()), seen) + overLimit(store.state, now, memory.maxLoaded, seen, leaving)).distinct().forEach {
             store.dispatch(EngineAction.SuspendEngineSessionAction(it))
         }
     }
@@ -100,17 +103,21 @@ class TabUnloader(
 
         private const val GB = 1L shl 30
 
-        /** Sınırı aşan yüklü sekmelerin en eskileri; yeni bakılmış olanlar (2 dakika) sayılır ama uyutulmaz. */
+        /**
+         * Sınırı aşan yüklü sekmelerin en eskileri. Yeni bakılmış olanlar (2 dakika) sayılır ama uyutulmaz; uygulamadan
+         * çıkılırken ve art arda çok sekme açılıp sınırın iki katı aşıldığında bu süre 30 saniyedir.
+         */
         internal fun overLimit(
             state: BrowserState,
             now: Long,
             limit: Int,
             seen: Map<String, Long> = emptyMap(),
+            leaving: Boolean = false,
             isLoaded: (TabSessionState) -> Boolean = { it.engineState.engineSession != null },
         ): List<String> {
             val loaded = state.tabs.count { it.id != state.selectedTabId && isLoaded(it) }
             if (loaded <= limit) return emptyList()
-            val ids = candidates(state, now, LIMIT_AFTER_MS, seen, isLoaded).toSet()
+            val ids = candidates(state, now, if (leaving || loaded > limit * 2) LOW_AFTER_MS else LIMIT_AFTER_MS, seen, isLoaded).toSet()
             return state.tabs.filter { it.id in ids }.sortedBy { lastSeen(it, seen) }.take(loaded - limit).map { it.id }
         }
 

@@ -78,7 +78,14 @@ class TabUnloaderTest {
     fun keepsOnlyTheMostRecentTabsLoaded() {
         val state = BrowserState(tabs = tabs(9, 3, 7, 1, 0), selectedTabId = "4")
         assertEquals(listOf("0", "2"), TabUnloader.overLimit(state, now, 2) { true })
-        assertEquals(listOf("0", "2", "1"), TabUnloader.overLimit(state, now, 0) { true })
         assertEquals(emptyList<String>(), TabUnloader.overLimit(state, now, 4) { true })
+    }
+
+    @Test
+    fun recentTabsGoSoonerWhenLeavingOrFarOverTheLimit() {
+        val state = BrowserState(tabs = tabs(1, 1, 1, 0, 0), selectedTabId = "4")
+        assertEquals(emptyList<String>(), TabUnloader.overLimit(state, now, 2) { true })
+        assertEquals(listOf("0", "1"), TabUnloader.overLimit(state, now, 2, leaving = true) { true })
+        assertEquals(listOf("0", "1", "2"), TabUnloader.overLimit(state, now, 1) { true })
     }
 }
