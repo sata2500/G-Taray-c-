@@ -79,3 +79,16 @@ haber akışını kaydırma %1. Aynı koşulda Chrome'un menüsü %14. Neden: d�
 - **Adres doldurma**: motor bölgeyi bilmezse ABD sayar ve Türkiye'nin illerini atar; `browser.search.region` telefonun dilinden verilir.
   İl, Türkçe yazımıyla ("İstanbul") tanınır; "Istanbul" yazılırsa motor ili kayda almaz.
 - **Kart**: güvenlik kodu hiç saklanmaz; doldurmadan önce kilit sorulur. Web uygulaması pencerelerinde form doldurma yoktur.
+
+## 0.67.0 güvenlik denetimi
+
+Yöntem: telefonda çalışan yerel sunucudan düşmanca sayfalar açıldı (yerel dosya ve iç adreslere erişim, açılır pencere ve indirme seli,
+5–10 milyon karakterlik başlık, uyarı, adres, bildirim, paylaşma, medya bilgisi; bellek doldurma ve sonsuz döngü; sahte niyetler).
+
+- **Metin sınırları** (`engine/PageLimits`): sayfadan gelen her metin geçmişe, bildirime, panoya ya da başka uygulamaya verilmeden kısaltılır.
+  Android'de tek parça veri ~1 MB'ı, veritabanı satırı ~2 MB'ı aşınca uygulama kapanır. Veritabanı 6→7 geçişi eski bozuk satırları onarır.
+- **Zararlı site listesi** (`reflex/DangerList`): karmaları dosyada sıralı durur ve bellek eşlemeyle aranır; adres telefondan çıkmaz.
+- **İtme** (`push/`): Firebase projesi yoktur; abonelik doğrudan Google Play Hizmetleri'nden alınır, ileti telefonda çözülür (RFC 8291).
+  0.66.0'daki "eklenmedi" kararı kullanıcının isteğiyle değişti. İtme bağlantısı VPN ve Tor'dan geçmez.
+- **YouTube masaüstü**: seçim `PREF` çerezindedir; yalnızca `m.youtube.com/?app=m&persist_app=1` geri çevirir, `www` çevirmez.
+- VPN ve Tor açıkken sızıntı bu denetimde yeniden ölçülmedi.

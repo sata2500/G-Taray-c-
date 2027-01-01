@@ -1,16 +1,25 @@
+Bu sürüm bir güvenlik denetiminin sonucudur: tarayıcıya kötü niyetli sayfalarla saldırdık, bulduğumuz açıkları kapattık.
+
+## Kapatılan açıklar
+
+- **Kötü bir sayfa uygulamayı bir daha açılmaz hale getirebiliyordu.** Başlığı aşırı uzun bir sayfa geçmişe yazılınca uygulama her açılışta çöküyordu. Artık sınır var; bu duruma düşmüş bir kurulum da güncelleyince kendiliğinden düzelir.
+- Aşırı büyük bildirim ve aşırı büyük "paylaş" isteğiyle uygulama çökertilebiliyordu; ikisi de kapatıldı.
+- Tam ekrana geçen site artık adıyla duyurulur. Tam ekranı kullanıp sahte banka sayfası göstermek zorlaşır.
+- Yüklü web uygulamaları kendi sitelerinin dışına çıkınca adres çubuğu her zaman görünür.
+
 ## Yeni
 
-- **Sayfayı izle.** Menüden bir sayfayı izlemeye alın; değişince bildirim gelsin. Üç seçenek var: ürünün **fiyatı** (isterseniz yalnızca ucuzlayınca), sayfada **seçtiğiniz bir bölüm** (ör. "Stokta yok" yazısı) ya da sayfaya eklenen **yeni yazılar** (duyuru, ilan). Saatte, 6 saatte ya da günde bir denetlenir. Denetim, tarayıcının motorunu başlatmadan küçük bir süreçte yapılır.
-- **Vurgular ve notlar.** Sayfada yazı seçip "Vurgula"ya dokunun. Dört renk, isteğe bağlı not. Sayfaya yeniden girince vurgular yerinde durur; menüdeki "Vurgular" hepsini listeler, arar ve paylaşır.
-- **Adres ve kart doldurma.** Formlarda kayıtlı adres ve kartınızı klavyenin üstünden seçersiniz. Kartlar ve adresler telefonda şifreli durur; kart doldurulmadan önce ekran kilidi ya da parmak izi istenir. Güvenlik kodu (CVV) hiçbir zaman saklanmaz. Ayarlar › Gizlilik bölümünden yönetilir.
-- **Site bildirimleri.** Siteler ve yüklediğiniz web uygulamaları, izin verirseniz bildirim gösterebilir. Bildirimler tarayıcı çalışırken gelir; tümüyle kapalıyken gelmez.
+- **Zararlı site listesi.** Google'ın listesine ek olarak Siber Güvenlik Başkanlığı (USOM), URLhaus, OpenPhish ve PhishTank kaynaklı 50 binden fazla adres denetlenir. Türkiye'deki sahte siteler de içindedir. Liste telefona iner; girdiğiniz adresler hiçbir yere gönderilmez.
+- **Uygulama dosyası denetimi.** İndirilen APK açılmadan önce incelenir: bilinen bir uygulamanın adını taşıyan başka bir paket mi, başkasının imzasıyla mı gelmiş, ekranı yönetmek ya da SMS okumak istiyor mu? Sonuç kurulumdan önce yazar.
+- **Kapalıyken de site bildirimleri.** İzin verdiğiniz sitelerin bildirimleri tarayıcı kapalıyken de gelir. Ayarlardan kapatılabilir.
+- **Web uygulamalarında form doldurma.** Yüklü web uygulamalarının pencerelerinde de parola, adres ve kart seçilebilir.
 
 ## Düzeltme
 
-- Yüklenmiş web uygulamaları kamera, mikrofon, konum ve bildirim izni isteyemiyordu; artık tarayıcıdaki gibi soruluyor.
-- Yedek dosyasına vurgular, notlar ve izlenen sayfalar da girer. Adresler ve kartlar yalnızca parolalı yedeğe yazılır.
+- YouTube'da masaüstü görünümü kapatılınca sayfa mobile dönmüyordu. YouTube seçimi kendi çerezinde de saklıyormuş; artık o da geri çevriliyor.
 
 ## Bilinmesi gerekenler
 
-- Sayfa izleme, sayfayı giriş yapmadan ve betikleri çalıştırmadan okur. Fiyatı ya da bölümü sonradan yükleyen veya giriş isteyen sitelerde çalışmayabilir; eklerken size söylenir.
-- Android, arka plan denetimlerini pil durumuna göre geciktirebilir.
+- Kapalıyken gelen bildirimler, diğer Android uygulamalarındaki gibi Google'ın bildirim sunucusundan geçer. İçerik şifrelidir; Google yalnızca bir iletinin geldiğini görür. Google Play Hizmetleri olmayan telefonda çalışmaz.
+- Dosya denetimi bir virüs programı değildir; bilinen tehlike işaretlerine bakar. "Belirgin bir tehlike bulunmadı" demek dosyanın güvenli olduğunu kanıtlamaz.
+- Liste yalnızca bildirilmiş siteleri tanır; bugün açılmış bir sahte site listede olmayabilir.
