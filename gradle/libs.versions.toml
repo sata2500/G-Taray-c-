@@ -13,6 +13,7 @@ room = "2.8.5"
 coroutines = "1.11.0"
 material = "1.14.0"
 biometric = "1.4.0"
+autofill = "1.3.0"
 credentials = "1.6.0"
 googleid = "1.2.1"
 newpipe-extractor = "v0.27.2"
@@ -95,6 +96,7 @@ litert = { module = "com.google.ai.edge.litert:litert", version.ref = "litert" }
 media3-ui = { module = "androidx.media3:media3-ui", version.ref = "media3" }
 mlkit-text-recognition = { module = "com.google.mlkit:text-recognition", version.ref = "mlkit-text" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
+androidx-autofill = { module = "androidx.autofill:autofill", version.ref = "autofill" }
 androidx-biometric = { module = "androidx.biometric:biometric", version.ref = "biometric" }
 newpipe-extractor = { module = "com.github.TeamNewPipe:NewPipeExtractor", version.ref = "newpipe-extractor" }
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version = "3.41.2.2" }

@@ -34,6 +34,13 @@ browser.runtime.onMessage.addListener((message, sender) => {
   });
 });
 
+// Adres formunda yazılan il (bkz. region.js).
+browser.runtime.onMessage.addListener((message) => {
+  if (!message || message.type !== "gt-region" || !nativePort) return undefined;
+  try { nativePort.postMessage({ type: "region", value: message.value }); } catch (e) {}
+  return undefined;
+});
+
 // Uygulamaya kalıcı bağlantı: sayfalardan gelen video konumları buradan iletilir.
 let nativePort = null;
 function connectNative() {

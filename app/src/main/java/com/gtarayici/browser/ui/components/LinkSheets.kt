@@ -46,8 +46,6 @@ import androidx.compose.ui.unit.dp
 import com.gtarayici.browser.R
 import com.gtarayici.browser.components
 import com.gtarayici.browser.links.ExternalApps
-import com.gtarayici.browser.reflex.ApkFacts
-import com.gtarayici.browser.reflex.ApkVerdict
 import com.gtarayici.browser.reflex.FileRisk
 import com.gtarayici.browser.reflex.LinkRisk
 import com.gtarayici.browser.reflex.ReflexGuard
@@ -72,7 +70,7 @@ fun LinkSheets(tabId: String) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun QuestionSheet(
+internal fun QuestionSheet(
     icon: ImageVector,
     title: String,
     onDismiss: () -> Unit,
@@ -100,7 +98,7 @@ private fun QuestionSheet(
 }
 
 @Composable
-private fun Body(text: String) = Text(
+internal fun Body(text: String) = Text(
     text,
     style = MaterialTheme.typography.bodyMedium,
     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -109,7 +107,7 @@ private fun Body(text: String) = Text(
 
 /** Adres kutusu: açılacak sitenin adı açıkça görünsün. */
 @Composable
-private fun AddressPill(text: String) = Surface(shape = AppShape.lg, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+internal fun AddressPill(text: String) = Surface(shape = AppShape.lg, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
     Text(
         text,
         style = MaterialTheme.typography.titleSmall,
@@ -186,54 +184,6 @@ private fun LinkWarningSheet(warning: ReflexGuard.Warning, onBack: () -> Unit, o
         Button(onClick = onBack, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.errpage_back)) }
         TextButton(onClick = onProceed, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             Text(stringResource(R.string.reflex_open_anyway), color = colors.error)
-        }
-    }
-}
-
-/** Uygulama dosyası kurulmadan önce: kimin uygulaması, neleri isteyecek. */
-@Composable
-fun ApkCheckSheet(facts: ApkFacts?, verdict: ApkVerdict, onInstall: () -> Unit, onDismiss: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val danger = verdict.level == ApkVerdict.Level.DANGER
-    QuestionSheet(
-        if (danger) Icons.Rounded.GppMaybe else Icons.Rounded.Android,
-        stringResource(
-            when (verdict.level) {
-                ApkVerdict.Level.DANGER -> R.string.apk_danger
-                ApkVerdict.Level.CAREFUL -> R.string.apk_careful
-                ApkVerdict.Level.CALM -> R.string.apk_calm
-            },
-        ),
-        onDismiss = onDismiss,
-        iconContainer = if (danger) colors.errorContainer else colors.primaryContainer,
-        iconContent = if (danger) colors.onErrorContainer else colors.onPrimaryContainer,
-    ) {
-        facts?.let { AddressPill("${it.name}\n${it.packageName}") }
-        verdict.findings.forEach { finding ->
-            Body(
-                "• " + stringResource(
-                    when (finding) {
-                        ApkVerdict.Finding.OTHER_OWNER -> R.string.apk_other_owner
-                        ApkVerdict.Finding.FAKE_NAME -> R.string.apk_fake_name
-                        ApkVerdict.Finding.CONTROL -> R.string.apk_control
-                        ApkVerdict.Finding.DEVICE_ADMIN -> R.string.apk_admin
-                        ApkVerdict.Finding.READ_NOTIFICATIONS -> R.string.apk_notifications
-                        ApkVerdict.Finding.SMS -> R.string.apk_sms
-                        ApkVerdict.Finding.CALLS -> R.string.apk_calls
-                        ApkVerdict.Finding.OVERLAY -> R.string.apk_overlay
-                        ApkVerdict.Finding.INSTALLER -> R.string.apk_installer
-                        ApkVerdict.Finding.UNREADABLE -> R.string.apk_unreadable
-                    },
-                ),
-            )
-        }
-        if (verdict.findings.isEmpty()) Body(stringResource(R.string.apk_nothing))
-        if (danger) {
-            Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.apk_cancel)) }
-            TextButton(onClick = onInstall, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.apk_anyway), color = colors.error) }
-        } else {
-            Button(onClick = onInstall, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.apk_install)) }
-            TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.action_cancel)) }
         }
     }
 }

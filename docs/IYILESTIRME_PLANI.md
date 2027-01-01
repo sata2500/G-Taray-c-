@@ -78,7 +78,7 @@ haber akışını kaydırma %1. Aynı koşulda Chrome'un menüsü %14. Neden: d�
   isteyen sayfalar izlenemez. VPN açıkken vekil üzerinden çıkar; yol bilinmiyorsa denetlemez.
 - **Adres doldurma**: motor bölgeyi bilmezse ABD sayar ve Türkiye'nin illerini atar; `browser.search.region` telefonun dilinden verilir.
   İl, Türkçe yazımıyla ("İstanbul") tanınır; "Istanbul" yazılırsa motor ili kayda almaz.
-- **Kart**: güvenlik kodu hiç saklanmaz; doldurmadan önce kilit sorulur. Web uygulaması pencerelerinde form doldurma yoktur.
+- **Kart**: güvenlik kodu hiç saklanmaz; doldurmadan önce kilit sorulur. Web uygulaması pencerelerinde de doldurulur (0.67.0).
 
 ## 0.67.0 güvenlik denetimi
 
@@ -92,3 +92,14 @@ Yöntem: telefonda çalışan yerel sunucudan düşmanca sayfalar açıldı (yer
   0.66.0'daki "eklenmedi" kararı kullanıcının isteğiyle değişti. İtme bağlantısı VPN ve Tor'dan geçmez.
 - **YouTube masaüstü**: seçim `PREF` çerezindedir; yalnızca `m.youtube.com/?app=m&persist_app=1` geri çevirir, `www` çevirmez.
 - VPN ve Tor açıkken sızıntı bu denetimde yeniden ölçülmedi.
+
+## 0.68.0 dosya taraması ve telefon genelinde doldurma
+
+- **İmza listesi**: `zararli-listesi.yml` haftada iki kez derler, `zararli-listesi` ön sürümüne koyar (güncelleme denetimi görmez). Liste belleğe
+  alınmaz; dosyada ikili aramayla bulunur. ClamAV'ın gövde kalıpları (`.ndb`, `.ldb`) alınmadı: yalnızca özetler. MalwareBazaar'ın doğrudan
+  dışa aktarımı 21 Ekim 2026'dan beri anahtar istiyor, `malicious-hash` derlemesinden geliyor.
+- **Tarama** (`reflex/scan`): her okuma sınırlıdır (zip bombası). Kendiliğinden karantina yalnızca imza eşleşmesinde ya da çok yüksek puanla
+  birlikte gizlenme izi varsa olur; güçlü izinli dürüst uygulamalar yerinde kalır, kurulurken uyarılır.
+- **Ağ**: motorun ağ bileşeni GitHub sürüm dosyalarında hata verdi; liste uygulama güncellemesiyle aynı indiriciden iner.
+- **Otomatik doldurma** (`autofill/phone`): ayrı süreçte (`:doldur`) çalışır, motoru açmaz. Köprünün ayrı ekranında Android hiçbir hizmete
+  ekran yapısını vermiyor (kendi odağı var); hizmet `PhoneAutofillServiceTest` ile denenir, uçtan uca deneme ana ekranda elle yapılır.

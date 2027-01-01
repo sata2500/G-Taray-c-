@@ -232,6 +232,11 @@ class Components(private val context: Context) {
     /** Bilinen oltalama ve zararlı yazılım siteleri (denetim telefonda yapılır). */
     val dangerList by lazy { com.gtarayici.browser.reflex.DangerList(context, applicationScope, { client }) { settings.linkGuard.value } }
 
+    /** İnen dosyaların zararlı yazılım taraması ve karantina. */
+    val fileGuard by lazy {
+        com.gtarayici.browser.reflex.scan.FileGuard(context, applicationScope, { store }, { downloadNetwork.state.value.unmetered }) { settings.fileScan.value }
+    }
+
     /** Bağlantıları telefondaki uygulamalarda açar (Play Store, YouTube, WhatsApp…). */
     val externalApps by lazy { com.gtarayici.browser.links.ExternalApps(context, settings, messenger, { store }, ::closeIfNothingLoaded) }
 

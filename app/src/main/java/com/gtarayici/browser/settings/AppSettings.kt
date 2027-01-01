@@ -192,6 +192,7 @@ class AppSettings(context: Context) {
     private val vpnKeepAlivePref = bool("vpn_keep_alive", true)
     private val customSearchPref = string("custom_search_url", "")
     private val linkGuardPref = bool("link_guard", true)
+    private val fileScanPref = bool("file_scan", true)
     private val appLinksPref = enum("app_links", com.gtarayici.browser.links.AppLinksMode.ASK)
     private val appLinksAllowedPref = strings("app_links_allowed")
     private val ownPlayerPref = bool("own_player", false)
@@ -287,6 +288,9 @@ class AppSettings(context: Context) {
 
     /** Zararlı site, sahte adres ve riskli dosya uyarıları (Reflex). */
     val linkGuard get() = linkGuardPref.flow
+
+    /** İnen dosyalar zararlı yazılıma karşı telefonda taransın (Reflex). */
+    val fileScan get() = fileScanPref.flow
     val fingerprintGuard get() = fingerprintPref.flow
 
     /** Siteler evdeki modem, yazıcı gibi yerel ağ aygıtlarına izinsiz erişemesin. */
@@ -312,6 +316,7 @@ class AppSettings(context: Context) {
     val ownPlayerAuto get() = ownPlayerAutoPref.flow
 
     fun setLinkGuard(value: Boolean) = linkGuardPref.set(value)
+    fun setFileScan(value: Boolean) = fileScanPref.set(value)
     fun setFingerprintGuard(value: com.gtarayici.browser.reflex.FingerprintGuard) = fingerprintPref.set(value)
     fun setLocalNetworkGuard(value: Boolean) = localNetworkPref.set(value)
     fun setShortReferrer(value: Boolean) = shortReferrerPref.set(value)

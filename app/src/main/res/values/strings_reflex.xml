@@ -18,10 +18,8 @@
     <string name="reflex_risk_listed">Bu site oltalama ya da zararlı yazılım nedeniyle bildirilmiş. Parola, kart ya da kimlik bilgisi girmeyin, dosya indirmeyin.</string>
     <string name="reflex_file_listed">%1$s zararlı yazılım yaydığı için bildirilmiş. İndirmemenizi öneririz.</string>
     <string name="prompt_page_says">%1$s sitesinden mesaj</string>
-    <string name="apk_danger">Bu uygulamayı kurmayın</string>
     <string name="apk_careful">Kurmadan önce dikkat</string>
     <string name="apk_calm">Uygulama kurulsun mu?</string>
-    <string name="apk_nothing">Dosyada belirgin bir tehlike işareti bulunmadı. Yine de yalnızca güvendiğiniz kaynaktan geldiyse kurun.</string>
     <string name="apk_other_owner">Telefonunuzda bu uygulama var ama bu dosya aynı geliştiriciden gelmiyor.</string>
     <string name="apk_fake_name">Bilinen bir uygulamanın adını kullanıyor ama onun paketi değil.</string>
     <string name="apk_control">Ekranınızı okuyup sizin yerinize dokunabilir (erişilebilirlik).</string>

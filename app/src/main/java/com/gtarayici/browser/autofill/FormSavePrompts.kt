@@ -27,6 +27,13 @@ class FormSavePrompts(private val store: FormStore, private val settings: AppSet
     private val _pending = MutableStateFlow<PendingForm?>(null)
     val pending: StateFlow<PendingForm?> = _pending.asStateFlow()
 
+    /** Sayfada en son yazılan il ve zamanı; adres sorusuna kısa süre içinde gelmediyse kullanılmaz. */
+    @Volatile private var typedRegion = "" to 0L
+
+    fun onRegion(value: String) {
+        typedRegion = value to System.currentTimeMillis()
+    }
+
     val middleware = object : Middleware<BrowserState, BrowserAction> {
         override fun invoke(store: Store<BrowserState, BrowserAction>, next: (BrowserAction) -> Unit, action: BrowserAction) {
             val request = (action as? ContentAction.UpdatePromptRequestAction)?.promptRequest
@@ -57,7 +64,10 @@ class FormSavePrompts(private val store: FormStore, private val settings: AppSet
         }
     }
 
-    private fun offer(address: SavedAddress) {
+    private fun offer(found: SavedAddress) {
+        val (region, at) = typedRegion
+        typedRegion = "" to 0L
+        val address = Provinces.complete(found, region.takeIf { System.currentTimeMillis() - at < REGION_MS }.orEmpty())
         // Yalnızca ad ya da yalnızca e-posta içeren formlar (üyelik, bülten) adres sayılmaz.
         if (!settings.autofillAddresses.value || address.street.isBlank()) return
         scope.launch { if (store.knownAddress(address) == null) _pending.value = PendingForm.Address(address) }
@@ -76,5 +86,9 @@ class FormSavePrompts(private val store: FormStore, private val settings: AppSet
 
     fun dismiss() {
         _pending.value = null
+    }
+
+    private companion object {
+        const val REGION_MS = 10 * 60_000L
     }
 }

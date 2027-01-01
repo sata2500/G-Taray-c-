@@ -148,6 +148,7 @@ class GTarayiciApplication : Application(), androidx.work.Configuration.Provider
             com.gtarayici.browser.ui.AppShortcuts.publish(this)
             components.tabUnloader.start()
             components.dangerList.start()
+            components.fileGuard.start()
             // Seçilen süreden eski geçmiş: açılışta ve uygulama açık kaldıkça birkaç saatte bir; ayar değişince hemen.
             components.applicationScope.launch {
                 components.settings.historyKeep.collectLatest { keep ->
@@ -206,6 +207,7 @@ class GTarayiciApplication : Application(), androidx.work.Configuration.Provider
                 onSelectTabOverride = { _, sessionId -> components.tabsUseCases.selectTab(sessionId) },
                 onExtensionsLoaded = { components.extensions.refresh() },
             )
+            components.extensions.onRegion = { components.formSavePrompts.onRegion(it) }
             components.extensions.onHelperReady = {
                 components.resourceScanner.attach(it)
                 components.playerRecorder.attach(it)

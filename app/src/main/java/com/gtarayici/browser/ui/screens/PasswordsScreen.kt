@@ -6,6 +6,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
 import android.os.PersistableBundle
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,6 +24,9 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.FileUpload
+import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.OpenInBrowser
@@ -66,6 +71,7 @@ import com.gtarayici.browser.ui.components.Favicon
 import com.gtarayici.browser.ui.designsystem.AddFab
 import com.gtarayici.browser.ui.designsystem.EmptyState
 import com.gtarayici.browser.ui.designsystem.ListRow
+import com.gtarayici.browser.ui.designsystem.NavRow
 import com.gtarayici.browser.ui.designsystem.OverlayScaffold
 import com.gtarayici.browser.ui.designsystem.SectionCard
 import com.gtarayici.browser.ui.designsystem.SectionHeader
@@ -91,9 +97,26 @@ fun PasswordsScreen(onOpen: (String) -> Unit, onBack: () -> Unit) {
     }
     LaunchedEffect(unlocked) { if (!unlocked) authenticate() }
 
+    // Dosya seçilirken uygulama arka plana geçip ekran kilitlenir; sonuç yine işlensin diye kilidin dışında durur.
+    val scope = components.applicationScope
+    val app = context.applicationContext
+    val failed = { components.messenger.error(UiText.res(R.string.passwords_csv_failed)) }
+    val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            runCatching { PasswordFiles.import(app, uri) }.getOrNull()
+                ?.let { components.messenger.success(UiText.plural(R.plurals.passwords_imported, it, it)) } ?: failed()
+        }
+    }
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri != null) scope.launch {
+            runCatching { PasswordFiles.export(app, uri) }
+                .onSuccess { components.messenger.success(UiText.plural(R.plurals.passwords_exported, it, it)) }.onFailure { failed() }
+        }
+    }
+
     OverlayScaffold(title = title, onBack = onBack) { modifier ->
         if (unlocked) {
-            PasswordList(onOpen, modifier)
+            PasswordList(onOpen, modifier, onImport = { import.launch(arrayOf("text/*", "application/csv", "application/octet-stream")) }, onExport = { export.launch("parolalar.csv") })
         } else {
             LockScreen(stringResource(R.string.passwords_locked_title), PASSWORDS_LOCK_KEY, modifier, body = stringResource(R.string.passwords_locked)) {
                 authenticate()
@@ -103,7 +126,7 @@ fun PasswordsScreen(onOpen: (String) -> Unit, onBack: () -> Unit) {
 }
 
 @Composable
-private fun PasswordList(onOpen: (String) -> Unit, modifier: Modifier) {
+private fun PasswordList(onOpen: (String) -> Unit, modifier: Modifier, onImport: () -> Unit, onExport: () -> Unit) {
     val context = LocalContext.current
     val components = context.components
     val store = components.passwords
@@ -118,6 +141,8 @@ private fun PasswordList(onOpen: (String) -> Unit, modifier: Modifier) {
     var selected by remember { mutableStateOf<SavedLogin?>(null) }
     var editing by remember { mutableStateOf<SavedLogin?>(null) }
     var adding by remember { mutableStateOf(false) }
+    var checking by remember { mutableStateOf(false) }
+    var exporting by remember { mutableStateOf(false) }
     // Ekran kapansa da iş yarıda kalmaz (silme, içe aktarma, "Geri al").
     val scope = components.applicationScope
 
@@ -146,6 +171,10 @@ private fun PasswordList(onOpen: (String) -> Unit, modifier: Modifier) {
                                 settings.setAutofillPasswords(it)
                             }
                         },
+                        { PhoneFillRow() },
+                        if (logins.isNullOrEmpty()) null else {
+                            { NavRow(stringResource(R.string.passwords_check), stringResource(R.string.passwords_check_summary), Icons.Rounded.HealthAndSafety) { checking = true } }
+                        },
                     ),
                     modifier = Modifier.padding(top = 8.dp),
                 )
@@ -153,11 +182,11 @@ private fun PasswordList(onOpen: (String) -> Unit, modifier: Modifier) {
             val list = logins
             if (list != null && list.isNotEmpty()) {
                 item { FilterField(query) { query = it } }
-                val shown = list.filter { query.isBlank() || TextMatch.containsAny(query, it.host, it.username) }
+                val shown = list.filter { query.isBlank() || TextMatch.containsAny(query, loginName(context, it), it.host, it.username) }
                 item { SectionHeader(pluralStringResource(R.plurals.passwords_count, list.size, list.size)) }
                 items(shown, key = { it.guid }) { login ->
                     ListRow(
-                        headline = { Text(login.host, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        headline = { Text(loginName(context, login), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         supporting = {
                             Text(
                                 login.username.ifEmpty { stringResource(R.string.passwords_no_username) },
@@ -192,10 +221,31 @@ private fun PasswordList(onOpen: (String) -> Unit, modifier: Modifier) {
                     )
                 }
             }
+            item {
+                SectionHeader(stringResource(R.string.passwords_move))
+                SectionCard(
+                    listOf(
+                        { NavRow(stringResource(R.string.passwords_import), stringResource(R.string.passwords_import_summary), Icons.Rounded.FileDownload, onClick = onImport) },
+                        if (logins.isNullOrEmpty()) null else {
+                            { NavRow(stringResource(R.string.passwords_export), stringResource(R.string.passwords_export_summary), Icons.Rounded.FileUpload) { exporting = true } }
+                        },
+                    ),
+                )
+            }
             item { Spacer(Modifier.height(96.dp)) }
         }
     }
 
+    if (checking) PasswordCheckSheet(logins.orEmpty(), onPick = { checking = false; selected = it }, onDismiss = { checking = false })
+    if (exporting) {
+        AlertDialog(
+            onDismissRequest = { exporting = false },
+            title = { Text(stringResource(R.string.passwords_export)) },
+            text = { Text(stringResource(R.string.passwords_export_warning)) },
+            confirmButton = { TextButton(onClick = { exporting = false; onExport() }) { Text(stringResource(R.string.passwords_export_go)) } },
+            dismissButton = { TextButton(onClick = { exporting = false }) { Text(stringResource(R.string.action_cancel)) } },
+        )
+    }
     selected?.let { login ->
         LoginDetailDialog(
             login,
@@ -252,7 +302,7 @@ private fun LoginDetailDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Favicon(login.origin, size = 32.dp) },
-        title = { Text(login.host, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        title = { Text(loginName(context, login), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 DetailLine(
@@ -271,7 +321,7 @@ private fun LoginDetailDialog(
                         }
                     },
                 ) { copy(context, login.password, sensitive = true) }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (!LoginMatching.isApp(login.origin)) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(onClick = onOpen) {
                         Icon(Icons.Rounded.OpenInBrowser, null)
                         Text(stringResource(R.string.passwords_open_site), Modifier.padding(start = 6.dp))
@@ -364,6 +414,7 @@ private fun LoginEditDialog(
                         }
                     },
                 )
+                PasswordMakerRow { password = it; reveal = true }
             }
         },
         confirmButton = {

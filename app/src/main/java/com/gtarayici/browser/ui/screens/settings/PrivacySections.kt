@@ -13,6 +13,7 @@ import androidx.compose.material.icons.rounded.EnhancedEncryption
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.FrontHand
 import androidx.compose.material.icons.rounded.GppGood
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.GppMaybe
 import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.Key
@@ -131,6 +132,10 @@ internal fun threatSections(): List<SettingSection> {
     val https by settings.httpsOnly.collectAsState()
     val localNetwork by settings.localNetworkGuard.collectAsState()
     val danger by components.dangerList.state.collectAsState()
+    val scan by settings.fileScan.collectAsState()
+    val signatures by components.fileGuard.list.collectAsState()
+    val caged by components.fileGuard.quarantine.entries.collectAsState()
+    val context = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     return listOfNotNull(
         SettingSection(
@@ -148,6 +153,31 @@ internal fun threatSections(): List<SettingSection> {
                     settings.setLocalNetworkGuard(it)
                     components.applyPrivacySettings()
                 },
+            ),
+        ),
+        SettingSection(
+            null,
+            listOfNotNull(
+                SettingItem.Toggle(stringResource(R.string.scan_setting), stringResource(R.string.scan_setting_summary), Icons.Rounded.BugReport, scan, settings::setFileScan),
+                SettingItem.Action(
+                    stringResource(R.string.scan_quarantine),
+                    if (caged.isEmpty()) stringResource(R.string.scan_quarantine_empty) else androidx.compose.ui.res.pluralStringResource(R.plurals.scan_quarantine_count, caged.size, caged.size),
+                    Icons.Rounded.Lock,
+                ) { context.startActivity(com.gtarayici.browser.reflex.scan.FileReportActivity.list(context)) },
+                if (!scan) null else SettingItem.Action(
+                    stringResource(R.string.scan_list),
+                    when {
+                        signatures.updating -> stringResource(R.string.reflex_lists_updating)
+                        signatures.failed -> stringResource(R.string.scan_list_failed)
+                        signatures.count == 0 -> stringResource(R.string.scan_list_empty)
+                        else -> stringResource(
+                            R.string.scan_list_state, java.text.NumberFormat.getIntegerInstance().format(signatures.count),
+                            DateUtils.getRelativeTimeSpanString(signatures.date, System.currentTimeMillis(), DateUtils.DAY_IN_MILLIS).toString(),
+                        )
+                    },
+                    Icons.Rounded.Update,
+                ) { if (!signatures.updating) scope.launch { components.fileGuard.update() } },
+                if (!scan) null else SettingItem.Info(stringResource(R.string.scan_list_source), stringResource(R.string.scan_list_note), Icons.Rounded.Link),
             ),
         ),
         if (!guard) null else SettingSection(

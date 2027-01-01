@@ -36,7 +36,14 @@ import kotlinx.coroutines.withContext
  * Parola hiçbir zaman düz metin saklanmaz; PBKDF2 özeti tutulur (bkz. [PasswordHash]).
  */
 class AppLock(context: Context) {
-    private val prefs = context.getSharedPreferences("gtarayici_lock", Context.MODE_PRIVATE)
+    private val app = context.applicationContext
+
+    /**
+     * Telefon genelinde doldurma kendi sürecinde çalışır ve aynı parolayı sorar: kayıt her okunuşta diskteki son hâliyle
+     * alınır, yoksa deneme sınırı iki süreçte ayrı ayrı sayılırdı.
+     */
+    @Suppress("DEPRECATION")
+    private val prefs get() = app.getSharedPreferences("gtarayici_lock", Context.MODE_MULTI_PROCESS)
     private val resolver = context.contentResolver
 
     /** Parola denemeleri sırayla yapılır; aynı anda birden çok deneme sınırı aşamaz. */
@@ -53,8 +60,8 @@ class AppLock(context: Context) {
         private set
 
     // Hatalı deneme sayısı ve bekleme süresi diske yazılır: uygulamayı kapatıp açmak sayacı sıfırlamaz.
-    private var failedAttempts = prefs.getInt(KEY_FAILED, 0)
-    private var lockoutRound = prefs.getInt(KEY_ROUND, 0)
+    private val failedAttempts get() = prefs.getInt(KEY_FAILED, 0)
+    private val lockoutRound get() = prefs.getInt(KEY_ROUND, 0)
 
     fun isUnlocked(key: String): Boolean = unlocked[key] == true
 
@@ -132,23 +139,20 @@ class AppLock(context: Context) {
         if (lockoutSeconds() > 0) return false
         val stored = stored() ?: return false
         // Deneme, sonucu beklenmeden sayılır: hesap sürerken uygulamayı kapatmak hakkı geri vermez.
-        failedAttempts++
-        prefs.edit(commit = true) { putInt(KEY_FAILED, failedAttempts) }
+        val failed = failedAttempts + 1
+        prefs.edit(commit = true) { putInt(KEY_FAILED, failed) }
         if (withContext(Dispatchers.Default) { stored.matches(password) }) {
-            failedAttempts = 0
-            lockoutRound = 0
-            prefs.edit {
+            prefs.edit(commit = true) {
                 remove(KEY_FAILED).remove(KEY_ROUND).remove(KEY_LOCK_LENGTH).remove(KEY_LOCK_ELAPSED).remove(KEY_LOCK_BOOT)
             }
             if (stored.outdated) store(withContext(Dispatchers.Default) { PasswordHash.create(password) })
             return true
         }
-        if (failedAttempts >= MAX_ATTEMPTS) {
-            failedAttempts = 0
+        if (failed >= MAX_ATTEMPTS) {
             val now = clock()
-            save(Lockout(Lockout.length(lockoutRound), now.elapsed, now.bootCount))
-            lockoutRound++
-            prefs.edit(commit = true) { putInt(KEY_ROUND, lockoutRound).putInt(KEY_FAILED, 0) }
+            val round = lockoutRound
+            save(Lockout(Lockout.length(round), now.elapsed, now.bootCount))
+            prefs.edit(commit = true) { putInt(KEY_ROUND, round + 1).putInt(KEY_FAILED, 0) }
         }
         false
     }

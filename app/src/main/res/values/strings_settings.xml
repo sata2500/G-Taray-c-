@@ -7,7 +7,7 @@
     <string name="page_group_app">Verilerim ve uygulama</string>
     <string name="page_trackers">Reklam ve izleyiciler</string>
     <string name="page_trackers_summary">Reklamlar, izleyiciler, çerez pencereleri</string>
-    <string name="page_threats">Zararlı ve güvensiz siteler</string>
+    <string name="page_threats">Zararlı siteler ve dosyalar</string>
     <string name="page_threats_summary">Sahte site uyarısı, şifreli bağlantı, evdeki aygıtlar</string>
     <string name="page_identity">Kimliğim ve izlerim</string>
     <string name="page_identity_summary">Parmak izi, geldiğim sayfa, paylaşılan bağlantılar</string>

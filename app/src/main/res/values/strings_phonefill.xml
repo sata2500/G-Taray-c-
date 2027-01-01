@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phonefill_choose">Kayıtlı paroladan seç</string>
+    <string name="phonefill_new">Güçlü parola öner ya da kayıtlıyı seç</string>
+    <string name="phonefill_not_saved">G-Tarayıcı parolayı kaydedemedi. Uygulamayı bir kez açıp yeniden deneyin.</string>
+    <string name="phonefill_unlock">Doldurmak için kimliğinizi doğrulayın</string>
+    <string name="phonefill_pick_title">Hangi hesapla doldurulsun?</string>
+    <string name="phonefill_pick_for">%1$s için</string>
+    <string name="phonefill_remember">Seçtiğiniz kayıt bu uygulamada bir dahaki sefere doğrudan önerilir.</string>
+    <string name="phonefill_empty">Kayıtlı parola yok</string>
+    <string name="phonefill_other_title">Bu kayıt başka bir siteye ait</string>
+    <string name="phonefill_other_text">Parola %1$s için kaydedilmiş, şu an açık olan site %2$s. Sahte bir giriş sayfası olabilir. Yine de doldurulsun mu?</string>
+    <string name="phonefill_other_anyway">Yine de doldur</string>
+    <string name="phonefill_make">Güçlü parola oluştur</string>
+    <string name="phonefill_make_note">Yeni üyelik ya da parola değişikliği için. Gönderince kaydetmeniz önerilir.</string>
+    <string name="phonefill_row">Telefondaki uygulamalarda doldur</string>
+    <string name="phonefill_row_off">G-Tarayıcı\'yı telefonun otomatik doldurma hizmeti yapın: parola, adres ve kartlar diğer uygulamalarda da önerilir</string>
+    <string name="phonefill_row_on">Açık. Parola, adres ve kartlar diğer uygulamalarda da önerilir</string>
+    <string name="phonefill_unavailable">Telefonunuz bu ayarı açamadı. Telefonun ayarlarında \"otomatik doldurma\" diye arayın.</string>
+    <string name="passwords_length">%1$d karakter</string>
+    <string name="passwords_check">Parola denetimi</string>
+    <string name="passwords_check_summary">Zayıf, birden çok sitede kullanılan ve sızmış parolaları bulur</string>
+    <string name="passwords_check_clean">Zayıf ya da yinelenen parola yok.</string>
+    <plurals name="passwords_check_found">
+        <item quantity="other">%1$d kayıt daha güçlü olabilir.</item>
+    </plurals>
+    <string name="passwords_leak_check">Sızıntılara karşı denetle</string>
+    <string name="passwords_leak_running">Denetleniyor… %1$d / %2$d</string>
+    <string name="passwords_leak_note">Have I Been Pwned hizmetine sorulur. Parolanız gönderilmez; yalnızca özetinin ilk 5 hanesi gider ve karşılaştırma telefonda yapılır.</string>
+    <string name="passwords_leak_none">Parolalarınızın hiçbiri bilinen sızıntılarda geçmiyor.</string>
+    <string name="passwords_leak_failed">Denetlenemedi. Bağlantınızı kontrol edip yeniden deneyin.</string>
+    <string name="passwords_leaked">Sızmış: hemen değiştirin</string>
+    <string name="passwords_leaked_times">Sızıntılarda %1$s kez görülmüş</string>
+    <string name="passwords_weak">Zayıf</string>
+    <string name="passwords_reused">Birden çok yerde aynı parola</string>
+    <string name="passwords_move">Taşıma</string>
+    <string name="passwords_import">Dosyadan al</string>
+    <string name="passwords_import_summary">Chrome, Firefox, Bitwarden gibi uygulamaların CSV dosyası</string>
+    <string name="passwords_export">Dosyaya aktar</string>
+    <string name="passwords_export_summary">Başka bir parola yöneticisine taşımak için CSV</string>
+    <string name="passwords_export_warning">Dosyadaki parolalar şifrelenmez; dosyayı açan herkes okuyabilir. Taşıma bitince dosyayı silin. Yedek almak için Ayarlar\'daki şifreli yedeği kullanın.</string>
+    <string name="passwords_export_go">Aktar</string>
+    <string name="passwords_csv_failed">Dosya okunamadı ya da parola dosyası değil</string>
+    <plurals name="passwords_imported">
+        <item quantity="other">%1$d parola eklendi</item>
+    </plurals>
+    <plurals name="passwords_exported">
+        <item quantity="other">%1$d parola dosyaya yazıldı</item>
+    </plurals>
+</resources>

@@ -332,8 +332,10 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun pageMarks(): PageMarkDao
 
     companion object {
+        const val FILE = "gtarayici.db"
+
         fun create(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, "gtarayici.db")
+            Room.databaseBuilder(context, AppDatabase::class.java, FILE)
                 .addMigrations(*MIGRATIONS)
                 .build()
 

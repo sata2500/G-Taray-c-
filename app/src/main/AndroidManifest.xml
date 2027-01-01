@@ -54,6 +54,11 @@
             <category android:name="android.intent.category.BROWSABLE" />
             <data android:scheme="https" />
         </intent>
+        <!-- Telefon genelinde doldurma: kaydın bağlanacağı uygulamanın adı ve imzası -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <uses-feature
@@ -284,9 +289,9 @@
                 <action android:name="com.google.android.c2dm.intent.REGISTRATION" />
             </intent-filter>
         </receiver>
-        <!-- İndirilen uygulama dosyası yükleyiciye verilmeden önce incelenir. -->
+        <!-- İndirilen uygulama dosyası yükleyiciye verilmeden önce taranır; karantinadaki dosyalar da burada gösterilir. -->
         <activity
-            android:name=".reflex.ApkCheckActivity"
+            android:name=".reflex.scan.FileReportActivity"
             android:excludeFromRecents="true"
             android:exported="false"
             android:taskAffinity=""
@@ -381,6 +386,28 @@
             android:authorities="${applicationId}.kopru.yuzey"
             android:exported="true"
             android:permission="android.permission.DUMP" />
+
+        <!-- Telefon genelinde doldurma: her yazı kutusunda çağrılabildiği için motoru başlatmayan küçük bir süreçte çalışır. -->
+        <service
+            android:name=".autofill.phone.PhoneAutofillService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_AUTOFILL_SERVICE"
+            android:process=":doldur">
+            <intent-filter>
+                <action android:name="android.service.autofill.AutofillService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.autofill"
+                android:resource="@xml/autofill_service" />
+        </service>
+        <activity
+            android:name=".autofill.phone.FillActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:process=":doldur"
+            android:taskAffinity=""
+            android:theme="@style/Theme.GTarayici.Soru" />
 
         <!-- İzlenen sayfaların denetimi: motoru başlatmayan küçük bir süreçte, sistemin uygun gördüğü anda. -->
         <service

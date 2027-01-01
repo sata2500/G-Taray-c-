@@ -7,6 +7,9 @@ import android.content.pm.PackageManager
 import android.os.Build
 import com.gtarayici.browser.update.Apks
 import java.io.File
+import java.security.MessageDigest
+import java.security.cert.CertificateFactory
+import java.security.cert.X509Certificate
 
 /** İndirilen uygulama dosyasının içinden okunanlar (saf bilgi). */
 data class ApkFacts(
@@ -17,6 +20,10 @@ data class ApkFacts(
     val powers: Set<String>,
     /** Aynı paket telefonda yüklü ve imzası: aynıysa true, farklıysa false; yüklü değilse null. */
     val sameOwner: Boolean?,
+    /** İmza sertifikalarının SHA-1 özetleri (takip yazılımı listeleri bunu kullanır). */
+    val certificates: Set<String> = emptySet(),
+    /** Herkesin elindeki Android deneme anahtarıyla imzalanmış. */
+    val testKey: Boolean = false,
 )
 
 /** Uygulama dosyasının kurulmadan önceki değerlendirmesi. */
@@ -77,14 +84,22 @@ object ApkInspector {
         val app = info.applicationInfo?.apply { sourceDir = file.path; publicSourceDir = file.path }
         val installed = runCatching { manager.getPackageInfo(info.packageName, PackageManager.GET_SIGNING_CERTIFICATES) }.getOrNull()
         val signers = Apks.certificateDigests(info)
+        val certificates = info.signingInfo?.let { if (it.hasMultipleSigners()) it.apkContentsSigners else it.signingCertificateHistory }.orEmpty().map { it.toByteArray() }
         ApkFacts(
             name = app?.let { manager.getApplicationLabel(it).toString() } ?: info.packageName,
             packageName = info.packageName,
             permissions = info.requestedPermissions.orEmpty().toSet(),
             powers = (info.services.orEmpty().mapNotNull { it.permission } + info.receivers.orEmpty().mapNotNull { it.permission }).toSet(),
             sameOwner = installed?.let { now -> signers.any { it in Apks.certificateDigests(now) } }.takeUnless { signers.isEmpty() },
+            certificates = certificates.map { bytes -> MessageDigest.getInstance("SHA-1").digest(bytes).joinToString("") { "%02x".format(java.util.Locale.ROOT, it) } }.toSet(),
+            testKey = certificates.any(::isTestKey),
         )
     }.getOrNull()
+
+    private fun isTestKey(certificate: ByteArray): Boolean = runCatching {
+        val subject = (CertificateFactory.getInstance("X.509").generateCertificate(certificate.inputStream()) as X509Certificate).subjectX500Principal.name
+        "CN=Android Debug" in subject || "android@android.com" in subject
+    }.getOrDefault(false)
 
     private fun archive(manager: PackageManager, path: String, flags: Int): PackageInfo? =
         if (Build.VERSION.SDK_INT >= 33) manager.getPackageArchiveInfo(path, PackageManager.PackageInfoFlags.of(flags.toLong()))

@@ -15,6 +15,9 @@ object LoginMatching {
         return host == d || host.endsWith(".$d")
     }
 
+    /** Bir siteye değil telefondaki bir uygulamaya ait kayıt ("android://com.ornek"). */
+    fun isApp(origin: String): Boolean = origin.startsWith("android://")
+
     /** Listede gösterilecek kısa site adı: "www." atılır. */
     fun displayHost(origin: String): String = hostOf(origin).removePrefix("www.").ifEmpty { origin }
 

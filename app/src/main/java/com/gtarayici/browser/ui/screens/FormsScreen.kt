@@ -116,6 +116,7 @@ private fun FormsList(modifier: Modifier) {
                             settings.setAutofillCards(it)
                         }
                     },
+                    { PhoneFillRow() },
                 ),
                 modifier = Modifier.padding(top = Spacing.sm),
             )
@@ -138,7 +139,7 @@ private fun FormsList(modifier: Modifier) {
     address?.let { initial ->
         AddressDialog(initial, onDismiss = { address = null }) { edited ->
             address = null
-            scope.launch { store.save(edited) }
+            scope.launch { store.save(com.gtarayici.browser.autofill.Provinces.complete(edited)) }
         }
     }
     card?.let { initial ->

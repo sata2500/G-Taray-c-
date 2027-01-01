@@ -52,10 +52,13 @@ class PasswordStore(
     fun logins(profileId: String): Flow<List<SavedLogin>> =
         dao.all(profileId).map { rows -> rows.mapNotNull(::open) }.flowOn(Dispatchers.Default)
 
+    /** Etkin profilin bütün kayıtları (telefon genelinde doldurma ve parola denetimi). */
+    suspend fun all(): List<SavedLogin> = io { dao.allOnce(activeProfileId()).mapNotNull(::open) }
+
     /** Motorun sorduğu alan adına ait kayıtlar. */
     suspend fun forDomain(domain: String): List<Login> = io {
         dao.allOnce(activeProfileId())
-            .filter { LoginMatching.belongsTo(it.host, domain) }
+            .filter { LoginMatching.belongsTo(it.host, domain) && !LoginMatching.isApp(it.origin) }
             .mapNotNull { row -> open(row)?.let { row.toLogin(it) } }
     }
 

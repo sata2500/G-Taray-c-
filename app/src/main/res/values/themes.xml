@@ -16,7 +16,7 @@
         <item name="colorSurfaceContainerHigh">@color/app_surface_container_high</item>
         <item name="colorOutline">@color/app_outline</item>
     </style>
-    <!-- Sayfanın üstünde yalnızca bir soru gösteren ekran (ApkCheckActivity). -->
+    <!-- Sayfanın üstünde yalnızca bir soru gösteren ekran (FileReportActivity). -->
     <style name="Theme.GTarayici.Soru" parent="Theme.GTarayici">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>

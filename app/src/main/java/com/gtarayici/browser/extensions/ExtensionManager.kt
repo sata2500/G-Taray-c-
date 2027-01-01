@@ -99,6 +99,9 @@ class ExtensionManager(
     /** Yardımcı eklenti kurulunca çağrılır (ör. sayfa taraması için sekme bağlantıları). */
     var onHelperReady: (WebExtension) -> Unit = {}
 
+    /** Adres formunda yazılan il (bkz. region.js). */
+    var onRegion: (String) -> Unit = {}
+
     fun start() {
         // Uygulamayla gelen eklentilerin izin istemi kullanıcıya gösterilmeden onaylanır.
         scope.launch {
@@ -273,6 +276,7 @@ class ExtensionManager(
                     cookieHostsReply?.complete((0 until (hosts?.length() ?: 0)).map { hosts!!.getString(it) })
                     return
                 }
+                if (json.optString("type") == "region") return onRegion(json.optString("value").take(40))
                 if (json.optString("type") == "cache-count") {
                     onCacheCount(json.optInt("all"), json.optInt("hit"), json.optLong("bytes"))
                     return
