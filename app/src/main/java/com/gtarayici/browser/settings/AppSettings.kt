@@ -166,6 +166,9 @@ class AppSettings(context: Context) {
     private val smartCachePref = bool("smart_cache", true)
     private val savePasswordsPref = bool("save_passwords", true)
     private val autofillPasswordsPref = bool("autofill_passwords", true)
+    private val autofillAddressesPref = bool("autofill_addresses", true)
+    private val autofillCardsPref = bool("autofill_cards", true)
+    private val markColorPref = string("mark_color", "yellow")
     private val textZoomPref = int("text_zoom", 100)
     private val darkSitesPref = bool("dark_sites", false)
     private val darkLookPref = Pref(
@@ -263,6 +266,9 @@ class AppSettings(context: Context) {
     val smartCache get() = smartCachePref.flow
     val savePasswords get() = savePasswordsPref.flow
     val autofillPasswords get() = autofillPasswordsPref.flow
+    val markColor get() = markColorPref.flow
+    val autofillAddresses get() = autofillAddressesPref.flow
+    val autofillCards get() = autofillCardsPref.flow
     /** Sayfalardaki yazıların genel boyutu (yüzde); siteye özel boyut bunu geçersiz kılar. */
     val textZoom get() = textZoomPref.flow
     /** Karanlık teması olmayan sitelere de karanlık tema (Dark Reader eklentisiyle). */
@@ -366,6 +372,9 @@ class AppSettings(context: Context) {
     fun setSmartCache(value: Boolean) = smartCachePref.set(value)
     fun setSavePasswords(value: Boolean) = savePasswordsPref.set(value)
     fun setAutofillPasswords(value: Boolean) = autofillPasswordsPref.set(value)
+    fun setMarkColor(value: String) = markColorPref.set(value)
+    fun setAutofillAddresses(value: Boolean) = autofillAddressesPref.set(value)
+    fun setAutofillCards(value: Boolean) = autofillCardsPref.set(value)
     fun setTextZoom(value: Int) = textZoomPref.set(value)
     fun setDarkLook(value: com.gtarayici.browser.sites.DarkLook) = darkLookPref.set(value)
     fun setDarkSites(value: Boolean) = darkSitesPref.set(value)

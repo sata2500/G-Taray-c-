@@ -1,5 +1,7 @@
 package com.gtarayici.browser.passwords
 
+import com.gtarayici.browser.autofill.FormMapping
+import com.gtarayici.browser.autofill.FormStore
 import com.gtarayici.browser.settings.AppSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -12,14 +14,30 @@ import org.mozilla.geckoview.Autocomplete
 import org.mozilla.geckoview.GeckoResult
 
 /**
- * Motor ile parola deposu arasındaki köprü: motor bir giriş formu görünce kayıtları sorar ([onLoginFetch]),
+ * Motor ile kayıtlar (parola, adres, kart) arasındaki köprü: motor bir giriş formu görünce kayıtları sorar ([onLoginFetch]),
  * kullanıcı "Kaydet"e basınca kaydı iletir ([onLoginSave]), doldurulan kaydı bildirir ([onLoginUsed]).
  */
 class GeckoLoginStorage(
     private val store: PasswordStore,
     private val settings: AppSettings,
+    private val forms: FormStore,
     private val scope: CoroutineScope,
 ) : Autocomplete.StorageDelegate {
+
+    override fun onAddressFetch(): GeckoResult<Array<Autocomplete.Address>> =
+        if (!settings.autofillAddresses.value) GeckoResult.fromValue(emptyArray())
+        else fetch { forms.addresses().map(FormMapping::toEngine).toTypedArray() }
+
+    /** Kartın tamamı yalnızca motorun ana sürecine gider; sayfaya ancak kullanıcı seçip kilidi açınca yazılır. */
+    override fun onCreditCardFetch(): GeckoResult<Array<Autocomplete.CreditCard>> =
+        if (!settings.autofillCards.value) GeckoResult.fromValue(emptyArray())
+        else fetch { forms.cards().map(FormMapping::toEngine).toTypedArray() }
+
+    private inline fun <reified T> fetch(crossinline read: suspend () -> Array<T>): GeckoResult<Array<T>> {
+        val result = GeckoResult<Array<T>>()
+        scope.launch { result.complete(runCatching { read() }.getOrDefault(emptyArray())) }
+        return result
+    }
 
     override fun onLoginFetch(domain: String): GeckoResult<Array<Autocomplete.LoginEntry>> {
         val result = GeckoResult<Array<Autocomplete.LoginEntry>>()

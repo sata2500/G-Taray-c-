@@ -37,21 +37,21 @@ fun PickerBar(state: PickerState, picker: PickerController) = FloatingBar {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (state.picked) pluralStringResource(R.plurals.picker_count, state.count, state.count) else stringResource(R.string.picker_title),
+                    if (state.picked) pluralStringResource(R.plurals.picker_count, state.count, state.count) else stringResource(if (picker.forWatch) R.string.watch_pick_title else R.string.picker_title),
                     style = MaterialTheme.typography.titleMedium,
                 )
                 val warn = state.picked && state.big
                 Text(
                     stringResource(
                         when {
-                            !state.picked -> R.string.picker_hint
-                            warn -> R.string.picker_big
-                            state.unlock -> R.string.picker_unlock
+                            !state.picked -> if (picker.forWatch) R.string.watch_pick_hint else R.string.picker_hint
+                            warn && !picker.forWatch -> R.string.picker_big
+                            state.unlock && !picker.forWatch -> R.string.picker_unlock
                             else -> R.string.picker_adjust
                         },
                     ),
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (warn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (warn && !picker.forWatch) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             IconButton(onClick = picker::stop) { Icon(Icons.Rounded.Close, stringResource(R.string.action_close)) }
@@ -75,7 +75,7 @@ fun PickerBar(state: PickerState, picker: PickerController) = FloatingBar {
                 FilledTonalIconButton(onClick = picker::grow, enabled = state.canGrow) {
                     Icon(Icons.Rounded.ZoomOutMap, stringResource(R.string.picker_grow), Modifier.size(20.dp))
                 }
-                FilledTonalIconButton(onClick = { picker.preview(!state.preview) }) {
+                if (!picker.forWatch) FilledTonalIconButton(onClick = { picker.preview(!state.preview) }) {
                     Icon(
                         if (state.preview) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
                         stringResource(if (state.preview) R.string.picker_preview_end else R.string.picker_preview),
@@ -83,7 +83,7 @@ fun PickerBar(state: PickerState, picker: PickerController) = FloatingBar {
                     )
                 }
                 androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-                Button(onClick = picker::save) { Text(stringResource(R.string.picker_save)) }
+                Button(onClick = picker::save) { Text(stringResource(if (picker.forWatch) R.string.watch_pick_done else R.string.picker_save)) }
             }
         }
     }

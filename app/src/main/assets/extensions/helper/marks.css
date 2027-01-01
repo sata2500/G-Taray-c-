@@ -1,0 +1,11 @@
+/* Vurgu renkleri (bkz. marks.js). Yazı rengi sabittir: koyu sitede de açık zemin üstünde okunur. */
+::highlight(gt-mark-yellow) { background-color: #ffe16b; color: #1d1b00; }
+::highlight(gt-mark-green) { background-color: #b6eba0; color: #0b2000; }
+::highlight(gt-mark-blue) { background-color: #a9d8ff; color: #001d31; }
+::highlight(gt-mark-pink) { background-color: #ffc2d6; color: #3b0519; }
+::highlight(gt-mark-note) { text-decoration: underline dotted 2px currentColor; }
+gt-mark[data-color=yellow] { background-color: #ffe16b !important; color: #1d1b00 !important; }
+gt-mark[data-color=green] { background-color: #b6eba0 !important; color: #0b2000 !important; }
+gt-mark[data-color=blue] { background-color: #a9d8ff !important; color: #001d31 !important; }
+gt-mark[data-color=pink] { background-color: #ffc2d6 !important; color: #3b0519 !important; }
+gt-mark[data-note] { text-decoration: underline dotted 2px currentColor !important; }

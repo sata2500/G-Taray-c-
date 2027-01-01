@@ -254,5 +254,5 @@ Gerekli depo gizli değişkenleri: `GT_KEYSTORE_BASE64`, `GT_KEYSTORE_PASSWORD`.
 ## Lisans
 
 G-Tarayıcı, [GNU Genel Kamu Lisansı v3.0](LICENSE) (GPL-3.0-or-later) ile lisanslanmış özgür bir yazılımdır.
-GeckoView ve Mozilla Android Components MPL-2.0; sing-box, NewPipe Extractor ve uBlock Origin GPL-3.0; Dark Reader MIT;
+GeckoView ve Mozilla Android Components MPL-2.0; sing-box, NewPipe Extractor ve uBlock Origin GPL-3.0; Dark Reader ve jsoup MIT;
 OpenVPN GPL-2.0 (OpenSSL istisnasıyla; uygulamayla birleştirilmez, ayrı bir program olarak çalıştırılır), OpenSSL Apache-2.0, WireGuard-go/gVisor MIT/Apache-2.0, ZXing ve CameraX Apache-2.0 lisanslıdır. Konuşmayı ayıklayan [DPDFNet](https://github.com/ceva-ip/DPDFNet) modeli ve onu çalıştıran LiteRT de Apache-2.0 lisanslıdır.

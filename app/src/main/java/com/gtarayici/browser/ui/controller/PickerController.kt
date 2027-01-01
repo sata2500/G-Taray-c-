@@ -58,8 +58,15 @@ class PickerController(
         private set
     private var session: EngineSession? = null
 
-    fun start() {
+    /** Seçim filtre olmak yerine buraya verilecek (sayfayı izle); "Bölüm gizle"de null. */
+    private var onPicked: ((String) -> Unit)? = null
+
+    /** Seçilen bölüm gizlenmeyecek, izlenecek. */
+    val forWatch get() = onPicked != null
+
+    fun start(onPicked: ((String) -> Unit)? = null) {
         onStart()
+        this.onPicked = onPicked
         val engineSession = tab()?.engineState?.engineSession
         if (engineSession == null || !components.resourceScanner.send(engineSession, command("start"))) {
             components.messenger.warning(UiText.res(R.string.picker_unavailable))
@@ -86,6 +93,10 @@ class PickerController(
 
     fun save() {
         val picked = state?.takeIf { it.picked } ?: return
+        onPicked?.let { done ->
+            stop()
+            return done(picked.selector)
+        }
         val current = tab() ?: return stop()
         val page = session
         val lines = FilterRules.linesFor(SiteSettings.key(current.content.url), picked.selector, picked.unlock)

@@ -74,6 +74,7 @@ internal class SettingsActions(
     val goTo: (SettingsPage) -> Unit,
     val onReport: () -> Unit,
     val onPasswords: () -> Unit,
+    val onForms: () -> Unit,
     val onFilters: () -> Unit,
     val onGuide: () -> Unit,
     val onVpn: () -> Unit,

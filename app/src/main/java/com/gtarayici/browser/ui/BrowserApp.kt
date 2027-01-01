@@ -287,6 +287,8 @@ fun BrowserApp(
                     return@bars
                 }
                 com.gtarayici.browser.ui.components.LoginPickerBar(controller.loginPicker)
+                com.gtarayici.browser.ui.components.AddressPickerBar(controller.addressPicker)
+                com.gtarayici.browser.ui.components.CardPickerBar(controller.cardPicker)
                 com.gtarayici.browser.ui.components.SpeakerBar(components.speaker)
                 if (controller.findInPageOpen && pageUrl != null) {
                     FindInPageBar(onClose = { controller.closeFindInPage() })

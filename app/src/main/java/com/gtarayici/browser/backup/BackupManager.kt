@@ -28,6 +28,9 @@ data class RestoreSummary(
     val passwords: Int = 0,
     val settings: Boolean = false,
     val filters: Int = 0,
+    val marks: Int = 0,
+    val watched: Int = 0,
+    val forms: Int = 0,
 )
 
 /**
@@ -46,12 +49,15 @@ class BackupManager(private val context: Context, private val components: Compon
             .put("filters", components.myFilters.export())
             .put("profiles", JSONArray(db.profiles().list().filter { it.id != com.gtarayici.browser.data.DEFAULT_PROFILE_ID }.map(::profileJson)))
             .put("bookmarks", JSONArray(db.bookmarks().everything().map(::bookmarkJson)))
+            .put("marks", JSONArray(db.pageMarks().everything().map(::markJson)))
+            .put("watched", JSONArray(components.pageWatcher.reload().map { it.toJson() }))
         if (options.history) content.put("history", JSONArray(db.history().everything().map(::historyJson)))
         if (!options.password.isNullOrEmpty()) {
             // VPN bağlantıları (bağlantı adresi, kullanıcı adı, parola) giriş bilgisidir: parolasız yedeğe düz metin
             // olarak yazılmaz, yalnızca şifreli yedeğe girer (kayıtlı parolalar gibi).
             content.put("vpn", JSONArray(components.vpn.servers.value.map(::vpnJson)))
             content.put("logins", JSONArray(components.passwords.exportAll().map { (row, plain) -> loginJson(row, plain.username, plain.password) }))
+            content.put("forms", JSONArray(components.forms.exportAll().map(::formJson)))
         }
         val text = BackupCodec.encode(content, options.password)
         context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
@@ -82,6 +88,7 @@ class BackupManager(private val context: Context, private val components: Compon
         var profiles = 0
         var bookmarks = 0
         var history = 0
+        var marks = 0
         // Yedekteki profil artık yoksa (silinmişse) kayıtları varsayılan profile girer.
         var knownProfiles = emptySet<String>()
         fun profileOf(o: JSONObject) = o.optString("profileId").takeIf { it in knownProfiles } ?: com.gtarayici.browser.data.DEFAULT_PROFILE_ID
@@ -121,7 +128,20 @@ class BackupManager(private val context: Context, private val components: Compon
                 db.history().upsert(HistoryEntry(profileId, url, o.optString("title"), o.optLong("lastVisited"), o.optInt("visitCount", 1)))
                 history++
             }
+
+            val existingMarks = db.pageMarks().everything().map { it.id }.toSet()
+            content.optJSONArray("marks").objects().forEach { o ->
+                val mark = markFrom(o, profileOf(o)) ?: return@forEach
+                if (mark.id in existingMarks) return@forEach
+                db.pageMarks().upsert(mark)
+                marks++
+            }
         }
+
+        val known = components.pageWatcher.reload().map { it.id }.toSet()
+        val watched = content.optJSONArray("watched").objects().mapNotNull { o -> com.gtarayici.browser.watch.WatchedPage.parse(o)?.copy(profileId = profileOf(o)) }
+            .filter { it.id !in known && com.gtarayici.browser.search.ExternalUrls.isAllowed(it.url) }
+        watched.forEach { components.pageWatcher.put(it) }
 
         val existingLinks = components.vpn.servers.value.map { it.link }.toSet()
         val newServers = content.optJSONArray("vpn").objects()
@@ -151,7 +171,15 @@ class BackupManager(private val context: Context, private val components: Compon
             if (components.passwords.import(row, o.optString("username"), o.optString("password"))) passwords++
         }
 
-        summary.copy(bookmarks = bookmarks, history = history, profiles = profiles, vpnServers = newServers.size, passwords = passwords, filters = filters)
+        var forms = 0
+        content.optJSONArray("forms").objects().forEach { o ->
+            val row = com.gtarayici.browser.data.FormRow(
+                "", profileOf(o), o.optString("kind"), o.optString("data"), o.optLong("timesUsed"), o.optLong("timeCreated"), o.optLong("timeLastUsed"),
+            )
+            if (components.forms.import(row)) forms++
+        }
+
+        summary.copy(marks = marks, watched = watched.size, forms = forms, bookmarks = bookmarks, history = history, profiles = profiles, vpnServers = newServers.size, passwords = passwords, filters = filters)
     }
 
     // --- Yer imleri (HTML, diğer tarayıcılarla alışveriş) ------------------------------------
@@ -190,6 +218,19 @@ class BackupManager(private val context: Context, private val components: Compon
 
     private fun historyJson(h: HistoryEntry) = JSONObject()
         .put("profileId", h.profileId).put("url", h.url).put("title", h.title).put("lastVisited", h.lastVisited).put("visitCount", h.visitCount)
+
+    private fun markJson(m: com.gtarayici.browser.data.PageMark) = JSONObject()
+        .put("id", m.id).put("profileId", m.profileId).put("page", m.page).put("url", m.url).put("title", m.title).put("quote", m.quote)
+        .put("before", m.before).put("after", m.after).put("color", m.color).put("note", m.note).put("createdAt", m.createdAt)
+
+    private fun markFrom(o: JSONObject, profileId: String) = com.gtarayici.browser.data.PageMark(
+        o.optString("id"), profileId, o.optString("page"), o.optString("url"), o.optString("title"), o.optString("quote"),
+        o.optString("before"), o.optString("after"), o.optString("color"), o.optString("note"), o.optLong("createdAt"),
+    ).takeIf { it.id.isNotEmpty() && it.page.isNotEmpty() && it.quote.isNotEmpty() && com.gtarayici.browser.search.ExternalUrls.isAllowed(it.url) }
+
+    private fun formJson(row: com.gtarayici.browser.data.FormRow) = JSONObject()
+        .put("profileId", row.profileId).put("kind", row.kind).put("data", row.data).put("timesUsed", row.timesUsed)
+        .put("timeCreated", row.timeCreated).put("timeLastUsed", row.timeLastUsed)
 
     private fun vpnJson(s: VpnServer) = JSONObject()
         .put("name", s.name).put("protocol", s.protocol).put("link", s.link).put("username", s.username).put("password", s.password)

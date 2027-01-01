@@ -190,6 +190,9 @@ class ResourceScanner(private val store: BrowserStore, private val scope: Corout
     /** Bölüm seçicinin sayfadan gelen durumu; bağlantı koptuysa (sayfa değişti) null gelir. */
     var onPicker: ((EngineSession, JSONObject?) -> Unit)? = null
 
+    /** Sayfadaki vurgulardan gelen iletiler (bkz. marks/PageMarks); bağlantı koptuysa null gelir. */
+    var onMarks: ((EngineSession, JSONObject?) -> Unit)? = null
+
     /** Sayfanın betiğine ileti gönderir; sayfayla bağlantı yoksa false. */
     fun send(session: EngineSession, message: JSONObject): Boolean {
         val port = extension?.getConnectedPort(APP, session) ?: return false
@@ -201,6 +204,7 @@ class ResourceScanner(private val store: BrowserStore, private val scope: Corout
         override fun onPortDisconnected(port: Port) {
             port.engineSession?.let { session ->
                 onPicker?.invoke(session, null)
+                onMarks?.invoke(session, null)
                 pages.values.filter { it.session === session }.forEach { it.result.complete(false) }
             }
         }
@@ -214,6 +218,7 @@ class ResourceScanner(private val store: BrowserStore, private val scope: Corout
                 }
                 "page-part", "page-end" -> onPagePart(json)
                 "picker" -> port.engineSession?.let { onPicker?.invoke(it, json) }
+                "marks" -> port.engineSession?.let { onMarks?.invoke(it, json) }
                 "article" -> articles.remove(json.optInt("id"))?.complete(json.optJSONObject("article"))
             }
         }

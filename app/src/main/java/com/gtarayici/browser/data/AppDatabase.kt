@@ -225,9 +225,95 @@ interface LoginDao {
     suspend fun clear(profileId: String)
 }
 
+/**
+ * Formlara doldurulan adres ya da kart. Bütün içeriği ([data]) Android anahtar deposundaki anahtarla şifrelidir; açık
+ * duran tek bilgi türüdür (bkz. autofill/FormStore).
+ */
+@Entity(tableName = "form_entries", indices = [Index(value = ["profileId", "kind"])])
+data class FormRow(
+    @PrimaryKey val guid: String,
+    val profileId: String,
+    /** "address" ya da "card". */
+    val kind: String,
+    val data: String,
+    val timesUsed: Long,
+    val timeCreated: Long,
+    val timeLastUsed: Long,
+)
+
+@Dao
+interface FormDao {
+    @Query("SELECT * FROM form_entries WHERE profileId = :profileId AND kind = :kind ORDER BY timeLastUsed DESC")
+    fun all(profileId: String, kind: String): Flow<List<FormRow>>
+
+    @Query("SELECT * FROM form_entries WHERE profileId = :profileId AND kind = :kind ORDER BY timeLastUsed DESC")
+    suspend fun allOnce(profileId: String, kind: String): List<FormRow>
+
+    @Query("SELECT * FROM form_entries")
+    suspend fun everything(): List<FormRow>
+
+    @Query("SELECT * FROM form_entries WHERE guid = :guid")
+    suspend fun get(guid: String): FormRow?
+
+    @Upsert
+    suspend fun upsert(row: FormRow)
+
+    @Query("DELETE FROM form_entries WHERE guid = :guid")
+    suspend fun delete(guid: String)
+
+    @Query("DELETE FROM form_entries WHERE profileId = :profileId")
+    suspend fun clear(profileId: String)
+}
+
+/** Sayfada vurgulanan yazı ve notu. Yeri, metnin kendisi ve hemen öncesi/sonrasıyla bulunur (bkz. marks.js). */
+@Entity(tableName = "page_marks", indices = [Index(value = ["profileId", "page"])])
+data class PageMark(
+    @PrimaryKey val id: String,
+    val profileId: String,
+    /** Sayfanın sadeleştirilmiş adresi (bkz. marks/MarkPages.key). */
+    val page: String,
+    val url: String,
+    val title: String,
+    val quote: String,
+    val before: String,
+    val after: String,
+    val color: String,
+    val note: String,
+    val createdAt: Long,
+)
+
+@Dao
+interface PageMarkDao {
+    @Query("SELECT * FROM page_marks WHERE profileId = :profileId ORDER BY createdAt DESC")
+    fun all(profileId: String): Flow<List<PageMark>>
+
+    @Query("SELECT * FROM page_marks WHERE profileId = :profileId AND page = :page ORDER BY createdAt")
+    suspend fun forPage(profileId: String, page: String): List<PageMark>
+
+    @Query("SELECT DISTINCT page FROM page_marks WHERE profileId = :profileId")
+    fun pages(profileId: String): Flow<List<String>>
+
+    @Query("SELECT * FROM page_marks WHERE id = :id")
+    suspend fun get(id: String): PageMark?
+
+    @Query("SELECT * FROM page_marks")
+    suspend fun everything(): List<PageMark>
+
+    @Upsert
+    suspend fun upsert(mark: PageMark)
+
+    @Query("DELETE FROM page_marks WHERE id = :id")
+    suspend fun delete(id: String)
+
+    @Query("DELETE FROM page_marks WHERE profileId = :profileId")
+    suspend fun clear(profileId: String)
+}
+
 @Database(
-    entities = [Profile::class, HistoryEntry::class, Bookmark::class, LoginRow::class, ClosedTab::class],
-    version = 5,
+    entities = [
+        Profile::class, HistoryEntry::class, Bookmark::class, LoginRow::class, ClosedTab::class, FormRow::class, PageMark::class,
+    ],
+    version = 6,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -240,6 +326,10 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun logins(): LoginDao
 
     abstract fun closedTabs(): ClosedTabDao
+
+    abstract fun forms(): FormDao
+
+    abstract fun pageMarks(): PageMarkDao
 
     companion object {
         fun create(context: Context): AppDatabase =

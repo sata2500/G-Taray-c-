@@ -76,6 +76,7 @@ import mozilla.components.feature.downloads.DownloadsFeature
 import mozilla.components.concept.engine.EngineView
 import mozilla.components.feature.intent.ext.getSessionId
 import mozilla.components.feature.prompts.PromptFeature
+import mozilla.components.feature.sitepermissions.SitePermissionsFeature
 import mozilla.components.feature.pwa.feature.WebAppActivityFeature
 import mozilla.components.feature.session.FullScreenFeature
 import mozilla.components.feature.session.SessionFeature
@@ -106,6 +107,7 @@ class WebAppActivity : AppCompatActivity() {
 
     private val sessionFeature = ViewBoundFeatureWrapper<SessionFeature>()
     private val promptFeature = ViewBoundFeatureWrapper<PromptFeature>()
+    private val sitePermissionsFeature = ViewBoundFeatureWrapper<SitePermissionsFeature>()
     private val downloadsFeature = ViewBoundFeatureWrapper<DownloadsFeature>()
     private val fullScreenFeature = ViewBoundFeatureWrapper<FullScreenFeature>()
 
@@ -158,6 +160,24 @@ class WebAppActivity : AppCompatActivity() {
                 isSuggestEmailMaskEnabled = { false },
                 isEmailMaskFeatureEnabled = { false },
                 onNeedToRequestPermissions = { request(promptFeature, it) },
+            ),
+            this,
+            view,
+        )
+        // Bildirim, kamera, mikrofon, konum izinleri tarayıcıdaki gibi sorulur. Önceden web uygulamalarında hiç sorulmuyordu.
+        supportFragmentManager.registerFragmentLifecycleCallbacks(com.gtarayici.browser.ui.components.PermissionPromptLook, false)
+        sitePermissionsFeature.set(
+            SitePermissionsFeature(
+                context = this,
+                sessionId = id,
+                storage = components.permissionStorage,
+                fragmentManager = supportFragmentManager,
+                promptsStyling = SitePermissionsFeature.PromptsStyling(gravity = android.view.Gravity.BOTTOM, shouldWidthMatchParent = true),
+                sitePermissionsRules = com.gtarayici.browser.sites.sitePermissionRules(saving = false, private = false),
+                onNeedToRequestPermissions = { request(sitePermissionsFeature, it) },
+                onShouldShowRequestPermissionRationale = { shouldShowRequestPermissionRationale(it) },
+                store = components.store,
+                coroutineScope = components.applicationScope,
             ),
             this,
             view,

@@ -13,6 +13,7 @@ import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.FrontHand
 import androidx.compose.material.icons.rounded.GppGood
 import androidx.compose.material.icons.rounded.GppMaybe
+import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Lock
@@ -252,6 +253,7 @@ internal fun lockSections(actions: SettingsActions): List<SettingSection> {
                     if (hasPassword) actions.open(SettingsDialog.PASSWORD) else guarded(AppLock.APP_PASSWORD, title) { actions.open(SettingsDialog.PASSWORD) }
                 },
                 SettingItem.Action(stringResource(R.string.passwords_title), stringResource(R.string.passwords_summary), Icons.Rounded.Key, opensPage = true, onClick = actions.onPasswords),
+                SettingItem.Action(stringResource(R.string.forms_title), stringResource(R.string.forms_summary), Icons.Rounded.CreditCard, opensPage = true, onClick = actions.onForms),
             ),
         ),
     )

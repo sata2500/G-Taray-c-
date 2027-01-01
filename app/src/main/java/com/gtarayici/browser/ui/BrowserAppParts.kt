@@ -148,6 +148,7 @@ internal fun OverlayPage(
             onGuide = { controller.open(Overlay.GUIDE) },
             onClearData = { controller.clearBrowsingData() },
             onPasswords = { controller.open(Overlay.PASSWORDS) },
+            onForms = { controller.open(Overlay.FORMS) },
             onFilters = { controller.open(Overlay.FILTERS) },
             onVpn = { controller.open(Overlay.VPN) },
             onReport = { controller.openReport() },
@@ -169,6 +170,9 @@ internal fun OverlayPage(
             onOpen = { controller.loadUrl(it, inNewTab = true) },
             onBack = { controller.backFromOverlay() },
         )
+        Overlay.FORMS -> com.gtarayici.browser.ui.screens.FormsScreen(onBack = { controller.backFromOverlay() })
+        Overlay.MARKS -> com.gtarayici.browser.ui.screens.MarksScreen(onOpen = { controller.openMark(it) }, onBack = { controller.backFromOverlay() })
+        Overlay.WATCH -> com.gtarayici.browser.ui.screens.WatchScreen(onOpen = { controller.openWatched(it) }, onBack = { controller.backFromOverlay() })
         Overlay.REPORT -> controller.reportRequest?.let { request ->
             ReportScreen(
                 request,
@@ -371,6 +375,9 @@ internal fun BrowserSheets(controller: BrowserController, menuState: () -> MenuS
     controller.downloadPrompt?.let { com.gtarayici.browser.ui.components.DownloadConfirmSheet(it) }
     ReaderControlsSheet(controller.readerControls)
     com.gtarayici.browser.ui.components.SaveLoginSheet()
+    com.gtarayici.browser.ui.components.SaveFormSheet()
+    com.gtarayici.browser.ui.components.MarkSheet()
+    controller.watch.sheet?.let { com.gtarayici.browser.ui.components.WatchSheet(it, controller.watch) { controller.open(Overlay.WATCH) } }
     UpdateDialog()
     ExtensionPrompts()
     com.gtarayici.browser.ui.screens.DesktopAddonDialog()

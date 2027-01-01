@@ -57,6 +57,7 @@ mozilla-feature-pwa = { module = "org.mozilla.components:feature-pwa", version.r
 mozilla-feature-intent = { module = "org.mozilla.components:feature-intent", version.ref = "mozilla-components" }
 mozilla-feature-privatemode = { module = "org.mozilla.components:feature-privatemode", version.ref = "mozilla-components" }
 mozilla-feature-readerview = { module = "org.mozilla.components:feature-readerview", version.ref = "mozilla-components" }
+mozilla-feature-webnotifications = { module = "org.mozilla.components:feature-webnotifications", version.ref = "mozilla-components" }
 mozilla-ui-widgets = { module = "org.mozilla.components:ui-widgets", version.ref = "mozilla-components" }
 mozilla-support-webextensions = { module = "org.mozilla.components:support-webextensions", version.ref = "mozilla-components" }
 mozilla-support-base = { module = "org.mozilla.components:support-base", version.ref = "mozilla-components" }
@@ -97,6 +98,7 @@ zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 androidx-biometric = { module = "androidx.biometric:biometric", version.ref = "biometric" }
 newpipe-extractor = { module = "com.github.TeamNewPipe:NewPipeExtractor", version.ref = "newpipe-extractor" }
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version = "3.41.2.2" }
+jsoup = { module = "org.jsoup:jsoup", version = "1.24.1" }
 junit = { module = "junit:junit", version = "4.13.2" }
 androidx-profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "profileinstaller" }
 androidx-benchmark-macro = { module = "androidx.benchmark:benchmark-macro-junit4", version.ref = "benchmark-macro" }

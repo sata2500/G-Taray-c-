@@ -51,9 +51,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import mozilla.components.feature.sitepermissions.SitePermissionsFeature
-import mozilla.components.feature.sitepermissions.SitePermissionsRules
-import mozilla.components.feature.sitepermissions.SitePermissionsRules.Action
-import mozilla.components.feature.sitepermissions.SitePermissionsRules.AutoplayAction
 import mozilla.components.support.base.feature.PermissionsFeature
 import mozilla.components.support.base.feature.ViewBoundFeatureWrapper
 
@@ -124,6 +121,15 @@ class BrowserActivity : AppCompatActivity() {
         }
         applyRefreshColors()
         controller.dynamicToolbar.engineView = engineView
+        // Seçili yazının çubuğunda "Vurgula"; gizli sekmede kayıt tutulmadığı için görünmez.
+        engineView.selectionActionDelegate = com.gtarayici.browser.marks.MarkSelectionAction(
+            getString(R.string.marks_action),
+            available = { controller.selectedTab?.let { !it.content.private && !it.readerState.active && ExternalUrls.isAllowed(it.content.url) } == true },
+            onMark = controller::markSelection,
+        )
+        controller.watch.askNotifications = {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) registerNotificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
         controller.captureScreenshot = { onResult -> engineView.captureThumbnail { onResult(it) } }
         val pageStack = android.widget.FrameLayout(this).apply {
             addView(keeperHolder, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -195,7 +201,7 @@ class BrowserActivity : AppCompatActivity() {
                 .map { state -> state.selectedTab?.content?.private == true }
                 .distinctUntilChanged()
             val sensitiveOverlay = androidx.compose.runtime.snapshotFlow { controller.overlay }
-                .map { it == Overlay.VAULT || it == Overlay.PASSWORDS }
+                .map { it == Overlay.VAULT || it == Overlay.PASSWORDS || it == Overlay.FORMS }
                 .distinctUntilChanged()
             kotlinx.coroutines.flow.combine(
                 components.settings.securePrivateTabs,
@@ -426,6 +432,26 @@ class BrowserActivity : AppCompatActivity() {
                     override val loginPickerView = controller.loginPicker
                     override val onManageLogins: () -> Unit = { controller.open(com.gtarayici.browser.ui.Overlay.PASSWORDS) }
                 },
+                // Adres ve kart doldurma (bkz. autofill/). Kaydetme sorusunu uygulamanın kendi sayfası gösterir.
+                isAddressAutofillEnabled = { components.settings.autofillAddresses.value },
+                isCreditCardAutofillEnabled = { components.settings.autofillCards.value },
+                addressDelegate = object : mozilla.components.feature.prompts.address.AddressDelegate {
+                    override val addressPickerView = controller.addressPicker
+                    override val onManageAddresses: () -> Unit = { controller.open(Overlay.FORMS) }
+                },
+                creditCardDelegate = object : mozilla.components.feature.prompts.creditcard.CreditCardDelegate {
+                    override val creditCardPickerView = controller.cardPicker
+                    override val onManageCreditCards: () -> Unit = { controller.open(Overlay.FORMS) }
+
+                    // Kart, ancak kilit açılınca sayfaya yazılır.
+                    override val onSelectCreditCard: () -> Unit = {
+                        components.appLock.authenticate(this@BrowserActivity, com.gtarayici.browser.ui.screens.FORMS_LOCK_KEY, getString(R.string.forms_unlock_card)) { ok ->
+                            promptFeature.get()?.onBiometricResult(ok)
+                            val guid = controller.cardPicker.chosen
+                            if (ok && guid != null) components.applicationScope.launch { components.forms.used(guid) }
+                        }
+                    }
+                },
                 onNeedToRequestPermissions = { requestPermissionsFor(promptFeature, it) },
             ),
             owner = this,
@@ -512,7 +538,7 @@ class BrowserActivity : AppCompatActivity() {
                 storage = components.permissionStorage,
                 fragmentManager = supportFragmentManager,
                 promptsStyling = SitePermissionsFeature.PromptsStyling(gravity = android.view.Gravity.BOTTOM, shouldWidthMatchParent = true),
-                sitePermissionsRules = sitePermissionRules(components.dataSaver.active.value || components.batterySaver.active.value, store.state.selectedTab?.content?.private == true),
+                sitePermissionsRules = com.gtarayici.browser.sites.sitePermissionRules(components.dataSaver.active.value || components.batterySaver.active.value, store.state.selectedTab?.content?.private == true),
                 onNeedToRequestPermissions = { requestPermissionsFor(sitePermissionsFeature, it) },
                 onShouldShowRequestPermissionRationale = { shouldShowRequestPermissionRationale(it) },
                 store = store,
@@ -525,7 +551,7 @@ class BrowserActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val private = store.flow().map { it.selectedTab?.content?.private == true }.distinctUntilChanged()
             combine(components.dataSaver.active, components.batterySaver.active, private) { data, battery, isPrivate ->
-                sitePermissionRules(data || battery, isPrivate)
+                com.gtarayici.browser.sites.sitePermissionRules(data || battery, isPrivate)
             }.collect { rules -> sitePermissionsFeature.get()?.sitePermissionsRules = rules }
         }
         // Yüksek yenileme hızlı ekranlarda pil tasarrufu sürerken 60 Hz yeter; 0 seçimi telefona bırakır.
@@ -538,24 +564,6 @@ class BrowserActivity : AppCompatActivity() {
 
     private fun currentGesture() =
         components.extensions.pageGestures.value.of(components.store.state.selectedTab?.content?.url)
-
-    /**
-     * Korumalı videolar (dizi ve film siteleri) normal sekmede sormadan oynar, Chrome gibi. Gizli sekmede sorulur: oynatma
-     * için telefona ait bir kimlik kullanılır.
-     */
-    private fun sitePermissionRules(saving: Boolean, private: Boolean) = SitePermissionsRules(
-        autoplayAudible = AutoplayAction.BLOCKED,
-        autoplayInaudible = if (saving) AutoplayAction.BLOCKED else AutoplayAction.ALLOWED,
-        camera = Action.ASK_TO_ALLOW,
-        location = Action.ASK_TO_ALLOW,
-        notification = Action.ASK_TO_ALLOW,
-        microphone = Action.ASK_TO_ALLOW,
-        persistentStorage = Action.ASK_TO_ALLOW,
-        mediaKeySystemAccess = if (private) Action.ASK_TO_ALLOW else Action.ALLOWED,
-        crossOriginStorageAccess = Action.ASK_TO_ALLOW,
-        localDeviceAccess = Action.ASK_TO_ALLOW,
-        localNetworkAccess = Action.ASK_TO_ALLOW,
-    )
 
     private fun <T> requestPermissionsFor(feature: ViewBoundFeatureWrapper<T>, permissions: Array<String>)
         where T : PermissionsFeature, T : mozilla.components.support.base.feature.LifecycleAwareFeature {
@@ -621,6 +629,8 @@ class BrowserActivity : AppCompatActivity() {
     /** Diğer uygulamalardan gelen bağlantı, arama ve paylaşımları yeni sekmede açar. */
     private fun handleIntent(intent: Intent?) {
         intent ?: return
+        // Site bildirimine dokunuldu.
+        if (components.siteNotifications.onIntent(this, intent, controller::selectTab) { controller.loadExternalUrl(it, private = false) }) return
         when (intent.action) {
             Intent.ACTION_VIEW -> {
                 // Yalnızca web adresleri: açık bir niyetle (explicit intent) gelen file://, about:, javascript:,
@@ -632,6 +642,14 @@ class BrowserActivity : AppCompatActivity() {
             ACTION_OPEN_DOWNLOADS -> controller.open(Overlay.DOWNLOADS)
             ACTION_OPEN_VPN -> controller.open(Overlay.VPN)
             ACTION_OPEN_BRIDGE -> controller.openSettings(com.gtarayici.browser.ui.screens.settings.SettingsPage.BRIDGE)
+            ACTION_OPEN_WATCHED -> {
+                val id = intent.getStringExtra(EXTRA_WATCH_ID)
+                lifecycleScope.launch {
+                    components.pageWatcher.reload()
+                    val page = components.pageWatcher.pages.value.firstOrNull { it.id == id }
+                    if (page != null) controller.openWatched(page) else controller.open(Overlay.WATCH)
+                }
+            }
             ACTION_OPEN_READING -> controller.open(Overlay.READING)
             ACTION_NEW_TAB -> {
                 // Ana ekrandan her arayışta boş bir sekme daha birikmesin: açık boş sekme varsa o kullanılır.
@@ -684,6 +702,8 @@ class BrowserActivity : AppCompatActivity() {
         const val ACTION_OPEN_DOWNLOADS = "com.gtarayici.browser.OPEN_DOWNLOADS"
         const val ACTION_OPEN_VPN = "com.gtarayici.browser.OPEN_VPN"
         const val ACTION_OPEN_BRIDGE = "com.gtarayici.browser.OPEN_BRIDGE"
+        const val ACTION_OPEN_WATCHED = "com.gtarayici.browser.OPEN_WATCHED"
+        const val EXTRA_WATCH_ID = "izlenen"
         const val ACTION_OPEN_READING = "com.gtarayici.browser.OPEN_READING"
         const val ACTION_NEW_TAB = "com.gtarayici.browser.NEW_TAB"
         const val ACTION_NEW_PRIVATE_TAB = "com.gtarayici.browser.NEW_PRIVATE_TAB"

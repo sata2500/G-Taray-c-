@@ -21,8 +21,9 @@ import mozilla.components.support.webextensions.WebExtensionSupport
 class GTarayiciApplication : Application(), androidx.work.Configuration.Provider {
     val components by lazy { Components(this) }
 
-    /** Zamanlanmış işler ilk gerektiğinde kurulur; her açılışta kurmak ana iş parçacığında 4-5 ms sürüyordu. */
-    override val workManagerConfiguration get() = androidx.work.Configuration.Builder().build()
+    /** İş kimlikleri aralığı, sayfa izlemenin kendi işiyle (watch/WatchJob) çakışmasın diye sınırlıdır.
+     * Zamanlanmış işler ilk gerektiğinde kurulur; her açılışta kurmak ana iş parçacığında 4-5 ms sürüyordu. */
+    override val workManagerConfiguration get() = androidx.work.Configuration.Builder().setJobSchedulerJobIdRange(0, 4_000_000).build()
 
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
@@ -100,6 +101,9 @@ class GTarayiciApplication : Application(), androidx.work.Configuration.Provider
         com.gtarayici.browser.media.BackgroundPlayback(this, components.store, components.settings, components.applicationScope).start()
         reloadFailedPagesOnVpnConnect()
         components.mediaSessionFeature.start()
+        components.siteNotifications.start()
+        components.pageMarks.start()
+        components.pageWatcher.start(components.proxyRouter.normal, components.profiles.active, components.profileVpn.rules, components.profiles.profiles)
         components.historyRecorder.start()
         components.sync.start()
         // target="_blank", window.open ve giriş pencereleri yeni sekmede açılır.

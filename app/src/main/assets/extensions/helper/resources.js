@@ -350,6 +350,13 @@
         });
         return;
       }
+      if (message && message.type === "marks") {
+        // Çerçevelerde betik yüklü değildir; vurgular yalnızca ana sayfadadır.
+        if (typeof gtMarks !== "undefined") gtMarks.command(message, (state) => {
+          try { port.postMessage(Object.assign({ type: "marks", page: location.href }, state)); } catch (e) {}
+        });
+        return;
+      }
       if (!message || message.type !== "collect") return;
       Promise.all([collectWithFrames(message.id, 800), sniffed(true)]).then(([result, network]) => {
         // Ağdan gelenler önce: oynatıcının gerçekten kullandığı adres ve başlıklar bunlardır.

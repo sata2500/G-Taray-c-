@@ -116,6 +116,8 @@ class ProfileManager(
             database.bookmarks().clear(profile.id)
             database.logins().clear(profile.id)
             database.closedTabs().clear(profile.id)
+            database.forms().clear(profile.id)
+            database.pageMarks().clear(profile.id)
             database.profiles().delete(profile.id)
         }
     }

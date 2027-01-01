@@ -42,10 +42,23 @@ internal val MIGRATION_4_5_SQL = listOf(
     "CREATE INDEX IF NOT EXISTS `index_closed_tabs_profileId_closedAt` ON `closed_tabs` (`profileId`, `closedAt`)",
 )
 
+/** v5 → v6: formlara doldurulan adres ve kartlar, sayfalardaki vurgu ve notlar. */
+internal val MIGRATION_5_6_SQL = listOf(
+    "CREATE TABLE IF NOT EXISTS `form_entries` (`guid` TEXT NOT NULL, `profileId` TEXT NOT NULL, `kind` TEXT NOT NULL, " +
+        "`data` TEXT NOT NULL, `timesUsed` INTEGER NOT NULL, `timeCreated` INTEGER NOT NULL, `timeLastUsed` INTEGER NOT NULL, " +
+        "PRIMARY KEY(`guid`))",
+    "CREATE INDEX IF NOT EXISTS `index_form_entries_profileId_kind` ON `form_entries` (`profileId`, `kind`)",
+    "CREATE TABLE IF NOT EXISTS `page_marks` (`id` TEXT NOT NULL, `profileId` TEXT NOT NULL, `page` TEXT NOT NULL, " +
+        "`url` TEXT NOT NULL, `title` TEXT NOT NULL, `quote` TEXT NOT NULL, `before` TEXT NOT NULL, `after` TEXT NOT NULL, " +
+        "`color` TEXT NOT NULL, `note` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+    "CREATE INDEX IF NOT EXISTS `index_page_marks_profileId_page` ON `page_marks` (`profileId`, `page`)",
+)
+
 /** Başlangıç sürümü → o sürümden bir sonrakine geçişin komutları. */
 internal val MIGRATION_SQL: Map<Int, List<String>> = mapOf(
     1 to MIGRATION_1_2_SQL,
     2 to MIGRATION_2_3_SQL,
     3 to MIGRATION_3_4_SQL,
     4 to MIGRATION_4_5_SQL,
+    5 to MIGRATION_5_6_SQL,
 )

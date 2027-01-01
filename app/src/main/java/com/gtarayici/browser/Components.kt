@@ -14,6 +14,7 @@ import com.gtarayici.browser.settings.AppSettings
 import com.gtarayici.browser.thumbnails.TabThumbnails
 import com.gtarayici.browser.vpn.VpnManager
 import com.gtarayici.browser.youtube.YouTubeDownloader
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -181,7 +182,13 @@ class Components(private val context: Context) {
 
     val backup by lazy { com.gtarayici.browser.backup.BackupManager(context, this) }
 
-    val geckoLogins by lazy { com.gtarayici.browser.passwords.GeckoLoginStorage(passwords, settings, applicationScope) }
+    val geckoLogins by lazy { com.gtarayici.browser.passwords.GeckoLoginStorage(passwords, settings, forms, applicationScope) }
+
+    /** Formlara doldurulan adres ve kartlar (şifreli, profile özel). */
+    val forms by lazy {
+        com.gtarayici.browser.autofill.FormStore({ database.forms() }, com.gtarayici.browser.passwords.KeystoreLoginCipher(), { profiles.active.value.id })
+    }
+    val formSavePrompts by lazy { com.gtarayici.browser.autofill.FormSavePrompts(forms, settings, applicationScope) }
 
     val loginSavePrompts by lazy { com.gtarayici.browser.passwords.LoginSavePrompts(passwords, settings, applicationScope) }
 
@@ -298,6 +305,20 @@ class Components(private val context: Context) {
     val feedImages by lazyFeedImages
     val articleImages by lazy { com.gtarayici.browser.feed.ArticleImages(context, client) }
 
+    /** İzlenen sayfalar (fiyat, yeni yazı, seçilen bölüm). */
+    val pageWatcher by lazy { com.gtarayici.browser.watch.PageWatcher(context, applicationScope) }
+
+    /** Sayfalardaki vurgular ve notlar. */
+    val pageMarks by lazy {
+        com.gtarayici.browser.marks.PageMarks(
+            { database.pageMarks() }, store, { resourceScanner }, applicationScope,
+            profiles.active.map { it.id }, { profiles.active.value.id },
+        )
+    }
+
+    /** Sitelerin bildirimleri. */
+    val siteNotifications by lazy { com.gtarayici.browser.notifications.SiteNotifications(context, this) }
+
     val notificationsDelegate by lazy { NotificationsDelegate(NotificationManagerCompat.from(context)) }
 
     val downloadFileUtils: DownloadFileUtils by lazy {
@@ -338,6 +359,7 @@ class Components(private val context: Context) {
                 UndoMiddleware(clearAfterMillis = com.gtarayici.browser.ui.feedback.Messenger.LONG_MS + 2_000),
                 // "Parola kaydedilsin mi?" sorusunu uygulamanın kendi arayüzü gösterir.
                 loginSavePrompts.middleware,
+                formSavePrompts.middleware,
                 PromptMiddleware(applicationScope),
                 // Sayfa çevirisi (Firefox'un cihaz üzerinde çalışan çeviri sistemi).
                 TranslationsMiddleware(engine, applicationScope, isTranslationsEnabled = { true }),
@@ -576,6 +598,13 @@ class Components(private val context: Context) {
         GeckoPrefs.set("network.dns.disablePrefetch", true)
         GeckoPrefs.set("network.dns.disablePrefetchFromHTTPS", true)
         GeckoPrefs.set("network.prefetch-next", false)
+        // Adres doldurma, Mozilla'nın destek listesinde olmayan ülkelerde de (Türkiye) çalışsın.
+        GeckoPrefs.set("extensions.formautofill.addresses.supported", "on")
+        // Ülkesini sormayan formda motor bölgeye bakar; bilmezse ABD sayar, Türkiye'nin illerini geçersiz bulup atar ve
+        // adresi kaydetmeyi hiç önermezdi. Bölge telefonun dilinden verilir (siteler göremez).
+        java.util.Locale.getDefault().country.takeIf { it.length == 2 }?.let { GeckoPrefs.set("browser.search.region", it) }
+        // Posta kodu istemeyen formlardaki adres de önerilsin; adres satırı yeter (bkz. FormSavePrompts).
+        GeckoPrefs.set("extensions.formautofill.addresses.capture.requiredFields", "street-address")
         applyTileSize()
         // Cihaz üzerinde sayfa çevirisi.
         GeckoPrefs.set("browser.translations.enable", true)

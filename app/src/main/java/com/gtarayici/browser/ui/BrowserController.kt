@@ -1,7 +1,6 @@
 package com.gtarayici.browser.ui
 
 import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.launch
 import android.graphics.Bitmap
 import androidx.core.content.edit
 import androidx.fragment.app.FragmentActivity
@@ -20,6 +19,7 @@ import com.gtarayici.browser.ui.feedback.UiText
 import com.gtarayici.browser.ui.screens.ReportRequest
 import com.gtarayici.browser.ui.screens.hostOf
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import mozilla.components.browser.state.state.SessionState
 import mozilla.components.browser.state.state.TabSessionState
 import mozilla.components.browser.state.state.content.DownloadState
@@ -27,7 +27,7 @@ import mozilla.components.concept.engine.EngineSession
 import mozilla.components.feature.readerview.ReaderViewFeature
 
 /** Tam ekran kaplayan ikincil ekranlar. */
-enum class Overlay { NONE, SEARCH, TABS, HISTORY, BOOKMARKS, DOWNLOADS, SETTINGS, PROFILES, EXTENSIONS, VPN, QR, REPORT, PASSWORDS, READING, GUIDE, VAULT, LIBRARY, VIEWER, FILTERS }
+enum class Overlay { NONE, SEARCH, TABS, HISTORY, BOOKMARKS, DOWNLOADS, SETTINGS, PROFILES, EXTENSIONS, VPN, QR, REPORT, PASSWORDS, READING, GUIDE, VAULT, LIBRARY, VIEWER, FILTERS, FORMS, MARKS, WATCH }
 
 /**
  * Arayüzün tarayıcı üzerinde yaptığı işlemlerin tek giriş noktası. İşin kendisi parçalara ayrılmıştır
@@ -170,9 +170,52 @@ class BrowserController private constructor(
     /** Giriş formunda kayıtlı hesapları gösteren çubuk (motorun parola seçme isteği). */
     val loginPicker = com.gtarayici.browser.ui.components.LoginPickerState()
 
+    /** Adres ve kart alanlarında kayıtları gösteren çubuklar. */
+    val addressPicker = com.gtarayici.browser.ui.components.FormPickerState<mozilla.components.concept.storage.Address> { it.guid }
+    val cardPicker = com.gtarayici.browser.ui.components.FormPickerState<mozilla.components.concept.storage.CreditCardEntry> { it.guid }
+
     /** Sonra oku, sesli okuma, ekran görüntüsü, PDF. */
     /** Bölüm gizle: sayfada istenmeyen bir bölümü seçip kaldırma. */
     val picker = com.gtarayici.browser.ui.controller.PickerController(ctx.components, { ctx.selectedTab }, { ctx.ui.menuOpen = false; ctx.ui.siteInfoOpen = false })
+
+    /** Sayfayı izle: fiyat, yeni yazı ya da seçilen bölüm değişince bildirim. */
+    val watch = com.gtarayici.browser.ui.controller.WatchController(ctx.components, { ctx.selectedTab }, { ctx.ui.menuOpen = false }, picker)
+
+    /** Sayfada seçili yazıyı vurgular. */
+    fun markSelection() {
+        val tab = selectedTab ?: return
+        val session = tab.engineState.engineSession ?: return
+        val marks = components.pageMarks
+        components.applicationScope.launch {
+            val mark = marks.markSelection(session, tab.content.url, tab.content.title, com.gtarayici.browser.marks.MarkColor.of(components.settings.markColor.value))
+            if (mark == null) components.messenger.warning(UiText.res(R.string.marks_failed))
+            else components.messenger.success(UiText.res(R.string.marks_added), MessageAction(UiText.res(R.string.marks_add_note)) { marks.open(mark) })
+        }
+    }
+
+    /** Vurgunun sayfasını açar (açık sekmesi varsa ona geçer) ve vurguya kaydırır. */
+    fun openMark(mark: com.gtarayici.browser.data.PageMark) {
+        components.pageMarks.goTo(mark)
+        showPage(mark.url) { com.gtarayici.browser.marks.MarkPages.key(it) == mark.page }
+    }
+
+    /** İzlenen sayfayı açar; değişiklik görülmüş sayılır. */
+    fun openWatched(page: com.gtarayici.browser.watch.WatchedPage) {
+        components.pageWatcher.seen(page.id)
+        val profile = components.profiles.profiles.value.firstOrNull { it.id == page.profileId } ?: components.profiles.activeProfile
+        withProfileUnlocked(profile) {
+            if (profile.id != components.profiles.activeProfile.id) components.profiles.setActive(profile.id)
+            showPage(page.url, reload = true) { it == page.url }
+        }
+    }
+
+    private fun showPage(url: String, reload: Boolean = false, same: (String) -> Boolean) {
+        val contextId = components.profiles.activeProfile.contextId
+        val open = components.store.state.tabs.firstOrNull { !it.content.private && it.contextId == contextId && same(it.content.url) }
+        if (open == null) return loadUrl(url, inNewTab = true, private = false)
+        selectTab(open.id)
+        if (reload) components.sessionUseCases.reload(open.id)
+    }
 
     val reading = com.gtarayici.browser.ui.controller.ReadingController(
         ctx.components, ctx.activity, { ctx.selectedTab }, { ctx.ui.menuOpen = false }, { dynamicToolbar.engineView }, { open(Overlay.READING) },

@@ -58,6 +58,8 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.ManageAccounts
+import androidx.compose.material.icons.rounded.BorderColor
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.OfflinePin
 import androidx.compose.material.icons.rounded.OndemandVideo
 import androidx.compose.material.icons.rounded.PictureAsPdf
@@ -471,6 +473,7 @@ private fun pageItems(state: MenuState, controller: BrowserController): List<Men
     if (state.hasApp) add(MenuItem("open_app", Icons.AutoMirrored.Rounded.Launch, R.string.menu_tile_open_app, page = true) { controller.openInApp(state.url) })
     if (!state.readerActive) add(MenuItem("save_later", Icons.Rounded.BookmarkAdd, R.string.menu_tile_save_later, page = true) { controller.reading.saveForLater() })
     if (!state.readerActive && !state.saved) add(MenuItem("save_page", Icons.Rounded.OfflinePin, R.string.menu_tile_save_page, page = true) { controller.reading.savePage() })
+    if (!state.private && !state.saved) add(MenuItem("watch", Icons.Rounded.NotificationsActive, R.string.watch_tile, page = true) { controller.watch.openSheet() })
     if (!state.readerActive) add(MenuItem("read_aloud", Icons.Rounded.RecordVoiceOver, R.string.menu_tile_read_aloud, page = true) { controller.reading.readAloud() })
     if (!state.readerActive) add(MenuItem("highlights", Icons.Rounded.AutoAwesome, R.string.menu_tile_highlights, page = true) { controller.reading.showHighlights() })
     add(MenuItem("copy_link", Icons.Rounded.ContentCopy, R.string.menu_tile_copy_link, page = true) { controller.copyLink() })
@@ -509,6 +512,8 @@ private fun appItems(controller: BrowserController): List<MenuItem> = listOf(
     MenuItem("qr", Icons.Rounded.QrCodeScanner, R.string.menu_tile_qr, page = false) { controller.openQrScanner() },
     MenuItem("library", Icons.Rounded.LocalLibrary, R.string.menu_tile_library, page = false) { controller.open(Overlay.LIBRARY) },
     MenuItem("vault", Icons.Rounded.EnhancedEncryption, R.string.menu_tile_vault, page = false) { controller.openVault() },
+    MenuItem("marks", Icons.Rounded.BorderColor, R.string.marks_tile, page = false) { controller.open(Overlay.MARKS) },
+    MenuItem("watched", Icons.Rounded.NotificationsActive, R.string.watch_list_tile, page = false) { controller.open(Overlay.WATCH) },
     MenuItem("guide", Icons.Rounded.Lightbulb, R.string.menu_tile_guide, page = false) { controller.open(Overlay.GUIDE) },
     MenuItem("report", Icons.Rounded.BugReport, R.string.menu_tile_report, page = false) { controller.openReport() },
 )
@@ -621,7 +626,7 @@ private fun GroupLabel(text: Int) {
 
 /** Kutucukların renkleri: her öğe kendi tonunda (açık temada açık zemin, koyuda biraz daha parlak simge). */
 private fun tileColor(id: String): androidx.compose.ui.graphics.Color? = when (id) {
-    "bookmarks", "guide" -> 0xFFD8901C
+    "bookmarks", "guide", "marks", "watch", "watched" -> 0xFFD8901C
     "history", "find", "copy_link" -> 0xFF3F72C9
     "downloads", "page_files" -> 0xFF23917F
     "vpn" -> 0xFF5562BE

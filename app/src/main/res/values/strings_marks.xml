@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="marks_title">Vurgular ve notlar</string>
+    <string name="marks_tile">Vurgular</string>
+    <string name="marks_action">Vurgula</string>
+    <string name="marks_added">Vurgulandı</string>
+    <string name="marks_add_note">Not ekle</string>
+    <string name="marks_failed">Bu yazı vurgulanamadı</string>
+    <string name="marks_note">Not</string>
+    <string name="marks_note_hint">Bu bölümle ilgili notunuz</string>
+    <string name="marks_edit">Vurgu</string>
+    <string name="marks_deleted">Vurgu silindi</string>
+    <string name="marks_copied">Alıntı kopyalandı</string>
+    <string name="marks_empty">Henüz vurgu yok. Bir sayfada yazı seçip “Vurgula”ya dokunun.</string>
+    <string name="marks_search">Vurgularda ara</string>
+    <string name="marks_share_all">Tümünü paylaş</string>
+    <string name="marks_color_yellow">Sarı</string>
+    <string name="marks_color_green">Yeşil</string>
+    <string name="marks_color_blue">Mavi</string>
+    <string name="marks_color_pink">Pembe</string>
+    <plurals name="marks_count">
+        <item quantity="one">%d vurgu</item>
+        <item quantity="other">%d vurgu</item>
+    </plurals>
+</resources>

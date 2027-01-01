@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="watch_tile">Sayfayı izle</string>
+    <string name="watch_list_tile">İzlenenler</string>
+    <string name="watch_title">İzlenen sayfalar</string>
+    <string name="watch_explain">Sayfa arka planda, giriş yapılmamış hâliyle denetlenir; değişince bildirim gelir.</string>
+    <string name="watch_loading">Sayfa okunuyor…</string>
+    <string name="watch_failed">Bu sayfa arka planda açılamıyor; giriş gerektiriyor ya da site buna izin vermiyor olabilir.</string>
+    <string name="watch_mode_price">Fiyat</string>
+    <string name="watch_mode_price_now">Şu an: %1$s</string>
+    <string name="watch_mode_price_none">Bu sayfada okunabilen bir fiyat yok</string>
+    <string name="watch_mode_part">Seçtiğim bölüm</string>
+    <string name="watch_mode_part_hint">Sayfada bir bölüm seçin; yazısı değişince haber verilir</string>
+    <string name="watch_mode_part_missing">Bu bölüm arka planda görünmüyor; başka bir bölüm seçin</string>
+    <string name="watch_mode_page">Yeni yazılar</string>
+    <string name="watch_mode_page_hint">Duyuru ya da haber gibi yeni bir yazı eklenince. Yalnızca sayısı değişen satırlar sayılmaz.</string>
+    <string name="watch_only_drop">Yalnızca ucuzlayınca haber ver</string>
+    <string name="watch_every">Denetleme sıklığı</string>
+    <string name="watch_every_1">Saatte bir</string>
+    <string name="watch_every_6">6 saatte bir</string>
+    <string name="watch_every_24">Günde bir</string>
+    <string name="watch_start">İzlemeye başla</string>
+    <string name="watch_see_list">İzlenenler</string>
+    <string name="watch_added">Sayfa izleniyor</string>
+    <string name="watch_removed">İzleme bırakıldı</string>
+    <string name="watch_unreadable">Bu bölüm okunamadı; başka bir seçenek deneyin</string>
+    <string name="watch_pick_title">İzlenecek bölümü seç</string>
+    <string name="watch_pick_hint">Değişince haber verilmesini istediğiniz yere dokunun</string>
+    <string name="watch_pick_done">Seç</string>
+    <string name="watch_empty">İzlenen sayfa yok. Bir sayfada menüden “Sayfayı izle”ye dokunun.</string>
+    <string name="watch_check_now">Şimdi denetle</string>
+    <string name="watch_stop">İzlemeyi bırak</string>
+    <string name="watch_checked_same">Değişiklik yok</string>
+    <string name="watch_checked_at">Denetlendi: %1$s</string>
+    <string name="watch_last_failed">Son denetimde okunamadı</string>
+    <string name="watch_new">Yeni</string>
+    <string name="watch_channel">İzlenen sayfalar</string>
+    <string name="watch_price_dropped">Fiyat düştü</string>
+    <string name="watch_price_rose">Fiyat değişti</string>
+    <string name="watch_changed">İzlediğiniz sayfa değişti</string>
+    <string name="watch_hidden">Kilitli profilde izlenen bir sayfa değişti</string>
+    <plurals name="backup_n_watched">
+        <item quantity="one">%d izlenen sayfa</item>
+        <item quantity="other">%d izlenen sayfa</item>
+    </plurals>
+    <plurals name="backup_n_forms">
+        <item quantity="one">%d adres ya da kart</item>
+        <item quantity="other">%d adres ya da kart</item>
+    </plurals>
+</resources>

@@ -34,6 +34,11 @@ class ProxyRouter(private val setPref: (String, Any) -> Unit, private val clearP
     /** VPN'in yerel kapısı (kapsamı ne olursa olsun); VPN kapalıysa null, bağlanıyorsa ya da koptuysa [DEAD_PORT]. */
     val upstream: StateFlow<Int?> = _upstream.asStateFlow()
 
+    private val _normal = MutableStateFlow<Int?>(null)
+
+    /** Normal sekmelerin kapısı; VPN kapalıysa ya da yalnızca gizli sekmeler içinse null. */
+    val normal: StateFlow<Int?> = _normal.asStateFlow()
+
     /** Gizli sekmelerin istekleri şu an gitmesi gereken yola yönleniyor mu (yönlendirme yoksa her zaman true). */
     val privateReady: Flow<Boolean> = combine(_helper, applied) { wanted, done -> ready(wanted, done) }
     val isPrivateReady: Boolean get() = ready(_helper.value, applied.value)
@@ -70,6 +75,7 @@ class ProxyRouter(private val setPref: (String, Any) -> Unit, private val clearP
 
     private fun update() {
         val wide = vpnPort.takeUnless { vpnPrivateOnly }
+        _normal.value = wide
         _helper.value = when {
             torPort != null -> HelperRoute(private = torPort, normal = wide, strict = true, salt = salt)
             vpnPrivateOnly -> HelperRoute(private = vpnPort)

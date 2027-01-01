@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="forms_title">Adresler ve kartlar</string>
+    <string name="forms_summary">Formlara doldurulan adres ve kart bilgileri</string>
+    <string name="forms_locked_title">Adresler ve kartlar kilitli</string>
+    <string name="forms_locked">Kayıtlı bilgileri görmek için kimliğinizi doğrulayın</string>
+    <string name="forms_addresses_on">Adresleri doldur ve kaydetmeyi öner</string>
+    <string name="forms_addresses_on_summary">Teslimat ve fatura formlarında kayıtlı adresiniz seçilebilir</string>
+    <string name="forms_cards_on">Kartları doldur ve kaydetmeyi öner</string>
+    <string name="forms_cards_on_summary">Doldurmadan önce kimliğiniz sorulur. Güvenlik kodu (CVV) hiçbir zaman saklanmaz</string>
+    <string name="forms_addresses">Adresler</string>
+    <string name="forms_cards">Kartlar</string>
+    <string name="forms_add_address">Adres ekle</string>
+    <string name="forms_add_card">Kart ekle</string>
+    <string name="forms_edit_address">Adresi düzenle</string>
+    <string name="forms_edit_card">Kartı düzenle</string>
+    <string name="forms_name">Ad soyad</string>
+    <string name="forms_organization">Şirket (isteğe bağlı)</string>
+    <string name="forms_street">Açık adres</string>
+    <string name="forms_city">İlçe</string>
+    <string name="forms_region">İl</string>
+    <string name="forms_postal">Posta kodu</string>
+    <string name="forms_country">Ülke kodu</string>
+    <string name="forms_phone">Telefon</string>
+    <string name="forms_email">E-posta</string>
+    <string name="forms_holder">Kart üzerindeki ad</string>
+    <string name="forms_number">Kart numarası</string>
+    <string name="forms_number_invalid">Kart numarasını kontrol edin</string>
+    <string name="forms_expiry">Son kullanma (AA/YY)</string>
+    <string name="forms_expiry_invalid">Ay ve yılı AA/YY biçiminde yazın</string>
+    <string name="forms_expired">Süresi dolmuş</string>
+    <string name="forms_deleted">Kayıt silindi</string>
+    <string name="forms_saved">Kaydedildi</string>
+    <string name="forms_pick_address">Kayıtlı adresle doldur</string>
+    <string name="forms_pick_card">Kayıtlı kartla doldur</string>
+    <string name="forms_manage">Yönet</string>
+    <string name="forms_unlock_card">Kartı doldur</string>
+    <string name="forms_save_address">Adres kaydedilsin mi?</string>
+    <string name="forms_save_card">Kart kaydedilsin mi?</string>
+    <string name="forms_update_card">Kayıtlı kart güncellensin mi?</string>
+    <string name="forms_save_note">Bu telefonda şifreli saklanır.</string>
+    <string name="forms_save_note_card">Bu telefonda şifreli saklanır. Güvenlik kodu kaydedilmez.</string>
+    <string name="forms_empty">Henüz kayıt yok</string>
+    <string name="forms_card_label">Kart</string>
+</resources>
