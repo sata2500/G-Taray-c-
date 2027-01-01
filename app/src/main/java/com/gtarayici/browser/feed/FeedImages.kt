@@ -21,7 +21,7 @@ import java.util.concurrent.TimeUnit
 /**
  * Haber görselleri için küçük yükleyici.
  *
- * - Görsel gösterileceği boyuta küçültülerek açılır; bellekte en çok ~24 MB tutulur.
+ * - Görsel gösterileceği boyuta küçültülerek açılır; bellekte en çok ~24 MB tutulur (haberler ekranda değilken ~5 MB).
  * - Küçültülmüş hali WebP olarak diske de yazılır (en çok [DISK_BYTES]): uygulama yeniden açıldığında aynı görsel
  *   tekrar indirilmez. Yavaş ya da kotalı bağlantıda en çok veri buradan kazanılır.
  * - Çerez gönderilmez; aynı anda en çok [PARALLEL] görsel indirilir.
@@ -38,6 +38,9 @@ class FeedImages(context: Context, private val client: Client) {
 
     /** Bellekte hazır görsel (ekrana ilk çizimde boş kutu görünmesin diye). */
     fun cached(url: String, targetPx: Int): ImageBitmap? = memory.get(key(url, targetPx))
+
+    /** Haberler ekrandan gidince yalnızca son görülenler kalır; dönünce diskten açılır. */
+    fun trimMemory() = memory.trimToSize(KEPT_BYTES)
 
     fun hasFailed(url: String): Boolean {
         val at = failed[url] ?: return false
@@ -142,6 +145,7 @@ class FeedImages(context: Context, private val client: Client) {
 
     private companion object {
         const val PARALLEL = 4
+        const val KEPT_BYTES = 5 * 1024 * 1024
         const val RETRY_MS = 2 * 60_000L
         const val MAX_BYTES = 6 * 1024 * 1024
         const val DISK_BYTES = 30L * 1024 * 1024

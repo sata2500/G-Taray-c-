@@ -273,6 +273,7 @@ class GTarayiciApplication : Application() {
             if (level >= TRIM_MEMORY_UI_HIDDEN) {
                 components.tabUnloader.checkNow(leaving = true)
                 components.tabThumbnails.trim(leaving = true)
+                components.forgetPictures()
             }
         }
     }

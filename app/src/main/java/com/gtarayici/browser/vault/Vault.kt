@@ -77,7 +77,12 @@ class Vault(private val context: Context) {
     val items: StateFlow<List<VaultItem>> = _items.asStateFlow()
     @Volatile private var loaded = false
 
-    private val thumbnails = LruCache<String, Bitmap>(8 * 1024 * 1024).apply { }
+    private val thumbnails = object : LruCache<String, Bitmap>(8 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
+    }
+
+    /** Uygulamadan çıkılınca çözülmüş önizlemeler bellekte kalmaz. */
+    fun forgetThumbnails() = thumbnails.evictAll()
 
     @Volatile private var masterKey: SecretKey? = null
 

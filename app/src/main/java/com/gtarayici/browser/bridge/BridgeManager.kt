@@ -442,9 +442,16 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
         @Volatile private var reader: ScreenHelper? = null
         @Volatile private var watched = false
         private var turnedOn = false
-        private var released = false
+        @Volatile private var released = false
+        @Volatile private var prepared = false
         lateinit var policy: BridgePolicy
-        val displayId: Int? get() = screen?.id
+        @Volatile private var lastId: Int? = null
+
+        /**
+         * Ayrı ekran kaybolduysa yenisi kurulana dek eski numara verilir: o arada gelen komut boşa gider, ama kullanıcının
+         * ana ekranına düşmez.
+         */
+        val displayId: Int? get() = (screen?.id ?: lastId)?.also { lastId = it }
         override val hasOwnScreen get() = displayId != null
 
         fun prepare() {
@@ -460,6 +467,7 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
             if (options.withoutWifi) switchToTcp(adb)
             if (options.ownScreen) keepWhenLocked()
             if (options.ownScreen) screen = ScreenHelper(client ?: adb, own = true).also { if (it.id == null) throw BridgeProblemException(BridgeProblem.OWN_SCREEN) }
+            prepared = true
             // Köprünün işaretleri başka uygulamaların üstünde görünür; izin oturum bitince geri alınır.
             if (options.marks && !Settings.canDrawOverlays(context)) {
                 prefs.edit { putBoolean(KEY_OVERLAY, true) }
@@ -469,13 +477,16 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
 
         @Synchronized
         override fun adb(): AdbTransport {
-            client?.let { return it }
-            return connect().also { adb ->
-                if (!options.ownScreen) return@also
-                screen = ScreenHelper(adb, own = true).also { if (watched) it.watch(true) }
+            if (released) throw IOException("kapalı")
+            val adb = client ?: connect()
+            // Hizmet yeniden başladıysa ya da ayrı ekranı yürüten işlem kapandıysa ekran yeniden kurulur.
+            if (options.ownScreen && prepared && screen == null) {
+                screen = ScreenHelper(adb, own = true).also { if (it.id == null) throw IOException("ayrı ekran açılamadı") }.also { if (watched) it.watch(true) }
                 overlay.renewed()
-                Diagnostics.log("hata ayıklama hizmeti yeniden başladı; ayrı ekran yeniden kuruldu", "köprü")
+                session?.refresh() // araç yeni ekran numarasını öğrensin
+                Diagnostics.log("ayrı ekran yeniden kuruldu", "köprü")
             }
+            return adb
         }
 
         @Synchronized
@@ -702,7 +713,9 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
             private val opened = ArrayBlockingQueue<Int>(1)
             private val answers = LinkedBlockingQueue<ByteArray>()
             private val pipe: AdbPipe
-            val id: Int?
+            private val born = SystemClock.elapsedRealtime()
+            @Volatile var id: Int? = null
+                private set
 
             init {
                 val (wide, high, density) = if (own) screenSize(adb) else Triple(0, 0, 0)
@@ -717,7 +730,14 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
                         override fun onClose() = writer.execute { runCatching { sink.close() } }.also { writer.shutdown() }
                     },
                 )
-                thread(name = "kopru-ekran", isDaemon = true) { runCatching { receive() } }
+                thread(name = "kopru-ekran", isDaemon = true) {
+                    runCatching { receive() }
+                    // İşlem öldü ya da hizmet kapandı. Hemen ölen ekran döngüye girmesin; o, sıradaki komutta denenir.
+                    val lived = SystemClock.elapsedRealtime() - born
+                    val mine = own && id != null
+                    lost()
+                    if (mine && !released && lived > REBUILD_AFTER_MS) runCatching { adb() }
+                }
                 id = opened.poll(ANSWER_SECONDS, TimeUnit.SECONDS)?.takeIf { if (own) it in 1..100_000 else it == 0 }
                 if (id == null) close()
             }
@@ -751,6 +771,7 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
             private fun lost() {
                 close()
                 if (reader === this) reader = null
+                if (screen === this) screen = null
             }
 
             fun close() {
@@ -761,6 +782,9 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
     }
 
     companion object {
+        /** Ayrı ekran en az bu kadar yaşadıysa kaybolunca kendiliğinden yeniden kurulur. */
+        private const val REBUILD_AFTER_MS = 20_000L
+
         /** Boşsa kullanıcı kendi sunucusunun adresini yazar (bkz. tools/device-bridge/README.md). */
         const val DEFAULT_SERVER = ""
         const val TCP_PORT = 5555

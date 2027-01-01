@@ -290,7 +290,8 @@ class Components(private val context: Context) {
 
     /** Ana sayfadaki hava durumu çipi (konum izni verilmedikçe istek yapmaz). */
     val weather by lazy { com.gtarayici.browser.weather.WeatherRepository(context, client, applicationScope) }
-    val feedImages by lazy { com.gtarayici.browser.feed.FeedImages(context, client) }
+    private val lazyFeedImages = lazy { com.gtarayici.browser.feed.FeedImages(context, client) }
+    val feedImages by lazyFeedImages
     val articleImages by lazy { com.gtarayici.browser.feed.ArticleImages(context, client) }
 
     val notificationsDelegate by lazy { NotificationsDelegate(NotificationManagerCompat.from(context)) }
@@ -452,7 +453,14 @@ class Components(private val context: Context) {
     val library by lazy { com.gtarayici.browser.library.Library(context) }
 
     /** Gizli kasa: şifreli dosyalar (gizli sekme indirmeleri ve kullanıcının ekledikleri). */
-    val vault by lazy { com.gtarayici.browser.vault.Vault(context) }
+    private val lazyVault = lazy { com.gtarayici.browser.vault.Vault(context) }
+    val vault by lazyVault
+
+    /** Uygulamadan çıkılınca çözülmüş resimler bırakılır; hiç kullanılmamış bölümler bunun için kurulmaz. */
+    fun forgetPictures() {
+        if (lazyFeedImages.isInitialized()) feedImages.trimMemory()
+        if (lazyVault.isInitialized()) vault.forgetThumbnails()
+    }
 
     /** İsteğe bağlı kendi video oynatıcımız. */
     val pageTakeover by lazy { com.gtarayici.browser.player.PageTakeover(store, applicationScope) }

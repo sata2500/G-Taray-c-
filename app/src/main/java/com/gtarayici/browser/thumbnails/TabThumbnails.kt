@@ -5,6 +5,7 @@ import android.util.LruCache
 import androidx.core.graphics.scale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -59,16 +60,31 @@ class TabThumbnails(private val storage: ThumbnailStorage, private val scope: Co
         }
     }
 
+    /** Sekmeler ekranı açık mı. Kapalıyken önizlemeler yalnızca diske yazılır; bellekte en yenisi kalır. */
+    @Volatile var showing = false
+
     private fun put(tabId: String, bitmap: Bitmap) {
         scope.launch(Dispatchers.Default) {
             cache.put(tabId, downscale(bitmap))
+            // Her açılan sayfa 2 MB ekliyordu; çok sekmede ana süreç onlarca MB büyüyordu.
+            if (!showing) cache.trimToSize(KEPT_WHILE_BROWSING * CARD_BYTES)
             _stamps.value = _stamps.value + (tabId to (_stamps.value[tabId] ?: 0) + 1)
             _version.value++
         }
     }
 
     /** Sekmeler ekranı kapanınca yalnızca son bakılan kartlar bellekte kalır; ötekiler gerekince diskten okunur. */
-    fun trim(leaving: Boolean = false) = cache.trimToSize((if (leaving) KEPT_WHEN_LEAVING else KEPT_WHEN_CLOSED) * CARD_BYTES)
+    fun trim(leaving: Boolean = false) {
+        val before = cache.size()
+        cache.trimToSize((if (leaving) KEPT_WHEN_LEAVING else KEPT_WHEN_CLOSED) * CARD_BYTES)
+        if (before - cache.size() < WORTH_COLLECTING) return
+        // Resimlerin belleği ancak çöp toplanınca sisteme döner; gezinirken bu dakikalarca sürebiliyordu. Kapanış
+        // canlandırması bitince, arka planda bir kez istenir.
+        scope.launch(Dispatchers.Default) {
+            delay(COLLECT_DELAY_MS)
+            if (!showing) Runtime.getRuntime().gc()
+        }
+    }
 
     private fun remove(tabId: String) {
         cache.remove(tabId)
@@ -104,7 +120,10 @@ class TabThumbnails(private val storage: ThumbnailStorage, private val scope: Co
 
         /** 20:9 ekranda bir kart: 480 × 1067 × 4 bayt. */
         private const val CARD_BYTES = 2_100_000
-        private const val KEPT_WHEN_CLOSED = 4
+        private const val KEPT_WHEN_CLOSED = 2
         private const val KEPT_WHEN_LEAVING = 1
+        private const val KEPT_WHILE_BROWSING = 1
+        private const val WORTH_COLLECTING = 8 * 1024 * 1024
+        private const val COLLECT_DELAY_MS = 1_500L
     }
 }

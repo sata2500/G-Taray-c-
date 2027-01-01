@@ -233,7 +233,11 @@ fun BrowserApp(
 
     val tabsMotion = com.gtarayici.browser.ui.navigation.LocalTabsMotion.current
     // Sayfa hangi yoldan açılırsa açılsın önceki seçimin yeri kalmasın.
-    LaunchedEffect(controller.overlay) { if (controller.overlay == Overlay.TABS) tabsMotion.opened() else components.tabThumbnails.trim() }
+    LaunchedEffect(controller.overlay) {
+        val tabs = controller.overlay == Overlay.TABS
+        components.tabThumbnails.showing = tabs
+        if (tabs) tabsMotion.opened() else components.tabThumbnails.trim()
+    }
 
     GTarayiciTheme(mode = themeMode, private = private, look = privateLook) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
@@ -368,6 +372,8 @@ fun BrowserApp(
                         else androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150)),
                     ) {
                         // Yüzen cam çubuk ana sayfanın üstünde durur: duvar kâğıdı çubuğun arkasına kadar uzanır.
+                        // Haber görselleri (24 MB'a kadar) site gezilirken bellekte durmaz.
+                        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { components.feedImages.trimMemory() } }
                         Box {
                             HomeScreen(
                                 private = private,

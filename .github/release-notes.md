@@ -1,9 +1,11 @@
-## Sayfa çizimi daha az bellek kullanıyor
+## Çok sekmede daha az bellek
 
-- Motor sayfayı 1024 piksellik parçalar hâlinde çizer. 1080 piksel genişliğindeki ekranda kalan 56 piksel için ikinci bir parça sütunu daha ayırıyordu. Parça boyu artık telefonun ekranına göre seçilir. Aynı telefonda, aynı üç sayfada çizim bölümünün ekran kartı belleği 182 MB'tan 146 MB'a indi; kaydırma akıcılığı değişmedi.
+- **Gezinirken sekme önizlemeleri birikmiyor.** Açtığınız her sayfanın önizlemesi bellekte yaklaşık 2 MB yer kaplıyor ve sekmeler ekranı hiç açılmasa da orada kalıyordu. Artık gezinirken yalnızca en yenisi bellekte durur; ötekiler sekmeler ekranını açınca diskten gelir.
+- **Sekmeler ekranını kapatınca bellek hemen geri veriliyor.**
+- **Haber görselleri** siz bir site gezerken 24 MB yerine en çok 5 MB tutar.
+- **Kasa önizlemelerinin sınırı düzeltildi.** Sınır vardı ama bir hata yüzünden hiç işlemiyordu; çok resimli kasada bellek sürekli büyüyebiliyordu. Uygulamadan çıkınca çözülmüş önizlemeler de bellekten silinir.
 
-## Sayfa açılışı
+## Cihaz köprüsü
 
-- Motor, birçok sitenin kullandığı ortak dosyaları (Google yazı tipleri, yaygın betik ve stil sunucuları) izleyici sanıp geriye atıyordu. Bu geciktirme kaldırıldı. Reklam ve izleyici engelleme aynen sürer.
-- Sayfanın kullanacağı sunuculara bağlantı yeniden önceden kurulur. Reklam engelleyici bunu tümüyle kapatıyordu. Engellenen sunuculara önceden bağlanılmaz; VPN ya da gizli sekmelerde Tor kullanılırken bu özellik tümüyle kapalıdır.
-- Telefonda 12 gerçek sitede denendi: kazanç siteye ve ağın o anki durumuna göre değişiyor, bazı sitelerde belirgin, bazılarında fark yok.
+- Ayrı ekran bir nedenle kapanırsa kendiliğinden yeniden kurulur ve bağlı araca yeni ekranın numarası bildirilir. Önceden oturum bitene kadar geri gelmiyordu.
+- Ayrı ekran kaybolduğu sırada gelen bir komut artık sizin ana ekranınıza düşmez.
