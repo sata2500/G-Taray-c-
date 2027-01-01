@@ -127,6 +127,13 @@ android {
     // Veritabanı göç testleri, şema geçmişini (app/schemas) test APK'sının içinden okur.
     sourceSets.getByName("androidTest").assets.directories.add("$projectDir/schemas")
 
+    androidResources {
+        // Motorun kaynak paketi (omni.ja, 15 MB) APK içinde sıkıştırılmadan durmalı: o zaman dosyadan okunur ve bütün
+        // süreçler aynı sayfaları paylaşır. Sıkıştırılırsa ana süreç, eklenti süreci ve her sekme süreci onu baştan açıp
+        // kendi belleğine kopyalar (süreç başına 15 MB, açılışta ek süre). Zaten bir zip olduğundan APK yalnızca 0,6 MB büyür.
+        noCompress += "ja"
+    }
+
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
         // Yerel kütüphaneleri sıkıştırarak APK indirme boyutunu yarıdan fazla küçültür.

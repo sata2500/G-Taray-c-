@@ -115,6 +115,14 @@ jobs:
           GT_GOOGLE_CLIENT_ID: ${{ vars.GT_GOOGLE_CLIENT_ID }}
         run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleRelease :vpn-core:assembleRelease
 
+      # Motorun kaynak paketi sıkıştırılırsa her süreç onu belleğine açar (süreç başına 15 MB); bkz. app/build.gradle.kts.
+      - name: omni.ja sıkıştırılmadan mı paketlendi?
+        if: steps.check.outputs.build == 'true'
+        run: |
+          for apk in app/build/outputs/apk/release/*-release.apk; do
+            unzip -v "$apk" assets/omni.ja | grep -q ' Stored ' || { echo "::error::$apk: omni.ja sıkıştırılmış"; exit 1; }
+          done
+
       - name: APK özetleri
         if: steps.check.outputs.build == 'true'
         id: sums
