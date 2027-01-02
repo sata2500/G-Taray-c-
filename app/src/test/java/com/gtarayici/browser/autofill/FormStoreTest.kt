@@ -24,6 +24,9 @@ class FormStoreTest {
         override suspend fun everything() = rows.value.values.toList()
         override suspend fun get(guid: String) = rows.value[guid]
         override suspend fun upsert(row: FormRow) { rows.value += row.guid to row }
+        override suspend fun reseal(guid: String, old: String, data: String) {
+            rows.value[guid]?.takeIf { it.data == old }?.let { rows.value += guid to it.copy(data = data) }
+        }
         override suspend fun delete(guid: String) { rows.value -= guid }
         override suspend fun clear(profileId: String) { rows.value = rows.value.filterValues { it.profileId != profileId } }
     }
@@ -105,5 +108,22 @@ class FormStoreTest {
         assertFalse(address.sameAs(address.copy(street = "Başka Sok. 1")))
         assertEquals("Çiçek Sok. 5 Daire 2, Kadıköy, İstanbul", address.summary)
         assertTrue(SavedAddress().isEmpty)
+    }
+
+    @Test
+    fun `gecis anahtari saklanir, yedekten ve esitlemeden ikinci kez eklenmez`() = runBlocking {
+        val key = com.gtarayici.browser.passkeys.Passkey("", "kimlik", "ornek.com", "Örnek", "dXNlcg", "ayse", "Ayşe", "gizli")
+        store.save(key)
+        assertFalse(dao.rows.value.values.single().data.contains("gizli"))
+        val saved = store.passkeys().single()
+        assertEquals(key, saved.copy(guid = ""))
+        val row = store.exportAll().single()
+        assertFalse(store.import(row))
+        store.syncUpsert(row.copy(guid = "baska-cihaz", data = key.copy(userName = "yeni").toJson(), timeLastUsed = 99))
+        assertEquals(saved.copy(userName = "yeni"), store.passkeys().single())
+        store.syncUpsert(row.copy(guid = "ikinci", data = key.copy(credentialId = "k2").toJson()))
+        assertEquals(2, store.passkeys().size)
+        store.syncUpsert(row.copy(guid = "bozuk", kind = "bilinmeyen"))
+        assertEquals(2, dao.rows.value.size)
     }
 }

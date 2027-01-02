@@ -105,11 +105,14 @@ class Components(private val context: Context) {
         }
     }
 
+    /** Parola, adres ve kartların ortak şifreleyicisi (güvenlik çipine süreç başına bir kez gider). */
+    private val dataCipher by lazy { com.gtarayici.browser.passwords.DataKeyCipher.of(context) }
+
     val passwords by lazy {
         com.gtarayici.browser.passwords.PasswordStore(
             context,
             database.logins(),
-            com.gtarayici.browser.passwords.KeystoreLoginCipher(),
+            dataCipher,
             activeProfileId = { profiles.active.value.id },
         )
     }
@@ -187,7 +190,7 @@ class Components(private val context: Context) {
 
     /** Formlara doldurulan adres ve kartlar (şifreli, profile özel). */
     val forms by lazy {
-        com.gtarayici.browser.autofill.FormStore({ database.forms() }, com.gtarayici.browser.passwords.KeystoreLoginCipher(), { profiles.active.value.id })
+        com.gtarayici.browser.autofill.FormStore({ database.forms() }, dataCipher, { profiles.active.value.id })
     }
     val formSavePrompts by lazy { com.gtarayici.browser.autofill.FormSavePrompts(forms, settings, applicationScope) }
 
@@ -558,6 +561,7 @@ class Components(private val context: Context) {
             context,
             database,
             passwords,
+            forms,
             com.gtarayici.browser.passwords.KeystoreLoginCipher(),
             applicationScope,
             proxy = { vpn.javaProxy(private = false) },

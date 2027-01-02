@@ -131,21 +131,26 @@ private fun PasswordList(onOpen: (String) -> Unit, modifier: Modifier, onImport:
     val components = context.components
     val store = components.passwords
     val settings = components.settings
+    // Ekran kapansa da iş yarıda kalmaz (silme, içe aktarma, "Geri al").
+    val scope = components.applicationScope
     val profile by components.profiles.active.collectAsState()
     val logins by remember(profile.id) { store.logins(profile.id) }.collectAsState(initial = null)
     val saveOn by settings.savePasswords.collectAsState()
     val autofillOn by settings.autofillPasswords.collectAsState()
     val neverVersion by store.neverSaveVersion.collectAsState()
     val never = remember(neverVersion, profile.id) { store.neverSave().sorted() }
+    val upgrade by store.upgradeProgress.collectAsState()
+    // Uygulama adları telefondan sorulur; her çizimde değil, liste değişince bir kez.
+    val names by androidx.compose.runtime.produceState(emptyMap<String, String>(), logins) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { logins.orEmpty().associate { it.guid to loginName(context, it) } }
+    }
+    LaunchedEffect(Unit) { scope.launch { runCatching { store.upgrade() } } }
     var query by rememberSaveable { mutableStateOf("") }
     var selected by remember { mutableStateOf<SavedLogin?>(null) }
     var editing by remember { mutableStateOf<SavedLogin?>(null) }
     var adding by remember { mutableStateOf(false) }
     var checking by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
-    // Ekran kapansa da iş yarıda kalmaz (silme, içe aktarma, "Geri al").
-    val scope = components.applicationScope
-
     val delete = { login: SavedLogin ->
         selected = null
         scope.launch {
@@ -172,6 +177,8 @@ private fun PasswordList(onOpen: (String) -> Unit, modifier: Modifier, onImport:
                             }
                         },
                         { PhoneFillRow() },
+                        if (passkeysSupported) { { PasskeyRow() } } else null,
+                        { PasswordTileRow() },
                         if (logins.isNullOrEmpty()) null else {
                             { NavRow(stringResource(R.string.passwords_check), stringResource(R.string.passwords_check_summary), Icons.Rounded.HealthAndSafety) { checking = true } }
                         },
@@ -179,14 +186,22 @@ private fun PasswordList(onOpen: (String) -> Unit, modifier: Modifier, onImport:
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
+            upgrade?.let { (done, total) ->
+                item {
+                    Column(Modifier.padding(horizontal = 24.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.passwords_upgrading, done, total), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        androidx.compose.material3.LinearProgressIndicator(progress = { done / total.coerceAtLeast(1).toFloat() }, modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            }
             val list = logins
             if (list != null && list.isNotEmpty()) {
                 item { FilterField(query) { query = it } }
-                val shown = list.filter { query.isBlank() || TextMatch.containsAny(query, loginName(context, it), it.host, it.username) }
+                val shown = list.filter { query.isBlank() || TextMatch.containsAny(query, names[it.guid] ?: it.host, it.host, it.username) }
                 item { SectionHeader(pluralStringResource(R.plurals.passwords_count, list.size, list.size)) }
                 items(shown, key = { it.guid }) { login ->
                     ListRow(
-                        headline = { Text(loginName(context, login), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        headline = { Text(names[login.guid] ?: login.host, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         supporting = {
                             Text(
                                 login.username.ifEmpty { stringResource(R.string.passwords_no_username) },
@@ -198,7 +213,7 @@ private fun PasswordList(onOpen: (String) -> Unit, modifier: Modifier, onImport:
                         modifier = Modifier.clickable { selected = login },
                     )
                 }
-            } else if (list != null) {
+            } else if (list != null && upgrade == null) {
                 item {
                     EmptyState(
                         stringResource(R.string.passwords_empty),

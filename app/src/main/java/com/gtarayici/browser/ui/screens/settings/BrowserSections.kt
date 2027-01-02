@@ -9,6 +9,7 @@ import androidx.compose.material.icons.rounded.AutoMode
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.BrightnessMedium
+import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.WbSunny
@@ -153,6 +154,11 @@ internal fun appearanceSections(actions: SettingsActions): List<SettingSection> 
                     ThemeMode.entries.map { it to themeLabel(it) },
                     theme,
                 ) { settings.setTheme(it) },
+                SettingItem.Choice(
+                    stringResource(R.string.color_title),
+                    stringResource(if (com.gtarayici.browser.ui.theme.AppColor.seed == com.gtarayici.browser.ui.theme.AppColor.PHONE) R.string.color_phone else R.string.color_own),
+                    Icons.Rounded.ColorLens,
+                ) { actions.open(SettingsDialog.APP_COLOR) },
                 SettingItem.Segments(
                     stringResource(R.string.settings_private_look),
                     stringResource(R.string.opt_look_summary),

@@ -757,6 +757,7 @@
     <string name="sync_bookmarks">Yer imleri</string>
     <string name="sync_passwords">Kayıtlı parolalar</string>
     <string name="sync_passwords_summary">Uçtan uca şifreli taşınır</string>
+    <string name="sync_forms">Adresler, kartlar ve geçiş anahtarları</string>
     <string name="sync_history">Geçmiş</string>
     <string name="sync_add_device">Başka cihaz ekle</string>
     <string name="sync_add_device_summary">QR kodu ve anahtarı gösterir (kilit sorulur)</string>

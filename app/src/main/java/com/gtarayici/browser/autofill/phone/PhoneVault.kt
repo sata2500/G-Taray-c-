@@ -9,7 +9,7 @@ import com.gtarayici.browser.autofill.FormStore
 import com.gtarayici.browser.data.AppDatabase
 import com.gtarayici.browser.data.DEFAULT_PROFILE_ID
 import com.gtarayici.browser.data.MIGRATION_SQL
-import com.gtarayici.browser.passwords.KeystoreLoginCipher
+import com.gtarayici.browser.passwords.DataKeyCipher
 import com.gtarayici.browser.passwords.PasswordStore
 import java.security.MessageDigest
 
@@ -21,8 +21,9 @@ class PhoneVault(context: Context) {
     private val app = context.applicationContext
     private var database: AppDatabase? = null
 
-    val passwords by lazy { PasswordStore(app, requireNotNull(database).logins(), KeystoreLoginCipher(), ::activeProfile) }
-    val forms by lazy { FormStore({ requireNotNull(database).forms() }, KeystoreLoginCipher(), ::activeProfile) }
+    private val cipher by lazy { DataKeyCipher.of(app) }
+    val passwords by lazy { PasswordStore(app, requireNotNull(database).logins(), cipher, ::activeProfile) }
+    val forms by lazy { FormStore({ requireNotNull(database).forms() }, cipher, ::activeProfile) }
 
     /** Arka planda çağrılır. */
     fun open(): Boolean {

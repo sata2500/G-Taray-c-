@@ -78,6 +78,14 @@ class ScanFindings(
             )
         }
 
+        fun of(app: com.gtarayici.browser.reflex.scan.AppResult): ScanFindings {
+            val report = app.report
+            return ScanFindings(
+                report.level, app.label, app.packageName, report.threat, report.inside, report.deep.behaviours, report.verdict?.findings.orEmpty(), report.addresses,
+                report.sha256.ifEmpty { null }, signatures = report.signatures, partial = report.partial,
+            )
+        }
+
         fun of(caged: Caged) = ScanFindings(
             if (caged.threat.isNotEmpty()) Level.MALWARE else Level.SUSPICIOUS, caged.appName.ifEmpty { caged.name }, caged.packageName,
             caged.threat.ifEmpty { null }, caged.inside.ifEmpty { null }, caged.behaviours, caged.findings, caged.addresses, caged.sha256, caged.source,
@@ -96,6 +104,7 @@ fun ScanningSheet(onDismiss: () -> Unit) = QuestionSheet(Icons.Rounded.Security,
 fun ScanSheet(
     scan: ScanFindings,
     quarantined: Boolean,
+    installed: Boolean = false,
     onPrimary: () -> Unit,
     onAnyway: () -> Unit,
     onLookup: (String) -> Unit,
@@ -112,6 +121,9 @@ fun ScanSheet(
         },
         stringResource(
             when {
+                installed && scan.level == Level.MALWARE -> R.string.apps_malware
+                installed && scan.level == Level.SUSPICIOUS -> R.string.apps_suspicious
+                installed -> R.string.apps_outside
                 scan.level == Level.MALWARE -> R.string.scan_malware
                 scan.level == Level.SUSPICIOUS -> R.string.scan_suspicious
                 scan.level == Level.CAREFUL -> R.string.apk_careful
@@ -135,7 +147,7 @@ fun ScanSheet(
             scan.behaviours.forEach { Point(null, behaviourText(it, scan.addresses), danger = it.weight >= 35) }
         }
         if (scan.findings.isNotEmpty()) {
-            Section(R.string.scan_permissions)
+            Section(if (installed) R.string.apps_permissions else R.string.scan_permissions)
             scan.findings.forEach { Point(null, stringResource(findingText(it)), danger = it == Finding.OTHER_OWNER || it == Finding.FAKE_NAME) }
         }
         if (scan.threat == null && scan.behaviours.isEmpty() && scan.findings.isEmpty()) Body(stringResource(R.string.scan_nothing))
@@ -147,6 +159,11 @@ fun ScanSheet(
         }
         scan.sha256?.let { hash ->
             TextButton(onClick = { onLookup(hash) }) { Text(stringResource(R.string.scan_lookup)) }
+        }
+        if (installed) {
+            Button(onClick = onPrimary, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.apps_remove)) }
+            TextButton(onClick = onAnyway, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.apps_details)) }
+            return@QuestionSheet
         }
         val anyway = stringResource(if (scan.app) R.string.apk_anyway else R.string.scan_take_out)
         if (bad) {

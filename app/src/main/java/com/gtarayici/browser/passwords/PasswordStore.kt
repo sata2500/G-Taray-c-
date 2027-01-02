@@ -10,8 +10,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import mozilla.components.concept.storage.Login
 import mozilla.components.concept.storage.LoginEntry
@@ -41,6 +44,12 @@ class PasswordStore(
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val prefs = context.getSharedPreferences("gtarayici_logins", Context.MODE_PRIVATE)
+    private val upgrading = Mutex()
+    private val _upgrade = MutableStateFlow<Pair<Int, Int>?>(null)
+
+    /** Eski kayıtlar hızlı biçime geçirilirken (biten, toplam); iş yoksa null. */
+    val upgradeProgress: StateFlow<Pair<Int, Int>?> = _upgrade.asStateFlow()
+
     private val _neverSaveVersion = MutableStateFlow(0)
 
     /** İstisna listesi değiştikçe artar; ekran [neverSave] listesini yeniden okur. */
@@ -49,11 +58,35 @@ class PasswordStore(
     /** Parola kaydedilmesi istenmeyen siteler (etkin profil). */
     fun neverSave(): Set<String> = prefs.getStringSet(neverKey(), null).orEmpty().toSet()
 
+    /** Eski biçimdeki kayıtlar [upgrade] ilerledikçe eklenir; liste onları beklemez. */
     fun logins(profileId: String): Flow<List<SavedLogin>> =
-        dao.all(profileId).map { rows -> rows.mapNotNull(::open) }.flowOn(Dispatchers.Default)
+        dao.all(profileId).conflate().map { rows -> rows.filterNot(::isOld).mapNotNull(::open) }.flowOn(Dispatchers.Default)
 
     /** Etkin profilin bütün kayıtları (telefon genelinde doldurma ve parola denetimi). */
     suspend fun all(): List<SavedLogin> = io { dao.allOnce(activeProfileId()).mapNotNull(::open) }
+
+    /** Hemen okunabilen kayıtlar: Android doldurma hizmetini birkaç saniyeden fazla beklemez. */
+    suspend fun ready(): List<SavedLogin> = io { dao.allOnce(activeProfileId()).filterNot(::isOld).mapNotNull(::open) }
+
+    /**
+     * 0.68 ve öncesinin kayıtları tek tek güvenlik çipinde açılıp veri anahtarıyla yeniden şifrelenir. Bir kez yapılır; yarıda
+     * kalırsa kaldığı yerden sürer. Açılamayan kayda dokunulmaz.
+     */
+    suspend fun upgrade() = upgrading.withLock {
+        io {
+            val old = dao.everything().filter(::isOld)
+            try {
+                old.forEachIndexed { index, row ->
+                    _upgrade.value = index to old.size
+                    open(row)?.let { dao.reseal(row.guid, row.username, row.password, cipher.encrypt(it.username), cipher.encrypt(it.password)) }
+                }
+            } finally {
+                _upgrade.value = null
+            }
+        }
+    }
+
+    private fun isOld(row: LoginRow) = cipher.isOld(row.username) || cipher.isOld(row.password)
 
     /** Motorun sorduğu alan adına ait kayıtlar. */
     suspend fun forDomain(domain: String): List<Login> = io {
@@ -65,6 +98,7 @@ class PasswordStore(
     /** Kaydedilecek giriş mevcut bir kaydı mı güncelliyor (aynı site + aynı kullanıcı adı)? */
     suspend fun findLoginToUpdate(entry: LoginEntry): Login? = io {
         dao.allOnce(activeProfileId())
+            .filter { it.host == LoginMatching.hostOf(entry.origin) }
             .mapNotNull { row -> open(row)?.let { row to it } }
             .firstOrNull { (_, login) -> LoginMatching.sameAccount(login.origin, login.username, entry.origin, entry.username) }
             ?.let { (row, login) -> row.toLogin(login) }
@@ -76,7 +110,7 @@ class PasswordStore(
         val profile = activeProfileId()
         val now = clock()
         val existing = guid?.let { dao.get(it) }
-            ?: dao.allOnce(profile).firstOrNull { row ->
+            ?: dao.allOnce(profile).filter { it.host == LoginMatching.hostOf(entry.origin) }.firstOrNull { row ->
                 open(row)?.let { LoginMatching.sameAccount(it.origin, it.username, entry.origin, entry.username) } == true
             }
         val previous = existing?.let(::open)
@@ -122,14 +156,29 @@ class PasswordStore(
         dao.everything().mapNotNull { row -> open(row)?.let { row to it } }
     }
 
-    /** Yedekten gelen kayıt; aynı profilde aynı hesap varsa atlanır. Eklendiyse true. */
-    suspend fun import(row: LoginRow, username: String, password: String): Boolean = io {
-        val exists = dao.allOnce(row.profileId).any { existing ->
-            open(existing)?.let { LoginMatching.sameAccount(it.origin, it.username, row.origin, username) } == true
-        }
-        if (exists || password.isEmpty()) return@io false
-        dao.upsert(row.copy(guid = UUID.randomUUID().toString(), username = cipher.encrypt(username), password = cipher.encrypt(password)))
-        true
+    /** Başka uygulamadan alınan parolalar. Aynı hesap varsa atlanır: telefondaki kaydın üzerine eski parola yazılmaz. */
+    suspend fun addAll(entries: List<PasswordCsv.Entry>): Int {
+        val now = clock()
+        val profile = activeProfileId()
+        return import(
+            entries.map { entry ->
+                val row = LoginRow(
+                    guid = "", profileId = profile, origin = entry.origin, host = LoginMatching.hostOf(entry.origin), formActionOrigin = entry.origin, httpRealm = null,
+                    usernameField = "", passwordField = "", username = "", password = "", timesUsed = 0, timeCreated = now, timeLastUsed = now, timePasswordChanged = now,
+                )
+                Triple(row, entry.username, entry.password)
+            },
+        )
+    }
+
+    /** (kayıt, kullanıcı adı, parola) üçlülerini bir kerede ekler; aynı profilde aynı hesap varsa atlar. Eklenen sayısını döner. */
+    suspend fun import(items: List<Triple<LoginRow, String, String>>): Int = io {
+        fun account(profile: String, origin: String, user: String) = Triple(profile, LoginMatching.normalizeOrigin(origin), user)
+        val known = dao.everything().mapNotNullTo(HashSet()) { row -> open(row)?.let { account(row.profileId, it.origin, it.username) } }
+        val fresh = items.filter { (row, user, password) -> password.isNotEmpty() && known.add(account(row.profileId, row.origin, user)) }
+            .map { (row, user, password) -> row.copy(guid = UUID.randomUUID().toString(), username = cipher.encrypt(user), password = cipher.encrypt(password)) }
+        dao.upsertAll(fresh)
+        fresh.size
     }
 
     /**

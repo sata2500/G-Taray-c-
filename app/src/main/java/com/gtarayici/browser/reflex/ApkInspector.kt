@@ -91,10 +91,18 @@ object ApkInspector {
             permissions = info.requestedPermissions.orEmpty().toSet(),
             powers = (info.services.orEmpty().mapNotNull { it.permission } + info.receivers.orEmpty().mapNotNull { it.permission }).toSet(),
             sameOwner = installed?.let { now -> signers.any { it in Apks.certificateDigests(now) } }.takeUnless { signers.isEmpty() },
-            certificates = certificates.map { bytes -> MessageDigest.getInstance("SHA-1").digest(bytes).joinToString("") { "%02x".format(java.util.Locale.ROOT, it) } }.toSet(),
+            certificates = certificates.map(::sha1).toSet(),
             testKey = certificates.any(::isTestKey),
         )
     }.getOrNull()
+
+    /** Yüklü uygulamanın imza sertifikalarının SHA-1 özetleri. */
+    fun certificates(manager: PackageManager, name: String): Set<String> = runCatching {
+        val info = manager.getPackageInfo(name, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo ?: return emptySet()
+        (if (info.hasMultipleSigners()) info.apkContentsSigners else info.signingCertificateHistory).orEmpty().map { sha1(it.toByteArray()) }.toSet()
+    }.getOrDefault(emptySet())
+
+    private fun sha1(bytes: ByteArray) = MessageDigest.getInstance("SHA-1").digest(bytes).joinToString("") { "%02x".format(java.util.Locale.ROOT, it) }
 
     private fun isTestKey(certificate: ByteArray): Boolean = runCatching {
         val subject = (CertificateFactory.getInstance("X.509").generateCertificate(certificate.inputStream()) as X509Certificate).subjectX500Principal.name

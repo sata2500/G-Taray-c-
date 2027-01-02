@@ -159,11 +159,22 @@ class FileGuard(
         }
     }
 
-    private fun inspect(file: File, name: String, cancelled: () -> Boolean): ScanReport {
+    private val apps by lazy { AppScan(context) }
+
+    /** Yüklü uygulamaları tarar (bkz. [AppScan]); yalnızca kullanıcı isteyince. */
+    suspend fun scanApps(progress: (Int, Int) -> Unit): AppScanResult = withContext(Dispatchers.IO) {
+        if (_list.value.count == 0) update()
+        scanning.withLock {
+            openList().use { list -> apps.run(list, { file, name -> inspect(file, name, installed = true) { !isActive } }, progress) { !isActive } }
+        }
+    }
+
+    /** [installed]: dosya telefonda kurulu uygulamanın kendisidir; "aynı geliştirici zaten yüklü" sayılmaz. */
+    private fun inspect(file: File, name: String, installed: Boolean = false, cancelled: () -> Boolean): ScanReport {
         val signatures = openList()
         return signatures.use { list ->
             val facts = FileScanner(list).scan(file, cancelled)
-            val app = if (facts.code != null || file.name.endsWith(".apk")) ApkInspector.read(context, file) else null
+            val app = if (facts.code != null || file.name.endsWith(".apk")) ApkInspector.read(context, file)?.let { if (installed) it.copy(sameOwner = null) else it } else null
             val owner = app?.let { info -> info.certificates.firstNotNullOfOrNull { list?.certificate(it) } ?: list?.packageName(info.packageName) }
             val code = facts.code?.copy(testKey = app?.testKey == true)
             // Mağazadan gelen uygulamanın güncellemesi: aynı geliştirici telefonda zaten var, yapısına puan verilmez.

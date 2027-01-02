@@ -147,6 +147,7 @@ fun isDarkTheme(mode: ThemeMode): Boolean = when (mode) {
 fun appColorScheme(context: Context, dark: Boolean, private: Boolean, look: PrivateLook = PrivateLook.ACCENT): ColorScheme {
     if (private && look == PrivateLook.FULL) return PrivateColors
     val scheme = when {
+        AppColor.seed != AppColor.PHONE -> AppColor.scheme(AppColor.seed, dark)
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         dark -> DarkColors

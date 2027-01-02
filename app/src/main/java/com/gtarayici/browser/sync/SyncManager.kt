@@ -4,6 +4,7 @@ import com.gtarayici.browser.catching
 import android.content.Context
 import androidx.core.content.edit
 import com.gtarayici.browser.BuildConfig
+import com.gtarayici.browser.autofill.FormStore
 import com.gtarayici.browser.data.AppDatabase
 import com.gtarayici.browser.passwords.LoginCipher
 import com.gtarayici.browser.passwords.PasswordStore
@@ -35,7 +36,7 @@ sealed interface SyncStatus {
 }
 
 /** Hangi verilerin eşitleneceği. Profiller her zaman eşitlenir (kayıtlar profillere aittir). */
-data class SyncChoices(val bookmarks: Boolean = true, val passwords: Boolean = true, val history: Boolean = false)
+data class SyncChoices(val bookmarks: Boolean = true, val passwords: Boolean = true, val history: Boolean = false, val forms: Boolean = true)
 
 /**
  * Cihazlar arası eşitlemeyi yönetir: kurulum (yeni eşitleme ya da mevcut olana katılma), anahtarın saklanması,
@@ -48,6 +49,7 @@ class SyncManager(
     context: Context,
     private val db: AppDatabase,
     private val passwords: PasswordStore,
+    private val forms: FormStore,
     private val cipher: LoginCipher,
     private val scope: CoroutineScope,
     private val proxy: () -> Proxy,
@@ -62,7 +64,7 @@ class SyncManager(
     val status: StateFlow<SyncStatus> = _status.asStateFlow()
 
     private val _choices = MutableStateFlow(
-        SyncChoices(prefs.getBoolean(KEY_BOOKMARKS, true), prefs.getBoolean(KEY_PASSWORDS, true), prefs.getBoolean(KEY_HISTORY, false)),
+        SyncChoices(prefs.getBoolean(KEY_BOOKMARKS, true), prefs.getBoolean(KEY_PASSWORDS, true), prefs.getBoolean(KEY_HISTORY, false), prefs.getBoolean(KEY_FORMS, true)),
     )
     val choices: StateFlow<SyncChoices> = _choices.asStateFlow()
 
@@ -142,6 +144,7 @@ class SyncManager(
             putBoolean(KEY_BOOKMARKS, choices.bookmarks)
             putBoolean(KEY_PASSWORDS, choices.passwords)
             putBoolean(KEY_HISTORY, choices.history)
+            putBoolean(KEY_FORMS, choices.forms)
         }
         _choices.value = choices
         // Yeniden açılan veri türü için ayna unutulur ve sunucudakiler baştan çekilir (kapalıyken gelenler kaçmasın).
@@ -151,6 +154,7 @@ class SyncManager(
                 if (choices.bookmarks && !old.bookmarks) state.forget(SyncEngine.BOOKMARKS)
                 if (choices.passwords && !old.passwords) state.forget(SyncEngine.LOGINS)
                 if (choices.history && !old.history) state.forget(SyncEngine.HISTORY)
+                if (choices.forms && !old.forms) state.forget(SyncEngine.FORMS)
                 saveState(state)
             }
             syncNow()
@@ -169,9 +173,12 @@ class SyncManager(
         catching {
             withContext(Dispatchers.IO) {
                 val state = loadState()?.takeIf { it.account == keys.account } ?: SyncState(account = keys.account)
+                // 0.69 öncesinde adres ve kartlar eşitlenmiyordu: o sırada gelmiş olanlar bir kez baştan çekilir.
+                if (!prefs.getBoolean(KEY_FORMS_SEEN, false)) state.forget(SyncEngine.FORMS)
                 val engine = SyncEngine(SyncCrypto(keys), HttpSyncTransport(server, keys, proxy))
                 val result = engine.sync(collections(), state)
                 saveState(state)
+                prefs.edit { putBoolean(KEY_FORMS_SEEN, true) }
                 result
             }
         }.onSuccess { result ->
@@ -190,6 +197,7 @@ class SyncManager(
             add(ProfileSyncCollection(db))
             if (c.bookmarks) add(BookmarkSyncCollection(db))
             if (c.passwords) add(LoginSyncCollection(db, passwords))
+            if (c.forms) add(FormSyncCollection(db, forms))
             if (c.history) add(HistorySyncCollection(db))
         }
     }
@@ -235,6 +243,8 @@ class SyncManager(
         const val KEY_BOOKMARKS = "sync_bookmarks"
         const val KEY_PASSWORDS = "sync_passwords"
         const val KEY_HISTORY = "sync_history"
+        const val KEY_FORMS = "sync_forms"
+        const val KEY_FORMS_SEEN = "forms_seen"
         const val STARTUP_DELAY = 8_000L
         const val TICK = 60_000L
         const val PERIOD = 15 * 60_000L

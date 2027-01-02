@@ -39,6 +39,14 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
 
+    <!-- Reflex'in yüklü uygulama taraması (Ayarlar'dan, yalnızca istenince). Liste telefondan çıkmaz. -->
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!-- Motor, geçiş anahtarını Android'den hangi site için istediğini söyleyebilsin diye (Android 14+). -->
+    <uses-permission android:name="android.permission.CREDENTIAL_MANAGER_SET_ORIGIN" />
+
     <!-- Ayrı paket olarak gelen VPN bileşeninin (çekirdekler) bulunabilmesi için -->
     <queries>
         <package android:name="com.gtarayici.vpncore" />
@@ -408,6 +416,53 @@
             android:process=":doldur"
             android:taskAffinity=""
             android:theme="@style/Theme.GTarayici.Soru" />
+
+        <activity
+            android:name=".autofill.phone.PasswordCopyActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:process=":doldur"
+            android:taskAffinity=""
+            android:theme="@style/Theme.GTarayici.Soru" />
+        <receiver
+            android:name=".autofill.phone.ClipboardCleaner"
+            android:exported="false"
+            android:process=":doldur" />
+        <service
+            android:name=".autofill.phone.PasswordTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_autofill_key"
+            android:label="@string/passwords_title"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:process=":doldur">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Geçiş anahtarı sağlayıcısı (Android 14+; öncesinde Android bu hizmeti hiç çağırmaz). -->
+        <service
+            android:name=".passkeys.PasskeyService"
+            android:exported="true"
+            android:icon="@drawable/ic_autofill_key"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_CREDENTIAL_PROVIDER_SERVICE"
+            android:process=":doldur"
+            tools:targetApi="34">
+            <intent-filter>
+                <action android:name="android.service.credentials.CredentialProviderService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.credentials.provider"
+                android:resource="@xml/passkey_provider" />
+        </service>
+        <activity
+            android:name=".passkeys.PasskeyActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:process=":doldur"
+            android:theme="@style/Theme.GTarayici.Soru"
+            tools:targetApi="34" />
 
         <!-- İzlenen sayfaların denetimi: motoru başlatmayan küçük bir süreçte, sistemin uygun gördüğü anda. -->
         <service

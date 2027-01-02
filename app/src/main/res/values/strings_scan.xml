@@ -67,4 +67,20 @@
     <string name="behaviour_test_key">Herkesin elinde olan deneme anahtarıyla imzalanmış; geliştiricisi doğrulanamaz.</string>
     <string name="behaviour_root">Telefonun yönetici (root) yetkisini arıyor.</string>
     <string name="behaviour_lock">Ekranı kilitleyip parolasını değiştirebilir.</string>
+    <string name="apps_title">Yüklü uygulamaları tara</string>
+    <string name="apps_setting">Telefonunuzdaki uygulamalarda casus yazılım ve zararlı arar</string>
+    <string name="apps_preparing">Hazırlanıyor…</string>
+    <string name="apps_running">Taranıyor: %1$d / %2$d</string>
+    <string name="apps_clean">Zararlı uygulama bulunmadı</string>
+    <plurals name="apps_bad">
+        <item quantity="other">%1$d uygulama zararlı olabilir</item>
+    </plurals>
+    <string name="apps_summary">%1$d uygulamanın adı ve imzası takip yazılımı listesiyle karşılaştırıldı. Mağaza dışından kurulan %2$d uygulamanın dosyası da %3$s imzayla tarandı.</string>
+    <string name="apps_careful">Aşağıdaki uygulamalar mağaza dışından kurulmuş ve güçlü izinler istiyor. Zararlı oldukları anlamına gelmez; tanımadığınız varsa kaldırın.</string>
+    <string name="apps_outside">Mağaza dışından, güçlü izinleri var</string>
+    <string name="apps_permissions">Yapabilecekleri</string>
+    <string name="apps_remove">Uygulamayı kaldır</string>
+    <string name="apps_details">Uygulama bilgileri</string>
+    <string name="apps_malware">Bu uygulama zararlı</string>
+    <string name="apps_suspicious">Bu uygulama zararlı olabilir</string>
 </resources>

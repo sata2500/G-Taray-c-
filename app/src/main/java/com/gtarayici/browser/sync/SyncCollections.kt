@@ -1,8 +1,10 @@
 package com.gtarayici.browser.sync
 
+import com.gtarayici.browser.autofill.FormStore
 import com.gtarayici.browser.data.AppDatabase
 import com.gtarayici.browser.data.Bookmark
 import com.gtarayici.browser.data.DEFAULT_PROFILE_ID
+import com.gtarayici.browser.data.FormRow
 import com.gtarayici.browser.data.HistoryEntry
 import com.gtarayici.browser.data.LoginRow
 import com.gtarayici.browser.data.Profile
@@ -165,6 +167,46 @@ class LoginSyncCollection(private val db: AppDatabase, private val passwords: Pa
 
     override suspend fun remove(key: String) {
         rows.remove(key)?.let { passwords.delete(it.guid) }
+    }
+}
+
+/**
+ * Adresler, kartlar ve geçiş anahtarları. Kart numarası ve geçiş anahtarı her cihazda aynı kaydı gösterir; adresin böyle bir
+ * kimliği olmadığı için ilk kaydedildiği cihazdaki kimliği kullanılır.
+ */
+class FormSyncCollection(private val db: AppDatabase, private val forms: FormStore) : SyncCollection {
+    override val name = SyncEngine.FORMS
+    private val profiles = KnownProfiles(db)
+    private val guids = HashMap<String, String>()
+
+    override suspend fun snapshot(): List<SyncItem> {
+        guids.clear()
+        return forms.exportAll().mapNotNull { row ->
+            val data = runCatching { JSONObject(row.data) }.getOrNull() ?: return@mapNotNull null
+            val identity = when (row.kind) {
+                FormStore.CARD -> data.optString("number")
+                FormStore.PASSKEY -> data.optString("id")
+                else -> row.guid
+            }
+            val k = key(row.profileId, row.kind, identity)
+            guids[k] = row.guid
+            SyncItem(k, JSONObject().put("d", data).put("c", row.timeCreated), row.timeLastUsed)
+        }
+    }
+
+    override suspend fun apply(item: SyncItem): Boolean {
+        val parts = item.key.split('\n')
+        if (parts.size != 3) return true
+        val (profileId, kind, identity) = parts
+        if (!profiles.has(profileId)) return false
+        val data = item.body.optJSONObject("d") ?: return true
+        val guid = guids.getOrPut(item.key) { if (kind == FormStore.ADDRESS) identity else java.util.UUID.randomUUID().toString() }
+        forms.syncUpsert(FormRow(guid, profileId, kind, data.toString(), 0, item.body.optLong("c"), item.modified))
+        return true
+    }
+
+    override suspend fun remove(key: String) {
+        guids.remove(key)?.let { forms.delete(it) }
     }
 }
 

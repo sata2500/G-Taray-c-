@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Password
 import androidx.compose.material.icons.rounded.QrCode2
@@ -133,6 +134,9 @@ fun rememberSyncUi(): SyncUi {
             },
             SettingItem.Toggle(stringResource(R.string.sync_passwords), stringResource(R.string.sync_passwords_summary), Icons.Rounded.Password, choices.passwords) {
                 sync.setChoices(choices.copy(passwords = it))
+            },
+            SettingItem.Toggle(stringResource(R.string.sync_forms), null, Icons.Rounded.CreditCard, choices.forms) {
+                sync.setChoices(choices.copy(forms = it))
             },
             SettingItem.Toggle(stringResource(R.string.sync_history), null, Icons.Rounded.History, choices.history) {
                 sync.setChoices(choices.copy(history = it))

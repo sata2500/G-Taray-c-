@@ -2,6 +2,7 @@ package com.gtarayici.browser.settings
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.gtarayici.browser.ui.theme.AppColor
 import androidx.core.content.edit
 import com.gtarayici.browser.search.SearchEngine
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -116,6 +117,9 @@ class AppSettings(context: Context) {
 
     private val searchEnginePref = enum("search_engine", SearchEngine.DUCKDUCKGO)
     private val themePref = enum("theme", ThemeMode.SYSTEM)
+    private val appColorPref = int("app_color", AppColor.PHONE)
+    init { AppColor.seed = appColorPref.flow.value }
+
     private val strictPref = bool("strict_tracking", true)
     private val httpsPref = bool("https_only", true)
     private val gpcPref = bool("global_privacy_control", true)
@@ -208,6 +212,9 @@ class AppSettings(context: Context) {
 
     val searchEngine get() = searchEnginePref.flow
     val theme get() = themePref.flow
+
+    /** Arayüzün tohum rengi; [AppColor.PHONE] ise telefonun renkleri. */
+    val appColor get() = appColorPref.flow
     val strictTracking get() = strictPref.flow
     val httpsOnly get() = httpsPref.flow
     val globalPrivacyControl get() = gpcPref.flow
@@ -336,6 +343,11 @@ class AppSettings(context: Context) {
     fun setOwnPlayerAuto(value: Boolean) = ownPlayerAutoPref.set(value)
     fun setSearchEngine(value: SearchEngine) = searchEnginePref.set(value)
     fun setTheme(value: ThemeMode) = themePref.set(value)
+
+    fun setAppColor(value: Int) {
+        appColorPref.set(value)
+        AppColor.seed = value
+    }
     fun setStrictTracking(value: Boolean) = strictPref.set(value)
     fun setHttpsOnly(value: Boolean) = httpsPref.set(value)
     fun setGlobalPrivacyControl(value: Boolean) = gpcPref.set(value)
@@ -419,6 +431,7 @@ class AppSettings(context: Context) {
             }
         }
         registry.forEach { it.reload() }
+        AppColor.seed = appColorPref.flow.value
         com.gtarayici.browser.search.CustomSearch.template = customSearchPref.flow.value
     }
 

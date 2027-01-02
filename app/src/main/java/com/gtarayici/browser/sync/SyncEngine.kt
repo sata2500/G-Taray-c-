@@ -12,7 +12,7 @@ class SyncItem(val key: String, val body: JSONObject, val modified: Long) {
 
 /** Bir koleksiyonun bu cihazdaki tarafı (yer imleri, parolalar…). */
 interface SyncCollection {
-    /** Sunucudaki koleksiyon adı (kısa, şifrelenmez): p, b, l, h. */
+    /** Sunucudaki koleksiyon adı (kısa, şifrelenmez): p, b, l, h, f. */
     val name: String
 
     /** Silmeler eşitlenir mi? Profillerde hayır: bir cihazda silinen profil diğerlerinde kalır. */
@@ -216,6 +216,7 @@ class SyncEngine(private val crypto: SyncCrypto, private val transport: SyncTran
         const val BOOKMARKS = "b"
         const val LOGINS = "l"
         const val HISTORY = "h"
+        const val FORMS = "f"
         private const val PUSH_CHUNK = 200
     }
 }

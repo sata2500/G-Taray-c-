@@ -149,6 +149,10 @@ class GTarayiciApplication : Application(), androidx.work.Configuration.Provider
             components.tabUnloader.start()
             components.dangerList.start()
             components.fileGuard.start()
+            components.applicationScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { components.passwords.upgrade() }
+                runCatching { components.forms.upgrade() }
+            }
             // Seçilen süreden eski geçmiş: açılışta ve uygulama açık kaldıkça birkaç saatte bir; ayar değişince hemen.
             components.applicationScope.launch {
                 components.settings.historyKeep.collectLatest { keep ->

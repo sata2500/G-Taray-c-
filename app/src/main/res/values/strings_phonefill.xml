@@ -47,4 +47,28 @@
     <plurals name="passwords_exported">
         <item quantity="other">%1$d parola dosyaya yazıldı</item>
     </plurals>
+    <string name="passwords_upgrading">Parolalarınız hızlı açılan biçime geçiriliyor: %1$d / %2$d. Bir kez yapılır; bu ekrandan çıkabilirsiniz.</string>
+    <string name="passwords_tile">Hızlı ayarlara \"Parolalar\" ekle</string>
+    <string name="passwords_tile_summary">Doldurmaya kapalı uygulamalarda (ör. bazı banka uygulamaları) parolayı kopyalamak için</string>
+    <string name="passwords_tile_manual">Bildirim panelini düzenleyip \"Parolalar\" karosunu ekleyin</string>
+    <string name="copy_title">Parola kopyala</string>
+    <string name="copy_note">Kopyalanan parola yaklaşık bir dakika sonra panodan silinir.</string>
+    <string name="copy_user">Kullanıcı adını kopyala</string>
+    <string name="copy_password">Parolayı kopyala</string>
+    <string name="copy_done_user">Kullanıcı adı kopyalandı</string>
+    <string name="copy_done_password">Parola kopyalandı</string>
+    <string name="passkey_title">Geçiş anahtarları</string>
+    <string name="passkey_off">Parolasız giriş için telefon ayarından açın</string>
+    <string name="passkey_none">Açık, henüz kayıtlı anahtar yok</string>
+    <plurals name="passkey_count">
+        <item quantity="other">%1$d kayıtlı anahtar</item>
+    </plurals>
+    <string name="passkey_about">Siteler ve uygulamalar “geçiş anahtarı oluştur” dediğinde G-Tarayıcı\'yı seçin. Sonraki girişlerde parola yerine parmak iziniz ya da ekran kilidiniz yeter; sahte siteler bu anahtarı kullanamaz.</string>
+    <string name="passkey_about_off">Parola yerine parmak iziyle giriş. Anahtarların G-Tarayıcı\'da saklanması için telefonun ayarında G-Tarayıcı\'yı parola ve geçiş anahtarı hizmetlerine ekleyin.</string>
+    <string name="passkey_enable">Telefon ayarını aç</string>
+    <string name="passkey_create">Geçiş anahtarı oluştur</string>
+    <string name="passkey_create_note">Anahtar bu telefonda şifreli saklanır</string>
+    <string name="passkey_use">Geçiş anahtarıyla giriş yap</string>
+    <string name="passkey_delete_title">Geçiş anahtarı silinsin mi?</string>
+    <string name="passkey_delete_text">%1$s sitesine bu anahtarla bir daha giremezsiniz. Önce sitede başka bir giriş yolunuz olduğundan emin olun.</string>
 </resources>

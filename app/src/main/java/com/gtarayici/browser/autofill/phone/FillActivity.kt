@@ -102,7 +102,7 @@ class FillActivity : AppCompatActivity() {
             vault.forms.used(entry.guid)
             return deliver { FillValues.of(entry, it.kind, it.max, it.month) }
         }
-        val all = vault.passwords.all()
+        val all = vault.passwords.ready()
         if (guid == null) logins = TargetRules.ranked(target, all) else all.firstOrNull { it.guid == guid }?.let { fill(it) } ?: finish()
     }
 

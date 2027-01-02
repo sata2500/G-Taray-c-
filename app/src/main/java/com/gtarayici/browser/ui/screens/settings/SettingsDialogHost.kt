@@ -84,6 +84,8 @@ internal fun SettingsDialogs(
         SettingsDialog.PASSWORD -> PasswordDialog(onDismiss)
         SettingsDialog.CLEAR_DATA -> com.gtarayici.browser.ui.components.FireSheet(null, onConfirm = { onDismiss(); onClearData() }, onDismiss = onDismiss)
         SettingsDialog.WALLPAPER -> com.gtarayici.browser.ui.components.WallpaperSheet(onDismiss)
+        SettingsDialog.APP_COLOR -> com.gtarayici.browser.ui.components.AppColorSheet(onDismiss)
+        SettingsDialog.APP_SCAN -> com.gtarayici.browser.ui.components.AppScanSheet(onDismiss)
         SettingsDialog.APP_ICON -> com.gtarayici.browser.ui.components.AppIconSheet(onDismiss)
         SettingsDialog.TOOLBAR_BUTTON -> com.gtarayici.browser.ui.components.ToolbarButtonSheet(settings.toolbarButton.collectAsState().value, settings::setToolbarButton, onDismiss)
         SettingsDialog.LOG -> DiagnosticsLogDialog(onDismiss)

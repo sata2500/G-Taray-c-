@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockPerson
 import androidx.compose.material.icons.rounded.Password
 import androidx.compose.material.icons.rounded.Route
+import androidx.compose.material.icons.rounded.PhonelinkSetup
 import androidx.compose.material.icons.rounded.Router
 import androidx.compose.material.icons.rounded.ScreenLockPortrait
 import androidx.compose.material.icons.rounded.Share
@@ -125,7 +126,7 @@ internal fun trackerSections(actions: SettingsActions): List<SettingSection> {
 
 /** Reflex → Zararlı ve güvensiz siteler. */
 @Composable
-internal fun threatSections(): List<SettingSection> {
+internal fun threatSections(actions: SettingsActions): List<SettingSection> {
     val components = LocalContext.current.components
     val settings = components.settings
     val guard by settings.linkGuard.collectAsState()
@@ -159,6 +160,7 @@ internal fun threatSections(): List<SettingSection> {
             null,
             listOfNotNull(
                 SettingItem.Toggle(stringResource(R.string.scan_setting), stringResource(R.string.scan_setting_summary), Icons.Rounded.BugReport, scan, settings::setFileScan),
+                SettingItem.Action(stringResource(R.string.apps_title), stringResource(R.string.apps_setting), Icons.Rounded.PhonelinkSetup) { actions.open(SettingsDialog.APP_SCAN) },
                 SettingItem.Action(
                     stringResource(R.string.scan_quarantine),
                     if (caged.isEmpty()) stringResource(R.string.scan_quarantine_empty) else androidx.compose.ui.res.pluralStringResource(R.plurals.scan_quarantine_count, caged.size, caged.size),

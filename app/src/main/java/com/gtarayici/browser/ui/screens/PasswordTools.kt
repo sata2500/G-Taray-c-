@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.ContentPasteGo
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material3.Button
@@ -81,6 +82,25 @@ internal fun PhoneFillRow() {
     ) {
         runCatching { context.startActivity(Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, "package:${context.packageName}".toUri())) }
             .onFailure { context.components.messenger.info(UiText.res(R.string.phonefill_unavailable)) }
+    }
+}
+
+/** Hızlı ayarlar karosu (bkz. autofill/phone/PasswordCopyActivity); Android 13+ eklemeyi kendisi sorar. */
+@Composable
+internal fun PasswordTileRow() {
+    val context = LocalContext.current
+    val title = stringResource(R.string.passwords_title)
+    NavRow(stringResource(R.string.passwords_tile), stringResource(R.string.passwords_tile_summary), Icons.Rounded.ContentPasteGo) {
+        val manual = { context.components.messenger.info(UiText.res(R.string.passwords_tile_manual)) }
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            val service = android.content.ComponentName(context, com.gtarayici.browser.autofill.phone.PasswordTileService::class.java)
+            runCatching {
+                context.getSystemService(android.app.StatusBarManager::class.java)
+                    .requestAddTileService(service, title, android.graphics.drawable.Icon.createWithResource(context, R.drawable.ic_autofill_key), context.mainExecutor) { }
+            }.onFailure { manual() }
+        } else {
+            manual()
+        }
     }
 }
 
@@ -194,17 +214,7 @@ internal object PasswordFiles {
             String(bytes, Charsets.UTF_8)
         } ?: return@withContext null
         val entries = com.gtarayici.browser.passwords.PasswordCsv.parse(text) ?: return@withContext null
-        val store = context.components.passwords
-        val known = store.all().map { Triple(LoginMatching.normalizeOrigin(it.origin), it.username, it.password) }.toMutableSet()
-        entries.count { entry ->
-            val key = Triple(LoginMatching.normalizeOrigin(entry.origin), entry.username, entry.password)
-            // Telefondaki kaydın üzerine eski parola yazılmaz: aynı hesap varsa atlanır.
-            if (known.any { it.first == key.first && it.second == key.second }) false else {
-                store.add(entry.origin, entry.username, entry.password)
-                known += key
-                true
-            }
-        }
+        context.components.passwords.addAll(entries)
     }
 
     suspend fun export(context: Context, uri: Uri): Int = withContext(Dispatchers.IO) {

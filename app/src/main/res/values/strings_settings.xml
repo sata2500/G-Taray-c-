@@ -151,4 +151,10 @@
     <string name="dark_dim_images">Resimleri kıs</string>
     <string name="dark_dim_images_summary">Parlak resimler gece gözü almaz</string>
     <string name="reflex_blocked_page">Reflex engelledi</string>
+    <string name="color_title">Arayüz rengi</string>
+    <string name="color_phone">Telefonun renkleri</string>
+    <string name="color_phone_note">Duvar kâğıdınıza uyar</string>
+    <string name="color_own">Kendi renginiz</string>
+    <string name="color_custom">Başka bir renk</string>
+    <string name="color_reset">Telefonun renklerine dön</string>
 </resources>

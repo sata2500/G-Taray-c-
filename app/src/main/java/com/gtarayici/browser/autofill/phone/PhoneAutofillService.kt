@@ -64,7 +64,7 @@ class PhoneAutofillService : AutofillService() {
     }
 
     private suspend fun logins(target: FillTarget, form: FillForm, screen: Screen, inline: Inline, response: FillResponse.Builder): Boolean {
-        val all = vault.passwords.all()
+        val all = vault.passwords.ready()
         val creates = FieldKind.NEW_PASSWORD in form.fields.values
         TargetRules.matches(target, all, vault.linked(target)).take(MAX_ROWS).forEach { login ->
             val title = login.username.ifEmpty { getString(R.string.passwords_no_username) }

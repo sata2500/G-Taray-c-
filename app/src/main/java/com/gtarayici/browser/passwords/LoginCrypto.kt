@@ -13,6 +13,9 @@ import javax.crypto.spec.GCMParameterSpec
 interface LoginCipher {
     fun encrypt(plain: String): String
     fun decrypt(stored: String): String
+
+    /** Yavaş açılan eski biçimde mi (bkz. [DataKeyCipher]). */
+    fun isOld(stored: String): Boolean = false
 }
 
 /**

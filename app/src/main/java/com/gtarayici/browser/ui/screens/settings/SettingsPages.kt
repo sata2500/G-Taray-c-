@@ -22,7 +22,7 @@ import com.gtarayici.browser.ui.designsystem.SectionHeader
 internal fun settingsPages(actions: SettingsActions, backup: BackupUi, sync: SyncUi): Map<SettingsPage, List<SettingSection>> = mapOf(
     SettingsPage.REFLEX to emptyList(),
     SettingsPage.TRACKERS to trackerSections(actions),
-    SettingsPage.THREATS to threatSections(),
+    SettingsPage.THREATS to threatSections(actions),
     SettingsPage.IDENTITY to identitySections(),
     SettingsPage.PRIVATE to privateSections(actions),
     SettingsPage.LOCKS to lockSections(actions),

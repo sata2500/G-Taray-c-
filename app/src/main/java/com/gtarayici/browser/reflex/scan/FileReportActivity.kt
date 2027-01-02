@@ -149,10 +149,7 @@ class FileReportActivity : AppCompatActivity() {
 
     /** Dosya gönderilmez: yalnızca özeti, kullanıcının açtığı sekmede VirusTotal'a sorulur. */
     private fun lookup(sha256: String) {
-        startActivity(
-            Intent(this, BrowserActivity::class.java).setAction(Intent.ACTION_VIEW).setData("https://www.virustotal.com/gui/file/$sha256".toUri())
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
-        )
+        startActivity(lookup(this, sha256))
         finish()
     }
 
@@ -170,6 +167,10 @@ class FileReportActivity : AppCompatActivity() {
 
         fun quarantined(context: Context, id: String): Intent =
             Intent(context, FileReportActivity::class.java).putExtra(CAGED, id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        fun lookup(context: Context, sha256: String): Intent =
+            Intent(context, BrowserActivity::class.java).setAction(Intent.ACTION_VIEW).setData("https://www.virustotal.com/gui/file/$sha256".toUri())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
 
         fun list(context: Context): Intent = Intent(context, FileReportActivity::class.java).putExtra(LIST, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }

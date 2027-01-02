@@ -149,8 +149,7 @@ class BackupManager(private val context: Context, private val components: Compon
             .filter { it.link.isNotEmpty() && it.link !in existingLinks }
         if (newServers.isNotEmpty()) withContext(Dispatchers.Main) { components.vpn.add(newServers) }
 
-        var passwords = 0
-        content.optJSONArray("logins").objects().forEach { o ->
+        val logins = content.optJSONArray("logins").objects().map { o ->
             val origin = o.optString("origin")
             val row = LoginRow(
                 guid = "",
@@ -168,8 +167,9 @@ class BackupManager(private val context: Context, private val components: Compon
                 timeLastUsed = o.optLong("timeLastUsed"),
                 timePasswordChanged = o.optLong("timePasswordChanged"),
             )
-            if (components.passwords.import(row, o.optString("username"), o.optString("password"))) passwords++
+            Triple(row, o.optString("username"), o.optString("password"))
         }
+        val passwords = components.passwords.import(logins.toList())
 
         var forms = 0
         content.optJSONArray("forms").objects().forEach { o ->

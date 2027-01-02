@@ -218,6 +218,14 @@ interface LoginDao {
     @Upsert
     suspend fun upsert(row: LoginRow)
 
+    /** Tek işlemde yazılır: liste bir kez yenilenir, yarıda kesilirse hiçbiri yazılmamış olur. */
+    @Upsert
+    suspend fun upsertAll(rows: List<LoginRow>)
+
+    /** Yalnızca şifreleme biçimi değişir; kayıt bu arada düzenlendiyse dokunulmaz. */
+    @Query("UPDATE logins SET username = :user, password = :password WHERE guid = :guid AND username = :oldUser AND password = :oldPassword")
+    suspend fun reseal(guid: String, oldUser: String, oldPassword: String, user: String, password: String)
+
     @Query("DELETE FROM logins WHERE guid = :guid")
     suspend fun delete(guid: String)
 
@@ -233,7 +241,7 @@ interface LoginDao {
 data class FormRow(
     @PrimaryKey val guid: String,
     val profileId: String,
-    /** "address" ya da "card". */
+    /** "address", "card" ya da "passkey". */
     val kind: String,
     val data: String,
     val timesUsed: Long,
@@ -257,6 +265,9 @@ interface FormDao {
 
     @Upsert
     suspend fun upsert(row: FormRow)
+
+    @Query("UPDATE form_entries SET data = :data WHERE guid = :guid AND data = :old")
+    suspend fun reseal(guid: String, old: String, data: String)
 
     @Query("DELETE FROM form_entries WHERE guid = :guid")
     suspend fun delete(guid: String)
