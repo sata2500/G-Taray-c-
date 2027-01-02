@@ -1,28 +1,30 @@
-Bu sürümle Reflex inen dosyaları tarıyor, G-Tarayıcı da telefonunuzun parola yöneticisi olabiliyor.
+Bu sürümle parolalarınız hemen açılıyor, parolasız giriş (geçiş anahtarları) geliyor ve Reflex yüklü uygulamaları da tarıyor.
 
-## Dosya taraması ve karantina
+## Parolalar hızlandı
 
-- **İnen dosyalar açılmadan taranır.** Dosya ve arşivlerin içindekiler 750 binden fazla zararlı dosya imzasıyla karşılaştırılır. Uygulama dosyalarında ayrıca koda bakılır: SMS'leri dışarı gönderen, içinde başka uygulama saklayan, kodunu gizleyen ya da banka zararlısı gibi davranan yapılar aranır.
-- **Zararlı çıkan dosya karantinaya alınır.** Orada açılamaz, kurulamaz, başka uygulamalar göremez.
-- **Ne olduğu yazılır.** Zararlının ne yaptığı, arşivin hangi dosyasında bulunduğu ve listelerdeki adı açıkça gösterilir.
-- **Son karar sizindir.** Silebilir ya da uyarıyı okuyup yine de çıkarabilir, kurabilirsiniz.
-- Tarama telefonda yapılır, dosyanız gönderilmez. "VirusTotal'da ara" derseniz yalnızca dosyanın özeti sorulur.
-- Yeri: Ayarlar → Reflex koruması → Zararlı siteler ve dosyalar.
+- **Liste hemen açılır, içe aktarma beklemez.** Denemede 300 parola yarım saniyeden kısa sürede aktarıldı ve listelendi. Eskiden her kullanıcı adı ve parola tek tek telefonun güvenlik çipinde çözülüyordu; yüzlerce kayıtta bu dakikalar alıyordu. Artık kayıtları tek bir anahtar açıyor, güvenlik çipi o anahtarı koruyor.
+- **Eski kayıtlarınız bir kez dönüştürülür.** Güncellemeden sonra arka planda yapılır, 300 parolada bir dakikadan kısa sürmesi beklenir; Parolalar sayfasında ilerlemesi görünür. Parolalarınız bu sırada silinmez, yarıda kalırsa kaldığı yerden sürer.
 
-## Parola yöneticisi
+## Banka uygulamaları için
 
-- **Diğer uygulamalarda doldurma.** G-Tarayıcı'yı telefonun otomatik doldurma hizmeti seçebilirsiniz: Parolalar → "Telefondaki uygulamalarda doldur". Parola ve kartlar her seferinde kimliğiniz doğrulanınca verilir.
-- Parola başka bir siteye aitse doldurmadan önce uyarır.
-- Güçlü parola üretici, zayıf ve yinelenen parola denetimi, isteğe bağlı sızıntı denetimi.
-- Chrome, Firefox ve Bitwarden gibi uygulamalardan parola alma ve dışarı aktarma.
+- **Hızlı ayarlarda "Parolalar" düğmesi.** Otomatik doldurmaya kapalı uygulamalarda ekranı aşağı çekip bu düğmeye dokunun, kimliğinizi doğrulayın ve parolayı kopyalayın. Pano yaklaşık bir dakika sonra temizlenir. Eklemek için: Parolalar → Hızlı ayarlara "Parolalar" ekle.
 
-## Düzeltme
+## Geçiş anahtarları (Android 14 ve sonrası)
 
-- İl "Istanbul", "Izmir" gibi İngilizce klavyeyle yazılınca da doğru kaydedilir.
+- Siteler ve uygulamalar "geçiş anahtarı oluştur" dediğinde G-Tarayıcı'yı seçebilirsiniz. Sonra parola yerine parmak iziniz yeter; sahte siteler bu anahtarı kullanamaz.
+- Açmak için: Parolalar → Geçiş anahtarları → "Telefon ayarını aç".
+
+## Yüklü uygulamaları tarama
+
+- Reflex, telefonunuzdaki uygulamaların adını ve imzasını takip yazılımı listesiyle karşılaştırır; mağaza dışından kurulanların dosyasını da tarar. Şüpheli çıkanın ne yaptığını gösterir, kaldırmanızı sağlar.
+- Uygulama listeniz telefondan çıkmaz. Yeri: Ayarlar → Reflex koruması → Zararlı siteler ve dosyalar.
+
+## Diğer
+
+- **Arayüz rengi.** 12 hazır renk, renk çubuğu ya da telefonunuzun renkleri: Ayarlar → Görünüm.
+- **Eşitlemeye adresler, kartlar ve geçiş anahtarları eklendi.** Parolalar gibi telefonda şifrelenip gider. Yedek dosyasında da yer alırlar.
 
 ## Bilinmesi gerekenler
 
-- Tarama bilinen zararlıları ve bilinen kalıpları tanır. Bulutta çalışan büyük virüs programları kadar geniş değildir; yepyeni bir zararlıyı kaçırabilir. Google Play Protect'i açık tutun.
-- Koda bakarak verilen "zararlı olabilir" uyarısı bir tahmindir ve yanılabilir.
-- Chrome'da başka bir doldurma hizmeti kullanmak için Chrome'un kendi "Otomatik doldurma hizmetleri" ayarını da değiştirmeniz gerekir.
-- İmza listesi yaklaşık 5 MB'tır ve ilk açılışta iner.
+- Bir banka uygulaması otomatik doldurmayı kapatmışsa hiçbir parola yöneticisi onu dolduramaz; düğme bu durum içindir.
+- Geçiş anahtarları yenidir. Bir sitede kullanmaya başlarken eski giriş yolunuzu da açık tutun.

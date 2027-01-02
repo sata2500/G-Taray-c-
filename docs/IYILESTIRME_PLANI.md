@@ -103,3 +103,18 @@ Yöntem: telefonda çalışan yerel sunucudan düşmanca sayfalar açıldı (yer
 - **Ağ**: motorun ağ bileşeni GitHub sürüm dosyalarında hata verdi; liste uygulama güncellemesiyle aynı indiriciden iner.
 - **Otomatik doldurma** (`autofill/phone`): ayrı süreçte (`:doldur`) çalışır, motoru açmaz. Köprünün ayrı ekranında Android hiçbir hizmete
   ekran yapısını vermiyor (kendi odağı var); hizmet `PhoneAutofillServiceTest` ile denenir, uçtan uca deneme ana ekranda elle yapılır.
+
+## 0.69.0 parola hızı, geçiş anahtarları, sızıntı ölçümü
+
+- **Parola hızı** (`passwords/DataKeyCipher`): her alan ayrı ayrı anahtar deposunda çözülüyordu ve içe aktarırken her yeni kayıtta bütün liste
+  baştan çözülüyordu. Artık kayıtlar yazılımda AES-256-GCM veri anahtarıyla şifrelenir, yalnızca o anahtar anahtar deposuyla sarılır. Telefonda
+  300 kayıt: içe aktarma 0,37 sn, listeleme 0,39 sn, eski 20 kaydın dönüştürülmesi 1,25 sn (`PasswordSpeedTest`).
+- **Geçiş anahtarları** (`passkeys/`): Android 14+ sağlayıcısı. ES256, doğrulama belgesi "none", sayaç 0 (anahtar eşitlenebilir). Site adını
+  yalnızca Google'ın yayımladığı listedeki tarayıcılar ve kendimiz söyleyebilir; uygulamalar `assetlinks.json` ile doğrulanır. Motorun Android'e
+  köken bildirebilmesi için `CREDENTIAL_MANAGER_SET_ORIGIN` gerekir. Yanıtlar bağımsız `webauthn` kitaplığıyla doğrulandı; gerçek bir sitede uçtan
+  uca deneme, hizmetin telefon ayarından açılmasını ve kimlik doğrulamayı istediği için elle yapılmalıdır.
+- **Yüklü uygulama taraması** (`reflex/scan/AppScan`): hepsinde ad ve sertifika, mağaza dışındakilerde dosya taraması. 128 uygulama ~16 sn.
+- **Sızıntı ölçümü** (telefonda, mobil veri): yerel bir SOCKS sunucusu VPN sunucusu olarak eklendi ve tarayıcının kullanıcı kimliğine ait bütün
+  soketler saniyede ~5 kez okundu. VPN açıkken tünel dışına 0 hedef (kapalıyken 5), sunucu ölünce sayfa açılmıyor, WebRTC ve DNS sızmıyor. Gizli
+  sekmede Tor: bağlanılan 2 hedefin ikisi de Tor rölesi; WebRTC ve DNS sızmıyor.
+- **Eşitleme**: `f` koleksiyonu (adres, kart, geçiş anahtarı) eklendi; `FormSyncTest` iki veritabanı arasında dener.

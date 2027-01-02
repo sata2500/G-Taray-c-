@@ -1,6 +1,6 @@
 # Cihazlar arası eşitleme sunucusu — kurulum
 
-G-Tarayıcı'nın yer imlerini, kayıtlı parolalarını, profillerini ve (isterseniz) geçmişini cihazlarınız arasında
+G-Tarayıcı'nın yer imlerini, kayıtlı parolalarını, adres, kart ve geçiş anahtarlarını, profillerini ve (isterseniz) geçmişini cihazlarınız arasında
 eşitleyen küçük sunucu. Sizin Cloudflare hesabınızda çalışır; Cloudflare'in ücretsiz planı yeter.
 
 **Gizlilik:** Her şey telefonda, eşitleme anahtarınızla şifrelenir ve sunucuya şifreli gider. Sunucu adresleri,
