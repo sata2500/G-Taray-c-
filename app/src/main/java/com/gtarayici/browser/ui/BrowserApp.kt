@@ -543,6 +543,12 @@ fun BrowserApp(
                         title = components.store.state.selectedTab?.content?.title.orEmpty(),
                         private = private,
                         saved = pageUrl != null && com.gtarayici.browser.reading.SavedPages.isSaved(pageUrl),
+                        kind = com.gtarayici.browser.ui.components.PageKind.of(
+                            components.extensions.pageGestures.value.kindOf(pageUrl),
+                            readable = current?.readerable == true,
+                            video = videoOnPage || pageUrl?.let(YouTubeDownloader::isVideoPage) == true,
+                            installable = current?.hasManifest == true,
+                        ),
                         hasApp = pageUrl != null && components.externalApps.targetFor(pageUrl) != null,
                     )
                 },

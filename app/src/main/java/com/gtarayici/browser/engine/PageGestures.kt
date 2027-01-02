@@ -8,6 +8,8 @@ data class PageGesture(
     val pull: Boolean = true,
     /** Sitenin ekranın altında sabit duran düğme çubuğunun yüksekliği (dp); yoksa 0. */
     val bottom: Int = 0,
+    /** Sayfanın kendi işaretlerinden çıkan türü (article, recipe, product, video, files, discussion); yoksa boş. */
+    val kind: String = "",
 )
 
 /**
@@ -22,6 +24,9 @@ data class PageGestures(private val pages: List<Pair<String, PageGesture>> = emp
         if (url == null) return PageGesture()
         return (pages.lastOrNull { it.first == url } ?: pages.lastOrNull { origin(it.first) == origin(url) })?.second ?: PageGesture()
     }
+
+    /** Sayfanın türü; yalnızca bu adresin kendi bildirimi geçerlidir. */
+    fun kindOf(url: String?): String = pages.lastOrNull { it.first.substringBefore('#') == url?.substringBefore('#') }?.second?.kind.orEmpty()
 
     private fun origin(url: String) = url.substringBefore('?').split('/').take(3).joinToString("/")
 

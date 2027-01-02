@@ -35,6 +35,10 @@ class ErrorPageInterceptor(
     private val onNetworkError: () -> Unit = {},
     /** Yüklenmeden önce bakılanlar: şüpheli bağlantı uyarısı ve bağlantıyı açabilen uygulamalar. */
     private val beforeLoad: (EngineSession, LinkRequest) -> RequestInterceptor.InterceptionResponse? = { _, _ -> null },
+    /** Site DNS filtresinde mi takıldı (oturum, site adı, "ad bulunamadı" hatası mı). */
+    private val dnsBlock: (EngineSession, String, Boolean) -> com.gtarayici.browser.network.DnsBlock? = { _, _, _ -> null },
+    /** "Yalnızca güvenli DNS" açık ve hizmete ulaşılamıyor. */
+    private val dnsFailed: () -> Boolean = { false },
     /** Sayfanın saklanmış kopyasını açan adres; kopya yoksa null. */
     private val savedCopy: (String) -> String? = { null },
     /** Tehlikeli site sayfasındaki "Yine de aç" düğmesinin adresi. */
@@ -104,15 +108,16 @@ class ErrorPageInterceptor(
             params["not"] = context.getString(R.string.errpage_vpn_note)
             onNetworkError()
         }
+        explainDns(session, type, uri, params)
         if (text.network) {
             savedCopy(uri)?.let {
                 params["saklanan"] = it
                 params["saklananyazi"] = context.getString(R.string.errpage_saved)
             }
         }
-        if (type == ErrorType.ERROR_HTTPS_ONLY) params["yalnizhttps"] = "1"
+        if (type == ErrorType.ERROR_HTTPS_ONLY && UNFILTERED_SCHEME !in params["httpadres"].orEmpty()) params["yalnizhttps"] = "1"
         httpAddress(type, uri)?.let { params["httpadres"] = it }
-        if (type == ErrorType.ERROR_HTTPS_ONLY || "httpadres" in params) params["http"] = context.getString(R.string.errpage_try_http)
+        if ("http" !in params && (type == ErrorType.ERROR_HTTPS_ONLY || "httpadres" in params)) params["http"] = context.getString(R.string.errpage_try_http)
         if (text.icon == ErrorPageText.LOCK || text.dangerous) params["geri"] = context.getString(R.string.errpage_back)
         if (text.dangerous) {
             passFor(uri)?.let { pass ->
@@ -131,6 +136,47 @@ class ErrorPageInterceptor(
         return PAGE + params.entries.joinToString("&") { "${it.key}=${Uri.encode(it.value)}" }
     }
 
+    /** Siteyi açtırmayan DNS ise kimin engellediği ve nasıl açılabileceği yazılır. */
+    private fun explainDns(session: EngineSession, type: ErrorType, uri: String, params: MutableMap<String, String>) {
+        if (type !in DNS_RELATED) return
+        val notFound = type == ErrorType.ERROR_UNKNOWN_HOST
+        if (notFound && dnsFailed()) {
+            params["baslik"] = context.getString(R.string.errpage_dns_down)
+            params["aciklama"] = context.getString(R.string.errpage_dns_down_body)
+            return
+        }
+        val host = LocalHosts.hostOf(uri)
+        if (LocalHosts.isLocal(host)) return
+        when (val block = dnsBlock(session, host, notFound) ?: return) {
+            is com.gtarayici.browser.network.DnsBlock.Certain -> {
+                params["baslik"] = context.getString(R.string.errpage_dns_blocked)
+                params["aciklama"] = context.getString(R.string.errpage_dns_blocked_body, block.name)
+                params["simge"] = ErrorPageText.WARNING
+                params["kod"] = "DNS_FILTER"
+                params -= "yalnizhttps"
+            }
+            is com.gtarayici.browser.network.DnsBlock.Possible -> {
+                // Güvenli sürümü olmayan sitede asıl neden başkadır; kesin değilse karıştırılmaz.
+                if (type == ErrorType.ERROR_HTTPS_ONLY) return
+                params["not"] = context.getString(R.string.errpage_dns_maybe, block.name)
+            }
+        }
+        params["httpadres"] = "$UNFILTERED_SCHEME:${unfilteredToken(uri)}"
+        params["http"] = context.getString(R.string.errpage_dns_open)
+    }
+
+    private val unfiltered = LinkedHashMap<String, String>()
+
+    private fun unfilteredToken(uri: String): String = synchronized(unfiltered) {
+        val token = java.util.UUID.randomUUID().toString()
+        unfiltered[token] = uri
+        while (unfiltered.size > MAX_TRACKED) unfiltered.remove(unfiltered.keys.first())
+        token
+    }
+
+    /** Engel sayfasındaki düğmenin tek kullanımlık anahtarı; siteler üretemez. */
+    fun takeUnfiltered(url: String): String? = synchronized(unfiltered) { unfiltered.remove(url.substringAfter(':').trim('/')) }
+
     /** Hata sayfasının sırasıyla beklediği renkler (bkz. assets/hata/hata.js). */
     private fun colors(private: Boolean): String {
         val scheme = appColorScheme(context, dark(), private, look())
@@ -145,6 +191,11 @@ class ErrorPageInterceptor(
 
     internal companion object {
         private const val MAX_TRACKED = 50
+        const val UNFILTERED_SCHEME = "gtarayici-dns"
+        private val DNS_RELATED = setOf(
+            ErrorType.ERROR_UNKNOWN_HOST, ErrorType.ERROR_CONNECTION_REFUSED, ErrorType.ERROR_NET_RESET,
+            ErrorType.ERROR_NET_INTERRUPT, ErrorType.ERROR_NET_TIMEOUT, ErrorType.ERROR_HTTPS_ONLY,
+        )
         private const val PAGE = "resource://android/assets/hata/hata.html?"
 
         private val HTTP_WORTH_TRYING = setOf(

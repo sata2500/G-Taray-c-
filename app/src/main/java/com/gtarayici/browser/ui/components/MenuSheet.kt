@@ -144,6 +144,8 @@ data class MenuState(
     val url: String = "",
     val title: String = "",
     val private: Boolean = false,
+    /** Sayfanın türü: işe yarayan araçlar buna göre öne çıkar. */
+    val kind: PageKind = PageKind.OTHER,
     /** Bu sayfayı açabilen bir uygulama yüklü. */
     val hasApp: Boolean = false,
     /** Saklanmış bir sayfanın kopyası açık. */
@@ -185,7 +187,17 @@ fun MenuSheet(state: MenuState, controller: BrowserController) {
     var editing by remember { mutableStateOf(false) }
 
     val all = (if (state.hasPage) pageItems(state, controller) else emptyList()) + torItems(state, components, controller) + appItems(controller)
-    val contextual = all.filter { it.highlighted }
+    val auto by components.settings.menuAuto.collectAsState()
+    val usageText by components.settings.menuUsage.collectAsState()
+    val kind = if (auto && state.hasPage && !state.readerActive) state.kind else PageKind.OTHER
+    val pagePins = pins.filter { id -> all.any { it.id == id && it.page } }
+    // Menü açıkken sıra değişmesin: kullanım, açıldığı andaki hâliyle okunur.
+    val usage = remember { MenuUsage.parse(usageText) }
+    val ordered = MenuUsage.order(kind, if (auto) usage else emptyMap(), pagePins, all.filter { it.page && !it.highlighted }.map { it.id }.toSet())
+    // Videosu, listesi olan sayfada geniş düğmeler onlarındır; yer kalırsa türün en işe yarayan araçları gelir.
+    val urgent = all.filter { it.highlighted }
+    val lifted = ordered.take((kind.wide - urgent.size).coerceAtLeast(0))
+    val contextual = urgent + lifted.mapNotNull { id -> all.firstOrNull { it.id == id } }
 
     fun togglePin(item: MenuItem) {
         val updated = if (item.id in pins) pins - item.id else pins + item.id
@@ -196,7 +208,12 @@ fun MenuSheet(state: MenuState, controller: BrowserController) {
             )
         }
     }
-    val tap: (MenuItem) -> Unit = { item -> if (editing) togglePin(item) else item.onClick() }
+    fun run(item: MenuItem) {
+        // Hangi türde neyin kullanıldığı gizli sekmede yazılmaz.
+        if (auto && item.page && !state.private && state.hasPage) components.settings.setMenuUsage(MenuUsage.add(usageText, kind, item.id))
+        item.onClick()
+    }
+    val tap: (MenuItem) -> Unit = { item -> if (editing) togglePin(item) else run(item) }
 
     // Yüzen menü: kenarlardan içeride, yuvarlak köşeli. Zemin doludur; saydamken sayfanın yazıları arkadan okunuyordu.
     val glass = glassColors(GlassLevel.Dense)
@@ -223,7 +240,7 @@ fun MenuSheet(state: MenuState, controller: BrowserController) {
             // O an işe yarayanlar (videoyu indir, çevir…) kutucuk değil geniş düğmedir: ilk bakışta görünür, adı kısalmaz.
             contextual.chunked(2).forEach { row ->
                 Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    row.forEach { item -> ContextButton(item, Modifier.weight(1f).fillMaxHeight()) { item.onClick() } }
+                    row.forEach { item -> ContextButton(item, Modifier.weight(1f).fillMaxHeight()) { run(item) } }
                 }
             }
 
@@ -242,7 +259,8 @@ fun MenuSheet(state: MenuState, controller: BrowserController) {
             } else {
                 // Sade görünüm: yalnızca seçilenler, iki kartta: bu sayfa ve tarayıcı.
                 val chosen = pins.mapNotNull { id -> all.firstOrNull { it.id == id && !it.highlighted } }
-                listOf(R.string.menu_group_page to chosen.filter { it.page }, R.string.menu_group_browser to chosen.filter { !it.page }).filter { it.second.isNotEmpty() }.forEach { (title, items) ->
+                val forPage = (ordered - lifted.toSet()).take(maxOf(GRID_COLUMNS, pagePins.size)).mapNotNull { id -> all.firstOrNull { it.id == id } }
+                listOf(kind.title to forPage, R.string.menu_group_browser to chosen.filter { !it.page }).filter { it.second.isNotEmpty() }.forEach { (title, items) ->
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         stringResource(title),
@@ -257,6 +275,7 @@ fun MenuSheet(state: MenuState, controller: BrowserController) {
                 }
             }
             if (editing) {
+                com.gtarayici.browser.ui.components.MenuAutoRow(auto, components.settings::setMenuAuto)
                 Text(
                     stringResource(R.string.menu_edit_help),
                     style = MaterialTheme.typography.bodySmall,
@@ -664,3 +683,20 @@ private const val GRID_COLUMNS = 4
 
 /** Bu yazı ölçeğinden sonra yan yana duran metinler sıkışır. */
 private const val LARGE_FONT = 1.3f
+
+/** Menüyü düzenlerken: sayfanın türüne göre öneri açık mı. */
+@Composable
+internal fun MenuAutoRow(checked: Boolean, onChange: (Boolean) -> Unit) {
+    Surface(onClick = { onChange(!checked) }, shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.md).semantics(mergeDescendants = true) { role = Role.Switch },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f).padding(end = Spacing.md)) {
+                Text(stringResource(R.string.menu_auto), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.menu_auto_summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            androidx.compose.material3.Switch(checked = checked, onCheckedChange = null)
+        }
+    }
+}

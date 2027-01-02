@@ -77,6 +77,7 @@ function connectNative() {
       if (message && message.type === "takeover") setTakeover(message);
       if (message && message.type === "filters") setFilters(message);
       if (message && message.type === "cookie-hosts") sendCookieHosts();
+      if (message && message.type === "dns") checkDns();
       if (message && message.type === "smart-cache") setSmartCache(message.on !== false);
     });
     nativePort.onDisconnect.addListener(() => {
@@ -90,6 +91,16 @@ function connectNative() {
   }
 }
 connectNative();
+
+// Motor adları gerçekten güvenli DNS'ten mi çözüyor: bilinen bir ad önbelleğe bakılmadan sorulur.
+async function checkDns() {
+  let secure = null;
+  try {
+    const answer = await browser.dns.resolve("example.com", ["bypass_cache"]);
+    secure = answer.isTRR === true;
+  } catch (e) {}
+  try { nativePort.postMessage({ type: "dns", secure: secure }); } catch (e) {}
+}
 
 browser.runtime.onConnect.addListener((port) => {
   if (port.name !== "gt-media") return;

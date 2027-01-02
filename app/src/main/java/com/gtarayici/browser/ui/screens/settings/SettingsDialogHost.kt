@@ -68,7 +68,7 @@ internal fun SettingsDialogs(
             selected = settings.dnsProvider.collectAsState().value,
             onSelect = {
                 settings.setDnsProvider(it)
-                if (it == DnsProvider.CUSTOM) open(SettingsDialog.DNS_CUSTOM) else { components.applyPrivacySettings(); onDismiss() }
+                if (it == DnsProvider.CUSTOM) open(SettingsDialog.DNS_CUSTOM) else { components.secureDns.setUnfiltered(false); components.applyDnsSettings(); onDismiss() }
             },
             onDismiss = onDismiss,
         )
@@ -76,7 +76,7 @@ internal fun SettingsDialogs(
             initial = settings.dnsCustomUrl.collectAsState().value,
             onSave = {
                 settings.setDnsCustomUrl(it)
-                components.applyPrivacySettings()
+                components.applyDnsSettings()
                 onDismiss()
             },
             onDismiss = onDismiss,

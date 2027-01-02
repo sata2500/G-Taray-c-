@@ -328,6 +328,10 @@ internal fun connectionSections(actions: SettingsActions): List<SettingSection> 
     val provider by settings.dnsProvider.collectAsState()
     val custom by settings.dnsCustomUrl.collectAsState()
     val strict by settings.dnsStrict.collectAsState()
+    val dnsState by components.secureDns.state.collectAsState()
+    val unfiltered by components.secureDns.unfiltered.collectAsState()
+    val phoneDns = androidx.compose.runtime.remember(dnsState) { components.secureDns.phoneDns() }
+    androidx.compose.runtime.LaunchedEffect(Unit) { components.secureDns.check(wait = 0) }
     return listOf(
         SettingSection(
             stringResource(R.string.section_vpn),
@@ -345,19 +349,41 @@ internal fun connectionSections(actions: SettingsActions): List<SettingSection> 
             listOfNotNull(
                 SettingItem.Choice(
                     stringResource(R.string.settings_dns),
-                    if (provider == DnsProvider.CUSTOM) custom.ifBlank { provider.title } else provider.title,
+                    dnsSummary(if (provider == DnsProvider.CUSTOM) custom.ifBlank { provider.title } else provider.title, provider, dnsState, phoneDns),
                     Icons.Rounded.Dns,
                 ) { actions.open(SettingsDialog.DNS) },
                 if (provider != DnsProvider.OFF) {
                     SettingItem.Toggle(stringResource(R.string.settings_dns_strict), stringResource(R.string.settings_dns_strict_summary), Icons.Rounded.GppGood, strict) {
                         settings.setDnsStrict(it)
-                        components.applyPrivacySettings()
+                        components.applyDnsSettings()
+                    }
+                } else null,
+                if (unfiltered) {
+                    SettingItem.Toggle(stringResource(R.string.dns_unfiltered_title), stringResource(R.string.dns_unfiltered_summary), Icons.Rounded.Dns, true) {
+                        components.secureDns.setUnfiltered(it)
                     }
                 } else null,
             ),
             note = stringResource(R.string.note_dns),
         ),
     )
+}
+
+/** Seçilen hizmet ve gerçekte ne olduğu: çalışıyor, ulaşılamıyor ya da telefonun DNS'i kullanılıyor. */
+@Composable
+private fun dnsSummary(name: String, provider: DnsProvider, state: com.gtarayici.browser.network.DnsState, phoneDns: String?): String {
+    val status = when {
+        provider == DnsProvider.OFF -> phoneDns?.let { stringResource(R.string.dns_state_phone, it) }
+        else -> when (state) {
+            com.gtarayici.browser.network.DnsState.OFF, com.gtarayici.browser.network.DnsState.CHECKING -> stringResource(R.string.dns_state_checking)
+            com.gtarayici.browser.network.DnsState.WORKING -> stringResource(R.string.dns_state_working)
+            com.gtarayici.browser.network.DnsState.FALLBACK ->
+                if (phoneDns != null) stringResource(R.string.dns_state_fallback_named, phoneDns) else stringResource(R.string.dns_state_fallback)
+            com.gtarayici.browser.network.DnsState.FAILED -> stringResource(R.string.dns_state_failed)
+            com.gtarayici.browser.network.DnsState.VPN -> stringResource(R.string.dns_state_vpn)
+        }
+    }
+    return if (status == null) name else "$name\n$status"
 }
 
 /** Eylemi yalnızca verilen alanın kilidi açıksa ya da kimlik doğrulanınca çalıştırır. */

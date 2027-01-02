@@ -211,6 +211,8 @@ class AppSettings(context: Context) {
     private val torPathPref = enum("tor_path", com.gtarayici.browser.tor.TorPath.AUTO)
     private val torBridgesPref = string("tor_bridges", "")
     private val cleanLinksPref = bool("clean_links", true)
+    private val menuAutoPref = bool("menu_auto", true)
+    private val menuUsagePref = string("menu_usage", "")
     private val menuPinsPref = string("menu_pins_v3", DEFAULT_MENU_PINS)
 
     val searchEngine get() = searchEnginePref.flow
@@ -417,6 +419,14 @@ class AppSettings(context: Context) {
     fun setDarkSites(value: Boolean) = darkSitesPref.set(value)
     fun setSearchSuggestions(value: Boolean) = searchSuggestionsPref.set(value)
     fun setVpnKeepAlive(value: Boolean) = vpnKeepAlivePref.set(value)
+    /** Menü sayfanın türüne göre araç önersin. */
+    val menuAuto get() = menuAutoPref.flow
+    fun setMenuAuto(value: Boolean) = menuAutoPref.set(value)
+
+    /** Hangi sayfa türünde hangi aracın kaç kez kullanıldığı (bkz. MenuUsage); site adı içermez. */
+    val menuUsage get() = menuUsagePref.flow
+    fun setMenuUsage(value: String) = menuUsagePref.set(value)
+
     fun setMenuPins(ids: List<String>) = menuPinsPref.set(ids.joinToString(","))
     fun setCustomSearchUrl(value: String) {
         customSearchPref.set(value.trim())

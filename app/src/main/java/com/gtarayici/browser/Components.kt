@@ -15,6 +15,7 @@ import com.gtarayici.browser.thumbnails.TabThumbnails
 import com.gtarayici.browser.vpn.VpnManager
 import com.gtarayici.browser.youtube.YouTubeDownloader
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -142,6 +143,29 @@ class Components(private val context: Context) {
     /** Akıllı önbelleğin sayaçları. */
     val cacheStats by lazy { com.gtarayici.browser.network.CacheStats(context) }
 
+    /** Engel sayfasındaki "filtresiz DNS ile aç": bu oturumda Cloudflare kullanılır ve sayfa baştan yüklenir. */
+    private fun interceptUnfiltered(
+        session: mozilla.components.concept.engine.EngineSession,
+        request: com.gtarayici.browser.links.LinkRequest,
+    ): mozilla.components.concept.engine.request.RequestInterceptor.InterceptionResponse? {
+        if (!request.url.startsWith("${com.gtarayici.browser.engine.ErrorPageInterceptor.UNFILTERED_SCHEME}:")) return null
+        if (!request.subframe) {
+            errorPages.takeUnfiltered(request.url)?.let { target ->
+                secureDns.setUnfiltered(true)
+                messenger.info(
+                    com.gtarayici.browser.ui.feedback.UiText.res(R.string.dns_unfiltered_on),
+                    com.gtarayici.browser.ui.feedback.MessageAction(com.gtarayici.browser.ui.feedback.UiText.res(R.string.dns_unfiltered_undo)) { secureDns.setUnfiltered(false) },
+                )
+                // Ayar motora ulaşsın; site adı da önbellekteki boş adresle değil yeniden sorulsun.
+                applicationScope.launch(kotlinx.coroutines.Dispatchers.Main) {
+                    kotlinx.coroutines.delay(400)
+                    session.loadUrl(target, flags = mozilla.components.concept.engine.EngineSession.LoadUrlFlags.select(mozilla.components.concept.engine.EngineSession.LoadUrlFlags.BYPASS_CACHE))
+                }
+            }
+        }
+        return mozilla.components.concept.engine.request.RequestInterceptor.InterceptionResponse.Deny
+    }
+
     /**
      * Saklanan sayfanın iç adresi açılınca dosyanın kendisi yüklenir; ne zaman saklandığı ve canlı sayfaya nasıl
      * geçileceği söylenir. Bu adresi web sayfaları bilemez: kimlik rastgeledir ve hiçbir siteye verilmez.
@@ -215,11 +239,19 @@ class Components(private val context: Context) {
             onNetworkError = { vpn.recheck() },
             beforeLoad = { session, request ->
                 torGate.intercept(session, request.url, request.subframe)
+                    ?: interceptUnfiltered(session, request)
                     ?: interceptSaved(session, request.url)
                     ?: reflexGuard.interceptPass(session, request.url)
                     ?: reflexGuard.intercept(session, request.url, request.subframe)
                     ?: externalApps.intercept(session, request)
             },
+            dnsBlock = { session, host, notFound ->
+                val status = vpn.status.value
+                val tunnel = (status is com.gtarayici.browser.vpn.VpnStatus.Connected || status is com.gtarayici.browser.vpn.VpnStatus.Error) &&
+                    (!vpn.privateOnly.value || isPrivateSession(session))
+                if (tunnel || settings.torPrivate.value && isPrivateSession(session)) null else secureDns.blockOf(host, notFound)
+            },
+            dnsFailed = { secureDns.state.value == com.gtarayici.browser.network.DnsState.FAILED },
             savedCopy = { url -> savedPages.find(url)?.let(savedPages::address) },
             passFor = { url -> url.takeIf { it.isNotEmpty() }?.let { "${com.gtarayici.browser.reflex.ReflexGuard.PASS_SCHEME}:${reflexGuard.issuePass(it)}" } },
         )
@@ -648,14 +680,37 @@ class Components(private val context: Context) {
         GeckoPrefs.set("gfx.webrender.picture-tile-height", size.height)
     }
 
+    /** Güvenli DNS'in gerçekten çalışıp çalışmadığı ve DNS filtresinin engellediği siteler. */
+    val secureDns by lazy {
+        com.gtarayici.browser.network.SecureDns(
+            context,
+            settings,
+            applicationScope,
+            messenger,
+            overVpn = {
+                !vpn.privateOnly.value && vpn.status.value.let { it is com.gtarayici.browser.vpn.VpnStatus.Connected || it is com.gtarayici.browser.vpn.VpnStatus.Error }
+            },
+            apply = ::applyDnsSettings,
+        )
+    }
+
+    /** DNS ayarı değişti: motora verilir ve çalıştığı denetlenir. */
+    fun applyDnsSettings() {
+        applyDns(engine.settings)
+        secureDns.check()
+    }
+
     private fun applyDns(target: mozilla.components.concept.engine.Settings) {
-        val url = settings.dohUrl()
+        val url = secureDns.url()
+        // Hizmetin adını telefonun DNS'ine sormadan doğrudan bağlanılır (o DNS bu adı engelliyor olabilir).
+        com.gtarayici.browser.network.SecureDns.addressOf(url)
+            ?.let { GeckoPrefs.set("network.trr.bootstrapAddr", it) } ?: GeckoPrefs.clear("network.trr.bootstrapAddr")
         if (url == null) {
             target.dohSettingsMode = Engine.DohSettingsMode.DEFAULT
         } else {
             target.dohProviderUrl = url
             target.dohSettingsMode =
-                if (settings.dnsStrict.value) Engine.DohSettingsMode.MAX else Engine.DohSettingsMode.INCREASED
+                if (settings.dnsStrict.value || secureDns.unfiltered.value) Engine.DohSettingsMode.MAX else Engine.DohSettingsMode.INCREASED
         }
     }
 

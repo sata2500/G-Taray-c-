@@ -212,10 +212,12 @@ class GTarayiciApplication : Application(), androidx.work.Configuration.Provider
                 onSelectTabOverride = { _, sessionId -> components.tabsUseCases.selectTab(sessionId) },
                 onExtensionsLoaded = { components.extensions.refresh() },
             )
+            components.secureDns.probe = components.extensions::dnsSecure
             components.extensions.onPasskey = components.pagePasskeys::onMessage
             components.extensions.passkeysReady = components.pagePasskeys::ready
             components.extensions.onRegion = { components.formSavePrompts.onRegion(it) }
             components.extensions.onHelperReady = {
+                components.secureDns.check(wait = 4_000)
                 components.resourceScanner.attach(it)
                 components.playerRecorder.attach(it)
                 components.webPlayer.listen()

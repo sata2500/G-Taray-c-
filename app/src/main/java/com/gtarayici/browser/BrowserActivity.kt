@@ -34,6 +34,8 @@ import mozilla.components.concept.engine.EngineView
 import mozilla.components.feature.contextmenu.ContextMenuCandidate
 import mozilla.components.feature.contextmenu.ContextMenuFeature
 import mozilla.components.feature.downloads.DownloadsFeature
+import mozilla.components.browser.state.action.ContentAction
+import mozilla.components.concept.engine.prompt.PromptRequest
 import mozilla.components.feature.prompts.PromptFeature
 import mozilla.components.feature.readerview.ReaderViewFeature
 import mozilla.components.feature.session.FullScreenFeature
@@ -324,6 +326,25 @@ class BrowserActivity : AppCompatActivity() {
     }
 
     /** Gizli sekme açık ya da sekmeler sayfasının gizli bölümünde: orada son sekme kapatılınca da gizli bölümden çıkılmış olmaz. */
+    /** Bir sekmenin iletisi (alert, confirm, prompt) başka sekmeye geçilince onun üstünde kalmaz; sayfa da takılmaz. */
+    private fun dismissPromptsOnSwitch(store: mozilla.components.browser.state.store.BrowserStore) {
+        lifecycleScope.launch {
+            var previous = store.state.selectedTabId
+            store.flow().map { it.selectedTabId }.distinctUntilChanged().collect { selected ->
+                val left = previous
+                previous = selected
+                if (left == null || left == selected) return@collect
+                val open = store.state.tabs.firstOrNull { it.id == left }?.content?.promptRequests.orEmpty()
+                open.filter { it is PromptRequest.Alert || it is PromptRequest.Confirm || it is PromptRequest.TextPrompt }.forEach { request ->
+                    (request as PromptRequest.Dismissible).onDismiss()
+                    store.dispatch(ContentAction.ConsumePromptRequestAction(left, request))
+                }
+                val dialog = supportFragmentManager.findFragmentByTag("mozac_feature_prompt_dialog") as? androidx.fragment.app.DialogFragment
+                if (dialog?.arguments?.getString("KEY_SESSION_ID") == left) dialog?.dismissAllowingStateLoss()
+            }
+        }
+    }
+
     private fun inPrivateArea(): Flow<Boolean> = components.store.flow()
         .map { state -> state.selectedTab?.content?.private == true }
         .combine(androidx.compose.runtime.snapshotFlow { controller.privateSection }) { selected, section -> selected || section }
@@ -463,6 +484,7 @@ class BrowserActivity : AppCompatActivity() {
             owner = this,
             view = view,
         )
+        dismissPromptsOnSwitch(store)
 
         contextMenuFeature.set(
             feature = ContextMenuFeature(

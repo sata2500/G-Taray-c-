@@ -362,6 +362,8 @@ await build({
 }
 const content = ["vapi.js", "vapi-client.js", "contentscript.js"].map((file) => readFileSync(join(work, "js", file), "utf8"));
 writeFileSync(join(out, "js/sayfa.js"), content.join("\n;\n"));
+// Liste kurallarının yetişemediği reklamlar: sitenin kendi sunucusundan gelen afişler, oynatıcı içi reklam videoları, boş kutular.
+cpSync(join(here, "src/reklam.js"), join(out, "js/reklam.js"));
 for (const file of ["vapi.js", "contentscript-extra.js", "diff-updater.js", "scriptlet-begin.template.js", "scriptlet.template.js", "scriptlet-end.template.js"]) {
   if (existsSync(join(work, "js", file))) cpSync(join(work, "js", file), join(out, "js", file));
 }
@@ -418,7 +420,7 @@ writeFileSync(join(assets, "assets.json"), JSON.stringify(catalog, null, "\t"));
 // Yerleşik parça yalnızca sürümü değişince yeniden yüklenir: sürüm içerikten türetilir.
 const manifest = JSON.parse(readFileSync(join(here, "src/manifest.json"), "utf8"));
 const hash = createHash("sha256");
-for (const file of ["js/reflex.js", "js/sayfa.js", "js/resources/scriptlets.js", "assets/assets.json", "background.html", "uyan.js", "document-blocked.js"]) hash.update(readFileSync(join(out, file)));
+for (const file of ["js/reflex.js", "js/sayfa.js", "js/reklam.js", "js/resources/scriptlets.js", "assets/assets.json", "background.html", "uyan.js", "document-blocked.js"]) hash.update(readFileSync(join(out, file)));
 for (const file of Object.keys(LISTS)) hash.update(readFileSync(join(assets, file)));
 manifest.version = `1.0.${hash.digest().readUInt32BE(0) % 1_000_000_000}`;
 writeFileSync(join(out, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");

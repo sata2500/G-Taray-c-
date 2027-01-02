@@ -206,6 +206,16 @@ class ExtensionManager(
         kotlinx.coroutines.withTimeoutOrNull(4_000) { reply.await() }.orEmpty()
     }
 
+    private var dnsReply: kotlinx.coroutines.CompletableDeferred<Boolean?>? = null
+
+    /** Motor adları güvenli DNS'ten mi çözüyor; yanıt yoksa ya da ad çözülemediyse null. */
+    suspend fun dnsSecure(): Boolean? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+        val port = helperPort ?: return@withContext null
+        val reply = kotlinx.coroutines.CompletableDeferred<Boolean?>().also { dnsReply = it }
+        runCatching { port.postMessage(JSONObject().put("type", "dns")) }
+        kotlinx.coroutines.withTimeoutOrNull(6_000) { reply.await() }
+    }
+
     private fun postSmartCache(port: Port? = helperPort) {
         runCatching { port?.postMessage(JSONObject().put("type", "smart-cache").put("on", settings.smartCache.value)) }
     }
@@ -275,6 +285,10 @@ class ExtensionManager(
                     )
                     return
                 }
+                if (json.optString("type") == "dns") {
+                    dnsReply?.complete(if (json.isNull("secure")) null else json.optBoolean("secure"))
+                    return
+                }
                 if (json.optString("type") == "cookie-hosts") {
                     val hosts = json.optJSONArray("hosts")
                     cookieHostsReply?.complete((0 until (hosts?.length() ?: 0)).map { hosts!!.getString(it) })
@@ -290,7 +304,7 @@ class ExtensionManager(
                     return
                 }
                 if (json.optString("type") == "page-gestures") {
-                    val gesture = com.gtarayici.browser.engine.PageGesture(json.optBoolean("feed"), json.optBoolean("pull", true), json.optInt("bottom").coerceIn(0, 120))
+                    val gesture = com.gtarayici.browser.engine.PageGesture(json.optBoolean("feed"), json.optBoolean("pull", true), json.optInt("bottom").coerceIn(0, 120), json.optString("kind").take(20))
                     if (com.gtarayici.browser.BuildConfig.DEBUG) android.util.Log.i("GT-yenile", "sayfa ${Integer.toHexString(page.hashCode())}: akış=${gesture.feed} çekme=${gesture.pull}")
                     if (page != null) _pageGestures.value = _pageGestures.value.with(page, gesture)
                     return

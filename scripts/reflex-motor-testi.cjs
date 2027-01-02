@@ -77,6 +77,18 @@ function stub(manifest) {
       return [await ask("https://www.haber.com/", "x1"), await ask("https://securepubads.g.doubleclick.net/", "x2"), await ask("https://securepubads.g.doubleclick.net/", "x1")];
     });
     check("yanıt aşamasında sayfa denetimi", late[0] === "geçti" && late[1].includes("cancel") && late[2].includes("cancel"), late.join(" | "));
+    // Engelleme sayfası: kuralın hangi listeden geldiği söylenir.
+    const found = await page.evaluate(async () => {
+      const ask = async (rawFilter) => {
+        for (const l of __events.message) {
+          const r = await new Promise((done) => { const now = l.f({ channel: "default", msg: { what: "listsFromNetFilter", rawFilter } }, { id: "reflex@gtarayici.app", url: location.href, frameId: 0 }, done); if (now?.then) now.then(done); setTimeout(done, 3000); });
+          if (r) return (r[rawFilter] ?? []).map((x) => x.assetKey).join(",");
+        }
+        return "yanıt yok";
+      };
+      return [await ask("||propellerads.com^"), await ask("||boyle-bir-site-yok.example^")];
+    });
+    check("kuralın listesi", found[0].includes("easylist") && found[1] === "", JSON.stringify(found));
     console.log("  listeler:", ready.lists.map((l) => `${l.key}:${l.rules}`).join(" "));
     const ask = (url, type, origin) => page.evaluate(async ([url, type, origin]) => {
       const tabId = (window.__tab = (window.__tab || 7) + 1);

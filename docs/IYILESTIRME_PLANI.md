@@ -131,3 +131,15 @@ Yöntem: telefonda çalışan yerel sunucudan düşmanca sayfalar açıldı (yer
 - **Gizli bölüm** (`security/RecentsPrivacy`): Android 13+ `setRecentsScreenshotEnabled`, öncesinde arka plana geçerken `FLAG_SECURE`.
 - **Uygulama kayıtları** (`passwords/AppLinks`): bağ paket adı ve imza ile tutulur. İki ekranlı girişler `FLAG_DELAY_SAVE` ile birleştirilir
   (`PhoneAutofillServiceTest`).
+
+## 0.71.0 DNS dürüstlüğü, sayfaya göre menü, kalan reklamlar
+
+- **DNS** (`network/SecureDns`): TRR yedekli kipte (2) sessizce telefonun DNS'ine dönüyordu. Yardımcı parça `browser.dns.resolve` ile önbelleksiz
+  sorup `isTRR` bilgisini verir; durum ayarlarda görünür. Hizmetlerin adı telefonun DNS'inde engelliyse kip 3 açılamaz, bu yüzden
+  `network.trr.bootstrapAddr` verilir. Filtre, adın 0.0.0.0/127.0.0.1/:: dönmesinden anlaşılır; "yalnızca https" hatasında da bakılır.
+  Telefonda denendi: çalışan DNS, ulaşılamayan DNS (yedekli ve yalnızca güvenli), 0.0.0.0 dönen ad. Gerçek NextDNS profiliyle denenmedi.
+- **Engelleme sayfası**: kuralın listesi `yerine/reverselookup.js` ile etkin listelerin metninde aranır; uBlock'un işçi süreci yine yok.
+- **Menü** (`ui/components/PageKind`): sayfa türü yapısal veriden (ld+json, og:type) ve sayfanın durumundan; site listesi yok.
+- **Reklam** (`reflex-engine/src/reklam.js`): liste kurallarının göremediği, sitenin kendi sunucusundan gelen reklamlar etiketinden tanınır.
+  sondizi.com (bahis afişi), selcukflix.app (oynatıcı öncesi video) ve dizilla27.com (boş kutular) ile telefonda denendi.
+- **Motor bileşeninin eksiği**: `PromptFeature` uyarı penceresini sekme değişince her zaman kapatmıyordu; `BrowserActivity` kapatır.
