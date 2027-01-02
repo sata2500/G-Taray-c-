@@ -119,6 +119,11 @@ class BridgeService : Service() {
         val stop = PendingIntent.getBroadcast(this, 2, action(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         builder.addAction(0, getString(if (status is BridgeStatus.Asking) R.string.bridge_deny else R.string.bridge_stop), stop)
         val bridge = applicationContext.components.bridge
+        if (status is BridgeStatus.Active) {
+            val name = if (status.ownScreen) ACTION_MAIN_SCREEN else ACTION_OWN_SCREEN
+            val change = PendingIntent.getBroadcast(this, 4, action(name), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            builder.addAction(0, getString(if (status.ownScreen) R.string.bridge_to_main else R.string.bridge_to_own), change)
+        }
         if (status is BridgeStatus.Active && status.ownScreen && bridge.options.value.marks && !bridge.watching.value) {
             val show = PendingIntent.getBroadcast(this, 3, action(ACTION_WATCH), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             builder.addAction(0, getString(R.string.bridge_watch_show), show)
@@ -159,6 +164,8 @@ class BridgeService : Service() {
         const val KEY_CODE = "kod"
         const val ACTION_CODE = "com.gtarayici.browser.bridge.CODE"
         const val ACTION_WATCH = "com.gtarayici.browser.bridge.WATCH"
+        const val ACTION_OWN_SCREEN = "com.gtarayici.browser.bridge.OWN_SCREEN"
+        const val ACTION_MAIN_SCREEN = "com.gtarayici.browser.bridge.MAIN_SCREEN"
         const val ACTION_STOP = "com.gtarayici.browser.bridge.STOP"
     }
 }
@@ -174,6 +181,8 @@ class BridgeActionReceiver : BroadcastReceiver() {
                 bridge.messages.answer(intent.getIntExtra(BridgeMessages.EXTRA_ID, 0), typed ?: intent.getStringExtra(BridgeMessages.KEY_ANSWER).orEmpty())
             }
             BridgeService.ACTION_WATCH -> bridge.showWatcher()
+            BridgeService.ACTION_OWN_SCREEN -> bridge.useOwnScreen(true)
+            BridgeService.ACTION_MAIN_SCREEN -> bridge.useOwnScreen(false)
             BridgeService.ACTION_STOP -> bridge.stop()
         }
     }

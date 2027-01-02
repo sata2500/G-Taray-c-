@@ -12,7 +12,6 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,12 +44,13 @@ import com.gtarayici.browser.ui.designsystem.rememberFullSheetState
 import com.gtarayici.browser.ui.feedback.UiText
 import kotlinx.coroutines.launch
 
-/** Geçiş anahtarları: telefon ayarında açma, kayıtlı anahtarlar ve silme. Android 14 öncesinde yoktur. */
+/** Geçiş anahtarları: telefon ayarında açma, kayıtlı anahtarlar ve silme. Diğer uygulamalara verme Android 14 ister. */
 @Composable
 internal fun PasskeyRow() {
     val context = LocalContext.current
     val profile by context.components.profiles.active.collectAsState()
     val keys by remember(profile.id) { context.components.forms.passkeys(profile.id) }.collectAsState(emptyList())
+    val pages by context.components.settings.pagePasskeys.collectAsState()
     var open by remember { mutableStateOf(false) }
     var on by remember { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
@@ -58,15 +58,13 @@ internal fun PasskeyRow() {
         onPauseOrDispose { }
     }
     val state = when {
-        !on -> stringResource(R.string.passkey_off)
+        !pages -> stringResource(R.string.passkey_off)
         keys.isEmpty() -> stringResource(R.string.passkey_none)
         else -> pluralStringResource(R.plurals.passkey_count, keys.size, keys.size)
     }
     NavRow(stringResource(R.string.passkey_title), state, Icons.Rounded.Fingerprint) { open = true }
-    if (open) PasskeySheet(keys, on) { open = false }
+    if (open) PasskeySheet(keys, on, pages) { open = false }
 }
-
-internal val passkeysSupported get() = Build.VERSION.SDK_INT >= 34
 
 private fun passkeysEnabled(context: android.content.Context): Boolean = Build.VERSION.SDK_INT >= 34 && runCatching {
     context.getSystemService(android.credentials.CredentialManager::class.java)
@@ -75,7 +73,7 @@ private fun passkeysEnabled(context: android.content.Context): Boolean = Build.V
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PasskeySheet(keys: List<Passkey>, on: Boolean, onDismiss: () -> Unit) {
+private fun PasskeySheet(keys: List<Passkey>, on: Boolean, pages: Boolean, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var deleting by remember { mutableStateOf<Passkey?>(null) }
@@ -83,12 +81,20 @@ private fun PasskeySheet(keys: List<Passkey>, on: Boolean, onDismiss: () -> Unit
         Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
             Text(stringResource(R.string.passkey_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = Spacing.xl))
             Text(
-                stringResource(if (on) R.string.passkey_about else R.string.passkey_about_off),
+                stringResource(R.string.passkey_about),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = Spacing.xl, vertical = Spacing.sm),
             )
+            com.gtarayici.browser.ui.designsystem.SwitchRow(stringResource(R.string.passkey_page_switch), stringResource(R.string.passkey_page_switch_summary), pages, Icons.Rounded.Fingerprint) {
+                context.components.settings.setPagePasskeys(it)
+            }
             if (!on && Build.VERSION.SDK_INT >= 34) {
-                Button(
+                Text(
+                    stringResource(R.string.passkey_about_off),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = Spacing.xl, vertical = Spacing.sm),
+                )
+                androidx.compose.material3.OutlinedButton(
                     onClick = {
                         runCatching { CredentialManager.create(context).createSettingsPendingIntent().send() }
                             .onFailure { context.components.messenger.info(UiText.res(R.string.phonefill_unavailable)) }

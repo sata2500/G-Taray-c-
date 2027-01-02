@@ -118,3 +118,16 @@ Yöntem: telefonda çalışan yerel sunucudan düşmanca sayfalar açıldı (yer
   soketler saniyede ~5 kez okundu. VPN açıkken tünel dışına 0 hedef (kapalıyken 5), sunucu ölünce sayfa açılmıyor, WebRTC ve DNS sızmıyor. Gizli
   sekmede Tor: bağlanılan 2 hedefin ikisi de Tor rölesi; WebRTC ve DNS sızmıyor.
 - **Eşitleme**: `f` koleksiyonu (adres, kart, geçiş anahtarı) eklendi; `FormSyncTest` iki veritabanı arasında dener.
+
+## 0.70.0 köprü ekranı, gizli bölüm, sitelerde geçiş anahtarı
+
+- **Geçiş anahtarları** (`helper/passkeys.js`, `passkeys/PagePasskeys`): 0.69.0'da motor isteği Android'e soruyordu. Android'de sağlayıcı ayarı
+  otomatik doldurma ayarından ayrıdır; "tercih edilen hizmet" biz görünürken bile boş kalabiliyor. Artık `navigator.credentials` önce uygulamada
+  karşılanır, karşılanmazsa motora geçer. Köken yalnızca eklentinin gördüğü adresten alınır, `rpId` ortak sonek listesiyle denetlenir, yalnızca üst
+  sayfa ve https. "conditional" istekler motora bırakılır. webauthn.io'da kayıt ve giriş telefonda denendi; parmak izi adımı testte atlandı.
+- **Motorun `ActivityDelegate`i** hiç verilmemişti: Google üzerinden açılan pencere (güvenlik anahtarı, başka cihaz) açılamıyordu. Eklendi, denenmedi.
+- **Köprü** (`bridge/EdgeLight`, `BridgeOverlay`): ekran oturum sürerken değişir, açık uygulama `am display move-stack` ile taşınır. Canlandırma
+  yalnızca iş sürerken çalışır (30 kare/sn).
+- **Gizli bölüm** (`security/RecentsPrivacy`): Android 13+ `setRecentsScreenshotEnabled`, öncesinde arka plana geçerken `FLAG_SECURE`.
+- **Uygulama kayıtları** (`passwords/AppLinks`): bağ paket adı ve imza ile tutulur. İki ekranlı girişler `FLAG_DELAY_SAVE` ile birleştirilir
+  (`PhoneAutofillServiceTest`).

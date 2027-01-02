@@ -295,8 +295,7 @@ private fun Create(bridge: BridgeManager, options: BridgeOptions, actions: Setti
         listOf(
             { SwitchRow(stringResource(R.string.bridge_own_screen), stringResource(R.string.bridge_own_screen_text), options.ownScreen, Icons.Rounded.Tab) { set(options.copy(ownScreen = it)) } },
             {
-                val text = if (options.ownScreen) R.string.bridge_marks_own_text else R.string.bridge_marks_main_text
-                SwitchRow(stringResource(R.string.bridge_marks), stringResource(text), options.marks, Icons.Rounded.Visibility) { set(options.copy(marks = it)) }
+                SwitchRow(stringResource(R.string.bridge_marks), stringResource(R.string.bridge_marks_text), options.marks, Icons.Rounded.Visibility) { set(options.copy(marks = it)) }
             },
             { SwitchRow(stringResource(R.string.bridge_without_wifi), stringResource(R.string.bridge_without_wifi_text), options.withoutWifi, Icons.Rounded.WifiOff) { on ->
                 set(options.copy(withoutWifi = on))
@@ -459,6 +458,10 @@ private fun Active(bridge: BridgeManager, status: BridgeStatus.Active, options: 
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    val switching by bridge.switching.collectAsState()
+                    OutlinedButton(onClick = { bridge.useOwnScreen(!status.ownScreen) }, enabled = !switching, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(if (status.ownScreen) R.string.bridge_to_main else R.string.bridge_to_own))
+                    }
                     if (status.ownScreen && options.marks && !watching) {
                         FilledTonalButton(onClick = bridge::showWatcher, Modifier.fillMaxWidth()) { Text(stringResource(R.string.bridge_watch_show)) }
                     }

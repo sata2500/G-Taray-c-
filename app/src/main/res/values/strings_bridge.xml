@@ -60,13 +60,13 @@
 
     <string name="bridge_screen_header">Deneme sırasında</string>
     <string name="bridge_own_screen">Ayrı ekranda çalıştır</string>
-    <string name="bridge_own_screen_text">Denenen uygulama görünmeyen ikinci bir ekranda açılır, siz telefonu kullanmayı sürdürürsünüz. Ekranı kapatıp telefonu cebinize de koyabilirsiniz. Kapalıyken deneme sizin ekranınızda yapılır ve ekran açık kalır.</string>
+    <string name="bridge_own_screen_text">Denenen uygulama görünmeyen ikinci bir ekranda açılır, siz telefonu kullanmayı sürdürürsünüz. Köprü açıkken yüzen pencereden ya da bildirimden telefonun tam ekranına geçip geri dönebilirsiniz.</string>
+    <string name="bridge_to_main">Tam ekrana geç</string>
+    <string name="bridge_to_own">Ayrı ekrana geç</string>
+    <string name="bridge_switch_failed">Ekran değiştirilemedi</string>
+    <string name="bridge_marks_text">Ayrı ekran yüzen bir pencerede canlı görünür. Araç çalışırken pencerenin ya da ekranın kenarında mor-beyaz bir ışık döner, dururken mor sabit kalır.</string>
     <string name="bridge_marks">Çalıştığını göster</string>
-    <string name="bridge_marks_own_text">Ayrı ekran küçük, yüzen bir pencerede canlı görünür. Pencere yalnızca izlemek içindir; dokunmanız denemeyi etkilemez.</string>
-    <string name="bridge_marks_main_text">Araç ekranınızı kullanırken kenarlarda mor bir ışık yavaşça yanıp söner.</string>
     <string name="bridge_watch_window">Aracın çalıştığı ekran</string>
-    <string name="bridge_watch_idle_seconds">Araç düşünüyor · %1$d sn</string>
-    <string name="bridge_watch_idle_minutes">Araç düşünüyor · %1$d dk</string>
     <string name="bridge_watch_show">Pencereyi göster</string>
     <string name="bridge_without_wifi">Yalnızca mobil veriyle çalış</string>
     <string name="bridge_without_wifi_text">İlk seferde kısa süreliğine Wi‑Fi gerekir; sonra telefon yeniden başlayana dek her oturum mobil veriyle açılır. Bu sürede hata ayıklama ağa açık kalır: tanınmayan bir cihaz bağlanmak isterse telefon size sorar, izin vermeyin. Bu düğmeyi kapatınca o da kapanır.</string>

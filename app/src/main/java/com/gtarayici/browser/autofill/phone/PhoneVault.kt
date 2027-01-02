@@ -1,17 +1,14 @@
 package com.gtarayici.browser.autofill.phone
 
 import android.content.Context
-import android.content.pm.PackageManager
 import android.database.sqlite.SQLiteDatabase
-import android.os.Build
-import androidx.core.content.edit
 import com.gtarayici.browser.autofill.FormStore
 import com.gtarayici.browser.data.AppDatabase
 import com.gtarayici.browser.data.DEFAULT_PROFILE_ID
 import com.gtarayici.browser.data.MIGRATION_SQL
+import com.gtarayici.browser.passwords.AppLinks
 import com.gtarayici.browser.passwords.DataKeyCipher
 import com.gtarayici.browser.passwords.PasswordStore
-import java.security.MessageDigest
 
 /**
  * Doldurma sürecinin kayıtlara erişimi. Tarayıcı ayrı süreçte çalıştığı için ayarlar her okunuşta diskteki son hâliyle alınır.
@@ -46,40 +43,29 @@ class PhoneVault(context: Context) {
     val addresses get() = setting("autofill_addresses")
     val cards get() = setting("autofill_cards")
 
-    /** Kullanıcının bu uygulama için daha önce seçtiği kayıtlar. */
-    fun linked(target: FillTarget): Set<String> =
-        if (target.linkable) fresh(LINKS).getStringSet(target.linkKey, null).orEmpty().toSet() else emptySet()
+    val links = AppLinks(app)
+
+    /** Kullanıcının bu uygulama için seçtiği kayıtlar. */
+    fun linked(target: FillTarget): Set<String> = if (target.linkable) links.linked(target.packageName, target.signer) else emptySet()
 
     fun link(target: FillTarget, guid: String) {
-        if (target.linkable) fresh(LINKS).edit { putStringSet(target.linkKey, linked(target) + guid) }
+        if (target.linkable) links.link(target.packageName, guid, target.signer)
     }
 
-    fun target(screen: Screen): FillTarget {
-        val name = screen.packageName
-        val packages = app.packageManager
-        val label = runCatching { packages.getApplicationLabel(packages.getApplicationInfo(name, 0)).toString() }.getOrDefault(name)
-        return FillTarget(name, label, signer(name), screen.site, screen.scheme, trusted = name in TargetRules.BROWSERS && fromStore(name))
+    /** Uygulama bir sitenin kaydını kullanıyorsa aynı hesabın parolası orada güncellenir, ikinci kayıt açılmaz. */
+    suspend fun save(target: FillTarget, username: String, password: String) {
+        val matches = TargetRules.matches(target, passwords.all(), linked(target))
+        // Kullanıcı adı okunamadıysa ancak tek hesap varken onun parolası olduğu bilinir.
+        val known = if (username.isEmpty()) matches.singleOrNull() else matches.firstOrNull { it.username == username }
+        if (known != null) passwords.edit(known.guid, known.username, password)
+        val guid = known?.guid ?: passwords.add(target.origin, username, password)
+        guid?.let { link(target, it) }
     }
 
-    private fun signer(name: String): String = runCatching {
-        val info = app.packageManager.getPackageInfo(name, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo ?: return ""
-        val certificates = if (info.hasMultipleSigners()) info.apkContentsSigners else info.signingCertificateHistory.take(1).toTypedArray()
-        MessageDigest.getInstance("SHA-256").digest(certificates.first().toByteArray()).joinToString("") { "%02x".format(it) }
-    }.getOrDefault("")
+    fun target(screen: Screen): FillTarget = target(screen.packageName, screen.site, screen.scheme)
 
-    /** Telefonla gelen ya da uygulama mağazasından kurulan. Dosyadan kurulmuş "Chrome" sahte olabilir; ona güvenilmez. */
-    private fun fromStore(name: String): Boolean = runCatching {
-        val system = app.packageManager.getApplicationInfo(name, 0).flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0
-        val installer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            app.packageManager.getInstallSourceInfo(name).installingPackageName
-        } else {
-            @Suppress("DEPRECATION") app.packageManager.getInstallerPackageName(name)
-        }
-        system || installer in STORES
-    }.getOrDefault(false)
-
-    private companion object {
-        const val LINKS = "gtarayici_app_links"
-        val STORES = setOf("com.android.vending", "com.sec.android.app.samsungapps", "com.huawei.appmarket", "com.xiaomi.mipicks", "com.vivo.appstore", "com.heytap.market")
+    fun target(name: String, site: String = "", scheme: String = ""): FillTarget {
+        val store = links.fromStore(name)
+        return FillTarget(name, links.label(name), links.signer(name), site, scheme, trusted = store && name in TargetRules.BROWSERS, fromStore = store, sites = links.verifiedSites(name))
     }
 }

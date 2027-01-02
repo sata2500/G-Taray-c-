@@ -322,9 +322,16 @@ ${lines.map((l) => `<li><time>${time(l.at)}</time><code>${safe([l.name, ...l.wor
 async function reopen() {
   let last;
   try { last = JSON.parse(fs.readFileSync(LAST, "utf8")); } catch { return; }
-  const display = (await status()).info?.display;
+  const info = (await status()).info;
+  const display = info?.display;
   if (display === undefined || display === last.display) return;
-  console.log(`ayrı ekran yenilenmiş; ${last.pkg} yeniden açılıyor`);
+  // Kullanıcı köprü açıkken ekranı değiştirdiyse uygulama da taşınmıştır; yeniden açılmaz, kaldığı yerden sürer.
+  if (info.switched) {
+    console.log(display ? `kullanıcı ayrı ekrana geçti (no ${display}); uygulama oraya taşındı` : "kullanıcı telefonun kendi ekranına geçti; uygulama oraya taşındı");
+    fs.writeFileSync(LAST, JSON.stringify({ ...last, display }));
+    return;
+  }
+  console.log(`ekran değişmiş; ${last.pkg} yeniden açılıyor`);
   await commands.open([last.pkg, last.url].filter(Boolean));
   await sleep(1500);
 }

@@ -8,10 +8,13 @@ import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.credentials.CreatePasswordRequest
+import androidx.credentials.CreatePasswordResponse
 import androidx.credentials.CreatePublicKeyCredentialRequest
 import androidx.credentials.CreatePublicKeyCredentialResponse
 import androidx.credentials.GetCredentialResponse
 import androidx.credentials.GetPublicKeyCredentialOption
+import androidx.credentials.PasswordCredential
 import androidx.credentials.PublicKeyCredential
 import androidx.credentials.exceptions.CreateCredentialCancellationException
 import androidx.credentials.exceptions.CreateCredentialException
@@ -27,6 +30,7 @@ import androidx.credentials.provider.PendingIntentHandler
 import androidx.lifecycle.lifecycleScope
 import com.gtarayici.browser.R
 import com.gtarayici.browser.autofill.phone.PhoneVault
+import com.gtarayici.browser.autofill.phone.TargetRules
 import com.gtarayici.browser.components
 import com.gtarayici.browser.ui.screens.UnlockDialog
 import com.gtarayici.browser.ui.theme.GTarayiciTheme
@@ -38,7 +42,7 @@ import kotlinx.coroutines.withContext
 @RequiresApi(34)
 class PasskeyActivity : AppCompatActivity() {
     private val vault by lazy { PhoneVault(this) }
-    private val creating get() = intent.action == CREATE
+    private val creating get() = intent.action == CREATE || intent.action == SAVE
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,7 +53,7 @@ class PasskeyActivity : AppCompatActivity() {
         }
         val lock = components.appLock
         lock.lock(LOCK_KEY)
-        lock.authenticate(this, LOCK_KEY, getString(if (creating) R.string.passkey_create else R.string.passkey_use)) { ok ->
+        lock.authenticate(this, LOCK_KEY, getString(title())) { ok ->
             lock.lock(LOCK_KEY)
             if (!ok) {
                 if (creating) fail(CreateCredentialCancellationException()) else fail(GetCredentialCancellationException())
@@ -57,8 +61,46 @@ class PasskeyActivity : AppCompatActivity() {
             }
             // Telefonda hiç kilit yoksa doğrulama yapılmış sayılmaz; siteye böyle bildirilir.
             val verified = lock.canLock(this)
-            lifecycleScope.launch { if (creating) create(verified) else get(verified) }
+            lifecycleScope.launch { when (intent.action) { CREATE -> create(verified); SAVE -> save(); PASSWORD -> password(); else -> get(verified) } }
         }
+    }
+
+    private fun title() = when (intent.action) {
+        CREATE -> R.string.passkey_create
+        SAVE -> R.string.credential_save
+        PASSWORD -> R.string.fill_auth_title
+        else -> R.string.passkey_use
+    }
+
+    /** Uygulamanın ya da sitenin yeni parolası. */
+    private suspend fun save() {
+        val result = withContext(Dispatchers.IO) {
+            runCatching {
+                val request = PendingIntentHandler.retrieveProviderCreateCredentialRequest(intent)
+                val asked = request?.callingRequest as? CreatePasswordRequest
+                if (request == null || asked == null || !vault.open()) throw CreateCredentialUnknownException()
+                val target = Callers(this@PasskeyActivity).target(request.callingAppInfo, vault) ?: throw CreateCredentialUnknownException()
+                vault.save(target, asked.id, asked.password)
+                CreatePasswordResponse()
+            }
+        }
+        result.fold({ done(Intent().also { data -> PendingIntentHandler.setCreateCredentialResponse(data, it) }) }, { fail(it as? CreateCredentialException ?: CreateCredentialUnknownException()) })
+    }
+
+    private suspend fun password() {
+        val result = withContext(Dispatchers.IO) {
+            runCatching {
+                val request = PendingIntentHandler.retrieveProviderGetCredentialRequest(intent)
+                if (request == null || !vault.open()) throw GetCredentialUnknownException()
+                // Seçilen kayıt gerçekten isteyene mi ait: pencere açılana dek geçen sürede değişmiş olabilir.
+                val target = Callers(this@PasskeyActivity).target(request.callingAppInfo, vault) ?: throw GetCredentialUnknownException()
+                val login = TargetRules.matches(target, vault.passwords.ready(), vault.linked(target)).firstOrNull { it.guid == intent.getStringExtra(GUID) }
+                    ?: throw GetCredentialUnknownException()
+                vault.passwords.touch(login.guid)
+                GetCredentialResponse(PasswordCredential(login.username, login.password))
+            }
+        }
+        result.fold({ done(Intent().also { data -> PendingIntentHandler.setGetCredentialResponse(data, it) }) }, { fail(it as? GetCredentialException ?: GetCredentialUnknownException()) })
     }
 
     private suspend fun create(verified: Boolean) {
@@ -112,6 +154,8 @@ class PasskeyActivity : AppCompatActivity() {
     companion object {
         const val CREATE = "olustur"
         const val GET = "kullan"
+        const val SAVE = "parola_kaydet"
+        const val PASSWORD = "parola"
         const val GUID = "kayit"
         private const val LOCK_KEY = "passkey"
     }

@@ -1,5 +1,7 @@
 package com.gtarayici.browser.bridge
 
+import com.gtarayici.browser.R
+import android.widget.Toast
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -122,7 +124,7 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
     private var network: ConnectivityManager.NetworkCallback? = null
     /** Tek sıra: hızlı kapanıp açılan ekranda "kapandı" haberi "açıldı"dan sonra işlenip pencereyi dondurmasın. */
     private val watchLine = Dispatchers.IO.limitedParallelism(1)
-    private val overlay = BridgeOverlay(context, scope) { on -> phone?.let { used -> scope.launch(watchLine) { used.watch(on) } } }
+    private val overlay: BridgeOverlay = BridgeOverlay(context, scope, onOwn = ::useOwnScreen, onStop = ::stop) { on -> phone?.let { used -> scope.launch(watchLine) { used.watch(on) } } }
 
     /** Yüzen pencere açık mı; kapatıldıysa bildirimden ya da ayarlardan geri açılır. */
     val watching: StateFlow<Boolean> get() = overlay.watching
@@ -152,7 +154,7 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
         scope = runCatching { BridgeScope.valueOf(prefs.getString("scope", "")!!) }.getOrDefault(BridgeScope.DEBUG_APP),
         apps = prefs.getString("apps", "").orEmpty(),
         hours = prefs.getInt("hours", 2),
-        ownScreen = prefs.getBoolean("own_screen", false),
+        ownScreen = prefs.getBoolean("own_screen", true),
         withoutWifi = prefs.getBoolean("without_wifi", false),
         marks = prefs.getBoolean("marks", true),
         batteryLimit = prefs.getInt("battery_limit", 15),
@@ -294,12 +296,43 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
         if (allow) {
             val hours = _options.value.hours
             _status.value = BridgeStatus.Active(System.currentTimeMillis() + TimeUnit.HOURS.toMillis(hours.toLong()), ownScreen = phone?.hasOwnScreen == true)
-            keepAwake(if (_options.value.ownScreen) PowerManager.PARTIAL_WAKE_LOCK else SCREEN_ON, hours * 60L)
+            keepAwake(if (phone?.hasOwnScreen == true) PowerManager.PARTIAL_WAKE_LOCK else SCREEN_ON, hours * 60L)
             expiry?.cancel()
             expiry = scope.launch { stopAfter(hours * 60L) }
             battery?.cancel()
             battery = scope.launch { watchBattery(_options.value.batteryLimit) }
             if (_options.value.marks) overlay.start(ownScreen = phone?.hasOwnScreen == true)
+        }
+    }
+
+    private val _switching = MutableStateFlow(false)
+
+    /** Ekran değiştiriliyor; birkaç saniye sürebilir. */
+    val switching: StateFlow<Boolean> = _switching.asStateFlow()
+
+    /**
+     * Köprü açıkken ayrı ekran ile telefonun ekranı arasında geçer; denenen uygulama da birlikte taşınır. Yalnızca telefondan
+     * yapılabilir, araç isteyemez.
+     */
+    fun useOwnScreen(own: Boolean) {
+        val now = _status.value as? BridgeStatus.Active ?: return
+        val used = phone ?: return
+        if (now.ownScreen == own || !_switching.compareAndSet(false, true)) return
+        scope.launch(Dispatchers.IO) {
+            val done = runCatching { used.switchTo(own) }.onFailure { Diagnostics.log("ekran değiştirilemedi: ${it.javaClass.simpleName}", "köprü") }.getOrDefault(false)
+            withContext(Dispatchers.Main) {
+                _switching.value = false
+                if (phone !== used) return@withContext
+                if (!done) {
+                    Toast.makeText(context, R.string.bridge_switch_failed, Toast.LENGTH_SHORT).show()
+                    return@withContext
+                }
+                val left = TimeUnit.MILLISECONDS.toMinutes(now.until - System.currentTimeMillis()).coerceAtLeast(1)
+                keepAwake(if (own) PowerManager.PARTIAL_WAKE_LOCK else SCREEN_ON, left)
+                _status.update { if (it is BridgeStatus.Active) it.copy(ownScreen = own) else it }
+                overlay.use(own)
+                session?.refresh() // araç bundan sonra hangi ekranda olduğunu öğrensin
+            }
         }
     }
 
@@ -355,6 +388,8 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
             if (allowed) overlay.action(text)
             _events.update { (listOf(BridgeEvent(text, allowed, System.currentTimeMillis())) + it).take(MAX_EVENTS) }
         }
+
+        override fun onWork(busy: Boolean) = overlay.work(busy)
 
         override fun onProblem(error: Exception) {
             val at = error.stackTrace.firstOrNull { "gtarayici" in it.className }
@@ -424,6 +459,9 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
     private interface PhoneState {
         val hasOwnScreen: Boolean
 
+        /** Açılamadıysa false. Engelleyicidir. */
+        fun switchTo(own: Boolean): Boolean
+
         /** Ayrı ekranın kareleri izleme penceresine gelsin mi. */
         fun watch(on: Boolean)
         fun release()
@@ -441,6 +479,12 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
         /** Ayrı ekran yokken ana ekranı okuyan; ilk istekte başlar. */
         @Volatile private var reader: ScreenHelper? = null
         @Volatile private var watched = false
+
+        /** Denemeler ayrı ekranda mı; köprü açıkken değişebilir. Telefon ekranına geçilince ayrı ekran kapanmaz, bekler. */
+        @Volatile private var separate = options.ownScreen
+
+        /** Son geçişte denenen uygulama da taşındı; aracın onu yeniden açması gerekmez. */
+        @Volatile private var moved = false
         private var turnedOn = false
         @Volatile private var released = false
         @Volatile private var prepared = false
@@ -451,7 +495,7 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
          * Ayrı ekran kaybolduysa yenisi kurulana dek eski numara verilir: o arada gelen komut boşa gider, ama kullanıcının
          * ana ekranına düşmez.
          */
-        val displayId: Int? get() = (screen?.id ?: lastId)?.also { lastId = it }
+        val displayId: Int? get() = if (separate) (screen?.id ?: lastId)?.also { lastId = it } else null
         override val hasOwnScreen get() = displayId != null
 
         fun prepare() {
@@ -465,7 +509,7 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
                 prefs.edit { putBoolean(KEY_EXEMPTED, true) }
             }
             if (options.withoutWifi) switchToTcp(adb)
-            if (options.ownScreen) keepWhenLocked()
+            keepWhenLocked()
             if (options.ownScreen) screen = ScreenHelper(client ?: adb, own = true).also { if (it.id == null) throw BridgeProblemException(BridgeProblem.OWN_SCREEN) }
             prepared = true
             // Köprünün işaretleri başka uygulamaların üstünde görünür; izin oturum bitince geri alınır.
@@ -480,7 +524,8 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
             if (released) throw IOException("kapalı")
             val adb = client ?: connect()
             // Hizmet yeniden başladıysa ya da ayrı ekranı yürüten işlem kapandıysa ekran yeniden kurulur.
-            if (options.ownScreen && prepared && screen == null) {
+            if (separate && prepared && screen == null) {
+                moved = false
                 screen = ScreenHelper(adb, own = true).also { if (it.id == null) throw IOException("ayrı ekran açılamadı") }.also { if (watched) it.watch(true) }
                 overlay.renewed()
                 session?.refresh() // araç yeni ekran numarasını öğrensin
@@ -590,13 +635,33 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
                 .put("abi", Build.SUPPORTED_ABIS.firstOrNull().orEmpty())
                 .put("screen", "${width}x$height@$density")
                 .put("scope", options.scope.name).put("apps", policy.allowedApps.joinToString(","))
-                .put("ownScreen", displayId != null).put("display", displayId ?: 0)
+                .put("switched", moved).put("ownScreen", displayId != null).put("display", displayId ?: 0)
                 .put("until", System.currentTimeMillis() + TimeUnit.HOURS.toMillis(options.hours.toLong()))
                 .put("features", features ?: "shell_v2,cmd")
                 // Aracın köprüye özgü istekleri (bkz. BridgePolicy.own); eski tarayıcıda alan yoktur.
                 .put("own", "tree,text,index,patch,notify,ask").put("app", BuildConfig.VERSION_NAME)
                 .put("note", note + displayId?.let { " Ayrı ekran no: $it; tek komutluk input, am start, screencap ve uiautomator dump oraya gider." }.orEmpty())
                 .toString()
+        }
+
+        @Synchronized
+        override fun switchTo(own: Boolean): Boolean {
+            val adb = adb()
+            if (own && screen == null) screen = ScreenHelper(adb, own = true).takeIf { it.id != null } ?: return false
+            val there = screen?.id
+            moved = there != null && if (own) move(adb, 0, there) else move(adb, there, 0)
+            separate = own
+            return true
+        }
+
+        /** [from] ekranında görünen uygulamayı [to] ekranına taşır; yeniden açılmaz, kaldığı yerden sürer. */
+        private fun move(adb: AdbTransport, from: Int, to: Int): Boolean {
+            val (stack, name) = visibleTask(String(adb.read("shell:am stack list", seconds = 5)), from) ?: return false
+            val home = context.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+            if (name == context.packageName || name == home || name == "com.android.systemui") return false
+            if (options.scope != BridgeScope.WHOLE_PHONE && name !in policy.allowedApps) return false
+            adb.read("shell:am display move-stack $stack $to", seconds = 5)
+            return true
         }
 
         override fun virtualShot(): ByteArray? {
@@ -611,7 +676,7 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
         @Synchronized
         private fun helper(): ScreenHelper? {
             val adb = adb()
-            if (options.ownScreen) return screen
+            if (separate) return screen
             return reader ?: ScreenHelper(adb, own = false).takeIf { it.id != null }?.also { reader = it }
         }
 
@@ -782,6 +847,20 @@ class BridgeManager(private val context: Context, private val scope: CoroutineSc
     }
 
     companion object {
+        private val STACK = Regex("""RootTask id=(\d+) .*displayId=(\d+)""")
+        private val TASK = Regex("""taskId=\d+: ([\w.]+)/""")
+
+        /** `am stack list` çıktısında [display] ekranında görünen ilk uygulama: yığının numarası ve paketi. */
+        fun visibleTask(list: String, display: Int): Pair<Int, String>? {
+            var stack: Int? = null
+            for (line in list.lineSequence()) {
+                STACK.find(line)?.let { found -> stack = found.groupValues[1].toInt().takeIf { found.groupValues[2].toInt() == display } }
+                val name = TASK.find(line)?.groupValues?.get(1) ?: continue
+                if ("visible=true" in line) stack?.let { return it to name }
+            }
+            return null
+        }
+
         /** Ayrı ekran en az bu kadar yaşadıysa kaybolunca kendiliğinden yeniden kurulur. */
         private const val REBUILD_AFTER_MS = 20_000L
 

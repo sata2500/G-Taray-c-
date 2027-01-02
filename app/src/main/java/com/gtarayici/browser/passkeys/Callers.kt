@@ -5,6 +5,9 @@ import android.content.pm.PackageManager
 import androidx.annotation.RequiresApi
 import androidx.credentials.provider.CallingAppInfo
 import com.gtarayici.browser.R
+import com.gtarayici.browser.autofill.phone.FillTarget
+import com.gtarayici.browser.autofill.phone.PhoneVault
+import com.gtarayici.browser.passwords.LoginMatching
 import java.net.HttpURLConnection
 import java.net.URL
 import org.json.JSONArray
@@ -30,6 +33,17 @@ class Callers(private val context: Context) {
         if (!AssetLinks.trusts(links, caller.packageName, prints)) return null
         // Yerel uygulamada özet gönderilmez; gönderilse de imzalanan her zaman bizim yazdığımız kökendir.
         return WebAuthn.Client("android:apk-key-hash:" + WebAuthn.sha256(current.toByteArray()).b64(), null, caller.packageName)
+    }
+
+    /**
+     * Parolayı kim istiyor: bilinen bir tarayıcının söylediği site ya da uygulamanın kendisi. Site adına konuşan tanınmayan
+     * uygulamaya null döner.
+     */
+    fun target(caller: CallingAppInfo, vault: PhoneVault): FillTarget? {
+        if (!caller.isOriginPopulated()) return vault.target(caller.packageName)
+        val origin = runCatching { caller.getOrigin(browsers()) }.getOrNull() ?: return null
+        val host = LoginMatching.hostOf(origin).ifEmpty { return null }
+        return FillTarget(caller.packageName, caller.packageName, "", host, origin.substringBefore("://"), trusted = true)
     }
 
     /** Google'ın yayımladığı tarayıcı listesi ve kendimiz. */

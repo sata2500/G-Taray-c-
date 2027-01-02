@@ -73,6 +73,7 @@ class GTarayiciApplication : Application(), androidx.work.Configuration.Provider
         components.dataSaver.start()
         components.batterySaver.start()
         components.siteSettingsApplier.start()
+        components.pagePasskeys.start(this)
         com.gtarayici.browser.media.BackgroundAutoplay(
             components.store, components.permissionStorage, components.applicationScope,
         ) { components.dataSaver.active.value || components.batterySaver.active.value }.start(this)
@@ -211,6 +212,8 @@ class GTarayiciApplication : Application(), androidx.work.Configuration.Provider
                 onSelectTabOverride = { _, sessionId -> components.tabsUseCases.selectTab(sessionId) },
                 onExtensionsLoaded = { components.extensions.refresh() },
             )
+            components.extensions.onPasskey = components.pagePasskeys::onMessage
+            components.extensions.passkeysReady = components.pagePasskeys::ready
             components.extensions.onRegion = { components.formSavePrompts.onRegion(it) }
             components.extensions.onHelperReady = {
                 components.resourceScanner.attach(it)

@@ -123,6 +123,8 @@
     <string name="lock_no_screen_lock">Kilidi kullanmak için cihazınızda bir ekran kilidi (PIN, desen veya parmak izi) ayarlayın</string>
     <string name="settings_lock_private">Gizli sekmeleri kilitle</string>
     <string name="settings_lock_private_summary">Geri dönünce parmak izi, yüz ya da parola istenir</string>
+    <string name="settings_lock_on_leave">Normal sekmeye geçince kilitle</string>
+    <string name="settings_lock_on_leave_summary">Kapalıysa yalnızca uygulamadan çıkınca ya da ekran kapanınca kilitlenir</string>
     <string name="settings_private_keep">Gizli sekmeleri kendiliğinden kapat</string>
     <string name="settings_private_keep_note">Süre, gizli sekmeleri son kullandığınız andan sayılır. İlk seçenek dışında açık sekmeler bu telefonda şifreli saklanır; Android uygulamayı arka planda kapatsa da geri gelirler. Sitelerde açtığınız oturumlar saklanmaz, uygulama yeniden başlayınca tekrar giriş gerekebilir.</string>
     <string name="private_keep_app">Uygulama kapanınca</string>
@@ -136,7 +138,7 @@
     <string name="private_tabs_expired">Süresi dolan gizli sekmeler kapatıldı</string>
     <string name="settings_private_look">Gizli sekme görünümü</string>
     <string name="settings_secure_private">Gizli sekmelerde ekran görüntüsünü engelle</string>
-    <string name="settings_secure_private_summary">Son uygulamalar listesinde de görünmezler</string>
+    <string name="settings_secure_private_summary">Son uygulamalar listesinde her durumda gizlenirler</string>
 
     <!-- Eklentiler -->
     <string name="menu_extensions">Eklentiler</string>
@@ -695,7 +697,7 @@
     <string name="passwords_save">Parolaları kaydetmeyi öner</string>
     <string name="passwords_save_summary">Bir sitede oturum açınca parolayı kaydetmek isteyip istemediğiniz sorulur</string>
     <string name="passwords_autofill">Otomatik doldur</string>
-    <string name="passwords_autofill_summary">Giriş formunda kayıtlı hesap seçilebilir; tek hesap varsa kendiliğinden doldurulur</string>
+    <string name="passwords_autofill_summary">Giriş formunda kayıtlı hesabınızı seçip doldurursunuz</string>
     <string name="passwords_empty">Henüz kayıtlı parola yok. Bir sitede oturum açtığınızda kaydetmeniz önerilir.</string>
     <string name="passwords_add">Parola ekle</string>
     <string name="passwords_edit">Parolayı düzenle</string>

@@ -136,6 +136,9 @@ class AppSettings(context: Context) {
     private val dnsCustomPref = string("dns_custom_url", "")
     private val dnsStrictPref = bool("dns_strict", false)
     private val lockPrivatePref = bool("lock_private_tabs", false)
+    private val lockPrivateOnLeavePref = bool("lock_private_on_leave", true)
+    private val pagePasskeysPref = bool("page_passkeys", true)
+    private val authBeforeFillPref = bool("auth_before_fill", true)
     private val securePrivatePref = bool("secure_private_tabs", true)
     private val privateKeepPref = enum("private_tabs_keep", PrivateTabsKeep.APP_CLOSED)
     private val privateLookPref = enum("private_look", PrivateLook.ACCENT)
@@ -230,6 +233,14 @@ class AppSettings(context: Context) {
     val dnsCustomUrl get() = dnsCustomPref.flow
     val dnsStrict get() = dnsStrictPref.flow
     val lockPrivateTabs get() = lockPrivatePref.flow
+
+    /** Gizli sekmeler, uygulamadan çıkmadan normal sekmeye geçince de kilitlensin. */
+    val lockPrivateOnLeave get() = lockPrivateOnLeavePref.flow
+
+    /** Tarayıcıda parola doldurulmadan önce kimlik sorulsun. */
+    /** Sitelerde geçiş anahtarları G-Tarayıcı'da oluşturulup kullanılsın. */
+    val pagePasskeys get() = pagePasskeysPref.flow
+    val authBeforeFill get() = authBeforeFillPref.flow
     val securePrivateTabs get() = securePrivatePref.flow
     val privateTabsKeep get() = privateKeepPref.flow
     val privateLook get() = privateLookPref.flow
@@ -360,6 +371,9 @@ class AppSettings(context: Context) {
     fun setDnsCustomUrl(value: String) = dnsCustomPref.set(value.trim())
     fun setDnsStrict(value: Boolean) = dnsStrictPref.set(value)
     fun setLockPrivateTabs(value: Boolean) = lockPrivatePref.set(value)
+    fun setLockPrivateOnLeave(value: Boolean) = lockPrivateOnLeavePref.set(value)
+    fun setPagePasskeys(value: Boolean) = pagePasskeysPref.set(value)
+    fun setAuthBeforeFill(value: Boolean) = authBeforeFillPref.set(value)
     fun setSecurePrivateTabs(value: Boolean) = securePrivatePref.set(value)
     fun setPrivateTabsKeep(value: PrivateTabsKeep) = privateKeepPref.set(value)
     fun setPrivateLook(value: PrivateLook) = privateLookPref.set(value)

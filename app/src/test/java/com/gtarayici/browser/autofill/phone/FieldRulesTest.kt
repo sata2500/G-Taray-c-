@@ -86,4 +86,17 @@ class FieldRulesTest {
         val app = FillTarget("com.instagram.android", "Instagram", "c3", "", "", trusted = false)
         assertEquals("2", TargetRules.ranked(app, listOf(login("1", "https://a.com", 9), login("2", "https://www.instagram.com"))).first().guid)
     }
+
+    @Test
+    fun `uygulama kendi adina ve dogrulanmis sitesine kaydedilen parolayi bulur`() {
+        val app = FillTarget("com.ornek", "Örnek", "a1", "", "", trusted = false, fromStore = true, sites = setOf("ornek.com"))
+        val logins = listOf(login("site", "https://www.ornek.com", 1), login("uygulama", "android://com.ornek", 2), login("baska", "https://baska.com", 9), login("benzer", "https://ornek.com.kotu.net", 9))
+        assertEquals(listOf("uygulama", "site"), TargetRules.matches(app, logins, emptySet()).map { it.guid })
+        // Dosyadan kurulmuş uygulama yalnızca adı aynı diye parola alamaz; kullanıcı bağladıysa alır ve o en üsttedir.
+        val copy = app.copy(fromStore = false, sites = emptySet())
+        assertEquals(emptyList<String>(), TargetRules.matches(copy, logins, emptySet()).map { it.guid })
+        assertEquals(listOf("baska", "uygulama", "site"), TargetRules.matches(app, logins, setOf("baska")).map { it.guid })
+        // İçinde web sayfası açan uygulama o sitenin parolasını kendi sitesi sayesinde alamaz.
+        assertEquals(emptyList<String>(), TargetRules.matches(app.copy(site = "baska.com", scheme = "https"), logins, emptySet()).map { it.guid })
+    }
 }

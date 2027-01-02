@@ -457,6 +457,13 @@
                 android:resource="@xml/passkey_provider" />
         </service>
         <activity
+            android:name=".passkeys.PagePasskeyActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|density"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@style/Theme.GTarayici.Soru" />
+
+        <activity
             android:name=".passkeys.PasskeyActivity"
             android:excludeFromRecents="true"
             android:exported="false"

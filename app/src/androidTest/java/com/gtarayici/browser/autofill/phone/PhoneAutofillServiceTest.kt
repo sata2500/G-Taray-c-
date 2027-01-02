@@ -135,4 +135,68 @@ class PhoneAutofillServiceTest {
         val target = FillTarget("com.ornek", "Örnek", "ab", "", "", trusted = false)
         assertNotNull(FillActivity.sender(context, target, form, screen, "1"))
     }
+
+    private fun show(view: View) {
+        tools.runOnMainSync { (view.parent as? android.view.ViewGroup)?.removeView(view); activity.setContentView(LinearLayout(activity).apply { addView(view) }) }
+        tools.waitForIdleSync()
+        Thread.sleep(300)
+    }
+
+    private fun save(contexts: List<FillContext>): Boolean {
+        val maker = android.service.autofill.SaveRequest::class.java.declaredConstructors.first { it.parameterTypes.firstOrNull() != android.os.Parcel::class.java }.apply { isAccessible = true }
+        val request = maker.newInstance(*maker.parameterTypes.mapIndexed { index, _ -> if (index == 0) ArrayList(contexts) else null }.toTypedArray()) as android.service.autofill.SaveRequest
+        val done = CountDownLatch(1)
+        var saved = false
+        val callback = java.lang.reflect.Proxy.newProxyInstance(javaClass.classLoader, arrayOf(Class.forName("android.service.autofill.ISaveCallback"))) { _, method, _ ->
+            saved = method.name == "onSuccess"
+            done.countDown()
+            null
+        }
+        val answer = android.service.autofill.SaveCallback::class.java.declaredConstructors.first().apply { isAccessible = true }.newInstance(callback) as android.service.autofill.SaveCallback
+        val service = PhoneAutofillService()
+        ContextWrapper::class.java.getDeclaredMethod("attachBaseContext", Context::class.java).apply { isAccessible = true }.invoke(service, context)
+        service.onSaveRequest(request, answer)
+        assertTrue("yanıt gelmedi", done.await(20, TimeUnit.SECONDS))
+        return saved
+    }
+
+    @Test
+    fun login_split_over_two_screens_is_saved_for_the_app() = runBlocking {
+        val store = context.components.passwords
+        val mine = { runBlocking { store.all().filter { it.origin == "android://com.ornek" } } }
+        try {
+            tools.runOnMainSync { user.setText("ali@ornek.com") }
+            show(user)
+            val asked = ask(user, "com.ornek")
+            assertNotNull("ilk ekran sonrakine taşınmalı", asked)
+            val first = fillContext(user, "com.ornek")
+            tools.runOnMainSync { password.setText("Gizli12345") }
+            show(password)
+            assertTrue(save(listOf(first, fillContext(password, "com.ornek"))))
+            assertEquals(listOf("ali@ornek.com" to "Gizli12345"), mine().map { it.username to it.password })
+            // Aynı hesabın yeni parolası ikinci kayıt açmaz.
+            tools.runOnMainSync { password.setText("Yeni67890") }
+            assertTrue(save(listOf(first, fillContext(password, "com.ornek"))))
+            assertEquals(listOf("Yeni67890"), mine().map { it.password })
+        } finally {
+            mine().forEach { store.delete(it.guid) }
+        }
+    }
+
+    @Test
+    fun links_belong_to_the_signed_app() {
+        val links = com.gtarayici.browser.passwords.AppLinks(context)
+        val app = context.packageName
+        try {
+            links.link(app, "deneme-kaydi")
+            assertEquals(listOf(app), links.appsOf("deneme-kaydi"))
+            assertEquals(setOf("deneme-kaydi"), links.linked(app))
+            assertTrue("başka imza aynı bağı kullanamaz", links.linked(app, "baska-imza").isEmpty())
+            links.link("com.kurulu.degil", "deneme-kaydi")
+            assertEquals(listOf(app), links.appsOf("deneme-kaydi"))
+        } finally {
+            links.unlink(app, "deneme-kaydi")
+        }
+        assertTrue(links.appsOf("deneme-kaydi").isEmpty())
+    }
 }

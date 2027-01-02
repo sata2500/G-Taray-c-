@@ -51,4 +51,20 @@ class BridgeOptionsTest {
         assertEquals(Triple(720, 1600, 300), BridgeManager.parseScreen("Physical size: 1080x2400\nOverride size: 720x1600\nPhysical density: 440\nOverride density: 300\n"))
         assertNull(BridgeManager.parseScreen("hata"))
     }
+
+    @Test
+    fun `ekranda gorunen uygulama yigin listesinden bulunur`() {
+        val list = """
+            RootTask id=812 bounds=[0,0][1080,2400] displayId=40 userId=0
+             configuration={1.0 tr_TR}
+              taskId=812: com.ornek.deneme/com.ornek.deneme.Ana bounds=[0,0][1080,2400] userId=0 visible=true topActivity=ComponentInfo{com.ornek.deneme/com.ornek.deneme.Ana}
+            RootTask id=700 bounds=[0,0][1080,2400] displayId=0 userId=0
+              taskId=700: com.ornek.gizli/.Eski bounds=[0,0][1080,2400] userId=0 visible=false topActivity=null
+            RootTask id=701 bounds=[0,0][1080,2400] displayId=0 userId=0
+              taskId=701: com.ornek.ana/.Ana bounds=[0,0][1080,2400] userId=0 visible=true topActivity=ComponentInfo{x/y}
+        """.trimIndent()
+        assertEquals(812 to "com.ornek.deneme", BridgeManager.visibleTask(list, 40))
+        assertEquals(701 to "com.ornek.ana", BridgeManager.visibleTask(list, 0))
+        assertEquals(null, BridgeManager.visibleTask(list, 7))
+    }
 }

@@ -4,6 +4,8 @@ import java.net.URI
 
 /** Site adresleriyle ilgili saf kurallar (birim testli). */
 object LoginMatching {
+    private const val APP = "android://"
+
     /** "https://Giris.Example.com:443/yol" → "giris.example.com"; çözülemezse boş. */
     fun hostOf(origin: String): String =
         runCatching { URI(origin.trim()).host?.lowercase()?.removeSuffix(".") }.getOrNull().orEmpty()
@@ -16,7 +18,12 @@ object LoginMatching {
     }
 
     /** Bir siteye değil telefondaki bir uygulamaya ait kayıt ("android://com.ornek"). */
-    fun isApp(origin: String): Boolean = origin.startsWith("android://")
+    fun isApp(origin: String): Boolean = origin.startsWith(APP)
+
+    /** "android://com.ornek" → "com.ornek"; site kaydında boş. */
+    fun packageOf(origin: String): String = if (isApp(origin)) origin.removePrefix(APP) else ""
+
+    fun appOrigin(packageName: String): String = APP + packageName
 
     /** Listede gösterilecek kısa site adı: "www." atılır. */
     fun displayHost(origin: String): String = hostOf(origin).removePrefix("www.").ifEmpty { origin }

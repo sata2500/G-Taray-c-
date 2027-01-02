@@ -75,6 +75,9 @@ class BridgeSession(private val server: String, private val policy: BridgePolicy
         fun onAction(text: String, allowed: Boolean)
         fun onEnd(reason: End)
 
+        /** Aracın bir isteği çalışmaya başladı ya da hepsi bitti. */
+        fun onWork(busy: Boolean) = Unit
+
         /** Beklenmedik hata; oturumu ya da yalnızca bir akışı bitirir. */
         fun onProblem(error: Exception) = Unit
     }
@@ -108,6 +111,7 @@ class BridgeSession(private val server: String, private val policy: BridgePolicy
     private val streams = HashMap<Int, Stream>()
     private val listening = HashMap<Int, ServerSocket>()
     private var nextStream = 2
+    private var busy = false
 
     fun start() = post { connect() }
 
@@ -141,6 +145,11 @@ class BridgeSession(private val server: String, private val policy: BridgePolicy
             loop.execute {
                 try {
                     if (!ended) block()
+                    val now = streams.values.any { it !is Ask }
+                    if (now != busy) {
+                        busy = now
+                        listener.onWork(now)
+                    }
                 } catch (e: Exception) {
                     listener.onProblem(e)
                     finish(End.ERROR, "telefonda beklenmedik hata: ${e.javaClass.simpleName}")

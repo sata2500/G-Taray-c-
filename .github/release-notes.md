@@ -1,30 +1,30 @@
-Bu sürümle parolalarınız hemen açılıyor, parolasız giriş (geçiş anahtarları) geliyor ve Reflex yüklü uygulamaları da tarıyor.
+Geçiş anahtarları artık telefon ayarı istemeden çalışıyor, gizli sekmeler durmadan kimlik sormuyor, cihaz köprüsünün ekranı açıkken değiştirilebiliyor.
 
-## Parolalar hızlandı
+## Geçiş anahtarları düzeldi
 
-- **Liste hemen açılır, içe aktarma beklemez.** Denemede 300 parola yarım saniyeden kısa sürede aktarıldı ve listelendi. Eskiden her kullanıcı adı ve parola tek tek telefonun güvenlik çipinde çözülüyordu; yüzlerce kayıtta bu dakikalar alıyordu. Artık kayıtları tek bir anahtar açıyor, güvenlik çipi o anahtarı koruyor.
-- **Eski kayıtlarınız bir kez dönüştürülür.** Güncellemeden sonra arka planda yapılır, 300 parolada bir dakikadan kısa sürmesi beklenir; Parolalar sayfasında ilerlemesi görünür. Parolalarınız bu sırada silinmez, yarıda kalırsa kaldığı yerden sürer.
+- **Telefonda hiçbir ayar açmanız gerekmiyor.** Bir site "geçiş anahtarı oluştur" dediğinde G-Tarayıcı'nın kendi penceresi açılır, kimliğinizi doğrularsınız ve biter. webauthn.io'da anahtar oluşturma ve o anahtarla giriş denendi, ikisi de çalıştı.
+- **Önceki sürümde neden çalışmıyordu?** Telefon ayarında G-Tarayıcı seçili görünse bile geçiş anahtarı ayrıca kapalı kalabiliyordu ve site yalnızca "iptal edildi" diyordu.
+- Kayıtlı anahtarlar: Parolalar → Geçiş anahtarları. Diğer uygulamalarda da kullanmak için oradaki telefon ayarı düğmesi duruyor.
 
-## Banka uygulamaları için
+## Cihaz köprüsü
 
-- **Hızlı ayarlarda "Parolalar" düğmesi.** Otomatik doldurmaya kapalı uygulamalarda ekranı aşağı çekip bu düğmeye dokunun, kimliğinizi doğrulayın ve parolayı kopyalayın. Pano yaklaşık bir dakika sonra temizlenir. Eklemek için: Parolalar → Hızlı ayarlara "Parolalar" ekle.
+- **Köprü açıkken ekran değiştirin.** Köprü ayrı ekranla başlar. Küçük pencerenin altındaki "Tam ekrana geç" ile telefonun kendi ekranına, oradaki yuvarlak düğmeyle yeniden ayrı ekrana geçersiniz. Bildirimde ve köprü sayfasında da aynı düğme var.
+- **Dönen ışık.** Araç çalışırken kenarlarda mor ve beyaz ışık döner, beklerken kenar sabit mor kalır. "Düşünüyor" yazısı ve sayaç kaldırıldı.
 
-## Geçiş anahtarları (Android 14 ve sonrası)
+## Gizli sekmeler
 
-- Siteler ve uygulamalar "geçiş anahtarı oluştur" dediğinde G-Tarayıcı'yı seçebilirsiniz. Sonra parola yerine parmak iziniz yeter; sahte siteler bu anahtarı kullanamaz.
-- Açmak için: Parolalar → Geçiş anahtarları → "Telefon ayarını aç".
+- **Gizli bölümde kaldıkça yeniden kimlik sorulmaz.** Sekme kapatmak ya da yenisini açmak kilitlemez; normal sekmelere geçince veya uygulamadan çıkınca kilitlenir.
+- **Son uygulamalar ekranında gizli sekmenin önizlemesi görünmez.** Normal sekmelerinki görünür.
+- Yeni ayar: "Normal sekmeye geçince kilitle".
 
-## Yüklü uygulamaları tarama
+## Parolalar
 
-- Reflex, telefonunuzdaki uygulamaların adını ve imzasını takip yazılımı listesiyle karşılaştırır; mağaza dışından kurulanların dosyasını da tarar. Şüpheli çıkanın ne yaptığını gösterir, kaldırmanızı sağlar.
-- Uygulama listeniz telefondan çıkmaz. Yeri: Ayarlar → Reflex koruması → Zararlı siteler ve dosyalar.
-
-## Diğer
-
-- **Arayüz rengi.** 12 hazır renk, renk çubuğu ya da telefonunuzun renkleri: Ayarlar → Görünüm.
-- **Eşitlemeye adresler, kartlar ve geçiş anahtarları eklendi.** Parolalar gibi telefonda şifrelenip gider. Yedek dosyasında da yer alırlar.
+- **Doldurmadan önce kimlik sorulur.** Parmak izinizden sonra parola yazılır; aynı hesap için bir dakika içinde yeniden sorulmaz. Parolalar sayfasından kapatabilirsiniz.
+- **Uygulamalar için de kayıt.** Parola eklerken "Uygulama"yı seçin ya da bir site kaydına uygulama bağlayın.
+- **Uygulamalardaki girişleri kaydetme.** G-Tarayıcı telefonun otomatik doldurma hizmetiyse, giriş yaptığınızda Android kaydetmeyi önerir. Kullanıcı adı ve parolanın ayrı ekranlarda sorulduğu girişler de kaydedilir.
+- Kilit ekranı yenilendi.
 
 ## Bilinmesi gerekenler
 
-- Bir banka uygulaması otomatik doldurmayı kapatmışsa hiçbir parola yöneticisi onu dolduramaz; düğme bu durum içindir.
-- Geçiş anahtarları yenidir. Bir sitede kullanmaya başlarken eski giriş yolunuzu da açık tutun.
+- Uygulamalarda kaydetme penceresini Android açar. Otomatik doldurmayı kapatan uygulamalarda (ör. bazı banka uygulamaları) hiçbir parola yöneticisi bunu yapamaz.
+- Geçiş anahtarı kullanmaya başlarken sitedeki eski giriş yolunuzu da açık tutun.

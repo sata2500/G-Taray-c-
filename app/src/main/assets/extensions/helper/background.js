@@ -41,12 +41,37 @@ browser.runtime.onMessage.addListener((message) => {
   return undefined;
 });
 
+// Geçiş anahtarları (bkz. passkeys.js). Köken sayfanın söylediğinden değil, motorun bildirdiği adresten alınır.
+const passkeyWaiting = new Map();
+browser.runtime.onMessage.addListener((message, sender) => {
+  if (!message || !sender.tab || sender.frameId !== 0 || !nativePort) return undefined;
+  if (message.type === "gt-passkey-ready") return readSettings().then((settings) => settings.passkeys === true);
+  const key = sender.tab.id + ":" + message.id;
+  if (message.type === "gt-passkey-cancel") {
+    if (passkeyWaiting.has(key)) nativePort.postMessage({ type: "passkey-cancel", id: key });
+    return undefined;
+  }
+  if (message.type !== "gt-passkey") return undefined;
+  const url = new URL(sender.url);
+  if (url.protocol !== "https:") return undefined;
+  return new Promise((resolve) => {
+    passkeyWaiting.set(key, resolve);
+    nativePort.postMessage({ type: "passkey", id: key, create: message.create === true, origin: url.origin, options: String(message.options) });
+  });
+});
+function answerPasskey(message) {
+  const resolve = passkeyWaiting.get(message.id);
+  passkeyWaiting.delete(message.id);
+  if (resolve) resolve({ json: message.json || null, error: message.error || null });
+}
+
 // Uygulamaya kalıcı bağlantı: sayfalardan gelen video konumları buradan iletilir.
 let nativePort = null;
 function connectNative() {
   try {
     nativePort = browser.runtime.connectNative("gtarayici");
     nativePort.onMessage.addListener((message) => {
+      if (message && message.type === "passkey") answerPasskey(message);
       if (message && message.type === "save-data") setSaveData(message.on === true);
       if (message && message.type === "private-proxy") setPrivateProxy(message);
       if (message && message.type === "takeover") setTakeover(message);
@@ -56,6 +81,8 @@ function connectNative() {
     });
     nativePort.onDisconnect.addListener(() => {
       nativePort = null;
+      for (const resolve of passkeyWaiting.values()) resolve(null);
+      passkeyWaiting.clear();
       setTimeout(connectNative, 2000);
     });
   } catch (e) {

@@ -7,10 +7,18 @@ import com.gtarayici.browser.passwords.SavedLogin
  * Bilginin nereye yazılacağı. [site] yalnızca bilinen ve mağazadan kurulmuş bir tarayıcı söylüyorsa doğru sayılır ([trusted]);
  * başka her uygulama, içinde istediği sitenin adını gösterebilir.
  */
-data class FillTarget(val packageName: String, val appName: String, val signer: String, val site: String, val scheme: String, val trusted: Boolean) {
-    /** Uygulama–kayıt bağının anahtarı: aynı adı taşıyan, başkasının imzaladığı uygulama bu bağı kullanamaz. */
-    val linkKey: String get() = "$packageName|$signer"
-
+data class FillTarget(
+    val packageName: String,
+    val appName: String,
+    val signer: String,
+    val site: String,
+    val scheme: String,
+    val trusted: Boolean,
+    /** Mağazadan kurulmuş ya da telefonla gelmiş. */
+    val fromStore: Boolean = false,
+    /** Uygulamanın kendisine ait olduğunu Android'in doğruladığı siteler (bkz. AppLinks.verifiedSites). */
+    val sites: Set<String> = emptySet(),
+) {
     /** Seçilen kayıt bu uygulamaya bağlanabilir mi: içinde web sayfası gösteren uygulama tek siteye ait değildir. */
     val linkable: Boolean get() = site.isEmpty() && signer.isNotEmpty() && packageName !in TargetRules.BROWSERS
 
@@ -26,10 +34,20 @@ object TargetRules {
         "com.duckduckgo.mobile.android", "net.quetta.browser",
     )
 
-    /** Kendiliğinden önerilecek kayıtlar: tarayıcıda aynı site, uygulamada kullanıcının daha önce kendi seçtikleri. */
+    /**
+     * Kendiliğinden önerilecek kayıtlar: tarayıcıda aynı site; uygulamada kullanıcının bağladıkları, bu uygulamanın adına
+     * kaydedilenler ve uygulamanın doğrulanmış sitesindekiler.
+     */
     fun matches(target: FillTarget, logins: List<SavedLogin>, linked: Set<String>): List<SavedLogin> = logins
-        .filter { if (target.trusted && target.site.isNotEmpty()) sameSite(target, it) else it.guid in linked }
-        .sortedByDescending { it.timeLastUsed }
+        .filter { if (target.trusted && target.site.isNotEmpty()) sameSite(target, it) else it.guid in linked || ownedBy(target, it) }
+        .sortedWith(compareByDescending<SavedLogin> { it.guid in linked }.thenByDescending { it.timeLastUsed })
+
+    /** İçinde web sayfası açan uygulamada geçerli değildir: orada hangi sitenin göründüğüne uygulama karar verir. */
+    private fun ownedBy(target: FillTarget, login: SavedLogin): Boolean = target.linkable && if (LoginMatching.isApp(login.origin)) {
+        target.fromStore && LoginMatching.packageOf(login.origin) == target.packageName
+    } else {
+        target.sites.any { sameSite(target.copy(site = it, scheme = "https"), login) }
+    }
 
     fun sameSite(target: FillTarget, login: SavedLogin): Boolean {
         // Şifresiz sayfaya, şifreli sitede kaydedilmiş parola önerilmez.

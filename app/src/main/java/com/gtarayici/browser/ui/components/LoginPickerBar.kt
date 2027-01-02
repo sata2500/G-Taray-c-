@@ -29,7 +29,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import androidx.fragment.app.FragmentActivity
 import com.gtarayici.browser.R
+import com.gtarayici.browser.components
 import com.gtarayici.browser.passwords.LoginMatching
 import mozilla.components.concept.storage.Login
 import mozilla.components.feature.prompts.concept.AutocompletePrompt
@@ -69,6 +72,8 @@ class LoginPickerState : AutocompletePrompt<Login> {
 
 @Composable
 fun LoginPickerBar(state: LoginPickerState, modifier: Modifier = Modifier) {
+    val activity = androidx.activity.compose.LocalActivity.current as? FragmentActivity
+    val guard = LocalContext.current.components.fillGuard
     AnimatedVisibility(visible = state.visible && state.logins.isNotEmpty(), modifier = modifier) {
         com.gtarayici.browser.ui.designsystem.FloatingBar {
             Column(Modifier.fillMaxWidth()) {
@@ -92,7 +97,11 @@ fun LoginPickerBar(state: LoginPickerState, modifier: Modifier = Modifier) {
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .clickable { state.selectablePromptListener?.onOptionSelect(login) }
+                                .clickable {
+                                    val listener = state.selectablePromptListener
+                                    val account = listOf(login.username, LoginMatching.displayHost(login.origin)).filter { it.isNotEmpty() }.joinToString(" · ")
+                                    if (activity == null) listener?.onOptionSelect(login) else guard.ask(activity, login.guid, account) { listener?.onOptionSelect(login) }
+                                }
                                 .padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {

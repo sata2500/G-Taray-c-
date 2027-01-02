@@ -3,6 +3,7 @@ package com.gtarayici.browser.ui.screens.settings
 import kotlinx.coroutines.launch
 import android.text.format.DateUtils
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ExitToApp
 import androidx.compose.material.icons.automirrored.rounded.CallSplit
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Block
@@ -256,6 +257,7 @@ internal fun privateSections(actions: SettingsActions): List<SettingSection> {
     val settings = components.settings
     val keep by settings.privateTabsKeep.collectAsState()
     val lock by settings.lockPrivateTabs.collectAsState()
+    val lockOnLeave by settings.lockPrivateOnLeave.collectAsState()
     val secure by settings.securePrivateTabs.collectAsState()
     val tor by settings.torPrivate.collectAsState()
     val torPath by settings.torPath.collectAsState()
@@ -265,12 +267,17 @@ internal fun privateSections(actions: SettingsActions): List<SettingSection> {
     return listOf(
         SettingSection(
             stringResource(R.string.section_when_leaving),
-            listOf(
+            listOfNotNull(
                 SettingItem.Choice(stringResource(R.string.settings_private_keep), privateKeepLabel(keep), Icons.Rounded.Timer) { actions.open(SettingsDialog.PRIVATE_KEEP) },
                 SettingItem.Toggle(stringResource(R.string.settings_lock_private), stringResource(R.string.settings_lock_private_summary), Icons.Rounded.LockPerson, lock) {
                     // Kilidi kapatmak, kilidi açabilmeyi gerektirir.
                     if (it) settings.setLockPrivateTabs(true) else guarded(AppLock.PRIVATE, lockTitle) { settings.setLockPrivateTabs(false) }
                 },
+                if (lock) {
+                    SettingItem.Toggle(stringResource(R.string.settings_lock_on_leave), stringResource(R.string.settings_lock_on_leave_summary), Icons.AutoMirrored.Rounded.ExitToApp, lockOnLeave) {
+                        if (it) settings.setLockPrivateOnLeave(true) else guarded(AppLock.PRIVATE, lockTitle) { settings.setLockPrivateOnLeave(false) }
+                    }
+                } else null,
                 SettingItem.Toggle(stringResource(R.string.settings_secure_private), stringResource(R.string.settings_secure_private_summary), Icons.Rounded.ScreenLockPortrait, secure) {
                     settings.setSecurePrivateTabs(it)
                 },

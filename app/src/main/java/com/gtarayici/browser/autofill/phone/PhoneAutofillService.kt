@@ -14,6 +14,7 @@ import android.service.autofill.SaveRequest
 import android.view.autofill.AutofillId
 import android.view.autofill.AutofillValue
 import android.widget.RemoteViews
+import android.widget.Toast
 import androidx.annotation.RequiresApi
 import com.gtarayici.browser.R
 import com.gtarayici.browser.passwords.LoginMatching
@@ -22,6 +23,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * G-Tarayıcı'daki parolaların, adreslerin ve kartların telefondaki diğer uygulamalarda ve tarayıcılarda doldurulması.
@@ -122,8 +124,12 @@ class PhoneAutofillService : AutofillService() {
     private fun saveInfo(target: FillTarget, form: FillForm, screen: Screen): SaveInfo? {
         if (!vault.saves || vault.passwords.isNeverSave(target.origin)) return null
         val passwords = form.fields.filterValues { it == FieldKind.PASSWORD || it == FieldKind.NEW_PASSWORD }.keys.map { screen.fields[it].id }
-        if (passwords.isEmpty()) return null
         val users = form.fields.filterValues { it == FieldKind.USERNAME }.keys.map { screen.fields[it].id }
+        if (passwords.isEmpty()) {
+            // Girişin ilk adımı: parola sonraki ekranda sorulacak. Bu ekranın bilgisi oradaki kaydetme sorusuna taşınır.
+            if (users.isEmpty() || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+            return SaveInfo.Builder(SaveInfo.SAVE_DATA_TYPE_USERNAME, users.toTypedArray<AutofillId>()).setFlags(SaveInfo.FLAG_DELAY_SAVE).build()
+        }
         val type = SaveInfo.SAVE_DATA_TYPE_PASSWORD or if (users.isEmpty()) 0 else SaveInfo.SAVE_DATA_TYPE_USERNAME
         return SaveInfo.Builder(type, passwords.toTypedArray<AutofillId>()).apply {
             if (users.isNotEmpty()) setOptionalIds(users.toTypedArray<AutofillId>())
@@ -134,13 +140,15 @@ class PhoneAutofillService : AutofillService() {
     /** Android "kaydedilsin mi?" diye sordu ve kullanıcı onayladı. */
     override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) {
         scope.launch {
-            val saved = runCatching { save(request) }.getOrDefault(false)
-            runCatching { if (saved) callback.onSuccess() else callback.onFailure(getString(R.string.phonefill_not_saved)) }
+            val saved = runCatching { save(request) }.getOrNull()
+            runCatching { if (saved != null) callback.onSuccess() else callback.onFailure(getString(R.string.phonefill_not_saved)) }
+            if (saved != null) withContext(Dispatchers.Main) { runCatching { Toast.makeText(applicationContext, getString(R.string.phonefill_saved, saved), Toast.LENGTH_SHORT).show() } }
         }
     }
 
-    private suspend fun save(request: SaveRequest): Boolean {
-        if (!vault.open()) return false
+    /** Kaydedilen yerin adı; kaydedilemediyse null. */
+    private suspend fun save(request: SaveRequest): String? {
+        if (!vault.open()) return null
         var username = ""
         var password = ""
         var target: FillTarget? = null
@@ -159,14 +167,10 @@ class PhoneAutofillService : AutofillService() {
                 if (kind == FieldKind.USERNAME) username = text.trim() else if (kind == FieldKind.NEW_PASSWORD || password.isEmpty() || FieldKind.NEW_PASSWORD !in form.fields.values) password = text
             }
         }
-        val where = target ?: return false
-        if (password.isEmpty()) return false
-        // Uygulama daha önce bir sitenin kaydına bağlandıysa aynı hesabın parolası orada güncellenir, ikinci kayıt açılmaz.
-        val all = vault.passwords.all()
-        val known = TargetRules.matches(where, all, vault.linked(where)).firstOrNull { it.username == username || username.isEmpty() }
-        if (known != null) vault.passwords.edit(known.guid, known.username, password) else vault.passwords.add(where.origin, username, password)
-        vault.passwords.all().firstOrNull { it.origin == where.origin && it.username == username }?.let { vault.link(where, it.guid) }
-        return true
+        val where = target ?: return null
+        if (password.isEmpty()) return null
+        vault.save(where, username, password)
+        return if (where.trusted && where.site.isNotEmpty()) where.site else where.appName
     }
 
     /** Kaydederken seçili kutu olmayabilir; kurallar için parola kutusu (yoksa ilk kutu) seçili sayılır. */

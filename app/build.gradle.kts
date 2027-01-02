@@ -20,8 +20,8 @@ android {
         // Android 9+: sürümler yalnızca APK İmza Şeması v3 (anahtar döndürme) ile imzalanır.
         minSdk = 28
         targetSdk = 37
-        versionCode = 106
-        versionName = "0.69.0"
+        versionCode = 107
+        versionName = "0.70.0"
         // Cihaz üstü testler (app/src/androidTest): GitHub'daki sanal telefonda "Emülatör testi" iş akışıyla çalışır.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Uygulama içi güncellemelerin alındığı GitHub deposu (sürümler GitHub Releases'ta yayınlanır).
@@ -187,6 +187,7 @@ dependencies {
     implementation(libs.mozilla.feature.webnotifications)
     implementation(libs.mozilla.ui.widgets)
     implementation(libs.mozilla.support.webextensions)
+    implementation(libs.mozilla.lib.publicsuffixlist)
     implementation(libs.mozilla.support.base)
     implementation(libs.mozilla.support.ktx)
     implementation(libs.mozilla.support.utils)

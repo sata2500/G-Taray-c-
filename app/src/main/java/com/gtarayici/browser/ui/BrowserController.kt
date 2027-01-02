@@ -18,6 +18,9 @@ import com.gtarayici.browser.ui.feedback.MessageAction
 import com.gtarayici.browser.ui.feedback.UiText
 import com.gtarayici.browser.ui.screens.ReportRequest
 import com.gtarayici.browser.ui.screens.hostOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import mozilla.components.browser.state.state.SessionState
@@ -168,6 +171,9 @@ class BrowserController private constructor(
     val readerControls get() = ctx.readerControls
 
     /** Giriş formunda kayıtlı hesapları gösteren çubuk (motorun parola seçme isteği). */
+    /** Sekmeler sayfasının gizli bölümü görünüyor. */
+    var privateSection by mutableStateOf(false)
+
     val loginPicker = com.gtarayici.browser.ui.components.LoginPickerState()
 
     /** Adres ve kart alanlarında kayıtları gösteren çubuklar. */

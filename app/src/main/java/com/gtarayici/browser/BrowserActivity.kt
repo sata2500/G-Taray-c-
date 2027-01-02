@@ -47,6 +47,7 @@ import kotlinx.coroutines.launch
 import mozilla.components.browser.state.selector.selectedTab
 import mozilla.components.lib.state.ext.flow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -166,10 +167,14 @@ class BrowserActivity : AppCompatActivity() {
         com.gtarayici.browser.engine.LocalNetworkPermission(this) { components.sessionUseCases.reload() }
             .watch(components.store.flow().map { it.selectedTab?.content?.url })
         lifecycleScope.launch {
-            components.store.flow()
-                .map { state -> state.selectedTab?.content?.private == true }
+            inPrivateArea().combine(components.settings.lockPrivateOnLeave) { inPrivate, onLeave -> !inPrivate && onLeave }
                 .distinctUntilChanged()
-                .collect { inPrivate -> if (!inPrivate) components.appLock.lock(com.gtarayici.browser.security.AppLock.PRIVATE) }
+                .collectLatest { left ->
+                    if (!left) return@collectLatest
+                    // Yeni gizli sekme açılırken sekmeler sayfası kapanır, sekme hemen ardından seçilir; arası çıkış sayılmaz.
+                    kotlinx.coroutines.delay(PRIVATE_SWITCH_MS)
+                    components.appLock.lock(com.gtarayici.browser.security.AppLock.PRIVATE)
+                }
         }
         ContextCompat.registerReceiver(
             this,
@@ -196,10 +201,10 @@ class BrowserActivity : AppCompatActivity() {
         // Ekran görüntüsü ve "son uygulamalar" önizlemesi engeli (FLAG_SECURE):
         // - Gizli kasa ve kayıtlı parolalar ekranı her zaman korunur.
         // - Gizli sekmeler, ayar açıksa korunur (ayar değişince uygulamayı yeniden başlatmadan uygulanır).
+        // Ayar kapalıyken ekran görüntüsü alınabilir, ama son uygulamalarda gizli sekme yine görünmez (bkz. RecentsPrivacy).
+        val recents = com.gtarayici.browser.security.RecentsPrivacy(this)
         lifecycleScope.launch {
-            val privateSelected = components.store.flow()
-                .map { state -> state.selectedTab?.content?.private == true }
-                .distinctUntilChanged()
+            val privateSelected = inPrivateArea()
             val sensitiveOverlay = androidx.compose.runtime.snapshotFlow { controller.overlay }
                 .map { it == Overlay.VAULT || it == Overlay.PASSWORDS || it == Overlay.FORMS }
                 .distinctUntilChanged()
@@ -207,15 +212,9 @@ class BrowserActivity : AppCompatActivity() {
                 components.settings.securePrivateTabs,
                 privateSelected,
                 sensitiveOverlay,
-            ) { securePrivate, isPrivate, sensitive -> sensitive || (securePrivate && isPrivate) }
+            ) { securePrivate, isPrivate, sensitive -> (sensitive || (securePrivate && isPrivate)) to (sensitive || isPrivate) }
                 .distinctUntilChanged()
-                .collect { secure ->
-                    if (secure) {
-                        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-                    } else {
-                        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-                    }
-                }
+                .collect { (secure, hidden) -> recents.update(secure, hidden) }
         }
 
         setContent {
@@ -324,6 +323,12 @@ class BrowserActivity : AppCompatActivity() {
         if (::pip.isInitialized) pip.onTopResumedChanged(isTopResumedActivity)
     }
 
+    /** Gizli sekme açık ya da sekmeler sayfasının gizli bölümünde: orada son sekme kapatılınca da gizli bölümden çıkılmış olmaz. */
+    private fun inPrivateArea(): Flow<Boolean> = components.store.flow()
+        .map { state -> state.selectedTab?.content?.private == true }
+        .combine(androidx.compose.runtime.snapshotFlow { controller.privateSection }) { selected, section -> selected || section }
+        .distinctUntilChanged()
+
     /** Uygulamanın kendi açtığı ekranlar (paylaşım, dosya seçici…) PiP'i tetiklemesin. */
     @Deprecated("Tüm ekran açma çağrıları buradan geçer.")
     override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
@@ -360,6 +365,7 @@ class BrowserActivity : AppCompatActivity() {
         // Üstte kendi oynatıcımız açıksa uygulamadan çıkılmamıştır; o kapanınca ya da arka plana geçince kilit onda.
         if (!isChangingConfigurations && !components.appLock.authenticating && !inPictureInPicture && !components.webPlayer.showing) {
             components.appLock.lockAll()
+            components.fillGuard.forget()
             com.gtarayici.browser.ui.AppIcon.applyPending(this)
         }
     }
@@ -700,6 +706,7 @@ class BrowserActivity : AppCompatActivity() {
 
     companion object {
         private const val SAVING_HZ = 60f
+        private const val PRIVATE_SWITCH_MS = 700L
         const val ACTION_OPEN_DOWNLOADS = "com.gtarayici.browser.OPEN_DOWNLOADS"
         const val ACTION_OPEN_VPN = "com.gtarayici.browser.OPEN_VPN"
         const val ACTION_OPEN_BRIDGE = "com.gtarayici.browser.OPEN_BRIDGE"

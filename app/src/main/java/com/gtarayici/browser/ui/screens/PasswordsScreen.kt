@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FileUpload
+import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lock
@@ -36,7 +37,13 @@ import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -96,6 +103,11 @@ fun PasswordsScreen(onOpen: (String) -> Unit, onBack: () -> Unit) {
         }
     }
     LaunchedEffect(unlocked) { if (!unlocked) authenticate() }
+    // Sayfadan çıkınca bir dakika sonra kilitlenir; kısa süre içinde geri dönülürse yeniden sorulmaz.
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        lock.keep(PASSWORDS_LOCK_KEY)
+        onDispose { lock.lockLater(PASSWORDS_LOCK_KEY) }
+    }
 
     // Dosya seçilirken uygulama arka plana geçip ekran kilitlenir; sonuç yine işlensin diye kilidin dışında durur.
     val scope = components.applicationScope
@@ -137,6 +149,7 @@ private fun PasswordList(onOpen: (String) -> Unit, modifier: Modifier, onImport:
     val logins by remember(profile.id) { store.logins(profile.id) }.collectAsState(initial = null)
     val saveOn by settings.savePasswords.collectAsState()
     val autofillOn by settings.autofillPasswords.collectAsState()
+    val authOn by settings.authBeforeFill.collectAsState()
     val neverVersion by store.neverSaveVersion.collectAsState()
     val never = remember(neverVersion, profile.id) { store.neverSave().sorted() }
     val upgrade by store.upgradeProgress.collectAsState()
@@ -176,8 +189,14 @@ private fun PasswordList(onOpen: (String) -> Unit, modifier: Modifier, onImport:
                                 settings.setAutofillPasswords(it)
                             }
                         },
+                        if (autofillOn) { {
+                            SwitchRow(stringResource(R.string.passwords_auth_fill), stringResource(R.string.passwords_auth_fill_summary), authOn, Icons.Rounded.Fingerprint) {
+                                settings.setAuthBeforeFill(it)
+                                components.applyPrivacySettings()
+                            }
+                        } } else null,
                         { PhoneFillRow() },
-                        if (passkeysSupported) { { PasskeyRow() } } else null,
+                        { PasskeyRow() },
                         { PasswordTileRow() },
                         if (logins.isNullOrEmpty()) null else {
                             { NavRow(stringResource(R.string.passwords_check), stringResource(R.string.passwords_check_summary), Icons.Rounded.HealthAndSafety) { checking = true } }
@@ -209,7 +228,7 @@ private fun PasswordList(onOpen: (String) -> Unit, modifier: Modifier, onImport:
                                 overflow = TextOverflow.Ellipsis,
                             )
                         },
-                        leading = { Favicon(login.origin) },
+                        leading = { LoginIcon(login.origin, 28.dp) },
                         modifier = Modifier.clickable { selected = login },
                     )
                 }
@@ -287,7 +306,11 @@ private fun PasswordList(onOpen: (String) -> Unit, modifier: Modifier, onImport:
             initialPassword = "",
             siteEditable = true,
             onSave = { site, user, pw ->
-                scope.launch { store.add(normalizeSite(site), user, pw) }
+                scope.launch {
+                    val app = LoginMatching.packageOf(site)
+                    val guid = store.add(if (app.isEmpty()) normalizeSite(site) else site, user, pw)
+                    if (app.isNotEmpty() && guid != null) com.gtarayici.browser.passwords.AppLinks(context).link(app, guid)
+                }
                 adding = false
             },
             onDismiss = { adding = false },
@@ -316,10 +339,10 @@ private fun LoginDetailDialog(
     var reveal by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Favicon(login.origin, size = 32.dp) },
+        icon = { LoginIcon(login.origin, 40.dp) },
         title = { Text(loginName(context, login), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 DetailLine(
                     label = stringResource(R.string.passwords_username),
                     value = login.username.ifEmpty { stringResource(R.string.passwords_no_username) },
@@ -342,6 +365,7 @@ private fun LoginDetailDialog(
                         Text(stringResource(R.string.passwords_open_site), Modifier.padding(start = 6.dp))
                     }
                 }
+                LinkedApps(login)
             }
         },
         confirmButton = {
@@ -384,13 +408,31 @@ private fun LoginEditDialog(
     var user by remember { mutableStateOf(initialUser) }
     var password by remember { mutableStateOf(initialPassword) }
     var reveal by remember { mutableStateOf(false) }
-    val siteValid = !siteEditable || LoginMatching.hostOf(normalizeSite(site)).contains('.')
+    var app by remember { mutableStateOf<AppChoice?>(null) }
+    var forApp by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf(false) }
+    val siteValid = !siteEditable || if (forApp) app != null else LoginMatching.hostOf(normalizeSite(site)).contains('.')
+    val target = if (forApp) app?.let { LoginMatching.appOrigin(it.packageName) }.orEmpty() else site
+    if (picking) AppPickerSheet(onPick = { app = it; picking = false }, onDismiss = { picking = false })
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (siteEditable) R.string.passwords_add else R.string.passwords_edit)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (siteEditable) {
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        listOf(R.string.passwords_site, R.string.passwords_app).forEachIndexed { index, label ->
+                            val chosen = forApp == (index == 1)
+                            SegmentedButton(chosen, { forApp = index == 1; if (forApp && app == null) picking = true }, SegmentedButtonDefaults.itemShape(index, 2)) { Text(stringResource(label)) }
+                        }
+                    }
+                }
+                if (siteEditable && forApp) {
+                    OutlinedButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth()) {
+                        app?.let { AppIcon(it.packageName) }
+                        Text(app?.label ?: stringResource(R.string.passwords_app_pick), Modifier.padding(start = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                } else if (siteEditable) {
                     OutlinedTextField(
                         value = site,
                         onValueChange = { site = it },
@@ -433,7 +475,7 @@ private fun LoginEditDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(site, user, password) }, enabled = password.isNotEmpty() && siteValid && site.isNotBlank()) {
+            TextButton(onClick = { onSave(target, user, password) }, enabled = password.isNotEmpty() && siteValid && target.isNotBlank()) {
                 Text(stringResource(R.string.action_save))
             }
         },

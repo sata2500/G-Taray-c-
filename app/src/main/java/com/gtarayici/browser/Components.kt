@@ -88,6 +88,9 @@ class Components(private val context: Context) {
         ProfileManager(context, database, applicationScope, context.getString(R.string.profile_default_name))
     }
     val appLock by lazy { AppLock(context) }
+    val fillGuard by lazy { com.gtarayici.browser.passwords.FillGuard(appLock, settings) }
+
+    val pagePasskeys by lazy { com.gtarayici.browser.passkeys.PagePasskeys(context, settings, appLock, { forms }, applicationScope) }
 
     val runtime: GeckoRuntime by lazy {
         val runtimeSettings = GeckoRuntimeSettings.Builder()
@@ -102,6 +105,7 @@ class Components(private val context: Context) {
         GeckoRuntime.create(context, runtimeSettings).also {
             // Parola kaydetme ve otomatik doldurma (kendi şifreli depomuz; bkz. passwords/).
             it.autocompleteStorageDelegate = geckoLogins
+            it.activityDelegate = pagePasskeys
         }
     }
 
@@ -280,7 +284,8 @@ class Components(private val context: Context) {
             // Yükleme hatalarında (alan adı yok, bağlantı yok…) boş ekran yerine hata sayfası gösterilir.
             requestInterceptor = errorPages
             // Giriş formlarının algılanması (kaydet/doldur). Açıp kapatma ayarları passwords/ tarafında uygulanır.
-            loginAutofillEnabled = true
+            // Doldurmadan önce kimlik sorulacaksa motor tek hesabı kendiliğinden dolduramaz; kullanıcı listeden seçer.
+            loginAutofillEnabled = !settings.authBeforeFill.value
             emailTrackerBlockingPrivateBrowsing = true
             applyDns(this)
         }
@@ -576,6 +581,7 @@ class Components(private val context: Context) {
         engine.settings.httpsOnlyMode = httpsMode(settings.httpsOnly.value)
         engine.settings.globalPrivacyControlEnabled = settings.globalPrivacyControl.value
         engine.settings.safeBrowsingPolicy = safeBrowsing(settings.linkGuard.value)
+        engine.settings.loginAutofillEnabled = !settings.authBeforeFill.value
         applyDns(engine.settings)
         applyDeepProtection(engine.settings)
         applyGeckoPrefs()

@@ -1,5 +1,10 @@
 package com.gtarayici.browser.ui.screens
 
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.material3.Button
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,7 +21,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -146,12 +150,18 @@ fun LockScreen(
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
             modifier = Modifier.widthIn(max = 420.dp).verticalScroll(rememberScrollState()).padding(Spacing.xxl),
         ) {
-            RowIcon(
-                Icons.Rounded.Lock,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                container = MaterialTheme.colorScheme.primaryContainer,
-                size = 72.dp,
-            )
+            val glow = MaterialTheme.colorScheme.primary
+            Box(
+                Modifier.size(136.dp).background(Brush.radialGradient(listOf(glow.copy(alpha = 0.28f), Color.Transparent)), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                RowIcon(
+                    if (lock.hasBiometrics(context)) Icons.Rounded.Fingerprint else Icons.Rounded.Lock,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    container = MaterialTheme.colorScheme.primaryContainer,
+                    size = 84.dp,
+                )
+            }
             Text(
                 title,
                 style = MaterialTheme.typography.titleLarge,
@@ -168,12 +178,12 @@ fun LockScreen(
             )
             if (lock.hasPassword) {
                 PasswordField(entry)
-                FilledTonalButton(onClick = entry::submit, enabled = entry.text.isNotEmpty() && !entry.busy) {
+                Button(onClick = entry::submit, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = entry.text.isNotEmpty() && !entry.busy) {
                     Text(stringResource(R.string.lock_unlock))
                 }
             }
             if (!lock.hasPassword) {
-                FilledTonalButton(onClick = onBiometric) { BiometricLabel(R.string.lock_unlock) }
+                Button(onClick = onBiometric, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { BiometricLabel(R.string.lock_unlock) }
             } else if (lock.hasBiometrics(context)) {
                 TextButton(onClick = onBiometric) { BiometricLabel(R.string.lock_use_biometric) }
             }
@@ -203,7 +213,10 @@ fun UnlockDialog() {
         icon = { Icon(Icons.Rounded.Lock, null) },
         title = { Text(request.title, textAlign = TextAlign.Center) },
         text = {
-            PasswordField(entry, Modifier.focusRequester(focus))
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                request.subtitle?.let { Text(it) }
+                PasswordField(entry, Modifier.focusRequester(focus))
+            }
             LaunchedEffect(Unit) { focus.requestFocus() }
         },
         confirmButton = {

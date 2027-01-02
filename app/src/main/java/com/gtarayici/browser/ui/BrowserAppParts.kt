@@ -116,6 +116,7 @@ internal fun OverlayPage(
             onBack = { controller.backFromOverlay() },
             privateLocked = lockPrivate && !components.appLock.isUnlocked(AppLock.PRIVATE),
             onUnlockPrivate = { controller.unlock(AppLock.PRIVATE, privateLockTitle) },
+            onPrivateSection = { controller.privateSection = it },
         )
         Overlay.HISTORY -> HistoryScreen(
             onOpen = { controller.loadUrl(it) },

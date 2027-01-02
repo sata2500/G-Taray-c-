@@ -99,11 +99,17 @@ fun TabsScreen(
     /** Gizli sekmeler kilitliyse bölümün içeriği (sayı, önizleme, adlar) gösterilmez. */
     privateLocked: Boolean = false,
     onUnlockPrivate: () -> Unit = {},
+    /** Gizli bölüm görünür ya da görünmez oldu. */
+    onPrivateSection: (Boolean) -> Unit = {},
 ) {
     val tabGroups = LocalContext.current.components.tabGroups
     val allGroups by tabGroups.groups.collectAsState()
     var showPrivate by remember { mutableStateOf(initialPrivate) }
     val locked = showPrivate && privateLocked
+    androidx.compose.runtime.DisposableEffect(showPrivate) {
+        onPrivateSection(showPrivate)
+        onDispose { onPrivateSection(false) }
+    }
     // Gizli bölüme geçince kilit kendiliğinden sorulur.
     LaunchedEffect(locked) { if (locked) onUnlockPrivate() }
     val visible = if (locked) emptyList() else tabs.filter { it.content.private == showPrivate }

@@ -104,9 +104,9 @@ class PasswordStore(
             ?.let { (row, login) -> row.toLogin(login) }
     }
 
-    /** Motorun "kaydet" onayıyla gelen giriş: aynı hesap varsa parolası güncellenir, yoksa eklenir. */
-    suspend fun save(entry: LoginEntry, guid: String? = null) = io {
-        if (entry.password.isEmpty()) return@io
+    /** Aynı hesap varsa parolası güncellenir, yoksa eklenir. Yazılan kaydın kimliğini döner. */
+    suspend fun save(entry: LoginEntry, guid: String? = null): String? = io {
+        if (entry.password.isEmpty()) return@io null
         val profile = activeProfileId()
         val now = clock()
         val existing = guid?.let { dao.get(it) }
@@ -114,9 +114,10 @@ class PasswordStore(
                 open(row)?.let { LoginMatching.sameAccount(it.origin, it.username, entry.origin, entry.username) } == true
             }
         val previous = existing?.let(::open)
+        val id = existing?.guid ?: UUID.randomUUID().toString()
         dao.upsert(
             LoginRow(
-                guid = existing?.guid ?: UUID.randomUUID().toString(),
+                guid = id,
                 profileId = existing?.profileId ?: profile,
                 origin = entry.origin,
                 host = LoginMatching.hostOf(entry.origin),
@@ -132,6 +133,7 @@ class PasswordStore(
                 timePasswordChanged = if (existing != null && previous?.password == entry.password) existing.timePasswordChanged else now,
             ),
         )
+        id
     }
 
     /** Elle düzenleme (parola ekranı). */
@@ -148,7 +150,7 @@ class PasswordStore(
     }
 
     /** Elle ekleme (parola ekranı). */
-    suspend fun add(origin: String, username: String, password: String) =
+    suspend fun add(origin: String, username: String, password: String): String? =
         save(LoginEntry(origin = origin, formActionOrigin = origin, httpRealm = null, usernameField = "", passwordField = "", username = username, password = password))
 
     /** Yedek için tüm profillerin kayıtları, şifresi çözülmüş olarak (yedek ayrıca parolayla şifrelenir). */

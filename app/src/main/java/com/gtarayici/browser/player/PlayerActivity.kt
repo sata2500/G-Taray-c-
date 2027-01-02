@@ -160,7 +160,7 @@ class PlayerActivity : AppCompatActivity() {
             return
         }
         video = opened
-        if (video.private && components.settings.securePrivateTabs.value) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (video.private) com.gtarayici.browser.security.RecentsPrivacy(this).update(secure = components.settings.securePrivateTabs.value, hidden = true)
         WindowCompat.getInsetsController(window, window.decorView).apply {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             hide(WindowInsetsCompat.Type.systemBars())

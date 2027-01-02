@@ -52,6 +52,9 @@ class AppLock(context: Context) {
     /** Bu oturumda kilidi açılmış alanlar ("profile:<id>" veya "private"). */
     private val unlocked = mutableStateMapOf<String, Boolean>()
 
+    private val later = android.os.Handler(android.os.Looper.getMainLooper())
+    private val pending = HashMap<String, Runnable>()
+
     /** Kimlik doğrulama ekranı açıkken uygulama arka plana geçmiş sayılmaz. */
     @Volatile var authenticating = false
         private set
@@ -73,6 +76,18 @@ class AppLock(context: Context) {
     /** Tek bir alanı yeniden kilitler (ör. gizli sekmelerden çıkınca gizli sekmeler). */
     fun lock(key: String) {
         unlocked.remove(key)
+    }
+
+    /** Sayfadan çıkıldıktan kısa süre sonra kilitler; o arada geri dönen ([keep]) yeniden doğrulamaz. */
+    fun lockLater(key: String) {
+        pending.remove(key)?.let(later::removeCallbacks)
+        val work = Runnable { pending.remove(key); lock(key) }
+        pending[key] = work
+        later.postDelayed(work, LOCK_LATER_MS)
+    }
+
+    fun keep(key: String) {
+        pending.remove(key)?.let(later::removeCallbacks)
     }
 
     fun hasBiometrics(context: Context): Boolean =
@@ -160,7 +175,7 @@ class AppLock(context: Context) {
     // --- Biyometri ----------------------------------------------------------------------
 
     /** Parola penceresi bekleyen doğrulama; pencereyi arayüz gösterir (bkz. UnlockDialog). */
-    class PasswordRequest(val key: String, val title: String, val onResult: (Boolean) -> Unit)
+    class PasswordRequest(val key: String, val title: String, val subtitle: String?, val onResult: (Boolean) -> Unit)
 
     var passwordRequest by mutableStateOf<PasswordRequest?>(null)
         private set
@@ -183,12 +198,13 @@ class AppLock(context: Context) {
         key: String,
         title: String,
         passwordField: Boolean = false,
+        subtitle: String? = null,
         onResult: (Boolean) -> Unit,
     ) {
         if (isUnlocked(key)) return onResult(true)
         val biometrics = hasBiometrics(activity)
         val askPassword = {
-            if (passwordField) onResult(false) else passwordRequest = PasswordRequest(key, title, onResult)
+            if (passwordField) onResult(false) else passwordRequest = PasswordRequest(key, title, subtitle, onResult)
         }
         if (hasPassword && !biometrics) return askPassword()
         if (!hasPassword && !biometrics && !deviceSecure(activity)) {
@@ -214,7 +230,9 @@ class AppLock(context: Context) {
         )
         val builder = BiometricPrompt.PromptInfo.Builder()
             .setTitle(title)
-            .setSubtitle(activity.getString(R.string.lock_subtitle))
+            .setSubtitle(subtitle ?: activity.getString(R.string.lock_subtitle))
+            // Yüz tanındıktan sonra ayrıca "Onayla" beklenmez.
+            .setConfirmationRequired(false)
         when {
             hasPassword -> builder
                 .setAllowedAuthenticators(BIOMETRIC_STRONG)
@@ -248,6 +266,7 @@ class AppLock(context: Context) {
             BiometricPrompt.ERROR_LOCKOUT,
             BiometricPrompt.ERROR_LOCKOUT_PERMANENT,
         )
+        private const val LOCK_LATER_MS = 60_000L
         private const val KEY_HASH = "password_hash"
         private const val KEY_SALT = "password_salt"
         private const val KEY_ITERATIONS = "password_iterations"

@@ -102,6 +102,10 @@ class ExtensionManager(
     /** Adres formunda yazılan il (bkz. region.js). */
     var onRegion: (String) -> Unit = {}
 
+    /** Sitelerin geçiş anahtarı istekleri (bkz. passkeys/PagePasskeys). */
+    var onPasskey: (JSONObject, (JSONObject) -> Unit) -> Unit = { message, reply -> reply(JSONObject().put("type", "passkey").put("id", message.optString("id"))) }
+    var passkeysReady: () -> Boolean = { false }
+
     fun start() {
         // Uygulamayla gelen eklentilerin izin istemi kullanıcıya gösterilmeden onaylanır.
         scope.launch {
@@ -276,6 +280,10 @@ class ExtensionManager(
                     cookieHostsReply?.complete((0 until (hosts?.length() ?: 0)).map { hosts!!.getString(it) })
                     return
                 }
+                if (json.optString("type").startsWith("passkey")) {
+                    onPasskey(json) { reply -> runCatching { port.postMessage(reply) } }
+                    return
+                }
                 if (json.optString("type") == "region") return onRegion(json.optString("value").take(40))
                 if (json.optString("type") == "cache-count") {
                     onCacheCount(json.optInt("all"), json.optInt("hit"), json.optLong("bytes"))
@@ -312,6 +320,7 @@ class ExtensionManager(
                     .put("skipAmp", settings.skipAmp.value)
                     .put("quietCookies", settings.cookieBannerReject.value)
                     .put("quietApps", settings.hideAppBanners.value)
+                    .put("passkeys", passkeysReady())
                     .put("quietOff", org.json.JSONArray(quietOff()))
                     .toString()
         }
